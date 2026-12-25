@@ -1,7 +1,8 @@
 import { demoActive } from "../lib/demo-workspace.ts";
+import { androidFenster } from "../lib/android-schritt.ts";
 import { tresorOrdnerGueltig } from "../lib/tresor-ordner.ts";
 import type { ProApp, ProUebergabe } from "./pro-uebergabe";
-export type ProTresorZustand = { status: "getrennt" | "offen" | "gesperrt" | "nicht_erreichbar"; id?: string; ort?: string; code?: string; uebergaben?: boolean; angelegt?: boolean };
+export type ProTresorZustand = { status: "getrennt" | "offen" | "gesperrt" | "nicht_erreichbar"; id?: string; ort?: string; code?: string; uebergaben?: boolean; angelegt?: boolean; /** 2.28.144: gemeinsamer Tresor nur für Übergaben, wenn die Akte woanders liegt (Android). */ uebergabeOrt?: { id: string; ort?: string; status: "offen" | "gesperrt" | "nicht_erreichbar"; code?: string } };
 interface ProTresorPlugin {
   zustand(): Promise<ProTresorZustand>;
   verbinden(): Promise<ProTresorZustand>;
@@ -16,12 +17,19 @@ interface ProTresorPlugin {
   uebergabeLesen(args: { vaultId: string; entryId: string }): Promise<{ vertrag: ProUebergabe; data: string }>;
   uebergabeQuittieren(args: { vaultId: string; entryId: string; sha256: string }): Promise<{ stand: string }>;
   uebergabeStand(args: { vaultId: string; ziel: ProApp; entryId: string }): Promise<{ bestaetigt: boolean }>;
+  /** 2.28.144: selbst Gesendetes noch einmal lesen (ältere Hüllen kennen es nicht). */
+  uebergabeGesendetLesen?(args: { vaultId: string; ziel: ProApp; entryId: string }): Promise<{ data: string }>;
   /** Stufe C (Plan Pseudonymisieren): Profile für die Maske im gemeinsamen Fach „profile“ (je App die neueste Datei). */
   profilLesen?(args: { vaultId: string }): Promise<{ items: Array<{ schreiber: string; datum: number; sha256: string; text?: string; fehler?: string }> }>;
   profilSchreiben?(args: { vaultId: string; text: string }): Promise<{ vaultId: string; entryId: string; sha256: string; size: number }>;
   /** Android-Ordnerfreigaben der Akte (Tresor, Modellablage, gemerkte Ordner) – für `akte-hallo`. */
   orte?(): Promise<{ orte: string[] }>;
-
+  /** 2.28.144 (Android): gemeinsamer Tresor für Übergaben, Spuren der Ziel-App, Arbeitsplatz-Wechsel nach dem Umzug. */
+  zielBenutzt?(args: { vaultId: string; ziel: ProApp }): Promise<{ benutzt: boolean }>;
+  uebergabeOrtWaehlen?(): Promise<{ status: string; id: string; ort: string }>;
+  uebergabeOrtEntsperren?(): Promise<{ status: string; id: string; ort: string }>;
+  uebergabeOrtVergessen?(): Promise<void>;
+  uebergabeOrtWirdArbeitsplatz?(args: { vaultId: string }): Promise<{ status: string; id: string; ort: string }>;
 }
 type NativeWindow = Window & { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: { FamilienakteTresor?: ProTresorPlugin } } };
 const cap = () => (window as NativeWindow).Capacitor;
@@ -61,10 +69,11 @@ export function proTresorMeldung(code: string): string {
   switch (code) {
     case "FA_TRESOR_FREMDE_KENNUNG": return "Anderer Tresor verbunden – bitte den Ordner wählen, in dem tresorordner.json liegt.";
     case "FA_TRESOR_NICHT_VORHANDEN": return `In diesem Ordner liegt keine tresorordner.json. ${ORDNER_HINWEIS} Es wurde kein neuer Tresor angelegt.`;
-    case "FA_TRESOR_UNTERORDNER": return `Der gewählte Ordner heißt wie ein Ordner im Tresor („Tresorordner“, „Familienakte“, „Eingang-…“). Bitte eine Ebene höher wählen – am einfachsten die SD-Karte oder den Gerätespeicher selbst; die App legt „Family-Projekt“ dann selbst an. Es wurde nichts verändert.`;
+    case "FA_TRESOR_UNTERORDNER": return `Der gewählte Ordner heißt wie ein Ordner im Tresor („Tresorordner“, „Familienakte“, „Eingang-…“). Bitte eine Ebene höher wählen – am einfachsten die SD-Karte oder den Gerätespeicher selbst; die App legt „Family_Projekt_de“ dann selbst an. Es wurde nichts verändert.`;
     case "FA_TRESOR_MEHRERE": return "In diesem Speicher liegen mehrere Tresore. Bitte direkt den gewünschten Tresor-Ordner wählen. Es wurde nichts verändert.";
     case "TRESOR_NAME_UNGUELTIG": return "Dieser Ordnername geht nicht (keine Zeichen wie / \\ : * ? \" < > |, nicht der Name eines Fachs). Es wurde nichts angelegt.";
-    case "TRESOR_NAME_BELEGT": return "„Family-Projekt“ (bis „Family-Projekt 9“) liegt dort schon und hat Inhalt. Bitte einen leeren Ordner wählen. Es wurde nichts angelegt.";
+    case "TRESOR_NAME_BELEGT": return "„Family_Projekt_de“ liegt dort schon und hat Inhalt, ist aber kein lesbarer Tresor. Bitte einen anderen Speicher wählen. Es wurde nichts angelegt.";
+    case "FA_TRESOR_SCHON_ARBEITSPLATZ": return "Das ist der Tresor, in dem deine Akte schon liegt. Bitte den Tresor der anderen Apps wählen (meist „Family_Projekt_de“).";
     case "TRESOR_PASSWORT_KURZ": return "Das Passwort ist zu kurz (mindestens 10 Zeichen). Es wurde nichts angelegt.";
     case "FA_TRESOR_ABGEBROCHEN": return "Wahl abgebrochen – nichts geändert, der bisherige Tresor bleibt verbunden.";
     case "FA_TRESOR_FREIGABE_FEHLT": return "Das Gerät hat keine dauerhafte Lese- und Schreibfreigabe für diesen Ordner erteilt. Bitte den Ordner erneut wählen und den Zugriff erlauben.";
@@ -80,8 +89,25 @@ export function proTresorMeldung(code: string): string {
 }
 
 export const proTresor = {
-  zustand: () => aufrufen("zustand"), verbinden: () => aufrufen("verbinden"), einrichten: () => aufrufen("einrichten"),
-  entsperren: () => aufrufen("entsperren"), sperren: () => aufrufen("sperren"),
+  zustand: () => aufrufen("zustand"), verbinden: () => androidFenster("Pro-Tresor verbinden", () => aufrufen("verbinden")), einrichten: () => androidFenster("Tresor einrichten", () => aufrufen("einrichten")),
+  entsperren: () => androidFenster("Pro-Tresor entsperren", () => aufrufen("entsperren")), sperren: () => aufrufen("sperren"),
+};
+
+/** Offen für Ablegen/Übergeben: der Arbeitsplatz der Akte oder der gemeinsame Tresor für Übergaben. */
+export const tresorOffen = (stand: ProTresorZustand, id: string) => !!id && ((stand.status === "offen" && stand.id === id) || (stand.uebergabeOrt?.status === "offen" && stand.uebergabeOrt.id === id));
+/** 2.28.144: gemeinsamer Tresor für Übergaben – nur, wo die App ihn kann (Android); sonst fragt die Akte ohne diesen Weg. */
+export const proUebergabeOrt = {
+  verfuegbar: () => proTresorVerfuegbar() && typeof cap()?.Plugins?.FamilienakteTresor?.uebergabeOrtWaehlen === "function",
+  /** null = nicht feststellbar (ältere Hülle, Windows, Tresor zu) */
+  async zielBenutzt(vaultId: string, ziel: ProApp): Promise<boolean | null> {
+    const p = cap()?.Plugins?.FamilienakteTresor;
+    if (typeof p?.zielBenutzt !== "function") return null;
+    try { return (await p.zielBenutzt({ vaultId, ziel })).benutzt === true; } catch { return null; }
+  },
+  waehlen: () => androidFenster("Gemeinsamen Tresor wählen", () => plugin().uebergabeOrtWaehlen!()),
+  entsperren: () => androidFenster("Gemeinsamen Tresor öffnen", () => plugin().uebergabeOrtEntsperren!()),
+  vergessen: () => plugin().uebergabeOrtVergessen!(),
+  wirdArbeitsplatz: (vaultId: string) => plugin().uebergabeOrtWirdArbeitsplatz!({ vaultId }),
 };
 
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -117,7 +143,7 @@ export async function proOriginalSpeichern(vaultId: string, file: File, checksum
   if (file.size > MAX_BYTES) throw new Error("Die Datei ist größer als 20 MB.");
   if (!file.name || file.name.length > 255 || file.type.length > 200 || !/^[a-f0-9]{64}$/.test(checksum)) throw new Error("Name, Dateityp oder Prüfsumme der Quelldatei sind unzulässig.");
   const stand = await proTresor.zustand();
-  if (stand.id !== vaultId || stand.status !== "offen") throw new Error("Bitte den zu diesem Akten-Arbeitsstand gehörenden Pro-Tresor verbinden und entsperren. Die Quelle bleibt erhalten.");
+  if (!tresorOffen(stand, vaultId)) throw new Error("Bitte den zu diesem Akten-Arbeitsstand gehörenden Pro-Tresor verbinden und entsperren. Die Quelle bleibt erhalten.");
   // Stabile Kennung auch dann, wenn das Aktenregister nach nativer Ablage nicht geschrieben werden konnte.
   const date = Number.isFinite(datum) ? Math.max(0, Math.trunc(datum)) : 0;
   if (dokumentId && !/^[a-z0-9-]{1,80}$/.test(dokumentId)) throw new Error("Die Dokumentkennung ist unzulässig.");
@@ -155,6 +181,15 @@ export const proTresorUebergaben = {
     if (typeof r.data !== "string" || r.data.length > Math.ceil(MAX_BYTES / 3) * 4) throw new Error("Die Übergabe überschreitet 20 MiB.");
     const bytes = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
     return { vertrag: r.vertrag, file: new File([bytes], r.vertrag.name, { type: r.vertrag.mime, lastModified: 0 }) };
+  },
+  /** 2.28.144: ein Brief, der weitergegeben, hier aber nicht abgelegt wurde – Bytes geprüft gegen den gemerkten Ausgang. */
+  gesendetLesbar: () => proTresorVerfuegbar() && typeof cap()?.Plugins?.FamilienakteTresor?.uebergabeGesendetLesen === "function",
+  async gesendetLesen(vaultId: string, vertrag: ProUebergabe, entryId: string) {
+    const r = await plugin().uebergabeGesendetLesen!({ vaultId, ziel: vertrag.ziel, entryId });
+    if (typeof r.data !== "string" || r.data.length > Math.ceil(MAX_BYTES / 3) * 4) throw new Error("Die Übergabe überschreitet 20 MiB.");
+    const bytes = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+    if (bytes.length !== vertrag.groesse || hex(await crypto.subtle.digest("SHA-256", bytes)) !== vertrag.sha256) throw new Error("Die Datei im Pro-Tresor stimmt nicht mit der Übergabe überein.");
+    return new File([bytes], vertrag.name, { type: vertrag.mime, lastModified: 0 });
   },
   async quittieren(vaultId: string, entryId: string, sha256: string) {
     const r = await plugin().uebergabeQuittieren({ vaultId, entryId, sha256 });

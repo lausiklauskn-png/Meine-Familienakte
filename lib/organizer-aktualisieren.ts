@@ -74,43 +74,96 @@ export const fassungVonLesen = bereinigtVonLesen;
 export const FASSUNG_VERKNUEPFT = "bearbeitete Fassung";
 /** Ist diese Unterlage das Original mit der Prüfsumme `sha` (auch vor dem Bereinigen oder nach einer Bearbeitung in der Akte)? */
 export const istOriginalVon = (d: Pick<GegenstueckDok, "checksum" | "bereinigtVon" | "original">, sha: string) => [d.checksum, d.bereinigtVon, d.original?.checksum].some((s) => !!s && s.toLowerCase() === sha);
+/** Gleicher Name und gleiche Seiten genügen nie: „Scan.pdf“ Seite 1 gibt es oft. Ohne die Größe BEIDER Quelldateien ist es ein neuer Brief (unabhängige Prüfung 25.12.2026: sonst wurde
+ *  er nicht abgelegt und überschrieb Titel und Datum des alten). Gegenprobe-Schalter `__herkunftOhneGroesseAlt`. */
 const gleicheHerkunft = (a: OrganizerHerkunft, b: OrganizerHerkunft) => a.datei.toLocaleLowerCase("de") === b.datei.toLocaleLowerCase("de")
-  && (!a.groesse || !b.groesse || a.groesse === b.groesse) && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
+  && (a.groesse && b.groesse ? a.groesse === b.groesse : !!(globalThis as { __herkunftOhneGroesseAlt?: boolean }).__herkunftOhneGroesseAlt) && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
 /** „<Stapel> – Brief k von n.pdf“ → „<stapel> – brief “ (klein), sonst null. */
 const BRIEF = /^(.*?) – Brief \d+ von \d+(?:_\d+)?\.[a-z0-9]{2,5}$/i;
 const stapelVon = (name: string) => { const m = BRIEF.exec(name.trim()); return m ? `${m[1].toLocaleLowerCase("de")} – brief ` : null; };
-const woerter = (t: string) => new Set((t.slice(0, 4000).toLocaleLowerCase("de").match(/[\p{L}\d][\p{L}\d.,/-]{2,}/gu) || []).map((w) => w.replace(/[.,]+$/, "")));
-/** Wie ähnlich zwei gelesene Texte sind (Anteil gemeinsamer Wörter, Zahlen eingeschlossen – Monat, Betrag, Datum unterscheiden Serienbriefe). */
-export function textAehnlich(a: string, b: string): number {
-  const A = woerter(a), B = woerter(b); if (A.size < 15 || B.size < 15) return 0;
-  let gemein = 0; for (const w of A) if (B.has(w)) gemein++;
-  return gemein / (A.size + B.size - gemein);
+/** Merkmale eines gelesenen Textes: Wörter (Ähnlichkeit) und Angaben, die einen Brief ausmachen (Zahlen ab zwei Ziffern, Monate, Name nach der Anrede). */
+export type TextMerkmale = { worte: Set<string>; angaben: Set<string>; namen: Set<string> };
+const MONATE = /^(?:januar|februar|märz|marz|april|mai|juni|juli|august|september|oktober|november|dezember)$/;
+export function textMerkmale(t: string): TextMerkmale {
+  let kurz = t.slice(0, 4000); if (t.length > 4000) kurz = kurz.replace(/\S*$/, ""); // das letzte Wort kann abgeschnitten sein
+  const worte = new Set((kurz.toLocaleLowerCase("de").match(/[\p{L}\d][\p{L}\d.,/-]{2,}/gu) || []).map((w) => w.replace(/[.,]+$/, "")));
+  const angaben = new Set<string>(), namen = new Set<string>();
+  for (const w of kurz.toLocaleLowerCase("de").match(/[\p{L}\d][\p{L}\d.,/:-]*/gu) || []) { const nur = w.replace(/[^\p{L}\d]/gu, ""); if ((nur.match(/\d/g) || []).length >= 2) angaben.add(nur); else if (MONATE.test(nur)) angaben.add(nur.replace("ä", "a")); }
+  for (const m of kurz.matchAll(/(?<!\p{L})(?:Herrn?|Frau|Familie)\s+(\p{Lu}\p{L}+(?:\s+\p{Lu}\p{L}+)?)/gu)) namen.add(m[1].toLocaleLowerCase("de").replace(/\s+/g, " "));
+  return { worte, angaben, namen };
 }
+export function merkmaleAehnlich(a: TextMerkmale, b: TextMerkmale): number {
+  if (a.worte.size < 15 || b.worte.size < 15) return 0;
+  let gemein = 0; for (const w of a.worte) if (b.worte.has(w)) gemein++;
+  return gemein / (a.worte.size + b.worte.size - gemein);
+}
+const beideEigenes = (a: Set<string>, b: Set<string>) => [...a].some((x) => !b.has(x)) && [...b].some((x) => !a.has(x));
+/** 2.28.144 (Gerätefund 2.28.143, 557 Dateien): zwei Formularbriefe (Prüfbescheinigung für zwei Autos) haben über 80 % gemeinsame Wörter und sind doch zwei Briefe.
+ *  Nennt JEDER von beiden eine Angabe, die der andere nicht hat (Datum, Kennzeichen, Nummer, Betrag, Name), sind es verschiedene. Hat nur einer mehr (eine Seite
+ *  mehr oder weniger), ist das kein Widerspruch, aber auch kein Beweis (`textVergleich`: „unklar“). */
+export const merkmaleWidersprechen = (a: TextMerkmale, b: TextMerkmale) => beideEigenes(a.angaben, b.angaben) || beideEigenes(a.namen, b.namen);
+/** Vergleich zweier gelesener Texte: „gleich“ nur, wenn beide Angaben nennen und es DIESELBEN sind; „anders“, wenn jeder eigene nennt; sonst „unklar“ (Text oder Zahlen
+ *  fehlen, oder nur einer nennt mehr – die Texterkennung kann gerade die unterscheidende Zahl verloren haben). */
+export function textVergleich(a: string | null | undefined, b: string | null | undefined): "gleich" | "anders" | "unklar" {
+  if (!a?.trim() || !b?.trim()) return "unklar";
+  const x = textMerkmale(a), y = textMerkmale(b); if (merkmaleWidersprechen(x, y)) return "anders";
+  const selbe = (m: Set<string>, n: Set<string>) => m.size === n.size && [...m].every((w) => n.has(w));
+  return x.angaben.size > 0 && selbe(x.angaben, y.angaben) && selbe(x.namen, y.namen) && merkmaleAehnlich(x, y) >= 0.8 ? "gleich" : "unklar";
+}
+/** Gegenprobe-Schalter: Stand bis 2.28.143 (nur der Anteil gemeinsamer Wörter). */
+const textAlleinAlt = () => !!(globalThis as { __textAlleinAlt?: boolean }).__textAlleinAlt;
+/** Wie ähnlich zwei gelesene Texte sind (Anteil gemeinsamer Wörter, Zahlen eingeschlossen – Monat, Betrag, Datum unterscheiden Serienbriefe). */
+export const textAehnlich = (a: string, b: string): number => merkmaleAehnlich(textMerkmale(a), textMerkmale(b));
+/** Steht im Protokoll einer Unterlage, die nur am ähnlichen Text wiedererkannt wurde (bis 2.28.143 auch bei verschiedenen Formularbriefen). */
+export const NUR_TEXT = "derselbe Brief (neu getrennt, Text gleich)";
+/** Was eine solche Verwechslung an der vorhandenen Unterlage überschrieben hat: Titel, Bereich, Datum „alt → neu“ aus der Protokollzeile. */
+export function ueberschrieben(details: string | null | undefined): Partial<Record<"titel" | "category" | "documentDate", { alt: string | null; neu: string }>> {
+  const aus: ReturnType<typeof ueberschrieben> = {};
+  for (const [k, wort] of [["titel", "Titel"], ["category", "Bereich"], ["documentDate", "Datum"]] as const) { const m = new RegExp(`(?:^| · )${wort}: „(.*?)“ → „(.*?)“(?= · |$)`).exec(details || ""); if (m) aus[k] = { alt: m[1] === "–" ? null : m[1], neu: m[2] }; }
+  return aus;
+}
+type ProtokollZeile = { action?: string; recordId?: string | null; details?: string | null; at?: string };
+export const nurUeberText = (auditLog: readonly ProtokollZeile[]): Set<string> => new Set(auditLog.filter((e) => e.action === ORGANIZER_AKTUALISIERT && !!e.recordId && !!e.details?.includes(NUR_TEXT)).map((e) => e.recordId!));
 export type GegenstueckDok = { id: string; checksum?: string | null; bereinigtVon?: string | null; original?: { checksum: string } | null; originalName: string; sizeBytes: number; aussortiert?: unknown; organizerHerkunft?: OrganizerHerkunft | null; textAuszug?: string | null };
-/** Welche vorhandene Unterlage ist dieser Brief aus dem Organizer? 1 gleiche Prüfsumme (auch die des Briefs vor dem Bereinigen, `bereinigtVon`, oder des Originals), 2 gleicher Name + Größe (und fast gleicher Text), 3 gleiche Herkunft (Quelldatei + Seiten),
- *  4 (Unterlagen aus einer früheren Übergabe ohne Herkunft) Brief desselben Stapels („<Stapel> – Brief k von n“) mit sehr ähnlichem Text – gleicher Name
- *  ab 50 % gemeinsamer Wörter, sonst ab 80 % und deutlich vor dem nächsten (die Trennung kann sich seither geändert haben: „Brief 5 von 36“ ist dann
- *  ein anderer Brief). Eine Unterlage mit anderer Herkunft ist nie das Gegenstück. `vergeben`: in dieser Übergabe schon zugeordnete Unterlagen. */
-export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[], neu: { checksum: string; bereinigtVon?: string; /** Original einer bearbeiteten Fassung – es ist nie selbst das Gegenstück */ fassungVon?: string; name: string; size: number; herkunft?: OrganizerHerkunft; text?: string }, vergeben: ReadonlySet<string> = new Set()): { doc: D; wie: "pruefsumme" | "name" | "herkunft" | "text" } | null {
+type NeuerBrief = { checksum: string; bereinigtVon?: string; /** Original einer bearbeiteten Fassung – es ist nie selbst das Gegenstück */ fassungVon?: string; name: string; size: number; herkunft?: OrganizerHerkunft; text?: string; /** Unterlagen, die bis 2.28.143 nur am Text wiedererkannt wurden (`nurUeberText`) */ ueberText?: ReadonlySet<string> };
+/** Welche vorhandene Unterlage ist dieser Brief aus dem Organizer? NUR was sicher ist: 1 gleiche Prüfsumme (auch die des Briefs vor dem Bereinigen, `bereinigtVon`,
+ *  oder des Originals), 2 gleiche Herkunft (Quelldatei + Seiten). Eine Unterlage mit anderer Herkunft ist nie das Gegenstück. `vergeben`: in dieser Übergabe schon
+ *  zugeordnete Unterlagen.
+ *  2.28.144 (Entscheidung HS-WPP 25.12.2026 nach dem Gerätefund): ähnlicher Text und gleicher Name + Größe ALLEIN sind nie „schon da“ (2.28.132 bis 2.28.143: ab 80 %
+ *  bzw. 50 % gemeinsamer Wörter). Formularbriefe sind sich so ähnlich; der neue Brief wurde dann nicht abgelegt. Lieber ein doppelter Brief als ein verlorener –
+ *  Ähnliches zeigt `aehnlicherBrief`. */
+export function organizerGegenstueck<D extends GegenstueckDok>(docs: readonly D[], neu: NeuerBrief, vergeben: ReadonlySet<string> = new Set()): { doc: D; wie: "pruefsumme" | "name" | "herkunft" | "text" } | null {
   const da = docs.filter((d) => !d.aussortiert && !vergeben.has(d.id) && !(neu.fassungVon && !fassungAlt() && istOriginalVon(d, neu.fassungVon)));
   const alt = !!(globalThis as { __bereinigtVonAlt?: boolean }).__bereinigtVonAlt; // Gegenprobe: Stand bis 2.28.135
   const summen = alt ? [neu.checksum] : [neu.checksum, neu.bereinigtVon].filter(Boolean);
   const p = da.find((d) => (alt ? [d.checksum] : [d.checksum, d.bereinigtVon, d.original?.checksum]).some((s) => !!s && summen.includes(s))); if (p) return { doc: p, wie: "pruefsumme" };
-  // 2.28.142 (HS-WPP, Verlustweg 3): gleicher Name und gleiche Größe allein ist KEIN Beweis – mit anderer Prüfsumme kann es ein anderer Brief sein.
-  // Er galt sonst als „lag schon in der Akte“, und der Organizer räumte die neue Datei weg. Darum nur ohne Prüfsumme oder mit fast gleichem Text.
-  const n = da.find((d) => d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") && d.sizeBytes === neu.size
-    && (!!(globalThis as { __nameGroesseAlt?: boolean }).__nameGroesseAlt || !d.checksum || textAehnlich(neu.text || "", d.textAuszug || "") >= 0.95)); if (n) return { doc: n, wie: "name" };
+  if (textAlleinAlt()) { const n = da.find((d) => d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") && d.sizeBytes === neu.size && ((globalThis as { __nameGroesseAlt?: boolean }).__nameGroesseAlt || !d.checksum || textAehnlich(neu.text || "", d.textAuszug || "") >= 0.95)); if (n) return { doc: n, wie: "name" }; }
   if (organizerHerkunftAlt()) return null;
-  if (neu.herkunft) { const h = da.find((d) => d.organizerHerkunft && gleicheHerkunft(d.organizerHerkunft, neu.herkunft!)); if (h) return { doc: h, wie: "herkunft" }; }
-  const stapel = stapelVon(neu.name); if (!stapel || !neu.text?.trim()) return null;
-  const kandidaten = da.filter((d) => d.originalName.toLocaleLowerCase("de").startsWith(stapel) && !!BRIEF.exec(d.originalName) && !d.organizerHerkunft && d.textAuszug?.trim())
-    .map((d) => ({ d, a: textAehnlich(neu.text!, d.textAuszug!), gleich: d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") }))
-    .sort((x, y) => y.a - x.a);
-  const g = kandidaten.find((k) => k.gleich);
-  if (g && g.a >= 0.5 && (kandidaten[0] === g || kandidaten[0].a - g.a < 0.1)) return { doc: g.d, wie: "text" };
-  const [erster, zweiter] = kandidaten;
-  if (erster && erster.a >= 0.8 && (!zweiter || erster.a - zweiter.a >= 0.1)) return { doc: erster.d, wie: "text" };
+  // Eine nur am Text wiedererkannte Unterlage trägt die Herkunft des NEUEN Briefs, auch wenn es ein anderer war: sie gilt dort nur, wenn beide Texte dieselben Angaben nennen.
+  if (neu.herkunft) { const h = da.find((d) => d.organizerHerkunft && gleicheHerkunft(d.organizerHerkunft, neu.herkunft!) && (textAlleinAlt() || !neu.ueberText?.has(d.id) || textVergleich(neu.text, d.textAuszug) === "gleich")); if (h) return { doc: h, wie: "herkunft" }; }
+  if (textAlleinAlt()) { const t = textRegelAlt(da, neu); if (t) return { doc: t, wie: "text" }; }
   return null;
+}
+/** Regel 2.28.132–2.28.143, nur für die Gegenproben. */
+function textRegelAlt<D extends GegenstueckDok>(da: readonly D[], neu: NeuerBrief): D | null {
+  const k = stapelKandidaten(da, neu).filter((x) => !x.d.organizerHerkunft).sort((x, y) => y.a - x.a), g = k.find((x) => x.gleich);
+  if (g && g.a >= 0.5 && (k[0] === g || k[0].a - g.a < 0.1)) return g.d;
+  return k[0] && k[0].a >= 0.8 && (!k[1] || k[0].a - k[1].a >= 0.1) ? k[0].d : null;
+}
+const merkmalSpeicher = new WeakMap<object, { text: string; m: TextMerkmale }>();
+const merkmaleVon = (d: GegenstueckDok) => { const text = d.textAuszug || "", da = merkmalSpeicher.get(d); if (da?.text === text) return da.m; const m = textMerkmale(text); merkmalSpeicher.set(d, { text, m }); return m; };
+/** Briefe desselben Stapels („<Stapel> – Brief k von n“) mit ihrer Ähnlichkeit zum neuen. */
+function stapelKandidaten<D extends GegenstueckDok>(docs: readonly D[], neu: Pick<NeuerBrief, "name" | "text">) {
+  const stapel = stapelVon(neu.name); if (!stapel || !neu.text?.trim()) return [];
+  const meine = textMerkmale(neu.text);
+  return docs.filter((d) => !d.aussortiert && d.originalName.toLocaleLowerCase("de").startsWith(stapel) && BRIEF.test(d.originalName) && d.textAuszug?.trim())
+    .map((d) => ({ d, a: merkmaleAehnlich(meine, merkmaleVon(d)), widerspruch: merkmaleWidersprechen(meine, merkmaleVon(d)), gleich: d.originalName.toLocaleLowerCase("de") === neu.name.toLocaleLowerCase("de") }));
+}
+/** Hinweis „ähnlich wie …“ an einem NEU abgelegten Brief: der ähnlichste desselben Stapels ab 80 %. Ohne Widerspruch in den Angaben steht vorn (vermutlich derselbe
+ *  Brief, neu getrennt); mit Widerspruch ist es meist ein anderer Brief desselben Formulars. Ändert und verhindert nichts. */
+export function aehnlicherBrief<D extends GegenstueckDok>(docs: readonly D[], neu: Pick<NeuerBrief, "name" | "text">): { doc: D; widerspruch: boolean } | null {
+  const k = stapelKandidaten(docs, neu).filter((x) => x.a >= 0.8).sort((x, y) => Number(x.widerspruch) - Number(y.widerspruch) || y.a - x.a)[0];
+  return k ? { doc: k.d, widerspruch: k.widerspruch } : null;
 }
 
 /** 2.28.132 (HS5): Antwort an die Zeile im Organizer, wenn der Brief schon in der Akte lag (aktualisiert statt neu). */

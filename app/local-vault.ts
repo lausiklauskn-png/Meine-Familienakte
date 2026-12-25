@@ -1,7 +1,8 @@
 import { gleichePerson } from "../lib/ich-abgleich.ts";
+import { alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
 import { luft, mitArbeit } from "../lib/arbeit.ts";
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
-import { FASSUNG_VERKNUEPFT, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
+import { FASSUNG_VERKNUEPFT, NUR_TEXT, nurUeberText, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, ueberschrieben, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
 import { pdfStandMerken } from "./pdf-rein.ts";
@@ -36,7 +37,7 @@ import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../l
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
-import { BACKUP_ORDNER } from "../lib/backup-ordner.ts";
+import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
 import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
 import { pruefePdfQuelle, type PdfQuelle, type PdfRueckgabe } from "../lib/pdf-bearbeitung.ts";
@@ -3007,6 +3008,58 @@ export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandl
   return { kopiert, fehler, uebrig: ausserhalbDesTresors(index.documents).length };
 }
 
+/** Pro-Tresor-Dateien einer Unterlage: Original, Scan-Bilder, voller Text, unverändertes Original einer bearbeiteten PDF. */
+const proPfade = (d: LocalDocument) => [d.storedPath, ...(d.proScanOriginals || []), d.volltext?.pfad, d.original?.pfad].filter((p): p is string => !!p && istProOriginal(p));
+/** 2.28.144 „Akte dorthin umziehen“: alles, was die Akte im Tresor `vonId` hat, in den gemeinsamen Tresor `nachId` kopieren, zurücklesen (Größe und
+ *  SHA-256 in proOriginalLesen) und erst danach in EINEM Register-Schreiben umstellen. Eine Unterlage zieht ganz um oder gar nicht; im alten Tresor
+ *  wird nichts geändert und nichts gelöscht. Wiederholen ist gefahrlos: der Tresor erkennt dieselbe Datei an der Prüfsumme. */
+export async function akteInTresorUmziehen(handle: FileSystemDirectoryHandle, vonId: string, nachId: string, fortschritt?: (n: number, gesamt: number) => void): Promise<{ kopiert: number; fehler: string[] }> {
+  if (demoActive()) throw new Error("In der Demo zieht nichts um. Bitte zuerst die Demo verlassen.");
+  if (vonId === nachId) throw new Error("Die Akte liegt schon in diesem Tresor.");
+  const vorher = await readIndex(handle), alle = vorher.documents.filter((d) => proPfade(d).some((p) => proOriginalVaultId(p) === vonId));
+  const neu = new Map<string, Map<string, string>>(), nichtKopiert: string[] = [];
+  for (const [n, d] of alle.entries()) {
+    try { fortschritt?.(n, alle.length); } catch { /* Anzeige stört nie */ }
+    try {
+      const ordner = tresorOrdnerFuer(vorher, d, d.id), wege = new Map<string, string>();
+      for (const pfad of proPfade(d)) {
+        if (proOriginalVaultId(pfad) !== vonId) continue;
+        const m = proOriginalMerkmale(pfad), datei = await proOriginalLesen(pfad);
+        const kennung = pfad === d.volltext?.pfad && /^[a-z0-9-]{1,70}$/.test(d.id) ? `${d.id}-volltext` : undefined;
+        const ziel = await proOriginalSpeichern(nachId, datei, m.sha256, m.date, kennung, pfad === d.storedPath ? tresorKurzfassung(d) : "", ordner);
+        await proOriginalLesen(ziel); wege.set(pfad, ziel);
+      }
+      neu.set(d.id, wege);
+    } catch (error) { nichtKopiert.push(`„${d.titel || d.originalName}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); }
+  }
+  try { fortschritt?.(alle.length, alle.length); } catch { /* Anzeige stört nie */ }
+  // Nichts kopiert (z. B. Karte entnommen): die Akte bleibt, wo sie ist.
+  if (alle.length && !neu.size) throw new Error(`Der Umzug hat nicht geklappt, die Akte bleibt im bisherigen Tresor. ${nichtKopiert[0]}`);
+  return kurzErneut(async () => {
+    const index = await readIndex(handle), now = new Date().toISOString(), fehler = [...nichtKopiert]; let kopiert = 0;
+    for (const d of index.documents) {
+      const wege = neu.get(d.id), offen = wege && proPfade(d).filter((p) => proOriginalVaultId(p) === vonId);
+      if (!wege || !offen?.length) continue;
+      if (offen.some((p) => !wege.has(p))) { fehler.push(`„${d.titel || d.originalName}“: während des Umzugs geändert`); continue; }
+      const um = (p: string) => wege.get(p) || p;
+      if (wege.has(d.storedPath)) {
+        const m = proOriginalMerkmale(um(d.storedPath));
+        (d.storageLocations ||= []).push({ id: `LOC-${crypto.randomUUID()}`, storageType: "external", path: um(d.storedPath), source: "Gemeinsamer Pro-Tresor", checksum: m.sha256, fileSize: m.size, verifiedAt: now });
+        d.storedPath = um(d.storedPath); d.relativePath = d.storedPath;
+      }
+      if (d.proScanOriginals) d.proScanOriginals = d.proScanOriginals.map(um);
+      if (d.volltext) d.volltext = { ...d.volltext, pfad: um(d.volltext.pfad) };
+      if (d.original) d.original = { ...d.original, pfad: um(d.original.pfad) };
+      d.updatedAt = now; kopiert++;
+    }
+    if (index.proTresorId === vonId || index.proTresorId == null) index.proTresorId = nachId;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Akte in den gemeinsamen Tresor umgezogen",
+      details: `${kopiert} Unterlage${kopiert === 1 ? "" : "n"} kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt${fehler.length ? `; ${fehler.length} blieben im bisherigen Tresor` : ""}. Der bisherige Tresor-Ordner bleibt unverändert liegen.` });
+    await writeIndex(handle, index);
+    return { kopiert, fehler };
+  });
+}
+
 export async function readLocalSystemSnapshot(handle: FileSystemDirectoryHandle): Promise<LocalSystemSnapshot> {
   let index = emptyIndex();
   let registerState: LocalSystemSnapshot["registerState"] = "missing";
@@ -3129,7 +3182,7 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
 
 /** Vorhandene Person zu einem Namen aus einem Brief – auch mit zweitem Vornamen oder als „Nachname, Vorname“ (`gleichePerson`); im Zweifel keine. */
 export function personZumNamen(records: readonly FamilyRecordUnion[], name: string): FamilyRecordUnion | undefined {
-  const leute = records.filter((r) => r.recordType === "person" && r.status !== "archiviert"), g = gleichePerson(name, leute.map((r) => { const d = r.data as { displayName?: string; birthDate?: string; geburtsdatum?: string }; return { id: r.id, name: String(d.displayName || ""), geburt: d.birthDate || d.geburtsdatum }; }));
+  const leute = records.filter((r) => r.recordType === "person" && r.status !== "archiviert"), g = gleichePerson(name, leute.flatMap((r) => { const d = r.data as { displayName?: string; birthDate?: string; geburtsdatum?: string }; return alleNamen(d).map((n) => ({ id: r.id, name: n, geburt: d.birthDate || d.geburtsdatum })); }));
   return g.art === "gleich" ? leute.find((r) => r.id === g.id) : undefined;
 }
 /** 2.28.143 (Gerätetest 2.28.142): was Organizer oder KI zu einer Unterlage nennen. Fehlt die Organisation oder ein offener Vorgang dieses Namens, entsteht der
@@ -3257,7 +3310,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   const checksum = await fileChecksum(file);
   const bereinigtVon = data.bereinigtVon || null, summen = [checksum, ...(data.bereinigtVon ? [data.bereinigtVon] : [])];
   if (data.proUebergabe && (data.proUebergabe.sha256 !== checksum || data.proUebergabe.groesse !== file.size)) throw new Error("Die Übergabe-Herkunft passt nicht zur Originaldatei.");
-  const doppelt = (stand: VaultIndex) => { const possibleDuplicate = stand.documents.find((document) => [document.checksum, document.original?.checksum, document.bereinigtVon].some((s) => !!s && summen.includes(s)) || (!(data.andereDatei && document.checksum) && document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
+  const doppelt = (stand: VaultIndex) => { const possibleDuplicate = stand.documents.find((document) => [document.checksum, document.original?.checksum, document.bereinigtVon].some((s) => !!s && summen.includes(s)) || (!data.andereDatei && document.originalName.toLocaleLowerCase("de") === file.name.toLocaleLowerCase("de") && document.sizeBytes === file.size));
   if (possibleDuplicate && !data.allowDuplicate) throw new Error(`Mögliche Dublette: „${possibleDuplicate.titel || possibleDuplicate.originalName}“ ist schon abgelegt. Bitte das vorhandene Dokument zuerst ansehen oder die bewusste Übernahme bestätigen.`); };
   doppelt(index);
   const id = crypto.randomUUID();
@@ -3566,7 +3619,7 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     if (organizerAktualisierenAlt()) return null;
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle); const checksum = await fileChecksum(file);
-    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, bereinigtVon: wieder?.bereinigtVon, fassungVon: wieder?.fassungVon, herkunft: wieder?.herkunft, text: wieder?.text }, wieder?.vergeben);
+    const treffer = organizerGegenstueck(index.documents, { checksum, name: file.name, size: file.size, bereinigtVon: wieder?.bereinigtVon, fassungVon: wieder?.fassungVon, herkunft: wieder?.herkunft, text: wieder?.text, ueberText: nurUeberText(index.auditLog) }, wieder?.vergeben);
     if (!treffer) return null;
     if (wieder?.nurFinden) return { document: treffer.doc, aenderungen: [], wie: treffer.wie };
     const document = treffer.doc;
@@ -3587,7 +3640,7 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     // 2.28.132: die Herkunft merken (eine spätere Übergabe erkennt den Brief dann direkt daran); bei einem Treffer über den Text steht es im Protokoll
     const herkunftNeu = !!wieder?.herkunft && !document.organizerHerkunft && !organizerHerkunftAlt();
     if (herkunftNeu) document.organizerHerkunft = wieder!.herkunft!;
-    if (treffer.wie === "text") aenderungen.push("derselbe Brief (neu getrennt, Text gleich) – Datei bleibt die vorhandene");
+    if (treffer.wie === "text") aenderungen.unshift(`${NUR_TEXT} – Datei bleibt die vorhandene`);
     if (felder.notes !== undefined) document.notes = felder.notes;
     // 2.28.143: eine frühere Übergabe kann vor dem Verknüpfen beendet worden sein – der Vorgang (und ein ganz fehlender Absender) kommt dazu, Vorhandenes bleibt
     const v = wieder?.verknuepfung, hatAbsender = index.relations.some((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "organisation" && r.relationType === "Absender");
@@ -3606,6 +3659,23 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     return { document, aenderungen, wie: treffer.wie };
   });
 }
+
+/** 2.28.144: ein anderer Brief war für diese Unterlage gehalten worden und hatte ihr Titel, Bereich und Datum überschrieben. Zurück auf vorher – nur, was seitdem
+ *  niemand geändert hat; die Herkunft (Quelldatei + Seiten) gehört dem anderen Brief und geht weg. Protokoll „Verwechslung zurückgenommen“. */
+export async function verwechslungZuruecknehmen(handle: FileSystemDirectoryHandle, documentId: string): Promise<string[]> {
+  return kurzErneut(async () => {
+    const index = await readIndex(handle), document = index.documents.find((d) => d.id === documentId), eintrag = index.auditLog.find((e) => e.recordId === documentId && e.action === ORGANIZER_AKTUALISIERT && e.details?.includes(NUR_TEXT));
+    if (!document || !eintrag || index.auditLog.some((e) => e.recordId === documentId && e.action === VERWECHSLUNG_ZURUECK && e.at >= eintrag.at)) return [];
+    const u = ueberschrieben(eintrag.details), zeilen: string[] = [], am = new Date().toISOString();
+    if (u.titel?.alt && document.titel === u.titel.neu) { zeilen.push(`Titel: „${u.titel.neu}“ → „${u.titel.alt}“`); document.titel = u.titel.alt; }
+    if (u.category?.alt && document.category === u.category.neu) { zeilen.push(`Bereich: „${u.category.neu}“ → „${u.category.alt}“`); document.category = u.category.alt; }
+    if (u.documentDate && document.documentDate === u.documentDate.neu) { zeilen.push(`Datum: „${u.documentDate.neu}“ → „${u.documentDate.alt || "–"}“`); document.documentDate = u.documentDate.alt; }
+    delete document.organizerHerkunft; document.updatedAt = am;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VERWECHSLUNG_ZURUECK, recordId: documentId, details: zeilen.join(" · ").slice(0, 900) || "Herkunft des anderen Briefs entfernt" });
+    await writeIndex(handle, index); return zeilen;
+  });
+}
+const VERWECHSLUNG_ZURUECK = "Verwechslung zurückgenommen";
 
 /** 2.28.115 C2 „Mit KI besser benennen“: Titel ersetzen (nur nach Bestätigung je Unterlage); alter und neuer Titel stehen im Protokoll. */
 export async function dokumenteTitelSetzen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>, quelle = "Vorschlag von KI, bestätigt") {
@@ -3939,16 +4009,19 @@ type FullBackupResult = {
 
 /** Schreibweg einer Backup: lesbar (Datei unter ihrem Pfad) oder verschlüsselt (Dateien/00001.fav …, Pfad nur im
  *  verschlüsselten Manifest). Jede geschriebene Datei wird zurückgelesen und per Prüfsumme bestätigt. */
-type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: () => void };
+type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: (bytes: number) => void };
 /** Fortschritt einer Backup (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
-export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number };
-async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<number> {
-  let n = 0;
-  for await (const e of (ordner as DirectoryWithEntries).values()) n += e.kind === "directory" ? await dateienZaehlen(e as FileSystemDirectoryHandle) : 1;
-  return n;
+export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number };
+async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<{ n: number; bytes: number }> {
+  let n = 0, bytes = 0;
+  for await (const e of (ordner as DirectoryWithEntries).values()) {
+    if (e.kind === "directory") { const u = await dateienZaehlen(e as FileSystemDirectoryHandle); n += u.n; bytes += u.bytes; }
+    else { n++; bytes += await (e as FileSystemFileHandle).getFile().then((f) => f.size, () => 0); }
+  }
+  return { n, bytes };
 }
 async function sicherungsDateiSchreiben(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
-  try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(); }
+  try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(sourceFile.size); }
 }
 async function sicherungsDateiSchreibenRoh(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
   const sourceChecksum = await fileChecksum(sourceFile);
@@ -4041,6 +4114,15 @@ export function backupLaeuftMerken(an: { ordner: string; seit: string } | null) 
 export function backupAbgebrochen(): { ordner: string; seit: string } | null {
   try { const r = JSON.parse(localStorage.getItem(BACKUP_LAEUFT) || "null"); return r && typeof r.seit === "string" ? r : null; } catch { return null; }
 }
+/** Eine Unterlage des Registers, deren Datei nicht in der Sicherung liegt, weil sie im Aktenordner fehlt (`original`: das Original einer bearbeiteten Fassung). */
+export type FehlendesOriginal = { id: string; titel: string; original?: true };
+/** 2.28.144 (unabhängige Prüfung): das Register nennt 2 Unterlagen, im Ordner lag nur noch 1 Datei – die Sicherung meldete „1 geprüft“ und war grün. */
+function fehlendeOriginale(index: VaultIndex, files: readonly { path: string }[]): FehlendesOriginal[] {
+  const da = new Set<string>(); for (const f of files) { const pfad = f.path.normalize("NFC"); da.add(pfad); da.add(`#${pfad.split("/").pop()}`); }
+  const liegt = (pfad: string, id: string) => { const teile = pfad.normalize("NFC").split("/").filter(Boolean); if (teile[0] === ROOT) teile.shift(); const name = teile.at(-1) || ""; return da.has(teile.join("/")) || (name.includes(id.slice(0, 8)) && da.has(`#${name}`)); };
+  return index.documents.flatMap((d) => { const titel = d.titel || d.originalName || d.id;
+    return [...(liegt(d.storedPath || "", d.id) ? [] : [{ id: d.id, titel }]), ...(d.original && !liegt(d.original.pfad, d.id) ? [{ id: d.id, titel: `${titel} (Original)`, original: true as const }] : [])]; });
+}
 export async function writeFullFamilyBackup(input: {
   destination: FileSystemDirectoryHandle;
   source: FileSystemDirectoryHandle;
@@ -4053,10 +4135,10 @@ export async function writeFullFamilyBackup(input: {
   /** 2.28.65 (zweiter Ort): fester Kopf und Datenschlüssel – jede selbsttätige Sicherung öffnet mit demselben Passwort und Notfallblatt. */
   tresorFest?: { kopf: SicherungsKopf; daten: CryptoKey } | null;
   /** 2.28.65: Kennungsdatei (Zweiter_Ort.json), zuerst geschrieben; `fertig` ersetzt sie am Ende. */
-  marke?: { name: string; anfang: string; fertig: string } | null;
+  marke?: { name: string; anfang: string; fertig: string | ((fehlen: FehlendesOriginal[]) => string | Promise<string>) } | null;
   /** Plan 02.12.2026 P1: meldet Schlüssel, jede gesicherte Datei (n von gesamt) und das Register. */
   fortschritt?: (stand: SicherungsFortschritt) => void;
-}): Promise<FullBackupResult & { ausgelassen: number }> {
+}): Promise<FullBackupResult & { ausgelassen: number; fehlen: FehlendesOriginal[] }> {
   if (!(await requestVaultPermission(input.source)) || !(await requestVaultPermission(input.destination))) throw new Error("Quell- und Sicherungsordner müssen ausdrücklich freigegeben sein.");
   // Ein nativer Ordner (Android/Windows, P5) ist nie derselbe wie der Browser-Tresor; der Browser lehnt den Vergleich dann ab.
   if (!istNativerOrdner(input.destination) && await (input.source as ComparableHandle).isSameEntry?.(input.destination)) throw new Error("Die Backup benötigt einen getrennten Zielordner.");
@@ -4079,20 +4161,21 @@ export async function writeFullFamilyBackup(input: {
   }
   const createdAt = input.createdAt || new Date().toISOString();
   const melde = (stand: SicherungsFortschritt) => { try { input.fortschritt?.(stand); } catch { /* Anzeige darf die Sicherung nie stören */ } };
-  if (input.passwort && !input.tresorFest) melde({ phase: "schluessel", n: 0, gesamt: 0 });
+  if (input.passwort && !input.tresorFest) melde({ phase: "schluessel", n: 0, gesamt: 0, bytes: 0, bytesGesamt: 0 });
   const tresor: Tresor | null = input.tresorFest ? { kopf: input.tresorFest.kopf, daten: input.tresorFest.daten, notfall: "" }
     : input.passwort ? await tresorAnlegen(input.passwort, { appVersion: input.appVersion, createdAt }) : null;
-  const backup = await uniqueDirectory(input.destination, `Familienakte_Vollsicherung_${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
+  const backup = await uniqueDirectory(input.destination, `${BACKUP_NAMEN.sicherung}${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
   if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.anfang);
   const dataDirectory = await backup.handle.getDirectoryHandle("Dateien", { create: true });
   const sourceRoot = await root(input.source);
-  let gesamt = index.documents.filter((d) => istProOriginal(d.storedPath)).reduce((n, d) => n + 1 + (d.proScanOriginals?.length || 0) + (d.original && istProOriginal(d.original.pfad) ? 1 : 0), 0), geschrieben = 0;
+  let gesamt = index.documents.filter((d) => istProOriginal(d.storedPath)).reduce((n, d) => n + 1 + (d.proScanOriginals?.length || 0) + (d.original && istProOriginal(d.original.pfad) ? 1 : 0) + (d.volltext && istProOriginal(d.volltext.pfad) ? 1 : 0), 0), geschrieben = 0;
+  let bytesGesamt = index.documents.filter((d) => istProOriginal(d.storedPath)).reduce((n, d) => n + (d.sizeBytes || 0), 0), bytes = 0;
   if (input.fortschritt) for (const f of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
-    try { gesamt += await dateienZaehlen(await sourceRoot.getDirectoryHandle(f)); } catch (error) { if (!isNotFoundError(error)) throw error; }
+    try { const u = await dateienZaehlen(await sourceRoot.getDirectoryHandle(f)); gesamt += u.n; bytesGesamt += u.bytes; } catch (error) { if (!isNotFoundError(error)) throw error; }
   }
   const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen,
-    gemeldet: () => melde({ phase: "dateien", n: ++geschrieben, gesamt: Math.max(gesamt, geschrieben) }) };
-  melde({ phase: "dateien", n: 0, gesamt });
+    gemeldet: (groesse) => { bytes += groesse; melde({ phase: "dateien", n: ++geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) }); } };
+  melde({ phase: "dateien", n: 0, gesamt, bytes: 0, bytesGesamt });
   const files = w.files;
   for (const folderName of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
     try {
@@ -4144,25 +4227,27 @@ export async function writeFullFamilyBackup(input: {
     } catch (error) { console.warn("Voller Text nicht gesichert – der Auszug im Register bleibt", error); document.volltext = null; }
   }
   if (index.proTresorId != null) index.proTresorId = null;
-  melde({ phase: "register", n: geschrieben, gesamt: Math.max(gesamt, geschrieben) });
+  melde({ phase: "register", n: geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) });
   const registerText = JSON.stringify(index, null, 2);
   const registerChecksum = await fileChecksum(new Blob([registerText], { type: "application/json" }));
   const manifest = createFamilyBackupManifest({ appVersion: input.appVersion, createdAt, registerChecksum, register: index, files });
   if (tresor) {
     manifest.safeguards.push("Verschlüsselt (AES-GCM-256, PBKDF2-SHA256), Passwort oder Notfallschlüssel nötig");
-    await writeBlobFile(backup.handle, "Familienakte_Register.fav", await textVerschluesseln(tresor.daten, registerText));
+    await writeBlobFile(backup.handle, `${BACKUP_NAMEN.register}.fav`, await textVerschluesseln(tresor.daten, registerText));
     await writeBlobFile(backup.handle, "Vollsicherung_Manifest.fav", await textVerschluesseln(tresor.daten, JSON.stringify(manifest, null, 2)));
     const kopf: SicherungsKopf = { ...tresor.kopf, dateien: files.length };
     await writeTextFile(backup.handle, KOPF_DATEI, JSON.stringify(kopf, null, 2));
   } else {
-    await writeTextFile(backup.handle, "Familienakte_Register.json", registerText);
+    await writeTextFile(backup.handle, `${BACKUP_NAMEN.register}.json`, registerText);
     await writeTextFile(backup.handle, "Vollsicherung_Manifest.json", JSON.stringify(manifest, null, 2));
   }
-  if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.fertig);
+  const fehlen = (globalThis as { __fehlendeOriginaleAlt?: boolean }).__fehlendeOriginaleAlt ? [] : fehlendeOriginale(index, files); // Schalter nur für die Gegenprobe
+  if (input.marke) await writeTextFile(backup.handle, input.marke.name, typeof input.marke.fertig === "string" ? input.marke.fertig : await input.marke.fertig(fehlen));
   // Stufe B (Entscheidung 7): Zeitpunkt dem letzten Backup im Register merken, für die Erinnerung nach 7 Tagen.
-  try { const aktuell = await readIndex(input.source); aktuell.letzteVollsicherung = createdAt; aktuell.letzteVollsicherungVerschluesselt = Boolean(tresor); await writeIndex(input.source, aktuell, { preserveTimestamp: true }); }
+  // Fehlen Originale, ist es keine ganze Sicherung – dann bleibt der Merker (und die Erinnerung) beim letzten vollständigen Backup.
+  if (!fehlen.length) try { const aktuell = await readIndex(input.source); aktuell.letzteVollsicherung = createdAt; aktuell.letzteVollsicherungVerschluesselt = Boolean(tresor); await writeIndex(input.source, aktuell, { preserveTimestamp: true }); }
   catch { /* die Sicherung selbst ist fertig; der Merker ist nur für die Erinnerung */ }
-  return { folderName: backup.name, manifest, notfall: tresor?.notfall || undefined, ausgelassen };
+  return { folderName: backup.name, manifest, notfall: tresor?.notfall || undefined, ausgelassen, fehlen };
 }
 async function writeBlobFile(directory: FileSystemDirectoryHandle, name: string, contents: Blob) {
   const file = await directory.getFileHandle(name, { create: true });
@@ -4210,7 +4295,7 @@ export async function restoreFullFamilyBackup(input: {
   input.trace?.({ step: "Wiederherstellung vorbereiten", operation: "Schreiben ohne vorherige Wiederherstellung prüfen", relativePath: targetPath, result: "success", permission: await queriedDirectoryPermission(await resolveTarget()), parentExists: true, targetExists: true });
   const manifest = await fileLifecycleOperation("Sicherungsmanifest lesen", async () => readJsonFile<FamilyBackupManifest>(await resolveBackup(), "Vollsicherung_Manifest.json"));
   const registerText = await fileLifecycleOperation("Sicherungsregister lesen", async () => {
-    const registerHandle = await (await resolveBackup()).getFileHandle("Familienakte_Register.json");
+    const registerHandle = await backupRegister(await resolveBackup(), "json");
     return (await registerHandle.getFile()).text();
   });
   const registerChecksum = await fileChecksum(new Blob([registerText], { type: "application/json" }));
@@ -4265,7 +4350,11 @@ export type EinleseProbe = {
   /** Stufe A (Plan 08.11.): ist die Akte nicht leer, wird zusammengeführt. Plan ohne Schreiben. */
   zusammen?: { liste: AbgleichZeile[]; konflikte: AbgleichKonflikt[]; zaehlung: { neu: number; uebernommen: number; konflikte: number; gleich: number; nurHier: number; hierGeaendert: number }; revision: number };
 };
-const SICHERUNGS_PRAEFIX = "Familienakte_Vollsicherung_";
+/** Verzeichnis eines Backups – unter dem Namen dieser App oder einem der anderen bekannten (2.28.144). */
+async function backupRegister(ordner: FileSystemDirectoryHandle, endung: "json" | "fav") {
+  let fehler: unknown; for (const name of registerNamen(endung)) { try { return await ordner.getFileHandle(name); } catch (e) { if (!isNotFoundError(e)) throw e; fehler ??= e; } }
+  throw fehler;
+}
 async function dateiVorhanden(ordner: FileSystemDirectoryHandle, name: string) {
   try { await ordner.getFileHandle(name); return true; }
   catch (error) { if (!isNotFoundError(error) && (error as DOMException)?.name !== "TypeMismatchError") throw error; return false; }
@@ -4277,7 +4366,7 @@ async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ h
   // genommen wird das jüngste Backup (der Name trägt die Zeit). Backups anderer Apps tragen einen anderen Namen und bleiben unberührt.
   const kandidaten: { name: string; eltern: FileSystemDirectoryHandle }[] = [];
   const sammeln = async (ordner: FileSystemDirectoryHandle) => {
-    for await (const entry of (ordner as DirectoryWithEntries).values()) if (entry.kind === "directory" && entry.name.startsWith(SICHERUNGS_PRAEFIX)) kandidaten.push({ name: entry.name, eltern: ordner });
+    for await (const entry of (ordner as DirectoryWithEntries).values()) if (entry.kind === "directory" && eigenesBackup(entry.name)) kandidaten.push({ name: entry.name, eltern: ordner });
   };
   await sammeln(gewaehlt);
   if (gewaehlt.name !== BACKUP_ORDNER) {
@@ -4285,13 +4374,16 @@ async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ h
     try { fest = await gewaehlt.getDirectoryHandle(BACKUP_ORDNER); } catch { /* kein fester Backup-Ordner auf diesem Speicher */ }
     if (fest) await sammeln(fest);
   }
-  if (!kandidaten.length) throw new Error("Auf diesem Speicher liegt kein Backup der Familienakte (weder hier noch im Ordner „Familienakte_Backup“). Bitte den Speicher mit dem Backup wählen.");
-  kandidaten.sort((a, b) => a.name.localeCompare(b.name));
-  const { name, eltern } = kandidaten[kandidaten.length - 1];
-  const handle = await eltern.getDirectoryHandle(name);
-  const hinweis = kandidaten.length > 1 ? `${kandidaten.length} Sicherungen gefunden, die jüngste wird verwendet.` : "";
-  if (await dateiVorhanden(handle, "Vollsicherung_Manifest.json")) return { handle, name, hinweis, verschluesselt: false };
-  if (await dateiVorhanden(handle, KOPF_DATEI)) return { handle, name, hinweis, verschluesselt: true };
+  if (!kandidaten.length) throw new Error(`Auf diesem Speicher liegt kein Backup ${BACKUP_NAMEN.derApp} (weder hier noch im Ordner „${BACKUP_ORDNER}“). Bitte den Speicher mit dem Backup wählen.`);
+  // Unter dem früheren gemeinsamen Namen lose auf dem Speicher kann auch das Backup der anderen App liegen: solche nur, wenn es sonst keins gibt.
+  const fremdMoeglich = (k: { name: string; eltern: FileSystemDirectoryHandle }) => Number(!k.name.startsWith(BACKUP_NAMEN.sicherung) && k.eltern.name !== BACKUP_ORDNER);
+  kandidaten.sort((a, b) => fremdMoeglich(a) - fremdMoeglich(b) || backupZeit(b.name).localeCompare(backupZeit(a.name)));
+  // 2.28.144: eine mittendrin abgebrochene Sicherung (kein Manifest, keine Kopfdatei) zählt nie – die jüngste VOLLSTÄNDIGE wird genommen.
+  for (const [i, { name, eltern }] of kandidaten.entries()) {
+    const handle = await eltern.getDirectoryHandle(name), lesbar = await dateiVorhanden(handle, "Vollsicherung_Manifest.json"); if (!lesbar && !await dateiVorhanden(handle, KOPF_DATEI)) continue;
+    return { handle, name, hinweis: [kandidaten.length > 1 ? `${kandidaten.length} Sicherungen gefunden, die jüngste ${i ? "vollständige " : ""}wird verwendet.` : "", i ? `${i} unvollständige übergangen.` : ""].filter(Boolean).join(" "), verschluesselt: !lesbar };
+  }
+  const name = kandidaten[0].name;
   throw new Error(`Im Ordner „${name}“ fehlen Manifest und Kopfdatei. Die Sicherung ist unvollständig.`);
 }
 /** 2.28.65 (zweiter Ort): eine gerade geschriebene Sicherung zurücklesen, bevor eine ältere entfernt wird. Register per
@@ -4304,10 +4396,10 @@ export async function sicherungNachpruefen(ziel: FileSystemDirectoryHandle, ordn
     const kopf = await readJsonFile<SicherungsKopf>(ordner, KOPF_DATEI);
     if (kopf.format !== "familienakte-vollsicherung-verschluesselt") throw new Error("Kopfdatei der Sicherung unlesbar.");
     manifest = JSON.parse(await textEntschluesseln(daten, await (await ordner.getFileHandle("Vollsicherung_Manifest.fav")).getFile()));
-    registerText = await textEntschluesseln(daten, await (await ordner.getFileHandle("Familienakte_Register.fav")).getFile());
+    registerText = await textEntschluesseln(daten, await (await backupRegister(ordner, "fav")).getFile());
   } else {
     manifest = await readJsonFile<FamilyBackupManifest>(ordner, "Vollsicherung_Manifest.json");
-    registerText = await (await (await ordner.getFileHandle("Familienakte_Register.json")).getFile()).text();
+    registerText = await (await (await backupRegister(ordner, "json")).getFile()).text();
   }
   if (await fileChecksum(new Blob([registerText], { type: "application/json" })) !== manifest.registerChecksum) throw new Error("Das Register der neuen Sicherung stimmt nicht mit seiner Prüfsumme überein.");
   const dateien = await ordner.getDirectoryHandle("Dateien");
@@ -4320,6 +4412,17 @@ export async function sicherungNachpruefen(ziel: FileSystemDirectoryHandle, ordn
     if (f.datei ? datei.size < f.sizeBytes + 8 : datei.size !== f.sizeBytes) throw new Error(`„${f.path}“ hat in der neuen Sicherung die falsche Größe.`);
   }
   return { dateien: manifest.files.length };
+}
+/** 2.28.144: steckt alles aus der Sicherung `alt` auch in `neu` (jede Datei an der Prüfsumme, jeder Eintrag an Kennung und mindestens gleichem Stand)? Unlesbar = nein. */
+export async function sicherungEnthalten(ziel: FileSystemDirectoryHandle, alt: string, neu: string, daten: CryptoKey | null): Promise<boolean> {
+  const lesen = async (name: string) => { const o = await ziel.getDirectoryHandle(name);
+    const text = await dateiVorhanden(o, KOPF_DATEI) ? await textEntschluesseln(daten!, await (await backupRegister(o, "fav")).getFile()) : await (await (await backupRegister(o, "json")).getFile()).text(); return JSON.parse(text) as VaultIndex; };
+  try {
+    const a = await lesen(alt), n = await lesen(neu), da = new Map(n.documents.map((d) => [d.checksum, d])), eintrag = new Map(n.records.map((x) => [x.id, x]));
+    const neuer = (x: object, y: object) => { const u = (o: object) => (o as { updatedAt?: string }).updatedAt; return Boolean(u(x) && u(y) && u(y)! >= u(x)!); };
+    return a.documents.every((d) => { const x = d.checksum ? da.get(d.checksum) : undefined; return Boolean(x) && (x!.titel === d.titel || neuer(d, x!)); })
+      && a.records.every((x) => { const y = eintrag.get(x.id); return Boolean(y) && (JSON.stringify(y) === JSON.stringify(x) || neuer(x, y!)); });
+  } catch { return false; }
 }
 /** Stufe B: Art der gewählten Sicherung, damit die Oberfläche bei einer verschlüsselten erst nach dem Passwort fragt. */
 export async function sicherungArt(gewaehlt: FileSystemDirectoryHandle): Promise<{ name: string; verschluesselt: boolean; erstellt: string | null }> {
@@ -4338,7 +4441,7 @@ async function sicherungOeffnen(gewaehlt: FileSystemDirectoryHandle, zugang: Sic
   try { dateienOrdner = await fund.handle.getDirectoryHandle("Dateien"); } catch (error) { if (!isNotFoundError(error)) throw error; }
   if (!fund.verschluesselt) {
     const manifest = await readJsonFile<FamilyBackupManifest>(fund.handle, "Vollsicherung_Manifest.json");
-    const registerText = await (await (await fund.handle.getFileHandle("Familienakte_Register.json")).getFile()).text();
+    const registerText = await (await (await backupRegister(fund.handle, "json")).getFile()).text();
     if (!dateienOrdner && manifest.files.length) fehler.push("Der Ordner „Dateien“ fehlt.");
     return { ...fund, manifest, registerText, dateienOrdner, datei: async (eintrag) => {
       const teile = eintrag.path.split("/"); const name = teile.pop()!; let ordner = dateienOrdner!;
@@ -4350,7 +4453,7 @@ async function sicherungOeffnen(gewaehlt: FileSystemDirectoryHandle, zugang: Sic
   const daten = await tresorOeffnen(kopf, zugang || {});
   const lesen = async (name: string) => textEntschluesseln(daten, await (await fund.handle.getFileHandle(name)).getFile());
   const manifest = JSON.parse(await lesen("Vollsicherung_Manifest.fav")) as FamilyBackupManifest;
-  const registerText = await lesen("Familienakte_Register.fav");
+  const registerText = await textEntschluesseln(daten, await (await backupRegister(fund.handle, "fav")).getFile());
   if (!dateienOrdner && manifest.files.length) fehler.push("Der Ordner „Dateien“ fehlt.");
   return { ...fund, manifest, registerText, dateienOrdner, datei: async (eintrag) => {
     if (!eintrag.datei) throw new Error(`Für „${eintrag.path}“ fehlt der Name der Geheimdatei im Manifest.`);
@@ -6098,12 +6201,70 @@ export async function vorgaengeZusammenfuehren(handle: FileSystemDirectoryHandle
   });
 }
 
+/** 2.28.144: weitere Schreibweisen einer Person speichern (das Protokoll nennt nur die Anzahl). */
+export async function personSchreibweisenSetzen(handle: FileSystemDirectoryHandle, id: string, eingabe: string | readonly string[]): Promise<string[]> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), r = index.records.find((x) => x.id === id && x.recordType === "person"); if (!r) throw new Error("Die Person wurde im lokalen Register nicht gefunden.");
+    const d = { ...(r.data as Record<string, unknown>) }, namen = schreibweisenLesen(eingabe, String(d.displayName || "")), now = new Date().toISOString();
+    if (namen.length) d.auchAls = namen; else delete d.auchAls;
+    r.data = d as typeof r.data; r.updatedAt = now;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Schreibweisen geändert", recordId: id, details: `${id}: ${namen.length} weitere Schreibweise${namen.length === 1 ? "" : "n"}.` });
+    await writeIndex(handle, index); return namen;
+  });
+}
+/** Ersetzt eine Person dort, wo sie direkt am Eintrag steht: Termin (fuer, von, antworten) und „Für die Steuer“. Gibt die geänderten Kennungen zurück. */
+function personUmhaengen(index: VaultIndex, von: string, nach: string, now: string, nur?: Set<string>): string[] {
+  const ids: string[] = [];
+  for (const r of index.records) {
+    if (nur && !nur.has(r.id)) continue;
+    const d = r.data as { fuer?: unknown; von?: unknown; antworten?: Record<string, unknown> }; let neu = false;
+    if (Array.isArray(d.fuer) && d.fuer.includes(von)) { d.fuer = [...new Set(d.fuer.map((x) => (x === von ? nach : x)))]; neu = true; }
+    if (d.von === von) { d.von = nach; neu = true; }
+    if (d.antworten && von in d.antworten) { const { [von]: a, ...rest } = d.antworten; d.antworten = nach in rest ? rest : { ...rest, [nach]: a }; neu = true; }
+    if (neu) { r.updatedAt = now; ids.push(r.id); }
+  }
+  for (const x of index.documents) if ((!nur || nur.has(x.id)) && x.steuer?.person === von) { x.steuer = { ...x.steuer, person: nach }; x.updatedAt = now; ids.push(x.id); }
+  return ids;
+}
+/** 2.28.144: zwei Personen zusammenlegen – nur nach Tipp. Alle Verknüpfungen ziehen auf die bleibende, die andere wird archiviert; ihr Name bleibt als
+ *  Schreibweise. Ein Eintrag im Papierkorb holt den Stand davor zurück (`papierkorbWiederherstellen`). */
+export async function personenZusammenlegen(handle: FileSystemDirectoryHandle, bleibtId: string, gehtId: string): Promise<{ rueck: string; verknuepfungen: number; name: string }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), person = (id: string) => index.records.find((x) => x.id === id && x.recordType === "person" && x.status !== "archiviert"), a = person(bleibtId), b = person(gehtId);
+    if (!a || !b || a === b) throw new Error("Eine der beiden Personen gibt es nicht mehr – bitte neu ansehen.");
+    const now = new Date().toISOString(), id = crypto.randomUUID(), plan = zusammenfuehrenPlan(a.id, [b.id], index.relations), weg = new Set(plan.alt.map((r) => r.id));
+    const neu = plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: r.source })), vorher = structuredClone(a.data) as Record<string, unknown>;
+    index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...neu];
+    const statusVorher = { [b.id]: b.status }, notes = a.notes ?? null, umgehaengt = { ids: personUmhaengen(index, b.id, a.id, now), von: b.id, nach: a.id };
+    a.data = personenDatenZusammen(vorher, b.data as Record<string, unknown>) as typeof a.data; a.updatedAt = now;
+    if (!a.notes && b.notes) a.notes = b.notes;
+    b.status = "archiviert"; b.updatedAt = now; Object.assign(b.data as Record<string, unknown>, { geloeschtAm: now, zusammengefuehrtIn: a.id });
+    const name = (r: FamilyRecordUnion) => String((r.data as { displayName?: string }).displayName || r.id);
+    papierkorbAblegen(index, { id, art: "person", titel: `${name(b)} → ${name(a)}`, recordType: "person", geloeschtAm: now, recordIds: [b.id], statusVorher, records: [], relations: plan.alt, linkDecisions: [], vorher: { id: a.id, data: vorher, verknuepfungen: neu.map((r) => r.id), notes, umgehaengt } });
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Personen zusammengelegt", recordId: a.id, details: `${b.id} in ${a.id} zusammengelegt; ${neu.length} Verknüpfungen übernommen.` });
+    await writeIndex(handle, index); return { rueck: id, verknuepfungen: neu.length, name: name(a) };
+  });
+}
+/** „Nein, zwei Personen“ – an beiden gemerkt, kommt mit Abgleich und Backup mit. */
+export async function personenNichtGleich(handle: FileSystemDirectoryHandle, aId: string, bId: string) {
+  return kurzErneut(async () => {
+    const index = await readIndex(handle), now = new Date().toISOString();
+    for (const [x, y] of [[aId, bId], [bId, aId]]) { const r = index.records.find((q) => q.id === x && q.recordType === "person"); if (!r) continue; const d = r.data as Record<string, unknown>; d.nichtGleich = [...new Set([...(Array.isArray(d.nichtGleich) ? d.nichtGleich as string[] : []), y])]; r.updatedAt = now; }
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zwei verschiedene Personen bestätigt", recordId: aId, details: `${aId} und ${bId}` });
+    await writeIndex(handle, index);
+  });
+}
+
 // ---------- Papierkorb für Erinnerungen, Aufgaben, Fristen und Tagebuch-Notizen (Klaus 10.11.2026) ----------
 /** Ein gelöschter Eintrag mit allem, was zum Zurückholen nötig ist. Termine bleiben archiviert im Register (der Kalender-Abgleich
  *  braucht sie zum Entfernen); Notizen liegen als Schnappschuss hier. Höchstens PAPIERKORB_MAX Einträge, die ältesten fallen heraus. */
 export type PapierkorbEintrag = {
-  id: string; art: "termin" | "notiz" | "vorgang"; titel: string; recordType: string; geloeschtAm: string;
+  id: string; art: "termin" | "notiz" | "vorgang" | "person"; titel: string; recordType: string; geloeschtAm: string;
   recordIds: string[]; statusVorher: Record<string, string>; records: FamilyRecordUnion[]; relations: FamilyRelation[]; linkDecisions: ContextLinkDecision[]; medienId?: string;
+  /** 2.28.144: Angaben der bleibenden Person vor dem Zusammenlegen; Zurückholen setzt sie wieder ein und löst die übernommenen Verknüpfungen */
+  vorher?: { id: string; data: Record<string, unknown>; verknuepfungen: string[]; notes: string | null; /** Termine und Unterlagen, an denen die Person selbst steht (für wen, von wem, Steuer) */ umgehaengt?: { ids: string[]; von: string; nach: string } };
 };
 export const PAPIERKORB_MAX = 200;
 function papierkorbListe(index: VaultIndex): PapierkorbEintrag[] { return Array.isArray(index.papierkorb) ? index.papierkorb as PapierkorbEintrag[] : []; }
@@ -6129,7 +6290,13 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
     const r = index.records.find((x) => x.id === id);
     if (!r) continue;
     const data = r.data as Record<string, unknown>;
-    if (r.status === "archiviert" && data.geloeschtAm) { r.status = (e.statusVorher[id] || "offen") as typeof r.status; delete data.geloeschtAm; r.updatedAt = now; }
+    if (r.status === "archiviert" && data.geloeschtAm) { r.status = (e.statusVorher[id] || "offen") as typeof r.status; delete data.geloeschtAm; delete data.zusammengefuehrtIn; r.updatedAt = now; }
+  }
+  if (e.vorher) {
+    const r = index.records.find((x) => x.id === e.vorher!.id), weg = new Set(e.vorher.verknuepfungen);
+    if (r) { r.data = e.vorher.data as typeof r.data; r.notes = e.vorher.notes; r.updatedAt = now; }
+    if (e.vorher.umgehaengt) personUmhaengen(index, e.vorher.umgehaengt.nach, e.vorher.umgehaengt.von, now, new Set(e.vorher.umgehaengt.ids));
+    index.relations = index.relations.filter((v) => !weg.has(v.id));
   }
   // 2.28.143: auch Unterlagen zählen als Endpunkt – vorher kam ein Termin oder Vorgang ohne seine Verknüpfung zum Brief zurück
   const da = new Set([...index.records.map((r) => r.id), ...index.documents.map((d) => d.id)]);

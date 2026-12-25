@@ -12,7 +12,7 @@ try {
    window.Capacitor.Plugins.FamilienakteTresor={
      zustand:async()=>({status:'offen',id:state.id,uebergaben:true}),
      uebergabeSenden:async a=>{
-       window.__verbund.sends.push({name:a.name,mime:a.mime});const calls=JSON.parse(localStorage.getItem('fixture-sends')||'[]');calls.push(a.transferId);localStorage.setItem('fixture-sends',JSON.stringify(calls));
+       window.__verbund.sends.push({name:a.name,mime:a.mime,bezug:a.bezug});const calls=JSON.parse(localStorage.getItem('fixture-sends')||'[]');calls.push(a.transferId);localStorage.setItem('fixture-sends',JSON.stringify(calls));
        const bytes=Uint8Array.from(atob(a.data),c=>c.charCodeAt(0));const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(b=>b.toString(16).padStart(2,'0')).join('');
        if(state.failSend){state.failSend=false;throw new Error('Erfundener Abbruch nach nativer Ablage');}
        return {vaultId:a.vaultId,entryId:'e-'+hash.slice(0,36),sha256:hash,size:bytes.length,stand:'weitergegeben'};
@@ -40,7 +40,7 @@ try {
    const {outputText}=ts.transpileModule(readFileSync(`${ROOT}/app/${name}.ts`,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});
    await route.fulfill({contentType:'text/javascript',body:outputText});
  });
- await page.route(/\/lib\/(pro-begleitdatei|uebergabe-vorschlaege|akte-annahme|tresor-ordner)(\.ts)?$/,async route=>{
+ await page.route(/\/lib\/(pro-begleitdatei|uebergabe-vorschlaege|akte-annahme|tresor-ordner|gemeinsamer-tresor|datentraeger|android-schritt)(\.ts)?$/,async route=>{
    const name=new URL(route.request().url()).pathname.split('/').pop().replace(/\.ts$/,'');
    const {outputText}=ts.transpileModule(readFileSync(`${ROOT}/lib/${name}.ts`,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}});
    await route.fulfill({contentType:'text/javascript',body:outputText});
@@ -120,10 +120,10 @@ try {
    await karte.getByRole('button',{name:'An Pro-App geben …',exact:true}).click();
    await karte.locator('select').selectOption('private-brain');
    await karte.getByRole('button',{name:'Ausgewählte Unterlage weitergeben',exact:true}).click();
-   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fixture-sends')||'[]').length===3);
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fixture-sends')||'[]').length===3); // die gestellte Hülle bricht die erste Übergabe ab: Angaben gehen dann keine mit
    await karte.getByRole('button',{name:'Ausgewählte Unterlage weitergeben',exact:true}).click();
-   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fixture-sends')||'[]').length===4);
-   return page.evaluate(name=>{const ids=JSON.parse(localStorage.getItem('fixture-sends'));if(window.__verbund.sends.at(-1).name!==name)throw Error('Originalname geht bei Pro-Übergabe verloren');return ids[2]===ids[3]},originalName);
+   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('fixture-sends')||'[]').length===5); // 2.28.144: gelingt sie, folgen Art, Absender und Datum (organizer-index.json)
+   return page.evaluate(name=>{const ids=JSON.parse(localStorage.getItem('fixture-sends')),[brief,index]=window.__verbund.sends.slice(-2);if(brief.name!==name)throw Error('Originalname geht bei Pro-Übergabe verloren');if(index.name!=='organizer-index.json'||!/^organizer-akte-/.test(brief.bezug||'')||index.bezug!==brief.bezug)throw Error('Angaben fehlen: '+JSON.stringify([brief,index]));return ids[2]===ids[3]&&ids[4]!==ids[3]},originalName);
  });
  await step('Tresor & Backup zeigt Pro-Eingang und gemerkten Ausgang mit offener Zielbestätigung',async()=>{
    await footer(page,'Einstellungen');

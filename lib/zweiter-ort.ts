@@ -3,25 +3,33 @@
  *  Jede selbsttätige Sicherung ist ein gewöhnliches Backup (Ordner „Familienakte_Vollsicherung_…“) mit einer
  *  Kennungsdatei `Zweiter_Ort.json`. Nur Ordner mit dieser Datei UND der Kennung dieser Einrichtung gelten als eigene
  *  Sicherung und dürfen beim Aufräumen entfernt werden – nie fremde Ordner oder Dateien, nie die gerade geschriebene.
- *  Aufbewahrung (Klaus): am zweiten Ort genau eine (die neueste), auf dem Gerät zwei; erst schreiben und prüfen, dann löschen. */
+ *  Aufbewahrung (Klaus): am zweiten Ort und (seit 2.28.144) auf dem Gerät genau eine, die neueste; erst schreiben und prüfen, dann löschen. */
 
+import { BACKUP_NAMEN, eigenesBackup } from "./backup-ordner.ts";
+import { ortTeile } from "./datentraeger.ts";
 export const MARKE_DATEI = "Zweiter_Ort.json";
 export const MARKE_FORMAT = "familienakte-zweiter-ort";
-export const BEHALTEN = { zweit: 1, geraet: 2 } as const;
+/** 2.28.144 (Hauptspeicher mit 123 von 128 GB voll): auch auf dem Gerät nur die neueste. Beim Schreiben liegen kurz zwei da – erst schreiben und prüfen, dann die alte löschen. */
+export const BEHALTEN = { zweit: 1, geraet: 1 } as const;
+/** So viel muss nach der Kopie auf dem Gerät noch frei bleiben, sonst entfällt sie (die auf dem gewählten Speicher zählt). */
+export const PLATZ_RESERVE = 2e9;
+export const platzReicht = (frei: number | null, brauche: number) => frei === null || frei - brauche >= PLATZ_RESERVE;
+/** Halbfertige Sicherungen (Marke `fertig: false`) dieser Einrichtung gehen beim nächsten gelungenen Lauf – frühestens nach dieser Zeit, falls ein anderes Gerät gerade schreibt. */
+export const HALBFERTIG_MS = 60 * 60 * 1000;
 export type Ziel = keyof typeof BEHALTEN;
 /** Höchstens einmal am Tag von selbst (Vorschlag im Startbrief), der Knopf „Jetzt sichern“ geht immer. */
 export const AUTO_ABSTAND_MS = 24 * 60 * 60 * 1000;
 
 /** Gleiches Muster wie im nativen Teil (Android `FamilienakteOrdnerPlugin.SICHERUNG_NAME`, Windows `FamilyFolders`). */
-export const SICHERUNG_NAME = /^Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
+export const SICHERUNG_NAME = /^(Familienakte|Private-Akte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
 export const istSicherungsName = (name: string) => SICHERUNG_NAME.test(name);
 
-export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string };
+export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean; /** 2.28.144: welches Gerät schrieb – zwei Geräte können dieselbe Einrichtung (Passwort, Kennung) am selben Speicher haben */ geraet?: string; /** 2.28.144: Fingerabdruck der Unterlagen, deren Datei beim Sichern fehlte (fehlt das Feld: keine) */ fehlt?: string };
 
-export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean }): Marke {
+export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; geraet?: string }): Marke {
   if (!/^[A-Za-z0-9-]{8,80}$/.test(a.kennung)) throw new Error("Ungültige Kennung des zweiten Orts.");
-  return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt,
-    hinweis: "Selbsttätige Sicherung der Familienakte. Die App räumt hier nur ihre eigenen älteren Sicherungen auf (gleiche Kennung)." };
+  return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt, ...(a.geraet ? { geraet: a.geraet } : {}),
+    hinweis: `Selbsttätige Sicherung ${BACKUP_NAMEN.derApp}. Die App räumt hier nur ihre eigenen älteren Sicherungen auf (gleiche Kennung).` };
 }
 
 /** Liest eine Kennungsdatei; null, wenn sie nicht von dieser App stammt. */
@@ -39,22 +47,33 @@ export type Vorhanden = { name: string; marke: Marke | null };
  *  mit verschiedenen Kennungen im Backup-Ordner): die jüngste vorhandene Sicherung „zweiter Ort“ am gewählten Speicher, um sie wieder zu
  *  verbinden statt eine zweite anzulegen. Nur eigene (Name + Kennungsdatei), nur Ziel „zweit“. */
 export function juengsteEinrichtung(vorhanden: Vorhanden[]): { name: string; marke: Marke } | null {
-  const eigene = vorhanden.filter((v): v is { name: string; marke: Marke } => istSicherungsName(v.name) && !!v.marke && v.marke.ziel === "zweit")
+  const eigene = vorhanden.filter((v): v is { name: string; marke: Marke } => istSicherungsName(v.name) && eigenesBackup(v.name) && !!v.marke && v.marke.ziel === "zweit" && v.marke.fertig !== false)
     .sort((a, b) => String(b.marke.erstellt).localeCompare(String(a.marke.erstellt)));
   return eigene[0] || null;
 }
 
 /** Welche Ordner nach einer neuen, geprüften Sicherung entfernt werden: nur eigene (Name + Marke + Kennung), die neue bleibt,
  *  dazu die jüngsten bis zur Grenze. Alles andere bleibt unberührt. */
-export function aufraeumen(vorhanden: Vorhanden[], kennung: string, neu: string, behalten: number): string[] {
+export function aufraeumen(vorhanden: Vorhanden[], kennung: string, neu: string, behalten: number, selbst: readonly string[] = [], jetzt = Date.now()): string[] {
+  const halb = vorhanden.filter((v) => v.name !== neu && istSicherungsName(v.name) && v.marke?.kennung === kennung && v.marke.fertig === false && (selbst.includes(v.marke.erstellt) || jetzt - Date.parse(v.marke.erstellt) >= HALBFERTIG_MS)).map((v) => v.name);
   const eigene = vorhanden
-    .filter((v) => v.name !== neu && istSicherungsName(v.name) && v.marke?.kennung === kennung)
+    .filter((v) => v.marke?.fertig !== false && v.name !== neu && istSicherungsName(v.name) && v.marke?.kennung === kennung)
     .sort((a, b) => String(b.marke!.erstellt).localeCompare(String(a.marke!.erstellt)));
   // Die neue zählt mit: von den älteren bleiben behalten − 1.
-  return eigene.slice(Math.max(0, behalten - 1)).map((v) => v.name);
+  return [...eigene.slice(Math.max(0, behalten - 1)).map((v) => v.name), ...halb];
 }
 
-export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean } | null;
+/** 2.28.144 (Fund der Privaten Akte): zwei Geräte mit demselben Passwort am selben Speicher teilen sich die Kennung. Nur was dieses Gerät selbst schrieb, darf ohne
+ *  Weiteres weg; alles andere erst, wenn es vollständig in der neuen Sicherung steckt (z. B. nach einer Neuinstallation). */
+export const vonDiesemGeraet = (v: Vorhanden, geraet: string, zuletzt: string | undefined) => v.marke?.geraet === geraet || (!v.marke?.geraet && v.name === zuletzt);
+/** Halbfertige eines anderen Geräts: es könnte noch schreiben – erst nach einem Tag. */
+export const halbfertigDarfWeg = (v: Vorhanden, geraet: string, jetzt = Date.now()) => !v.marke?.geraet || v.marke.geraet === geraet || jetzt - Date.parse(v.marke.erstellt) >= 24 * HALBFERTIG_MS;
+/** Fehlen in der neuen Sicherung Originale, bleibt jede ältere liegen – darin können sie noch stecken. Einzige Ausnahme: der älteren fehlten GENAU dieselben (sonst läge jeden Tag
+ *  eine weitere volle Kopie da, bis der Speicher voll ist). */
+export const bleibtWegenFehlender = (v: Vorhanden, fehlt: string) => !!fehlt && v.marke?.fertig !== false && v.marke?.fehlt !== fehlt;
+/** Dieselbe Einrichtung (gleicher Ort, gleicher Beginn)? Wechselt der Speicher während eines Laufs, darf dessen Ergebnis nicht am neuen stehen. */
+export const gleicheEinrichtung = (a: { kennung: string; ort: string | null; name: string; angelegt: string }, b: typeof a | null | undefined) => Boolean(b && a.kennung === b.kennung && a.ort === b.ort && a.name === b.name && a.angelegt === b.angelegt);
+export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean; /** 2.28.144: der Datenträger fiel während der Sicherung weg */ ausgefallen?: boolean; /** 2.28.144: so viele Dateien wurden zurückgelesen und geprüft */ dateien?: number; /** 2.28.144: so viele Unterlagen des Registers haben keine Datei mehr (und liegen darum nicht in dieser Sicherung) */ fehlen?: number; /** die ersten davon beim Namen */ fehlenNamen?: string[] } | null;
 
 /** Soll jetzt von selbst gesichert werden? Nur mit Daten, nur bei Änderung seit der letzten gelungenen Sicherung,
  *  höchstens einmal je Abstand. Nach einem Fehler wird beim nächsten Anlass erneut versucht (wieder höchstens einmal am Tag). */
@@ -95,7 +114,19 @@ export function fehlschlagText(z: { nichtErreichbar?: boolean; grund?: string })
   const grund = (z.grund || "").trim().replace(/\.$/, "");
   return grund ? `ging nicht: ${grund}` : "ging nicht (ohne Angabe eines Grundes)";
 }
-export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" };
+/** 2.28.144 (am Gerät gesehen: grün „gesichert gestern“, obwohl 556 Unterlagen neu waren): was seit dem BEGINN der letzten gelungenen Sicherung dazukam. Der gemerkte Fingerabdruck
+ *  stammt von diesem Beginn, was während des Laufs dazukam, zählt also als neu. */
+export type SeitSicherung = { geaendert: boolean; neu: number };
+export function seitSicherung(gelungen: Letzte, jetzt: { fingerabdruck: string; hinzugefuegt: readonly string[] }): SeitSicherung | null {
+  if (!gelungen) return null; if (gelungen.fingerabdruck === jetzt.fingerabdruck) return { geaendert: false, neu: 0 };
+  const beginn = gelungen.fingerabdruck.split("|")[0]; return { geaendert: true, neu: jetzt.hinzugefuegt.filter((am) => am > beginn).length };
+}
+export const seitSicherungSatz = (s: SeitSicherung, wann: string): string => !s.geaendert ? "" : s.neu ? `${s.neu} ${s.neu === 1 ? "Unterlage" : "Unterlagen"} seit der letzten Sicherung (${wann}) neu · Jetzt sichern` : `Seit der letzten Sicherung (${wann}) hat sich etwas geändert · Jetzt sichern`;
+/** „2 Originale fehlen in deiner Akte: „A“, „B“.“ */
+export const fehlenSatz = (namen: readonly string[], n: number) => `${n} ${n === 1 ? "Original fehlt" : "Originale fehlen"} in deiner Akte: ${namen.slice(0, 3).map((x) => `„${x}“`).join(", ")}${n > 3 ? ` und ${n - 3} weitere` : ""}.`;
+export const nichtGeprueftSatz = (wann: string) => `Zuletzt gesichert ${wann}. Ob seitdem etwas neu ist, konnte nicht geprüft werden.`;
+export const ausgefallenSatz = (name?: string) => `„${(name || "Der Speicher").split(" › ")[0]}“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern.`;
+export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" | "fehlen" };
 const wannText = (iso: string, jetzt: number) => {
   const d = new Date(iso); const tage = Math.floor((new Date(jetzt).setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5);
   const uhr = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -111,46 +142,34 @@ export function letzteLesen(l: Letzte): Letzte {
 /** Ein Ordner, der selbst ein Backup ist (Vorbild Private Akte 0.9.39 `istBackupOrdner`, Klaus 07.12.2026: alter Backup-Ordner als
  *  Speicher gewählt → Backup im Backup): eine Vollsicherung der Familienakte, ein Backup der Privaten Akte, oder ein Ordner mit der
  *  Kennungsdatei einer Sicherung. Der feste Ordner „Familienakte_Backup“ selbst ist kein Backup, sondern der Speicherplatz (wird weiterbenutzt). */
-export const BACKUP_NAME = /^(familienakte_vollsicherung_.+|privatakte_backup_.+)$/i;
+export const BACKUP_NAME = /^((familienakte|private-akte)_vollsicherung_.+|privatakte_backup_.+)$/i;
 export const istBackupName = (name: string) => BACKUP_NAME.test(name);
 export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein Backup. Bitte den Speicher wählen, auf dem es liegt (z. B. den USB-Stick oder die Festplatte selbst) – kein Backup im Backup.`;
 /** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */
-export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number }): Ampel {
+export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
   if (!a.eingerichtet) return { stufe: "leer", satz: "Noch kein Speicher für die Sicherung gewählt.", ziel: "waehlen" };
   a = { ...a, letzte: letzteLesen(a.letzte) };
   const seit = Date.parse(a.letzteGelungen?.zeit || a.angelegt || "");
   const alt = !Number.isFinite(seit) || a.jetzt - seit > ROT_TAGE * 864e5;
   if (a.letzte && !a.letzte.ok) {
     const tage = Number.isFinite(seit) ? Math.max(1, Math.floor((a.jetzt - seit) / 864e5)) : ROT_TAGE;
+    if (a.letzte.ausgefallen) return { stufe: "rot", ziel: "jetzt", satz: `${ausgefallenSatz(a.name)}${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
     if (a.letzte.nichtErreichbar) {
-      if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
+      if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${(a.name || "").split(" › ")[0]}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
       return { stufe: "rot", ziel: "jetzt", satz: `Sicherung auf „${a.name}“ ist seit ${tage} Tagen nicht gelungen.` };
     }
     if (zugriffFehlt(a.letzte.grund)) return { stufe: "rot", ziel: "jetzt", satz: zugriffSatz(a.name) };
     return { stufe: "rot", ziel: "anderer", satz: `Sicherung auf „${a.name}“ nicht gelungen: ${a.letzte.grund || "unbekannter Grund"}` };
   }
   if (!a.letzteGelungen) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – noch keine Sicherung dort.` };
+  if (a.letzteGelungen.fehlen) return { stufe: "rot", ziel: "fehlen", satz: `Gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}, aber ${fehlenSatz(a.letzteGelungen.fehlenNamen || [], a.letzteGelungen.fehlen)} Ältere Sicherungen bleiben darum liegen.` };
+  const offen = a.stand && seitSicherungSatz(a.stand, wannText(a.letzteGelungen.zeit, a.jetzt)); if (offen) return { stufe: "hinweis", ziel: "jetzt", satz: offen };
+  if (a.stand === null) return { stufe: "hinweis", ziel: "jetzt", satz: nichtGeprueftSatz(wannText(a.letzteGelungen.zeit, a.jetzt)) };
   if (alt) return { stufe: "hinweis", ziel: "jetzt", satz: `Zuletzt gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)} – seitdem nichts geändert oder noch nicht wieder gesichert.` };
-  return { stufe: "gut", ziel: "jetzt", satz: `✓ Deine Akte ist sicher – gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}` };
+  return { stufe: "gut", ziel: "jetzt", satz: `✓ Deine Akte ist sicher – gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}${a.letzteGelungen.dateien ? `, ${a.letzteGelungen.dateien} ${a.letzteGelungen.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""}` };
 }
 
-/** Datenträger eines Orts: Android-Baum-URI (…/tree/3039-3234%3A…), Anzeige des Pro-Tresors („SD/USB (3039-3234)/…“, „Gerät/…“)
- *  oder Windows-Pfad („E:\…“). null = unbekannt (dann entscheidet nur der Inhalt, `tresorordner.json`). */
-export function datentraeger(ort: string | null | undefined): string | null {
-  if (!ort) return null;
-  let s = ort; try { s = decodeURIComponent(ort); } catch { /* so lassen */ }
-  const baum = s.match(/\/(?:tree|document)\/([^/:]+):/); if (baum) return baum[1].toLowerCase();
-  const sd = s.match(/^SD\/USB \(([^)]+)\)/); if (sd) return sd[1].toLowerCase();
-  if (/^Gerät(\/|$)/.test(s)) return "primary";
-  const lw = s.match(/^([A-Za-z]):[\\/]/); if (lw) return `${lw[1].toLowerCase()}:`;
-  return null;
-}
+/** Datenträger eines Orts (lib/datentraeger.ts); null = unbekannt (dann entscheidet nur der Inhalt, `tresorordner.json`). */
+export const datentraeger = (ort: string | null | undefined): string | null => ortTeile(ort)?.traeger || null;
 export const gleicherDatentraeger = (a: string | null | undefined, b: string | null | undefined) => { const x = datentraeger(a), y = datentraeger(b); return Boolean(x && y && x === y); };
 export const GLEICHER_SPEICHER = "Das ist derselbe Speicher wie deine Akte. Bitte einen anderen wählen (USB, Festplatte, Tabletspeicher).";
-/** „SD/USB (3039-3234)/Family_Projekt_de“ → „SD-Karte/USB · Family_Projekt_de“ (nur Anzeige). */
-export function ortFreundlich(ort: string | null | undefined): string {
-  if (!ort) return "";
-  const sd = ort.match(/^SD\/USB \([^)]+\)\/?(.*)$/); if (sd) return `SD-Karte/USB${sd[1] ? ` · ${sd[1]}` : ""}`;
-  const g = ort.match(/^Gerät\/?(.*)$/); if (g) return `Gerätespeicher${g[1] ? ` · ${g[1]}` : ""}`;
-  return ort.replace(/^content:\/\/[^/]+\/(tree\/)?/, "");
-}

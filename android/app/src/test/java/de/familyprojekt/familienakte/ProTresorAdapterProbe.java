@@ -135,8 +135,8 @@ public final class ProTresorAdapterProbe {
             // Ein-Schritt-Weg „Tresor einrichten – nur Speicher wählen“ (Klaus 2026-11-04).
             Path sd = Files.createDirectory(root.resolve("sd-leer"));
             DateiAblage sdA = new DateiAblage(sd.toFile());
-            Hauptordner.Ergebnis hier = ProTresorAdapter.einrichtenPruefen(sdA, "SD/USB (1234-5678)");
-            pruefe(Hauptordner.ANLEGEN_HIER.equals(hier.art), "Leerer Speicher: Tresor entsteht hier");
+            Hauptordner.Ergebnis hier = ProTresorAdapter.einrichtenPruefen(sdA, "SD/USB (1234-5678)/" + ProTresorAdapter.GEMEINSAM);
+            pruefe(Hauptordner.ANLEGEN_HIER.equals(hier.art), "Leerer Ordner „Family_Projekt_de“: Tresor entsteht hier");
             fehler("TRESOR_PASSWORT_KURZ", () -> ProTresorAdapter.einrichten(sdA, hier, null, "kurz"));
             pruefe(bestand(sd).isEmpty() && Files.list(sd).count() == 0, "Zu kurzes Passwort legt etwas an");
             String idNeu;
@@ -150,6 +150,38 @@ public final class ProTresorAdapterProbe {
             }
             try (ProTresorAdapter p = ProTresorAdapter.oeffnen(sdA, idNeu, zugang)) { pruefe(p.dokumente().size() == 1, "Neuer Tresor nach Neustart"); }
 
+            // 2.28.144 (Klaus' Fund „SD-Karte/Meine Familienakte“): ein leerer Ordner mit anderem Namen wird nie selbst zum Tresor.
+            Path meine = Files.createDirectory(root.resolve("meine-familienakte"));
+            DateiAblage meineA = new DateiAblage(meine.toFile());
+            pruefe(Hauptordner.ANLEGEN_HIER.equals(Hauptordner.suchen(meineA, "Meine Familienakte").art), "Gegenprobe: der Kanon allein machte den Ordner selbst zum Tresor");
+            Hauptordner.Ergebnis inMeine = ProTresorAdapter.einrichtenPruefen(meineA, "SD/USB (1234-5678)/Meine Familienakte");
+            pruefe(Hauptordner.ANLEGEN_DARIN.equals(inMeine.art) && Files.list(meine).count() == 0, "Leerer Ordner mit anderem Namen: Hauptordner darin, noch nichts angelegt");
+            ProTresorAdapter.Einrichtung neuMeine = ProTresorAdapter.einrichten(meineA, inMeine, null, zugang);
+            Path gemeinsam = meine.resolve("Family_Projekt_de");
+            try (ProTresorAdapter p = neuMeine.adapter) {
+                pruefe("Family_Projekt_de".equals(neuMeine.pfad) && Files.exists(gemeinsam.resolve(TresorOrdner.KOPF)) && !Files.exists(meine.resolve(TresorOrdner.KOPF)), "Neuer Tresor heißt Family_Projekt_de");
+                // Spuren der anderen Apps: was die Akte für sie hineinlegt, zählt nicht.
+                p.uebergabeSenden(Fach.PRIVATE_AKTE_APP, "ueb-spur", "dok-spur", null, "Brief.txt", "text/plain", quelle(original));
+                p.uebergabeSenden(Fach.PRIVATE_BRAIN_APP, "ueb-spur-2", "dok-spur", null, "Brief.txt", "text/plain", quelle(original));
+                pruefe(!p.appBenutzt(Fach.PRIVATE_AKTE_APP) && !p.appBenutzt(Fach.PRIVATE_BRAIN_APP) && !p.appBenutzt(Fach.WORKFLOW_PDF_APP), "Eigene Übergaben gelten als Spur der anderen App");
+                try (TresorOrdner pa = TresorOrdner.oeffnen(new DateiAblage(gemeinsam.toFile()), Fach.PRIVATE_AKTE_APP, zugang)) {
+                    pa.markeSetzen(Fach.EINGANG_PRIVATE_AKTE.slug, "erfunden-1");
+                }
+                // Fund Private Akte 25.12.2026: einmal Geholtes trägt nur ihre Marke – ihre feste Verbindung kann ein anderer Tresor sein.
+                pruefe(Files.isDirectory(gemeinsam.resolve(TresorOrdner.VERWALTUNG).resolve("marken").resolve(Fach.PRIVATE_AKTE_APP)) && !p.appBenutzt(Fach.PRIVATE_AKTE_APP), "Einmal geholt gilt als feste Verbindung");
+                try (TresorOrdner pa = TresorOrdner.oeffnen(new DateiAblage(gemeinsam.toFile()), Fach.PRIVATE_AKTE_APP, zugang)) {
+                    pa.ablegen(Fach.EINGANG_FAMILIENAKTE.slug, "", "Rueckgabe.txt", "text/plain", 8, quelle(original), "");
+                }
+                try (TresorOrdner wf = TresorOrdner.oeffnen(new DateiAblage(gemeinsam.toFile()), Fach.WORKFLOW_PDF_APP, zugang)) {
+                    wf.ablegen(Fach.WORKFLOW_PDF.slug, "", "Erfunden.pdf", "application/pdf", 7, quelle(original), "");
+                }
+                pruefe(p.appBenutzt(Fach.PRIVATE_AKTE_APP) && p.appBenutzt(Fach.WORKFLOW_PDF_APP) && !p.appBenutzt(Fach.PRIVATE_BRAIN_APP), "Spuren der anderen Apps erkannt");
+                fehler("TRESOR_ZIEL_UNBEKANNT", () -> p.appBenutzt("fremde-app"));
+            }
+            Path halb = Files.createDirectory(root.resolve("halb"));
+            Files.write(halb.resolve("Rest.txt"), "erfunden".getBytes(StandardCharsets.UTF_8));
+            fehler("TRESOR_NAME_BELEGT", () -> ProTresorAdapter.einrichtenPruefen(new DateiAblage(halb.toFile()), "SD/USB (1234-5678)/family_projekt_de"));
+
             Path voll = Files.createDirectory(root.resolve("sd-voll"));
             Files.write(Files.createDirectory(voll.resolve("DCIM")).resolve("Bild.txt"), "erfunden".getBytes(StandardCharsets.UTF_8));
             Files.write(voll.resolve("Urlaub.txt"), "erfunden".getBytes(StandardCharsets.UTF_8));
@@ -160,12 +192,12 @@ public final class ProTresorAdapterProbe {
             fehler("TRESOR_NAME_UNGUELTIG", () -> ProTresorAdapter.einrichten(vollA, darin, "Tresorordner", zugang));
             fehler("TRESOR_NAME_UNGUELTIG", () -> ProTresorAdapter.einrichten(vollA, darin, "a/b", zugang));
             fehler("TRESOR_NAME_BELEGT", () -> ProTresorAdapter.einrichten(vollA, darin, "DCIM", zugang));
-            fehler("TRESOR_PASSWORT_KURZ", () -> ProTresorAdapter.einrichten(vollA, darin, "Family-Projekt", "kurz"));
-            pruefe(vorName.equals(bestand(voll)) && !Files.exists(voll.resolve("Family-Projekt")), "Abgelehnter Name oder Passwort legt etwas an");
+            fehler("TRESOR_PASSWORT_KURZ", () -> ProTresorAdapter.einrichten(vollA, darin, "Family_Projekt_de", "kurz"));
+            pruefe(vorName.equals(bestand(voll)) && !Files.exists(voll.resolve("Family_Projekt_de")), "Abgelehnter Name oder Passwort legt etwas an");
             ProTresorAdapter.Einrichtung neuDarin = ProTresorAdapter.einrichten(vollA, darin, "", zugang);
             neuDarin.adapter.close();
-            pruefe("Family-Projekt".equals(neuDarin.pfad) && Files.exists(voll.resolve("Family-Projekt").resolve(TresorOrdner.KOPF))
-                && Files.exists(voll.resolve("Family-Projekt").resolve(Hauptordner.LIES_MICH)) && vorName.equals(bestandOhne(voll, "Family-Projekt")), "Neuer Hauptordner „Family-Projekt“, Rest unberührt");
+            pruefe("Family_Projekt_de".equals(neuDarin.pfad) && Files.exists(voll.resolve("Family_Projekt_de").resolve(TresorOrdner.KOPF))
+                && Files.exists(voll.resolve("Family_Projekt_de").resolve(Hauptordner.LIES_MICH)) && vorName.equals(bestandOhne(voll, "Family_Projekt_de")), "Neuer Hauptordner „Family_Projekt_de“, Rest unberührt");
             pruefe(Hauptordner.GEFUNDEN.equals(ProTresorAdapter.einrichtenPruefen(vollA, "Gerät").art), "Zweiter Lauf findet den eben angelegten Tresor");
 
             // Vorhandener Tresor einer anderen Pro-App in einem Ordner mit altem Namen: gefunden am Inhalt, nicht am Namen.
@@ -207,7 +239,7 @@ public final class ProTresorAdapterProbe {
             pruefe(Hauptordner.ANLEGEN_DARIN.equals(inEigen.art) && Files.list(eigen).count() == 0, "Leerer Ordner „Familienakte“ im Gerät: Hauptordner darin, nichts vorab angelegt");
             ProTresorAdapter.Einrichtung neuEigen = ProTresorAdapter.einrichten(eigenA, inEigen, "", zugang);
             neuEigen.adapter.close();
-            pruefe("Family-Projekt".equals(neuEigen.pfad) && Files.exists(eigen.resolve("Family-Projekt").resolve(TresorOrdner.KOPF)), "Tresor in „Familienakte/Family-Projekt“ angelegt");
+            pruefe("Family_Projekt_de".equals(neuEigen.pfad) && Files.exists(eigen.resolve("Family_Projekt_de").resolve(TresorOrdner.KOPF)), "Tresor in „Familienakte/Family_Projekt_de“ angelegt");
             pruefe(ProTresorAdapter.einrichtenPruefen(eigenA, "Gerät/" + Fach.FAMILIENAKTE.ordner).gefunden(), "Zweiter Lauf findet ihn");
             Path sdFach = Files.createDirectory(root.resolve("sd-familienakte"));
             fehler("FA_TRESOR_UNTERORDNER", () -> ProTresorAdapter.einrichtenPruefen(new DateiAblage(sdFach.toFile()), "SD/USB (1234-5678)/" + Fach.FAMILIENAKTE.ordner));

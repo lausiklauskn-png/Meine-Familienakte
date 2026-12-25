@@ -98,6 +98,10 @@ public final class ProTresorEngineProbe {
                     }
                     @SuppressWarnings("unchecked") Map<String,Object> ja=(Map<String,Object>)e.aufruf(Map.of("aktion","uebergabeStand","vaultId",id,"ziel",ziel,"entryId",hinId));
                     pruefe(Boolean.TRUE.equals(ja.get("bestaetigt")),"Empfängermarke nicht zurückgemeldet");
+                    // 2.28.144: selbst Gesendetes noch einmal lesen; Fremdes nie auf diesem Weg
+                    @SuppressWarnings("unchecked") Map<String,Object> nochmal=(Map<String,Object>)e.aufruf(Map.of("aktion","uebergabeGesendetLesen","vaultId",id,"ziel",ziel,"entryId",hinId));
+                    pruefe(Arrays.equals(original,Base64.getDecoder().decode((String)nochmal.get("data"))),"Gesendetes kommt verändert zurück");
+                    fehler("FA_DOKUMENT_FEHLT",()->e.aufruf(Map.of("aktion","uebergabeGesendetLesen","vaultId",id,"ziel",Fach.FAMILIENAKTE_APP,"entryId",rueckId)));
                     @SuppressWarnings("unchecked") Map<String,Object> rueck=(Map<String,Object>)e.aufruf(Map.of("aktion","uebergabeLesen","vaultId",id,"entryId",rueckId));
                     pruefe(Arrays.equals(original,Base64.getDecoder().decode((String)rueck.get("data"))),"Rückweg verändert Bytes");
                     @SuppressWarnings("unchecked") Map<String,Object> vertrag=(Map<String,Object>)rueck.get("vertrag");

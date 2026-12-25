@@ -25,6 +25,9 @@ import java.util.List;
  * Aufruf auf dem nativen Arbeits-Thread; Schlüssel bleiben nativ und werden beim Sperren verworfen. */
 public final class ProTresorAdapter implements Closeable {
     public static final int MAX_BYTES = 20 * 1024 * 1024;
+    /** 2.28.144 (Klaus, „Ein Arbeitsplatz“ 03.12.2026): ein NEUER gemeinsamer Tresor heißt immer so. Vorhandene mit anderem Namen
+     * werden weiter am Inhalt erkannt. Der Kanon (Hauptordner.VORSCHLAG) bleibt byte-gleich; die Regel steht darum hier. */
+    public static final String GEMEINSAM = "Family_Projekt_de";
     private static final String FACH = Fach.FAMILIENAKTE.slug;
     private final Ablage ablage;
     private final String kennung;
@@ -66,7 +69,7 @@ public final class ProTresorAdapter implements Closeable {
         if (e.gefunden()) return e;
         // Gerätetest 09.11.: ein selbst angelegter Ordner „Familienakte“ direkt im Speicher ist kein Fach eines Tresors.
         // Nur der Name passt, der Inhalt zeigt keinen Tresor und darüber liegt kein Ordner: darin entsteht ein neuer
-        // Hauptordner (Name wählbar, Vorschlag „Family-Projekt“), nie der Tresor selbst unter dem Namen eines Fachs.
+        // Hauptordner („Family_Projekt_de“), nie der Tresor selbst unter dem Namen eines Fachs.
         if (nurNameWieFach(gewaehlt, ordnerName)) {
             Hauptordner.Ergebnis n = Hauptordner.suchen(gewaehlt, "");
             if (n.gefunden() || Hauptordner.ANLEGEN_DARIN.equals(n.art)) return n;
@@ -75,7 +78,25 @@ public final class ProTresorAdapter implements Closeable {
         if (Hauptordner.UNTERORDNER.equals(e.art) || istTresorUnterordner(ordnerName)) throw new IOException("FA_TRESOR_UNTERORDNER");
         if (Hauptordner.MEHRERE.equals(e.art)) throw new IOException("FA_TRESOR_MEHRERE");
         if (!e.anlegen()) throw new IOException("FA_TRESOR_ORDNER_" + e.art);
-        return e;
+        // Bis 2.28.143 wurde jeder leere Ordner selbst zum Tresor (z. B. „Meine Familienakte“) – die anderen Pro-Apps fanden ihn nicht.
+        // Jetzt nur der leere Ordner mit dem festen Namen; in jedem anderen entsteht „Family_Projekt_de“ darin.
+        if (GEMEINSAM.equalsIgnoreCase(letzterTeil(ordnerName))) {
+            if (Hauptordner.ANLEGEN_HIER.equals(e.art)) return e;
+            throw new IOException("TRESOR_NAME_BELEGT"); // heißt so, hat Inhalt, aber keinen lesbaren Tresor: nie einen zweiten darunter
+        }
+        return Hauptordner.ANLEGEN_HIER.equals(e.art) ? Hauptordner.suchen(new MitPlatzhalter(gewaehlt), "") : e;
+    }
+
+    /** Hat diese Pro-App den Tresor schon benutzt? Nur an ihren eigenen Spuren in der Verwaltung (eigenes Fach, eigenes
+     * Inhaltsverzeichnis) – sie entstehen nur, wenn die App selbst über ihre feste Verbindung hineinschreibt. „Übernommen“-Marken
+     * zählen NICHT (Fund Private Akte 25.12.2026): sie holt Briefe auch einmalig aus einem fremden Tresor und hakt sie dort ab,
+     * bleibt aber mit ihrem eigenen verbunden. Was die Akte für sie hineingelegt hat, zählt ebenso wenig. Nur lesend. */
+    public synchronized boolean appBenutzt(String app) throws IOException {
+        bereit();
+        if (!Fach.APPS.contains(app)) throw new IOException("TRESOR_ZIEL_UNBEKANNT");
+        for (Fach f : Fach.ALLE)
+            if ((app.equals(f.besitzer) && tresor.fachBekannt(f.slug)) || ablage.istOrdner(TresorOrdner.VERWALTUNG + "/verzeichnis/" + f.slug + "/" + app)) return true;
+        return false;
     }
 
     /**
@@ -93,7 +114,7 @@ public final class ProTresorAdapter implements Closeable {
         if (!e.anlegen()) throw new IOException("FA_TRESOR_ORDNER_" + e.art);
         if (passwort == null || Character.codePointCount(passwort, 0, passwort.length()) < TresorOrdner.MIN_PASSWORT)
             throw new IOException("TRESOR_PASSWORT_KURZ");
-        String name = Hauptordner.ANLEGEN_DARIN.equals(e.art) ? Hauptordner.name(neuerName) : "";
+        String name = Hauptordner.ANLEGEN_DARIN.equals(e.art) ? Hauptordner.name(neuerName == null || neuerName.trim().isEmpty() ? GEMEINSAM : neuerName) : "";
         Ablage haupt = Hauptordner.ablage(gewaehlt, e, name);
         String id;
         try (TresorOrdner t = TresorOrdner.anlegen(haupt, Fach.FAMILIENAKTE_APP, passwort)) { id = t.id(); }
@@ -258,6 +279,19 @@ public final class ProTresorAdapter implements Closeable {
     }
     public synchronized byte[] uebergabeLesen(String eintragId) throws IOException {
         bereit(); return new Uebergaben(tresor).lesen(eintragId);
+    }
+    /** 2.28.144: eine selbst gesendete Übergabe noch einmal lesen (ein Brief wurde weitergegeben, hier aber nicht abgelegt). Nur Einträge, die diese App
+     * geschrieben hat, im Fach der Ziel-App; geprüft gegen Länge und Prüfsumme. Marken bleiben unberührt. */
+    public synchronized byte[] uebergabeGesendetLesen(String ziel,String eintragId) throws IOException {
+        bereit(); String fach = Uebergaben.eingang(ziel).slug;
+        for (Eintrag e : tresor.eigenesVerzeichnis(fach)) if (e.id.equals(eintragId)) {
+            if (!"fpt1".equals(e.verschluesselung)) throw new IOException("FA_DOKUMENT_FREMDES_FORMAT");
+            if (e.groesse > MAX_BYTES) throw new IOException("FA_DOKUMENT_ZU_GROSS");
+            byte[] bytes; try (InputStream in = tresor.oeffnen(fach, e)) { bytes = begrenztLesen(in); }
+            if (bytes.length != e.groesse || !sha256(bytes).equals(e.sha256)) throw new IOException("FA_DOKUMENT_PRUEFSUMME");
+            return bytes;
+        }
+        throw new IOException("FA_DOKUMENT_FEHLT");
     }
     public synchronized void uebergabeQuittieren(String eintragId,String sha256) throws IOException {
         bereit(); new Uebergaben(tresor).quittieren(eintragId,sha256);

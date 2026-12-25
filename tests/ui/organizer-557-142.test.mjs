@@ -66,7 +66,7 @@ try {
   });
   // HS-WPP 24.12.: drei Verlustwege aus der Privaten Akte – hier an der Übergabe aus dem Organizer.
   const zwei = async (alt, name) => {
-    await page.evaluate((a) => { window.__briefAmEndeAlt = false; window.__nameGroesseAlt = a; }, alt);
+    await page.evaluate((a) => { window.__briefAmEndeAlt = false; window.__nameGroesseAlt = a; window.__textAlleinAlt = a; }, alt); // seit 2.28.144 steht die alte Regel „Name + Größe“ hinter __textAlleinAlt
     await fr.evaluate(() => { window.__briefe = []; });
     for (const t of [`Muster Kasse: Erfundener Bescheid A${alt ? 1 : 2} über 12 Euro.`, `Muster Kasse: Erfundener Bescheid B${alt ? 1 : 2} über 19 Euro.`]) {
       await fr.evaluate(async ({ t, name }) => {
@@ -86,7 +86,7 @@ try {
     return soll(r.d.length === 2 && r.d[0].groesse === r.d[1].groesse && r.d[0].pruefsumme !== r.d[1].pruefsumme && r.b.length === 2 && r.b.every((x) => /^abgelegt: Liegt in der Familienakte/.test(x)), r) && "2 Unterlagen, 2 Inhalte";
   });
   await step("Gegenprobe bis 2.28.141 (__nameGroesseAlt): die zweite galt als „schon in der Akte“ und wäre verloren", async () => {
-    const r = await zwei(true, "Bescheid alt.txt"); await page.evaluate(() => { window.__nameGroesseAlt = false; });
+    const r = await zwei(true, "Bescheid alt.txt"); await page.evaluate(() => { window.__nameGroesseAlt = false; window.__textAlleinAlt = false; });
     return soll(r.d.length === 1 && r.b.length === 2 && r.b.some((x) => /Lag schon in der Familienakte/.test(x)), r) && "1 Unterlage, Meldung „lag schon in der Akte“";
   });
 } catch (e) { fail("Ablauf", String(e?.message || e)); }

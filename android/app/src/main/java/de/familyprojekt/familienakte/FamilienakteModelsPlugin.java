@@ -11,7 +11,6 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import de.familyprojekt.privatebrain.pro.FamilyModels;
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.nio.charset.StandardCharsets;
 
 @CapacitorPlugin(name = "FamilyModels")
@@ -27,6 +26,8 @@ public class FamilienakteModelsPlugin extends Plugin {
     private static synchronized FamilyModels models(Context context) throws Exception {
         if (instance == null) {
             instance = new FamilyModels(new File(context.getFilesDir(), "private-modelle").getCanonicalFile(), pins(context, "meaning-models.json"), pins(context, "semantic-model.json"));
+            // Gemeinsame Ablage (Brief 02.12.2026): ohne gewählten Ordner meldet der Zugang „fehlt“ – alles wie bisher.
+            instance.setAblage(new FamilienakteAblage(context));
         }
         return instance;
     }
@@ -38,6 +39,7 @@ public class FamilienakteModelsPlugin extends Plugin {
                 case "install" -> m.install(stage);
                 case "cancel" -> m.cancel(stage);
                 case "remove" -> m.remove(stage);
+                case "nurAblage" -> m.nurAblage(stage);
                 default -> throw new IllegalArgumentException("MODEL_METHOD_INVALID");
             };
             call.resolve(new JSObject(result.put("localAssets", true).toString()));
@@ -47,6 +49,8 @@ public class FamilienakteModelsPlugin extends Plugin {
     @PluginMethod public void install(PluginCall call) { call(call, "install"); }
     @PluginMethod public void cancel(PluginCall call) { call(call, "cancel"); }
     @PluginMethod public void remove(PluginCall call) { call(call, "remove"); }
+    /** Nach dem Umzug in die gemeinsame Ablage: prüfen, dann die Stufe im Speicher der App räumen (FamilyModels.nurAblage). */
+    @PluginMethod public void nurAblage(PluginCall call) { call(call, "nurAblage"); }
 
     /** Same-origin assets stay usable with the app internet switch off. Missing
      * or corrupt assets return locally; they never fall through to the network. */
@@ -57,9 +61,10 @@ public class FamilienakteModelsPlugin extends Plugin {
             if (uri.getQuery() != null || uri.getFragment() != null) throw new IllegalArgumentException();
             String[] parts = uri.getPath().substring("/_fa_models/".length()).split("/", 2);
             if (parts.length != 2) throw new IllegalArgumentException();
-            File file = models(context).asset(parts[0], parts[1]);
-            String mime = file.getName().endsWith(".js") ? "text/javascript" : file.getName().endsWith(".json") ? "application/json" : file.getName().endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
-            return new WebResourceResponse(mime, "UTF-8", 200, "OK", java.util.Collections.singletonMap("Cache-Control", "no-store"), new FileInputStream(file));
+            // Aus dem Speicher der App oder – geprüft – aus der gemeinsamen Ablage (FamilyModels.oeffne).
+            java.io.InputStream in = models(context).oeffne(parts[0], parts[1]); String name = parts[1];
+            String mime = name.endsWith(".js") ? "text/javascript" : name.endsWith(".json") ? "application/json" : name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream";
+            return new WebResourceResponse(mime, "UTF-8", 200, "OK", java.util.Collections.singletonMap("Cache-Control", "no-store"), in);
         } catch (Exception error) {
             return new WebResourceResponse("text/plain", "UTF-8", 404, "Local model unavailable", java.util.Collections.singletonMap("Cache-Control", "no-store"), new ByteArrayInputStream(new byte[0]));
         }

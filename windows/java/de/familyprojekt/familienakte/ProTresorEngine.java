@@ -156,6 +156,7 @@ public final class ProTresorEngine implements Closeable {
                 offen(m).uebergabeQuittieren(Json.text(m,"entryId"),Json.text(m,"sha256"));
                 return Map.of("stand","im-eingang");
             }
+            case "uebergabeGesendetLesen": return Map.of("data",Base64.getEncoder().encodeToString(offen(m).uebergabeGesendetLesen(Json.text(m,"ziel"),Json.text(m,"entryId"))));
             case "uebergabeStand": return Map.of("bestaetigt",offen(m).uebergabeStand(Json.text(m,"ziel"),Json.text(m,"entryId")));
             case "uebergabeSenden": {
                 ProTresorAdapter p=offen(m); String data=Json.text(m,"data");

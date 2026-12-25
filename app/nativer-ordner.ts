@@ -1,3 +1,5 @@
+import { BACKUP_NAMEN } from "../lib/backup-ordner.ts";
+import { androidFenster } from "../lib/android-schritt.ts";
 /** P5 (Plan 07.11., Punkt 2a): frei gewählter Ordner in der Android- und der Windows-App (Gerät, SD-Karte, USB, Netzordner),
  *  getrennt vom Pro-Tresor. Der native Teil (Android `FamilienakteOrdnerPlugin`, Windows `FamilyFolders.java`) gibt nur eine
  *  Kennung je Ordner heraus; hier wird daraus ein kleiner Ordner-Handle mit genau den Teilen der Dateisystem-Schnittstelle,
@@ -15,7 +17,9 @@ export type OrdnerPlugin = {
   dateiAnhaengen(a: { id: string; offset: number; data: string }): Promise<{ size: number }>;
   dateiFertig(a: { id: string; size: number }): Promise<{ size: number; sha256: string }>;
   dateiVerwerfen(a: { id: string }): Promise<unknown>;
-  programmBeilegen?(a: { token: string; pfad: string }): Promise<{ name: string; groesse: number; sha256: string; fassung: string }>;
+  programmBeilegen?(a: { token: string; pfad: string; name?: string }): Promise<{ name: string; groesse: number; sha256: string; fassung: string }>;
+  /** 2.28.144: freier Platz im Hauptspeicher dieses Geräts (Bytes). */
+  speicherplatz?(): Promise<{ frei: number; gesamt: number }>;
   setupAngaben?(): Promise<{ version: string; datei?: string; sha256?: string; groesse?: number; url?: string }>;
 };
 type CapFenster = Window & { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: { FamilyFolders?: OrdnerPlugin } } };
@@ -25,6 +29,19 @@ export function ordnerPlugin(): OrdnerPlugin | null {
   if (typeof window === "undefined") return null;
   const cap = (window as CapFenster).Capacitor;
   return cap?.isNativePlatform?.() && cap.Plugins?.FamilyFolders?.ordnerWaehlen ? cap.Plugins.FamilyFolders : null;
+}
+/** 2.28.144 (Gerätebefund: die SSD fiel mitten im Sichern aus): jeder Zugriff hat eine Frist. Antwortet ein weggefallener Datenträger gar nicht mehr, endet der Lauf mit
+ *  einer Meldung, statt für immer „Sicherung läuft …“ zu zeigen. Fertigstellen liest die Datei zurück und darf länger dauern. */
+let fristAb = 0;
+/** Lief seit `seit` eine Frist ab? Dann ist der Datenträger weg, ein weiteres Nachsehen würde nur noch einmal warten. */
+export const fristAbgelaufen = (seit: number) => fristAb >= seit;
+export function mitFrist(p: OrdnerPlugin): OrdnerPlugin {
+  const basis = () => (globalThis as { __ordnerFristMs?: number }).__ordnerFristMs || 60_000;
+  return new Proxy(p, { get(ziel, name) {
+    const f = Reflect.get(ziel, name) as unknown; if (typeof f !== "function" || name === "ordnerWaehlen" || name === "programmBeilegen") return f;
+    return (...a: unknown[]) => { let t: ReturnType<typeof setTimeout>; const frist = new Promise((_, nein) => { t = setTimeout(() => { fristAb = Date.now(); nein(Object.assign(new Error("FA_ORDNER_NICHT_ERREICHBAR"), { code: "FA_ORDNER_NICHT_ERREICHBAR" })); }, basis() * (name === "dateiFertig" ? 3 : 1)); });
+      return Promise.race([(f as (...x: unknown[]) => Promise<unknown>).apply(ziel, a), frist]).finally(() => clearTimeout(t)); };
+  } });
 }
 export const nativePlattform = () => (typeof window === "undefined" ? "" : (window as CapFenster).Capacitor?.getPlatform?.() || "");
 
@@ -129,15 +146,20 @@ export class NativerOrdner {
       yield e.art === "ordner" ? new NativerOrdner(this.p, this.token, pfad, e.name) : new NativeDatei(this.p, this.token, pfad, e.name);
     }
   }
+  /** Größe aller Dateien darin (Bytes), aus den Listen – ohne eine Datei zu öffnen. */
+  async groesse(pfad = this.pfad): Promise<number> {
+    let n = 0, liste: Eintrag[]; try { liste = (await this.p.ordnerListe({ token: this.token, pfad })).eintraege; } catch (e) { throw uebersetzt(e); }
+    for (const e of liste) n += e.art === "ordner" ? await this.groesse(pfadVon(pfad, e.name)) : e.groesse; return n;
+  }
   async *entries() { for await (const h of this.values()) yield [h.name, h] as const; }
   async isSameEntry(other: unknown) { return other instanceof NativerOrdner && other.token === this.token && other.pfad === this.pfad; }
   /** Android: eigene APK neben die Sicherung legen (Frage s). */
-  programmBeilegen() { return this.p.programmBeilegen ? this.p.programmBeilegen({ token: this.token, pfad: this.pfad }) : Promise.resolve(null); }
+  programmBeilegen() { return this.p.programmBeilegen ? this.p.programmBeilegen({ token: this.token, pfad: this.pfad, name: BACKUP_NAMEN.programm }) : Promise.resolve(null); }
 }
 
 export async function nativenOrdnerWaehlen(titel: string): Promise<FileSystemDirectoryHandle> {
   const p = ordnerPlugin(); if (!p) throw new Error("Die Ordnerwahl braucht die aktuelle Android- oder Windows-App.");
-  const r = await p.ordnerWaehlen({ titel });
+  const r = await androidFenster("Ordner wählen", () => p.ordnerWaehlen({ titel }));
   if (r.cancelled || !r.token) throw new DOMException("Ordnerwahl abgebrochen.", "AbortError");
   return new NativerOrdner(p, r.token, "", r.name || "Ordner") as unknown as FileSystemDirectoryHandle;
 }
@@ -147,16 +169,16 @@ export const istNativerOrdner = (h: unknown): h is NativerOrdner => h instanceof
 export async function liesMichWindows(fassung: string): Promise<string> {
   let angaben: Awaited<ReturnType<NonNullable<OrdnerPlugin["setupAngaben"]>>> | null = null;
   try { angaben = (await ordnerPlugin()?.setupAngaben?.()) || null; } catch { angaben = null; }
-  const seite = `https://github.com/lausiklauskn-png/Meine-Familienakte/releases/tag/windows-v${fassung}`;
+  const seite = BACKUP_NAMEN.seite ? `${BACKUP_NAMEN.seite}${fassung}` : "https://family-projekt.de";
   return [
-    "Familienakte Pro für Windows – Programm zu dieser Sicherung",
+    `${BACKUP_NAMEN.app} Pro für Windows – Programm zu dieser Sicherung`,
     "",
     `Fassung: ${fassung}`,
     angaben?.url ? `Download: ${angaben.url}` : `Download-Seite: ${seite}`,
     angaben?.sha256 ? `SHA-256 des Setups (${angaben.datei}): ${angaben.sha256}` : "SHA-256: steht auf der Download-Seite (Datei SHA256SUMS). Beim Erstellen dieser Sicherung war der Update-Server nicht erreichbar.",
     "",
     "Prüfen unter Windows: PowerShell öffnen und eingeben",
-    "  Get-FileHash .\\Familienakte-Windows-<Fassung>-x64-setup.exe -Algorithm SHA256",
+    `  Get-FileHash .\\${angaben?.datei || `${BACKUP_NAMEN.programm}-Windows-<Fassung>-x64-setup.exe`} -Algorithm SHA256`,
     "Die angezeigte Zahl muss genau mit der oben übereinstimmen.",
     "",
     "Danach installieren und unter Sicherheit › Sicherung einlesen diesen Sicherungsordner wählen (eine benutzte Akte wird zusammengeführt).",

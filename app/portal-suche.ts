@@ -1,9 +1,13 @@
 import healthData from "./health-data.json";
+import { alleNamen } from "../lib/person-namen";
 import type { SectionId, UploadedDocument } from "./portal-types";
 import type { LocalDocument } from "./local-vault";
 import { fmtDate } from "./portal-format";
-import { hasFamilySearchContent, interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchText } from "../lib/family-search";
+import { hasFamilySearchContent, interpretFamilySearchQuery, normalizeFamilySearch, scoreFamilySearchText, type FamilySearchInterpretation } from "../lib/family-search";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
+import { papierArten } from "../lib/alltagswoerter";
+import { textauszugVon } from "../lib/document-library";
+import { readIntakeMetadata } from "../lib/document-intake-metadata";
 import { cockpitRecordLabel } from "../lib/family-cockpit";
 import { vorgangSuchZusatz } from "../lib/versicherungsfall";
 import { memoryData } from "../lib/family-memory";
@@ -15,12 +19,13 @@ import { KALENDER_SEITE_NAME, VORGAENGE_NAME } from "../lib/vorgaenge-name";
 
 export type SearchNavigation = Array<{ id: string; label: string; landing?: SectionId; groups: Array<{ title: string; items: Array<{ id: SectionId; label: string; detail: string }> }> }>;
 /** library: Treffer öffnet die Dokumentenbibliothek mit diesem Filter (z. B. zusammengefasste Gesundheitsunterlagen). */
-export type SearchResult = { id: string; section: SectionId; targetId?: string; contextCaseId?: string; title: string; detail: string; kind: string; group: string; reason: string; score: number; date?: string | null; /** kurze Angabe für die Trefferzeile (Bereich oder Art), 2.28.39 */ bereich?: string; library?: { area?: string; query?: string }; /** Stelle auf der Zielseite (Selektor), angesprungen und markiert */ ziel?: string };
+export type SearchResult = { id: string; section: SectionId; targetId?: string; contextCaseId?: string; title: string; detail: string; kind: string; group: string; reason: string; score: number; date?: string | null; /** kurze Angabe für die Trefferzeile (Bereich oder Art), 2.28.39 */ bereich?: string; library?: { area?: string; query?: string }; /** Stelle auf der Zielseite (Selektor), angesprungen und markiert */ ziel?: string; /** 2.28.144, nur Unterlagen: 3 = Titel oder Art, 2 = Anfang des Textes, 1 = das Papier ist genannt, 0 = nur beiläufig im Text */ stufe?: number };
 export type SearchResultGroup = { name: string; items: SearchResult[] };
 /** beispiele: nur in der Demo bzw. bei vorhandener Beispielfamilie werden die festen Beispielangaben (health-data.json) durchsucht. */
 export type PortalSearchOptions = { beispiele?: boolean; now?: Date };
 
 export const SEARCH_AREA_GROUP = "Bereiche der App";
+export const BEDEUTUNG_GRUPPE = "Nach Bedeutung";
 
 /** Gerätetest 02.12.2026 (Klaus: „wo ist der Ordner für die Krankenakten?“, „Arbeit und Anträge – da würde ich ewig suchen“):
  * die Suche findet auch Orte in der Familienakte, zuerst vor den Unterlagen. Gesucht wird in Menüpunkt, Gruppe und
@@ -109,12 +114,27 @@ export function dokumentSuchtext(item: LocalDocument | UploadedDocument) {
 }
 
 
+/** 2.28.144 (Klaus: „ich suche meine Krankschreibungen“ zeigte eine Gehaltsabrechnung): wo steht das Gesuchte? Titel und Art wiegen mehr als eine beiläufige
+ *  Stelle im Text. Nennt der Titel selbst ein ANDERES Papier (Gehaltsabrechnung mit dem Wort „krankgeschrieben“ darin), bleibt es beiläufig. */
+export function dokumentStufe(item: LocalDocument | UploadedDocument, frage: FamilySearchInterpretation): number {
+  const titel = `${(item as Partial<LocalDocument>).titel || ""} ${item.originalName} ${readIntakeMetadata(item.notes).documentType || ""}`, daten = [item.documentDate];
+  if (scoreFamilySearchText(titel, frage, daten)) return 3;
+  const gefragt = new Set([frage, ...frage.alternatives].flatMap((f) => f.groups.map((g) => g.alltag).filter(Boolean)));
+  if (gefragt.size && papierArten(normalizeFamilySearch(titel)).some((a) => !gefragt.has(a))) return 0;
+  const text = textauszugVon(item);
+  if (scoreFamilySearchText(`${titel} ${text.slice(0, 400)}`, frage, daten)) return 2;
+  return gefragt.size && papierArten(normalizeFamilySearch(text)).some((a) => gefragt.has(a)) ? 1 : 0;
+}
+
 /** 2.28.75 (Klaus 19.11.: „Fahrzeuggarantie“ → alles zur Garantie des Fahrzeugs): findet ein zusammengesetztes Wort nichts,
  * wird es einmal in zwei Teile zerlegt („Fahrzeug Garantie“, Fugen-s fällt weg) und damit gesucht. Nur die Hülle der Suche;
  * die Wortsuche selbst (lib/family-search) bleibt unverändert. */
 export function buildPortalSearchResults(topNavigation: SearchNavigation, query: string, documents: UploadedDocument[], localDocuments: LocalDocument[], records: FamilyRecordUnion[] = [], relations: FamilyRelation[] = [], options: PortalSearchOptions = {}): SearchResult[] {
   const direkt = suchenEinmal(topNavigation, query, documents, localDocuments, records, relations, options);
   if (direkt.some((r) => r.group !== SEARCH_AREA_GROUP)) return direkt;
+  // 2.28.144: „wann war ich krankgeschrieben und ausgefallen“ – passt nicht jedes Wort, zählt das Alltagswort allein
+  const deutung = interpretFamilySearchQuery(query, options.now), alltag = deutung.groups.filter((g) => g.alltag);
+  if (alltag.length && deutung.groups.some((g) => !g.alltag && !g.optional)) { const nur = suchenEinmal(topNavigation, alltag.map((g) => g.word).join(" "), documents, localDocuments, records, relations, options); if (nur.some((r) => r.group === "Dokumente")) return nur; }
   const woerter = query.trim().split(/\s+/);
   for (let w = 0; w < woerter.length; w++) {
     const wort = woerter[w]; if (wort.length < 9) continue;
@@ -133,7 +153,7 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
   const orte = orteSuchen(topNavigation, query);
   const interpretation = interpretFamilySearchQuery(query, options.now); if (!hasFamilySearchContent(interpretation) && !interpretation.intents.length) return orte;
   const candidates: SearchResult[] = [];
-  const add = (result: Omit<SearchResult, "score">, searchable: string, dates: Array<string | null | undefined> = []) => { const score = scoreFamilySearchText(searchable, interpretation, dates); if (score) candidates.push({ ...result, score }); };
+  const add = (result: Omit<SearchResult, "score" | "stufe"> & { stufe?: number }, searchable: string, dates: Array<string | null | undefined> = []) => { const score = scoreFamilySearchText(searchable, interpretation, dates); if (score) candidates.push({ ...result, score }); };
   interpretation.intents.forEach((intent, index) => candidates.push({
     id: `intent-${intent.id}`, section: intent.section as SectionId, title: intent.label, detail: intent.detail,
     kind: intent.kind, group: SEARCH_AREA_GROUP, reason: intent.reason, score: 100 - index,
@@ -173,7 +193,7 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
     const titel = lokal.titel ? lokal.titel : item.originalName;
     const searchable = dokumentSuchtext(item);
     add(
-      { id: `doc-${item.id}`, section: "documents", targetId: item.id, contextCaseId: linkedCaseId(item.id, relations), title: titel, detail: `${item.category} · ${fmtDate(item.documentDate)}`, kind: "Dokument", group: "Dokumente", reason: "Dateiname, Kategorie, Datum, Beschreibung oder Textauszug passen", date: item.documentDate, bereich: item.category || undefined },
+      { id: `doc-${item.id}`, section: "documents", targetId: item.id, contextCaseId: linkedCaseId(item.id, relations), title: titel, detail: `${item.category} · ${fmtDate(item.documentDate)}`, kind: "Dokument", group: "Dokumente", reason: "Dateiname, Kategorie, Datum, Beschreibung oder Textauszug passen", date: item.documentDate, bereich: item.category || undefined, stufe: dokumentStufe(item, interpretation) },
       searchable, [item.documentDate],
     );
   });
@@ -201,7 +221,7 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
   // auch wenn der Name in der Unterlage selbst nicht vorkommt (Gesundheit eingeschlossen, keine Abdeckung).
   records.filter((r) => r.recordType === "person" && r.status !== "archiviert").forEach((person) => {
     const name = stammLesen(person).name; if (!name) return;
-    const punkte = scoreFamilySearchText(name, interpretation); if (!punkte) return;
+    const punkte = Math.max(...alleNamen(person.data as Record<string, unknown>).map((n) => scoreFamilySearchText(n, interpretation)), scoreFamilySearchText(name, interpretation)); if (!punkte) return;
     const alt = candidates.findIndex((c) => c.id === `record-${person.id}`); if (alt >= 0) candidates.splice(alt, 1);
     candidates.push({ id: `person-${person.id}`, section: "family", targetId: person.id, title: `Alles zu ${name}`, detail: "Steckbrief, Akten, Unterlagen, Termine und Tagebuch", kind: "Person", group: "Personen", reason: "Passende Person", score: punkte + 60, bereich: "Person" });
     const verknuepft = new Set(relations.flatMap((rel) => rel.fromId === person.id ? [rel.toId] : rel.toId === person.id ? [rel.fromId] : []));
@@ -233,11 +253,33 @@ function suchenEinmal(topNavigation: SearchNavigation, query: string, documents:
 
 /** Treffer nach Art gruppieren; zuerst die Orte in der Familienakte (Gerätetest 02.12.2026), dann Datengruppen nach bestem Treffer.
  * Innerhalb einer Datengruppe neueste zuerst (Punkt 9, 2.28.39); Einträge ohne Datum danach, nach Treffergüte. */
-export function groupSearchResults(results: SearchResult[]): SearchResultGroup[] {
+/** 2.28.144: Fragt jemand nach einem Ort in der App („wo ist der Ordner für …“), stehen die Orte vorn. Sonst kommen zuerst die eigenen Unterlagen, sobald
+ *  eine davon das Gesuchte im Titel, in der Art oder am Anfang trägt. */
+/** „Arbeit und Anträge“ heißt genau so im Menü: dann ist der Ort gemeint (Klaus 02.12.2026). */
+const heisstWieOrt = (results: SearchResult[], frage: string) => { const n = (t: string) => normalizeFamilySearch(t).replace(/\bund\b/g, " ").replace(/\s+/g, " ").trim(), q = n(frage); return results.some((r) => r.group === SEARCH_AREA_GROUP && [r.title, ...(r.bereich || "").split("›")].some((t) => n(t) === q)); };
+const ORT_FRAGE = /\b(ordner|bereich|bereiche|seite|menu|menue|einstellung|einstellungen)\b/;
+export function groupSearchResults(results: SearchResult[], frage = ""): SearchResultGroup[] {
+  const akteZuerst = !(globalThis as { __orteZuerstAlt?: boolean }).__orteZuerstAlt && !ORT_FRAGE.test(normalizeFamilySearch(frage)) && !heisstWieOrt(results, frage) && results.some((r) => (r.stufe || 0) >= 2);
   const groups = new Map<string, SearchResult[]>();
   results.forEach((item) => { const list = groups.get(item.group) || []; list.push(item); groups.set(item.group, list); });
-  groups.forEach((items, name) => { if (name !== SEARCH_AREA_GROUP) items.sort((a, b) => Number(!a.date) - Number(!b.date) || (b.date || "").localeCompare(a.date || "") || b.score - a.score || a.title.localeCompare(b.title, "de")); });
+  groups.forEach((items, name) => { if (name !== SEARCH_AREA_GROUP) items.sort((a, b) => (b.stufe || 0) - (a.stufe || 0) || Number(!a.date) - Number(!b.date) || (b.date || "").localeCompare(a.date || "") || b.score - a.score || a.title.localeCompare(b.title, "de")); });
+  // „Alles zu Ella“ bleibt ganz oben (Klaus 19.11.2026), danach die Unterlagen
+  const vorn = (g: SearchResultGroup) => g.items.some((i) => i.id.startsWith("person-")) ? 2 : Number(g.name === "Dokumente");
   const best = (items: SearchResult[]) => Math.max(...items.map((item) => item.score));
   return [...groups.entries()].map(([name, items]) => ({ name, items }))
-    .sort((a, b) => Number(b.name === SEARCH_AREA_GROUP) - Number(a.name === SEARCH_AREA_GROUP) || best(b.items) - best(a.items) || a.name.localeCompare(b.name, "de"));
+    .sort((a, b) => (Number(b.name === SEARCH_AREA_GROUP) - Number(a.name === SEARCH_AREA_GROUP)) * (akteZuerst ? -1 : 1) || (akteZuerst ? vorn(b) - vorn(a) : 0) || best(b.items) - best(a.items) || a.name.localeCompare(b.name, "de"));
 }
+
+/** 2.28.144: Treffer der Bedeutungssuche als Zeilen derselben Liste. Schon klar Gefundenes (Titel, Art, Textanfang) steht nicht noch einmal da. */
+export function bedeutungsZeilen(treffer: ReadonlyArray<{ id: string }>, worte: SearchResult[], documents: LocalDocument[], records: FamilyRecordUnion[]): SearchResult[] {
+  const klar = new Set(worte.filter((w) => w.targetId && (w.group !== "Dokumente" || (w.stufe || 0) >= 1)).map((w) => w.targetId));
+  return treffer.flatMap((t): SearchResult[] => {
+    const id = t.id.slice(2); if (klar.has(id)) return [];
+    if (t.id.startsWith("d:")) { const d = documents.find((x) => x.id === id); return d ? [{ id: `nah-${id}`, section: "documents", targetId: id, title: d.titel || d.originalName, detail: d.category, kind: "Dokument", group: BEDEUTUNG_GRUPPE, reason: "Passt dem Sinn nach zu deiner Frage", score: 0, date: d.documentDate, bereich: d.category || undefined }] : []; }
+    const rec = records.find((x) => x.id === id && x.status !== "archiviert"); if (!rec) return [];
+    const ziel = zielFuerDatensatz(rec.recordType, rec.id, { tagebuch: Boolean(memoryData(rec)) }), kind = familyRecordKindLabel(rec);
+    return [{ id: `nah-${id}`, section: ziel.section as SectionId, targetId: ziel.targetId, title: cockpitRecordLabel(rec), detail: kind, kind, group: BEDEUTUNG_GRUPPE, reason: "Passt dem Sinn nach zu deiner Frage", score: 0, bereich: kind }];
+  });
+}
+/** Trifft die Wortsuche das Gesuchte nur beiläufig (oder gar nicht), stehen die Bedeutungstreffer darüber. */
+export const bedeutungZuerst = (worte: SearchResult[]) => !worte.some((w) => w.group !== SEARCH_AREA_GROUP && (w.group !== "Dokumente" || (w.stufe || 0) >= 2));

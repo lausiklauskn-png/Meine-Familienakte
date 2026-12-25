@@ -8,6 +8,7 @@
  *  Dateien werden in Stücken zu 4 MiB verschlüsselt (jedes Stück eigener Zähler im IV), damit große Originale ohne großen
  *  Arbeitsspeicher geschrieben und gelesen werden können. Reine Rechnung ohne Dateizugriff; Node 22 und Browser. */
 
+import { BACKUP_NAMEN } from "./backup-ordner.ts";
 export const PBKDF2_RUNDEN = 600000;
 export const PASSWORT_MINDESTLAENGE = 10;
 export const STUECK = 4 * 1024 * 1024;
@@ -80,7 +81,7 @@ export async function tresorAnlegen(passwort: string, angaben: { appVersion: str
     schluessel: { passwort: await einpacken(pw, datenBytes), notfall: await einpacken(nf, datenBytes) },
     pruefung: await einpacken(daten, enc.encode(FORMAT)),
     dateien: 0,
-    hinweis: "Verschlüsselte Sicherung der Familienakte. Zum Öffnen braucht es die Familienakte und das Passwort oder den Notfallschlüssel vom Notfallblatt. Ohne beides sind die Daten nicht lesbar.",
+    hinweis: `Verschlüsselte Sicherung ${BACKUP_NAMEN.derApp}. Zum Öffnen braucht es diese App und das Passwort oder den Notfallschlüssel vom Notfallblatt. Ohne beides sind die Daten nicht lesbar.`,
   };
   return { kopf, daten, notfall: notfallText(notfallB) };
 }
@@ -162,7 +163,7 @@ export function notfallblattText(angaben: { notfall: string; createdAt: string; 
     "",
     `    ${angaben.notfall}`,
     "",
-    "So geht es im Notfall: Familienakte installieren (Android, Windows oder am PC im Browser), Sicherheit › „Sicherung einlesen“,",
+    `So geht es im Notfall: ${BACKUP_NAMEN.app} installieren (Android, Windows oder am PC im Browser), Sicherheit › „Sicherung einlesen“,`,
     "den Sicherungsordner wählen, bei „Passwort vergessen?“ den Notfallschlüssel eintippen. 0 und O, 1, I und L werden gleich gelesen.",
     "",
     "Dieses Blatt bitte ausdrucken und zu den wichtigen Papieren legen – nicht zur Sicherung auf dieselbe Festplatte.",

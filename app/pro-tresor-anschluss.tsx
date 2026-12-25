@@ -1,3 +1,6 @@
+import { Ort } from "./datentraeger";
+import { nichtGemeinsam } from "./uebergabe-ort";
+import { GEMEINSAMER_NAME } from "../lib/gemeinsamer-tresor";
 import { ProVerbundAnschluss } from "./pro-verbund-anschluss";
 import { Fortschritt } from "./fortschritt";
 import { useEffect, useState } from "react";
@@ -130,10 +133,12 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
       {aktenHandle && ziel && <button className="button secondary" type="button" disabled={busy} onClick={() => void zielAendern(null)}>Neue Originale wieder im bisherigen Aktenordner ablegen</button>}
     </section>;
   }
-  const kurz = teil === "kurz";
+  const kurz = teil === "kurz", eigenerTresor = verfuegbar && nichtGemeinsam(stand.ort) && stand.status !== "getrennt";
   return <section className="card" data-pro-tresor>
-    <span className="ui-heading-help"><h3>Gemeinsamer Pro-Tresor</h3><InfoPopover label="Gemeinsamer Pro-Tresor erklären" text={ERKLAERUNG} mehr={<ProTresorWoLiegtWas open stand={verfuegbar ? stand : undefined} zahlen={zahlen} onDokumente={onDokumente}/>}/></span>
-    <p role="status" data-pro-tresor-status><span data-pro-tresor-zustand>{statusText}</span>{stand.ort && stand.status !== "getrennt" && <span className="pro-tresor-ort" style={{ overflowWrap: "anywhere" }}> · {stand.ort}</span>}</p>
+    <span className="ui-heading-help"><h3 data-pro-tresor-titel>{eigenerTresor ? "Tresor der Familienakte (noch nicht der gemeinsame)" : "Gemeinsamer Pro-Tresor"}</h3><InfoPopover label="Gemeinsamer Pro-Tresor erklären" text={ERKLAERUNG} mehr={<ProTresorWoLiegtWas open stand={verfuegbar ? stand : undefined} zahlen={zahlen} onDokumente={onDokumente}/>}/></span>
+    <p role="status" data-pro-tresor-status><span data-pro-tresor-zustand>{statusText}</span>{stand.ort && stand.status !== "getrennt" && <span className="pro-tresor-ort" style={{ overflowWrap: "anywhere" }}> · <Ort ort={stand.ort}/></span>}</p>
+    {eigenerTresor && stand.status === "offen" && <p className="fine-print ui-heading-help" data-tresor-eigener><span>Deine anderen Pro-Apps benutzen „{GEMEINSAMER_NAME}“.</span>
+      <InfoPopover label="Gemeinsamen Tresor der Pro-Apps erklären" text={"Deine Akte bleibt in diesem Tresor.\n• Gibst du eine Unterlage an eine andere Pro-App, fragt die App vorher, ob sie in den gemeinsamen Tresor soll – dort findet die andere App sie.\n• Den Ordner deiner Akte bitte nicht löschen: Darin liegen deine Unterlagen."}/></p>}
     {/* Gerätetest 10.11.: ein Abbruch ist kein Fehler – nicht rot, sondern ein ruhiger Hinweis. */}
     {meldung && (abgebrochen
       ? <p role="status" className="pro-tresor-hinweis" data-pro-tresor-meldung data-abgebrochen>{meldung}</p>
@@ -171,6 +176,6 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
       {aktenHandle && ziel && <button className="button secondary" type="button" disabled={busy} onClick={() => void zielAendern(null)}>Neue Originale wieder im bisherigen Aktenordner ablegen</button>}
     </details>}
     {!kurz && <ProVerbundAnschluss stand={stand}/>}
-    {einrichtenMoeglich && !stand.id && <p className="fine-print ui-heading-help" data-pro-tresor-einrichten-hinweis>Nur den Speicher wählen – die App findet „Family-Projekt“ oder legt ihn an.<InfoPopover label="Wo arbeitest du erklären" text={"Wo arbeitest du auf diesem Gerät? Gerät oder SD-Karte.\n• Die App findet den gemeinsamen Tresor am Inhalt (tresorordner.json) oder legt ihn an.\n• Darin hat jede Pro-App ihren eigenen Unterordner; die Familienakte schreibt nur in „Familienakte“.\n• Alle Pro-Apps nutzen denselben Tresor."}/></p>}
+    {einrichtenMoeglich && !stand.id && <p className="fine-print ui-heading-help" data-pro-tresor-einrichten-hinweis>Nur den Speicher wählen – die App findet „Family_Projekt_de“ oder legt ihn an.<InfoPopover label="Wo arbeitest du erklären" text={"Wo arbeitest du auf diesem Gerät? Gerät oder SD-Karte.\n• Die App findet den gemeinsamen Tresor am Inhalt (tresorordner.json) oder legt ihn an.\n• Darin hat jede Pro-App ihren eigenen Unterordner; die Familienakte schreibt nur in „Familienakte“.\n• Alle Pro-Apps nutzen denselben Tresor."}/></p>}
   </section>;
 }

@@ -111,7 +111,7 @@ export function akteWerte(e: ProfilEintrag, records: AkteRecord[]): string[] {
   if (!r) return [];
   if (r.type === "organisation") return [s(r.data, "name")].filter(Boolean);
   const plz = [s(r.data, "postalCode"), s(r.data, "city")].filter(Boolean).join(" ");
-  return [s(r.data, "displayName"), s(r.data, "street"), plz, s(r.data, "email"), s(r.data, "phone"), s(r.data, "birthDate")].filter((w) => w.length >= 3);
+  return [s(r.data, "displayName"), ...(Array.isArray(r.data?.auchAls) ? r.data.auchAls.map((x) => String(x || "").trim()) : []), s(r.data, "street"), plz, s(r.data, "email"), s(r.data, "phone"), s(r.data, "birthDate")].filter((w) => w.length >= 3);
 }
 
 /** Anzeigename eines Eintrags (bei Verknüpfung der aktuelle Name aus der Akte). */
@@ -148,7 +148,7 @@ export function maskeAusProfilen(p: MaskeProfile | null, records: AkteRecord[], 
     stellen: basis.stellen.filter((w) => !verdeckt.has(normal(w))),
     nieVerdecken: [...nie].filter((w) => !verdeckt.has(normal(w))),
     zusatz: basis.zusatz,
-    feste,
+    feste: [...feste, ...(basis.feste || []).filter((f) => !f.werte.some((w) => verknuepft.has(normal(w))))],
   };
 }
 

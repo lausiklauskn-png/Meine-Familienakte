@@ -175,7 +175,8 @@ async function anDiePrivateAkte(uid: string, fertig: Array<{ pfad: string; datei
   const { ergebnis, ohneSortierung } = await anPrivateAkte(uid, fertig, index, (k) => vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }), ziel,
     (r) => window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ziel, ...r } })));
   const gesendet = ergebnis.filter((r) => r.stand === "abgelegt").length;
-  const text = privateAkteAntwort({ gesendet, gesamt: fertig.length, fehler: fertig.length - gesendet, unbestaetigt, ohneSortierung }, ziel);
+  const ort = gesendet ? (await (await import("./pro-verbund")).uebergabeTresor(ziel).catch(() => null))?.ort : undefined;
+  const text = privateAkteAntwort({ gesendet, gesamt: fertig.length, fehler: fertig.length - gesendet, unbestaetigt, ohneSortierung, ort }, ziel);
   vorgangMelden({ id: PA_ID, name: PA_NAME, fertig: true, text });
   window.dispatchEvent(new CustomEvent(ORGANIZER_MELDUNG_PA, { detail: { ok: gesendet === fertig.length && !ohneSortierung, text } }));
 }
@@ -224,8 +225,10 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
       //    ohne lesbare Akte startet die Übergabe nicht; jede Datei bekommt den Grund, nichts wird kopiert.
       // 2.28.125 (3): Ziel „Private Akte“ braucht den offenen Pro-Tresor, nicht die eigene Akte
       const ziel = zielLesen(d.ziel);
-      const nichtBereit = ziel !== "familienakte" ? await (await import("./organizer-private-akte")).privateAkteBereit(ziel)
-        : bereitRef.current ? await bereitRef.current().catch(() => AKTE_NICHT_LESBAR) : null;
+      const nichtBereit = (ziel !== "familienakte" ? await (await import("./organizer-private-akte")).privateAkteBereit(ziel)
+        : bereitRef.current ? await bereitRef.current().catch(() => AKTE_NICHT_LESBAR) : null)
+        // 2.28.144: liegt die Akte in einem anderen Tresor als die übrigen Pro-Apps, erst fragen, wohin
+        || (ziel !== "familienakte" ? await (await import("./uebergabe-ort")).uebergabeOrtKlaeren(ziel).then((ok) => ok ? null : "Übergabe abgebrochen – es wurde nichts übergeben.", (e) => e instanceof Error ? e.message : "Der gemeinsame Tresor ist nicht erreichbar.") : null);
       if (nichtBereit) {
         antwort(false, nichtBereit, liste.map((x) => ({ uebergabe: uid, pfad: x.pfad, name: x.pfad.split(/[\\/]/).filter(Boolean).pop() || "Datei", stand: "fehler", text: nichtBereit })));
         return;

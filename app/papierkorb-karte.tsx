@@ -8,7 +8,7 @@ import { papierkorbEndgueltig, papierkorbLesen, papierkorbWiederherstellen, type
  * „Wiederherstellen“ setzt es zurück, „Endgültig löschen“ erst nach zweitem Tipp. Dokumente haben ihren eigenen Ort „Aussortiert“.
  */
 const ART: Record<string, string> = { deadline: "Frist", task: "Aufgabe", reminder: "Erinnerung" };
-const artName = (e: PapierkorbEintrag) => e.art === "notiz" ? "Notiz" : e.art === "vorgang" ? "Vorgang" : ART[e.recordType] || "Erinnerung";
+const artName = (e: PapierkorbEintrag) => e.art === "notiz" ? "Notiz" : e.art === "vorgang" ? "Vorgang" : e.art === "person" ? "Zusammengelegt" : ART[e.recordType] || "Erinnerung";
 const wann = (iso: string) => new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export function PapierkorbKarte({ vaultHandle, stand, onRefresh, onNotice, nur, leerAus }: {

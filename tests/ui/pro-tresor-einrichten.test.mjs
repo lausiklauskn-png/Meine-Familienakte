@@ -13,7 +13,7 @@ try {
       verbinden: async () => { window.__proCalls.push('verbinden'); throw new Error('nicht erwartet'); },
       einrichten: async () => { window.__proCalls.push('einrichten');
         if (window.__proFehlerCode) throw Object.assign(new Error('Der gewählte Pro-Tresor ist nicht verfügbar.'), { code: window.__proFehlerCode });
-        return window.__proStand = { status: 'offen', id: 'erfundener-neuer-tresor', ort: 'SD/USB (1234-5678)/Family-Projekt', angelegt: true }; },
+        return window.__proStand = { status: 'offen', id: 'erfundener-neuer-tresor', ort: 'SD/USB (1234-5678)/Family_Projekt_de', angelegt: true }; },
       entsperren: async () => ({ ...window.__proStand }), sperren: async () => { window.__proStand.status = 'gesperrt'; },
     };`);
   const page = await context.newPage(); const errors = collectErrors(page);
@@ -23,9 +23,9 @@ try {
   await step("Einrichten: ein Knopf „Tresor einrichten – nur Speicher wählen …“ statt „Vorhandenen Pro-Tresor verbinden“", async () => {
     const knopf = panel.getByRole("button", { name: "Tresor einrichten – nur Speicher wählen …", exact: true });
     return await knopf.isVisible() && await panel.locator("[data-pro-tresor-verbinden]").count() === 0
-      && /Family-Projekt/.test(await panel.locator("[data-pro-tresor-einrichten-hinweis]").innerText());
+      && /Family_Projekt_de/.test(await panel.locator("[data-pro-tresor-einrichten-hinweis]").innerText());
   });
-  for (const [code, erwartet] of [["FA_TRESOR_MEHRERE", /mehrere Tresore.*nichts verändert/], ["FA_TRESOR_UNTERORDNER", /wie ein Ordner im Tresor.*Ebene höher.*Family-Projekt/],
+  for (const [code, erwartet] of [["FA_TRESOR_MEHRERE", /mehrere Tresore.*nichts verändert/], ["FA_TRESOR_UNTERORDNER", /wie ein Ordner im Tresor.*Ebene höher.*Family_Projekt_de/],
     ["TRESOR_NAME_BELEGT", /schon und hat Inhalt.*nichts angelegt/], ["FA_TRESOR_ABGEBROCHEN", /abgebrochen/]]) {
     await step(`Einrichten: ${code} wird verständlich gemeldet, nichts verbunden`, async () => {
       await page.evaluate((c) => { window.__proFehlerCode = c; }, code);
@@ -63,7 +63,7 @@ try {
     const t = await panel.locator("[data-pro-tresor-bestaetigung]").innerText();
     // Klaus 10.11.: „✓ Tresor eingerichtet“; Ort in der Zustandszeile, Kennung und LIES-MICH hinter „Mehr“.
     const zeile = await panel.locator("[data-pro-tresor-status]").innerText(), mehr = await page.locator("[data-pro-tresor-arbeitsplatz]").textContent();
-    return t === "✓ Tresor eingerichtet" && zeile === "Entsperrt · SD/USB (1234-5678)/Family-Projekt" && /erfundener-neuer-tresor/.test(mehr || "") && (mehr || "").includes("LIES-MICH.txt") ? t : (console.log("   ↳", t, zeile), false);
+    return t === "✓ Tresor eingerichtet" && zeile.replace(/\s+/g, " ") === "Entsperrt · USB-Speicher (1234-5678) › Family_Projekt_de" && /erfundener-neuer-tresor/.test(mehr || "") && (mehr || "").includes("LIES-MICH.txt") ? t : (console.log("   ↳", t, zeile), false);
   });
   await step("Einrichten: danach heißt der Knopf „Anderen Speicher wählen …“, Hinweis weg", async () =>
     await page.locator("[data-pro-tresor-arbeitsplatz]").getByRole("button", { name: "Anderen Speicher wählen …", exact: true }).isVisible() && await panel.locator("[data-pro-tresor-einrichten-hinweis]").count() === 0);

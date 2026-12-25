@@ -2,6 +2,7 @@
 // im Rahmen den Besitzer dieses Handys – Name und Teile; die Anschrift nur als Abgleich ja/nein (lib/ich-abgleich.ts). Nichts an eine KI.
 import { haushaltFuerRahmen, ichFuerRahmen, ichImText, personenStand, personImText, type HaushaltFuerRahmen, type HaushaltQuelle, type IchFuerRahmen, type IchImText, type IchPerson, type PersonAbgleich, type PersonTreffer } from "../lib/ich-abgleich.ts";
 import { steckbriefLesen } from "../lib/person-steckbrief";
+import { auchAls } from "../lib/person-namen";
 import { handyBesitzer } from "./handy-besitzer";
 import { akteProfil } from "./akte-profil";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
@@ -20,7 +21,7 @@ export function ichPersonenMerken(records: ReadonlyArray<FamilyRecordUnion>) {
   abgleich = personAbgleichAus(records);
   haushaltQuelle = records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => {
     const d = (r as { data?: PersonDaten }).data || {};
-    return { id: r.id, name: d.displayName || "", rolle: d.rolle, geburt: d.birthDate };
+    return { id: r.id, name: d.displayName || "", rolle: d.rolle, geburt: d.birthDate, auchAls: auchAls(d) };
   }).filter((p) => p.name);
   // 2.28.131 (HS5/Klaus 20.12.): Personen geändert (Name, Anschrift, Nummern …) → der Organizer im Rahmen ordnet neu ein (Brücke: „do-rahmen-personen“)
   const st = personenStand(abgleich), vorher = stand; stand = st;
@@ -31,7 +32,7 @@ export function personAbgleichAus(records: ReadonlyArray<FamilyRecordUnion>): Pe
   return records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => {
     const d = (r as { data?: PersonDaten & Record<string, unknown> }).data || {};
     const sb = steckbriefLesen(d);
-    return { id: r.id, name: d.displayName || "", strasse: d.street, plz: d.postalCode, ort: d.city, geburt: d.birthDate, nummern: [...sb.ausweise.map((a) => a.nummer), ...sb.eintraege.map((e) => e.wert)].filter(Boolean) };
+    return { id: r.id, name: d.displayName || "", ...(auchAls(d).length ? { auchAls: auchAls(d) } : {}), strasse: d.street, plz: d.postalCode, ort: d.city, geburt: d.birthDate, nummern: [...sb.ausweise.map((a) => a.nummer), ...sb.eintraege.map((e) => e.wert)].filter(Boolean) };
   }).filter((p) => p.name);
 }
 /** Ereignis am Fenster der Akte, wenn sich die Personen geändert haben (die Organizer-Brücke reicht es als „do-rahmen-personen“ weiter). */

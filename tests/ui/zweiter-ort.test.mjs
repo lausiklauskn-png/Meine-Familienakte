@@ -26,7 +26,7 @@ try {
   const stand = () => page.evaluate(() => {
     const S = window.__ordner, liste = (r) => [...S.ordner].filter((o) => o.startsWith(r + "|") && /^[RG]\|(Familienakte_Backup\/)?Familienakte_Vollsicherung_[^/]+$/.test(o)).map((o) => o.slice(2)).sort();
     const marke = (r, n) => { const u = S.dateien.get(`${r}|${n}/Zweiter_Ort.json`); return u ? JSON.parse(new TextDecoder().decode(u)) : null; };
-    return { R: liste("R"), G: liste("G"), erstelltR: liste("R").map((n) => marke("R", n)?.erstellt || null), fertigR: liste("R").map((n) => marke("R", n)?.fertig), apk: liste("R").filter((n) => [...S.dateien.keys()].some((d) => d.startsWith(`R|${n}/Familienakte-Pro-`))).length, fremd: S.dateien.has("R|Fotos/urlaub.jpg") && S.ordner.has("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && S.ordner.has("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z"),
+    return { R: liste("R"), G: liste("G"), erstelltG: liste("G").map((n) => marke("G", n)?.erstellt || null).sort(), erstelltR: liste("R").map((n) => marke("R", n)?.erstellt || null), fertigR: liste("R").map((n) => marke("R", n)?.fertig), apk: liste("R").filter((n) => [...S.dateien.keys()].some((d) => d.startsWith(`R|${n}/Familienakte-Pro-`))).length, fremd: S.dateien.has("R|Fotos/urlaub.jpg") && S.ordner.has("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && S.ordner.has("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z"),
       // Ein Arbeitsplatz (03.12.2026): neue Sicherungen am zweiten Ort liegen im festen Ordner „Familienakte_Backup“.
       fest: liste("R").filter((n) => !/_20(19|20)-/.test(n)).every((n) => n.startsWith("Familienakte_Backup/")) };
   });
@@ -44,7 +44,7 @@ try {
     const d = page.locator("[data-zweiter-ort-passwort]"); await d.waitFor();
     await d.locator("[data-passwort]").fill(PW); await d.locator("[data-passwort-wieder]").fill(PW); await d.locator("[data-zweiter-ort-pw-los]").click();
     await page.locator("text=Notfallblatt").first().waitFor({ timeout: 30000 });
-    await warteMeldung(/erstellt und geprüft/);
+    await warteMeldung(/✓ gesichert \d\d:\d\d, \d+ Dateien geprüft/);
     const s = await stand();
     return soll(s.R.length === 1 && s.G.length === 1 && s.fertigR[0] === true && s.apk === 1 && /_verschluesselt$/.test(s.R[0]) && s.fest && s.R[0].startsWith("Familienakte_Backup/"), s) && `dort ${s.R[0]}, Gerät ${s.G[0]}, APK daneben`;
   });
@@ -55,13 +55,13 @@ try {
   });
   await page.evaluate(() => { const S = window.__ordner, u = new TextEncoder().encode("fremd"); S.ordner.add("R|Fotos"); S.dateien.set("R|Fotos/urlaub.jpg", u); S.ordner.add("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z"); S.dateien.set("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z/Vollsicherung_Manifest.json", u); S.ordner.add("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z"); S.dateien.set("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z/Vollsicherung_Manifest.json", u); });
   const jetzt = async () => { await karte.locator("[data-zweiter-ort-jetzt]").click(); await page.waitForFunction(() => document.querySelector("[data-zweiter-ort-jetzt]")?.hasAttribute("disabled"), null, { timeout: 5000 }).catch(() => {}); await page.waitForFunction(() => !document.querySelector("[data-zweiter-ort-jetzt]")?.hasAttribute("disabled"), null, { timeout: 60000 }); await page.waitForTimeout(300); };
-  await step("Zweimal „Jetzt sichern“: dort genau eine (neueste), auf dem Gerät zwei; fremde Ordner bleiben", async () => {
+  await step("Zweimal „Jetzt sichern“: dort und auf dem Gerät genau eine (2.28.144, HS-WPP: Hauptspeicher fast voll), jeweils die neueste; fremde Ordner bleiben", async () => {
     const vorher = await stand(); await jetzt(); await jetzt();
     const s = await stand();
     // Seit 02.12.2026 heißen Sicherungen nach Ortszeit auf die Minute: zwei in derselben Minute können denselben Namen tragen.
     // Darum wird die eigene Sicherung dort an ihrem Zeitstempel in der Kennungsdatei erkannt, nicht am Namen.
     const alt = vorher.erstelltR.filter(Boolean), neu = s.erstelltR.filter(Boolean);
-    return soll(s.R.length === 3 && s.fest && s.R.includes("Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && neu.length === 1 && !alt.includes(neu[0]) && s.G.length === 2 && s.fremd, s) && `dort ${s.R.length - 2} eigene + 2 fremde, Gerät ${s.G.length}`;
+    return soll(s.R.length === 3 && s.fest && s.R.includes("Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && neu.length === 1 && !alt.includes(neu[0]) && s.G.length === 1 && s.erstelltG[0] > vorher.erstelltG.at(-1) && s.fremd, s) && `dort ${s.R.length - 2} eigene + 2 fremde, Gerät ${s.G.length}`;
   });
   await step("Gegenprobe Abbruch: scheitert das Schreiben am zweiten Ort, bleibt die alte Sicherung dort heil und es kommt eine Fehlermeldung", async () => {
     const vorher = await stand();
@@ -77,7 +77,7 @@ try {
     await jetzt();
     await page.evaluate(() => { window.__ordner.angesteckt = true; });
     const s = await stand(); const m = await meldung();
-    return soll(/nicht erreichbar/.test(m) && s.G.length === 2 && JSON.stringify(s.G) !== JSON.stringify(vorher.G), { m: m.slice(0, 200), s });
+    return soll(/nicht erreichbar/.test(m) && s.G.length === 1 && s.erstelltG[0] > vorher.erstelltG[0], { m: m.slice(0, 200), s });
   });
   await step("Zustand: Speicher nicht eingesteckt ist ein ruhiger Hinweis (letzte Sicherung ist frisch)", async () => soll(/nicht eingesteckt/.test(await karte.locator("[data-zweiter-ort-zustand]").innerText()), await karte.locator("[data-zweiter-ort-zustand]").innerText()));
   // Klaus 04.12.2026 (Tablet: „Oh Mann, wie sollen andere drauf kommen?“): EINE kurze Meldung mit Ort, Wohin-Satz und Knopf; der Weg steht an der Karte vorn.
@@ -85,7 +85,7 @@ try {
     const zeilen = page.locator(".global-activity-row.activity-error", { hasText: "Sicherung nach" });
     const n = await zeilen.count(); const t = n ? (await zeilen.first().innerText()).replace(/\s+/g, " ") : "";
     const knopf = n ? (await zeilen.first().locator("[data-meldung-knopf]").innerText()).trim() : "";
-    return soll(n === 1 && /„OneDrive“/.test(t) && /Tabletspeicher/.test(t) && /keine Cloud/.test(t) && knopf === "Beheben", { n, t: t.slice(0, 240), knopf });
+    return soll(n === 1 && /„OneDrive › Familienakte_Backup“/.test(t) && /Tabletspeicher/.test(t) && /keine Cloud/.test(t) && knopf === "Beheben", { n, t: t.slice(0, 240), knopf });
   });
   await step("An der Karte steht „Anderen Speicher wählen“ immer neben „Jetzt sichern“ (nicht hinter „Mehr“)", async () => {
     const sichtbar = await karte.locator("[data-zweiter-ort-anderer]").isVisible(); const imMehr = await mehr.locator("[data-zweiter-ort-anderer]").count();

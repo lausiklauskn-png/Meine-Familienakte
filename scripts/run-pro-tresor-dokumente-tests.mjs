@@ -282,6 +282,20 @@ await probe("Backup: nur Speicher wählen – fester Ordner „Familienakte_Back
   assert.ok(probe.ok, probe.fehler.join(" · "));
   await assert.rejects(() => vault.sicherungArt(fs("Leere Karte").root), /kein Backup der Familienakte/);
 });
+await probe("2.28.144: Private Akte sichert unter eigenem Namen (Ordner, Verzeichnis), liest ihre alten Backups weiter; die Familienakte nimmt es nie (Gegenprobe)", async () => {
+  const b = await import("../lib/backup-ordner.ts"), f = fs(), ssd = fs("Erfundene SSD"); await vault.saveLocalDocument(f.root, datei(), eingabe);
+  const schreiben = (createdAt, passwort) => vault.writeFullFamilyBackup({ source: f.root, destination: ssd.root, appVersion: "2.28.144", createdAt, passwort });
+  const alt = await schreiben("2026-12-01T10:00:00.000Z"); assert.match(alt.folderName, /^Familienakte_Vollsicherung_/);
+  try {
+    b.backupNamenSetzen("private-akte");
+    assert.equal((await vault.sicherungArt(ssd.root)).name, alt.folderName, "nur das alte da → es wird gelesen");
+    const neu = await schreiben("2026-11-01T10:00:00.000Z"), geheim = await schreiben("2026-12-02T10:00:00.000Z", "Erfundenes-Passwort-1");
+    assert.match(neu.folderName, /^Private-Akte_Vollsicherung_/); assert.ok(ssd.root.find(`${neu.folderName}/Private-Akte_Register.json`) && !ssd.root.find(`${neu.folderName}/Familienakte_Register.json`)); assert.ok(ssd.root.find(`${geheim.folderName}/Private-Akte_Register.fav`));
+    await vault.sicherungNachpruefen(ssd.root, neu.folderName, null);
+    const p = await vault.sicherungProben(ssd.root, fs("Leer").root, { passwort: "Erfundenes-Passwort-1" }); assert.ok(p.ok, p.fehler.join(" · ")); assert.equal((await vault.sicherungArt(ssd.root)).name, geheim.folderName, "eigener Name geht vor");
+  } finally { b.backupNamenSetzen("familienakte"); }
+  assert.equal((await vault.sicherungArt(ssd.root)).name, alt.folderName, "Gegenprobe: die Familienakte nimmt ihr eigenes, nicht das jüngere der Privaten Akte");
+});
 await probe("Einlesen ergänzt nur: dasselbe Backup zweimal, gleiche Datei unter anderer Kennung – keine Doppelung", async () => {
   const quelle = fs(); await vault.saveLocalDocument(quelle.root, datei(), eingabe);
   await vault.saveLocalDocument(quelle.root, new File(["Noch ein erfundener Brief"], "Noch.txt", { type: "text/plain" }), eingabe);

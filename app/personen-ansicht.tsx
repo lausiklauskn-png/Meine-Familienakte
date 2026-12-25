@@ -10,7 +10,9 @@ import { buildCockpitDossier, cockpitRecordLabel, type CockpitReference, type Fa
 import { stammLesen } from "../lib/familie-stamm";
 import { KONTAKT_BESCHRIFTUNG, KONTAKT_FELDER, kontaktPruefen, type PersonKontakt } from "../lib/person-kontakt";
 import { AUSWEIS_ARTEN, ausweisStand, steckbriefLesen, steckbriefPruefen, type Ausweis, type Steckbrief, type SteckbriefEintrag } from "../lib/person-steckbrief";
-import { dokumenteFelderSetzen, dokumenteFelderZurueck, readLocalDocumentFile, saveLocalDocument, saveLocalStammRecord, updateLocalPersonSteckbrief } from "./local-vault";
+import { dokumenteFelderSetzen, dokumenteFelderZurueck, papierkorbWiederherstellen, personenNichtGleich, personenZusammenlegen, personSchreibweisenSetzen, readLocalDocumentFile, saveLocalDocument, saveLocalStammRecord, updateLocalPersonSteckbrief } from "./local-vault";
+import { alleNamen, auchAls, doppeltePersonen, schreibweisenLesen, gemeinsameTermine } from "../lib/person-namen";
+import { handyBesitzer, handyBesitzerSetzen } from "./handy-besitzer";
 import { personKandidaten } from "./person-kandidaten";
 import { VorbildZeile } from "./vorbild-zeile";
 import { zahlendreherWarnung } from "../lib/nummer-pruefung";
@@ -64,7 +66,24 @@ export function PersonenAnsicht({ records, relations, dokumente, vaultHandle, on
     finally { setArbeit(false); }
   };
 
+  // 2.28.144: dieselbe Person mit zwei Namen – nur fragen, nie von selbst zusammenlegen; „Nein“ ist an beiden gemerkt.
+  const doppelte = useMemo(() => doppeltePersonen(records), [records]);
+  const [zusammen, setZusammen] = useState<{ rueck: string; text: string; besitzer: string | null } | null>(null);
+  /** 2.28.144: was `f` zurückgibt, läuft erst nach dem Neulesen – sonst stand „✓ Zusammengelegt“ da, während die Liste noch beide Personen zeigte. */
+  const tun = async (f: (h: FileSystemDirectoryHandle) => Promise<void | (() => void)>) => { if (arbeit) return; if (!vaultHandle) { onNotice({ kind: "error", text: "Bitte zuerst einen Speicherort für die Akte verbinden." }); return; } setArbeit(true); try { const danach = await f(vaultHandle); await onRefresh(); danach?.(); } catch (e) { onNotice({ kind: "error", text: e instanceof Error ? e.message : "Das hat nicht geklappt." }); } finally { setArbeit(false); } };
+  const paar = doppelte[0];
+  const zusammenAn = paar ? gemeinsameTermine(records, paar.a, paar.b) : 0;
+
   return <div className="personen-ansicht" data-personen-ansicht>
+    {(paar || zusammen) && <div className="person-doppelt" data-person-doppelt={paar ? doppelte.length : 0}>
+      {zusammen && <p role="status" data-person-zusammen-fertig>{zusammen.text} <button type="button" className="text-button" aria-busy={arbeit || undefined} data-person-zusammen-zurueck onClick={() => void tun(async (h) => { await papierkorbWiederherstellen(h, zusammen.rueck); if (zusammen.besitzer) handyBesitzerSetzen(zusammen.besitzer); return () => { setZusammen(null); onNotice({ kind: "success", text: "Rückgängig gemacht: Es sind wieder zwei Personen." }); }; })}>Rückgängig</button></p>}
+      {paar && <><p><strong>Sind das dieselbe Person?</strong> {paar.nameA} / {paar.nameB}{doppelte.length > 1 && <span className="muted"> · noch {doppelte.length - 1}</span>}</p>
+        {zusammenAn > 0 && <p className="fine-print" data-person-gemeinsame-termine>Beide stehen zusammen an {zusammenAn} {zusammenAn === 1 ? "Termin" : "Terminen"}. Dort bleibt nur eine Person, und „Rückgängig“ holt die zweite dort nicht zurück.</p>}
+        <div className="button-row">
+          <button type="button" className="button primary" aria-busy={arbeit || undefined} data-person-zusammenlegen onClick={() => void tun(async (h) => { const besitzer = handyBesitzer(), r = await personenZusammenlegen(h, paar.a, paar.b); if (besitzer === paar.b) handyBesitzerSetzen(paar.a); if (gewaehlt === paar.b) setGewaehlt(paar.a); return () => setZusammen({ rueck: r.rueck, text: `✓ Zusammengelegt als „${r.name}“. ${r.verknuepfungen} ${r.verknuepfungen === 1 ? "Verknüpfung" : "Verknüpfungen"} übernommen.`, besitzer: besitzer === paar.b ? paar.b : null }); })}>Zusammenlegen</button>
+          <button type="button" className="button secondary" aria-busy={arbeit || undefined} data-person-nicht-gleich onClick={() => void tun(async (h) => { await personenNichtGleich(h, paar.a, paar.b); })}>Nein, zwei Personen</button>
+        </div></>}
+    </div>}
     <section className="card personen-links" aria-label="Personen">
       <div className="personen-kopf"><h2><Users size={18}/> Personen <span className="klapp-zahl">{personen.length}</span></h2>
         <button type="button" className="button secondary compact-button" onClick={() => setNeu((n) => !n)} aria-expanded={neu} data-person-neu><Plus size={16}/> Person</button></div>
@@ -157,6 +176,8 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
       uebernehmen={async (ids) => { const r = await dokumenteFelderSetzen(vaultHandle, ids.map((id) => ({ id, feld: "person" as const, wert: record.id })), { von: name, grund: "im Text erkannt, bestätigt", aktion: "Person zugeordnet (Steckbrief)" }, { personDazu: true }); await onRefresh(); return r; }}
       zurueck={async (rueck) => { const n = await dokumenteFelderZurueck(vaultHandle, rueck); await onRefresh(); return n; }} onFertig={() => setKandidaten(null)}/>}
 
+    <Schreibweisen record={record} name={name} vaultHandle={vaultHandle} onRefresh={onRefresh} onNotice={onNotice}/>
+
     <KlappKarte id="person-kontakt" titel="Kontakt" zahl={kontaktZahl || null} hilfe="Anschrift, E-Mail und Telefon. Wird beim Ausfüllen eines Formulars als Vorschlag eingesetzt.">
       <div className="person-felder">{KONTAKT_FELDER.map((k) => <label key={k}><span>{KONTAKT_BESCHRIFTUNG[k]}</span>
         <VoiceInput type={k === "email" ? "email" : k === "phone" ? "tel" : "text"} value={kontakt[k] || ""} speechLabel={KONTAKT_BESCHRIFTUNG[k]} autoComplete="off" data-kontakt={k}
@@ -195,6 +216,23 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
     {gruppen.map((g) => <KlappKarte key={g.titel} id={`person-${g.titel}`} titel={g.titel} zahl={g.items.length} vorgabe={g.typen.includes("case")}>
       <ul className="person-bezug">{g.items.map((r) => <li key={r.id}><button type="button" onClick={() => onOeffne(r)} data-person-bezug={r.label}><FileText size={15}/><span>{r.sensitive ? "Geschützter Eintrag" : r.label}</span><ChevronRight size={14}/></button></li>)}</ul>
     </KlappKarte>)}
+  </div>;
+}
+
+/** 2.28.144 „Auch geschrieben als“: weitere Namen aus Briefen. Der Name oben bleibt der Anzeigename. */
+function Schreibweisen({ record, name, vaultHandle, onRefresh, onNotice }: { record: FamilyRecordUnion; name: string; vaultHandle: FileSystemDirectoryHandle | null; onRefresh: () => Promise<void>; onNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void }) {
+  const namen = auchAls(record.data as Record<string, unknown>), [neu, setNeu] = useState(""), [arbeit, setArbeit] = useState(false);
+  const setzen = async (liste: string[]) => {
+    if (arbeit) return;
+    if (!vaultHandle) { onNotice({ kind: "error", text: "Bitte zuerst einen Speicherort für die Akte verbinden." }); return; }
+    setArbeit(true); try { await personSchreibweisenSetzen(vaultHandle, record.id, liste); setNeu(""); await onRefresh(); } catch (e) { onNotice({ kind: "error", text: e instanceof Error ? e.message : "Die Schreibweise konnte nicht gespeichert werden." }); } finally { setArbeit(false); }
+  };
+  const dazu = schreibweisenLesen(neu, name).filter((n) => !alleNamen(record.data as Record<string, unknown>).includes(n));
+  return <div className="person-schreibweisen" data-person-schreibweisen>
+    <span className="ui-heading-help"><strong>Auch geschrieben als</strong><InfoPopover label="Auch geschrieben als erklären" text={"Wie Briefe diese Person noch nennen, z. B. mit zweitem Vornamen oder „Nachname, Vorname“.\n• Mehrere Namen mit „/“ trennen.\n• Suche, Zuordnung und die Maske für die KI kennen dann alle Schreibweisen.\n• Angezeigt wird immer der Name oben."}/></span>
+    {namen.length > 0 && <span className="chip-raster">{namen.map((n) => <span key={n} className="bereich-chip" data-schreibweise={n}>{n}<button type="button" className="schreibweise-weg" aria-busy={arbeit || undefined} aria-label={`„${n}“ entfernen`} title="Entfernen" onClick={() => void setzen(namen.filter((x) => x !== n))}>×</button></span>)}</span>}
+    <form className="schreibweise-neu" onSubmit={(e) => { e.preventDefault(); if (dazu.length) void setzen([...namen, ...dazu]); else onNotice({ kind: "info", text: "Diesen Namen kennt die Akte schon." }); }}><VoiceInput value={neu} onValueChange={setNeu} speechLabel="Auch geschrieben als" placeholder="weiterer Name" aria-label="Auch geschrieben als" autoComplete="off" data-schreibweise-feld/>
+      {neu.trim() && <button type="submit" className="button secondary" aria-busy={arbeit || undefined} data-schreibweise-dazu>Hinzufügen</button>}</form>
   </div>;
 }
 

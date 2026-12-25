@@ -13,7 +13,7 @@ export const MAX_DATEIEN = 5000;
 /** Was beim Durchsehen übergangen wird: versteckte und Office-Sperrdateien, die eigenen Ordner der Familienakte. */
 export function uebergehen(name: string, istOrdner: boolean): boolean {
   if (!name || name.startsWith(".") || name.startsWith("~$") || /^desktop\.ini$|^thumbs\.db$/i.test(name)) return true;
-  if (istOrdner && (/^Familienakte_Vollsicherung_/.test(name) || name === "Familienakte-Abgleich")) return true;
+  if (istOrdner && (/^(Familienakte|Private-Akte)_Vollsicherung_/.test(name) || name === "Familienakte-Abgleich")) return true;
   return !istOrdner && /\.(tmp|partial|crdownload|teil)$/i.test(name);
 }
 export const istPaket = (name: string) => /^Familienakte-Paket_.+\.fav$/i.test(name);

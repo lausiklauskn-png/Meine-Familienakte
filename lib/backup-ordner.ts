@@ -11,6 +11,25 @@ export function backupOrdnerSetzen(name: (typeof ERLAUBTE_BACKUP_ORDNER)[number]
   if (!(ERLAUBTE_BACKUP_ORDNER as readonly string[]).includes(name)) throw new Error(`Unbekannter Backup-Ordner „${name}“.`);
   BACKUP_ORDNER = name; SPEICHER_HINWEIS = hinweis(name);
 }
+/** Namen im Backup selbst (2.28.144, Klaus: ein Backup der Privaten Akte hieß „Familienakte_Vollsicherung_…“): Ordner, Verzeichnis, beigelegtes Programm
+ *  und der App-Name in den Anleitungen. Ab Werk die der Familienakte. `frueher`: unter diesem Namen hat die App selbst früher gesichert – er bleibt lesbar. */
+export type BackupNamen = { app: string; derApp: string; sicherung: string; register: string; programm: string; seite: string; frueher: readonly string[] };
+export const BACKUP_NAMEN_JE_APP = {
+  "familienakte": { app: "Familienakte", derApp: "der Familienakte", sicherung: "Familienakte_Vollsicherung_", register: "Familienakte_Register", programm: "Familienakte-Pro", seite: "https://github.com/lausiklauskn-png/Meine-Familienakte/releases/tag/windows-v", frueher: [] },
+  "private-akte": { app: "Private Akte", derApp: "der Privaten Akte", sicherung: "Private-Akte_Vollsicherung_", register: "Private-Akte_Register", programm: "Private-Akte-Pro", seite: "", frueher: ["Familienakte_Vollsicherung_"] },
+} as const satisfies Record<string, BackupNamen>;
+export let BACKUP_NAMEN: BackupNamen = BACKUP_NAMEN_JE_APP.familienakte;
+/** Wie `backupOrdnerSetzen`: nur eine App, die diesen Baustein mitnimmt, ruft es einmal beim Start; nur bekannte Apps (der native Löschbefehl kennt genau diese Namen). */
+export function backupNamenSetzen(app: keyof typeof BACKUP_NAMEN_JE_APP) {
+  if (!Object.hasOwn(BACKUP_NAMEN_JE_APP, app)) throw new Error(`Unbekannte App „${app}“.`);
+  BACKUP_NAMEN = BACKUP_NAMEN_JE_APP[app];
+}
+/** Backup dieser App am Namen: der heutige oder (nur wo sie so gesichert hat) der frühere. Jede App liest nur ihr eigenes Backup. */
+export const eigenesBackup = (name: string) => name.startsWith(BACKUP_NAMEN.sicherung) || BACKUP_NAMEN.frueher.some((f) => name.startsWith(f));
+/** Zeitteil des Namens, zum Sortieren über beide Namen hinweg. */
+export const backupZeit = (name: string) => name.replace(/^.*?_Vollsicherung_/, "");
+/** Verzeichnis im gewählten Backup, egal welche App es schrieb: erst der eigene Name, dann die übrigen. */
+export const registerNamen = (endung: "json" | "fav") => [...new Set([BACKUP_NAMEN.register, ...Object.values(BACKUP_NAMEN_JE_APP).map((n) => n.register)])].map((n) => `${n}.${endung}`);
 export async function festerBackupOrdner(speicher: FileSystemDirectoryHandle): Promise<FileSystemDirectoryHandle> {
   if (speicher.name === BACKUP_ORDNER) return speicher;
   return speicher.getDirectoryHandle(BACKUP_ORDNER, { create: true });

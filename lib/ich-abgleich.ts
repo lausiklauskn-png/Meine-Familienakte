@@ -44,7 +44,7 @@ export function ichImText(p: IchPerson | null | undefined, text: string): IchImT
 // 2.28.128 (HS5/Klaus 19.12.): „Person“ für ALLE Personen der Akte – mit allen Angaben des Steckbriefs. Schon Teile reichen als Beleg
 // (Nachname + Straße, Straße + PLZ, Vorname + Ort, Geburtsdatum, Nummer aus dem Steckbrief). Der Organizer bekommt nur Kennung, Name und
 // die ARTEN der Treffer; Anschrift, Geburtsdatum und Nummern verlassen die Akte nie.
-export type PersonAbgleich = { id: string; name: string; strasse?: string; plz?: string; ort?: string; geburt?: string; nummern?: string[] };
+export type PersonAbgleich = { id: string; name: string; /** weitere Schreibweisen (2.28.144) */ auchAls?: string[]; strasse?: string; plz?: string; ort?: string; geburt?: string; nummern?: string[] };
 export type PersonTreffer = { id: string; name: string; treffer: string[]; sicher: boolean };
 /** Gewicht je Trefferart: was nur diese eine Person hat (voller Name, Nummer, Geburtsdatum) zählt mehr als die geteilte Anschrift. */
 export const TREFFER_GEWICHT: Record<string, number> = { name: 3, nummer: 3, geburtsdatum: 3, "vorname+ort": 2, "nachname+strasse": 1, "strasse+plz": 1, strasse: 1, "plz+ort": 1, "nummer-aehnlich": 1 };
@@ -60,6 +60,8 @@ function datumImText(iso: string | undefined, text: string): boolean {
 }
 /** Welche Angaben der Person stehen im Text? (nur die Arten, nie die Werte) */
 export function personTreffer(p: PersonAbgleich, text: string): string[] {
+  const weitere = p.auchAls?.length ? p.auchAls : null; // 2.28.144: steht eine andere Schreibweise da, zählt sie wie der Name
+  if (weitere) { const { auchAls: _a, ...nur } = p, alle = [nur, ...weitere.map((name) => ({ ...nur, name }))].map((x) => personTreffer(x, text)); return alle.find((x) => x.includes("name")) || alle.sort((a, b) => b.length - a.length)[0]; }
   const t = ichNorm(text), tr: string[] = [];
   const teile = ichTeile(String(p.name || "")).map((x) => ichNorm(x).trim()).filter(Boolean);
   const vor = teile[0] || "", nach = teile.length >= 2 ? teile[teile.length - 1] : "";
@@ -100,7 +102,7 @@ function textTeile(text: string): string[] {
 /** 2.28.131: Stand der Personen (kurzer Prüfwert über Kennung, Name, Anschrift, Geburtsdatum, Nummern) – ändert er sich, ordnet der Organizer neu ein.
  *  Nur der Prüfwert verlässt die Akte, keine Angabe. */
 export function personenStand(personen: ReadonlyArray<PersonAbgleich>): string {
-  const roh = [...personen].sort((a, b) => a.id.localeCompare(b.id)).map((p) => [p.id, p.name, p.strasse || "", p.plz || "", p.ort || "", p.geburt || "", [...(p.nummern || [])].sort().join(",")].join("|")).join("\n");
+  const roh = [...personen].sort((a, b) => a.id.localeCompare(b.id)).map((p) => [p.id, [p.name, ...(p.auchAls || [])].join("/"), p.strasse || "", p.plz || "", p.ort || "", p.geburt || "", [...(p.nummern || [])].sort().join(",")].join("|")).join("\n");
   let h = 0x811c9dc5; for (let i = 0; i < roh.length; i++) { h ^= roh.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return `${personen.length}-${h.toString(16).padStart(8, "0")}`;
 }
@@ -115,8 +117,8 @@ export function personImText(personen: ReadonlyArray<PersonAbgleich>, text: stri
 }
 
 /** 2.28.128 (HS5 19.12.): Haushalt für den Organizer – alle Personen nur mit Kennung, Vorname, Nachname, Anrede/Rolle. Keine Anschrift, keine Nummern. */
-export type HaushaltQuelle = { id: string; name: string; rolle?: string; geburt?: string };
-export type HaushaltFuerRahmen = { name: string; personen: Array<{ id: string; vorname: string; name: string; anrede: string }> };
+export type HaushaltQuelle = { id: string; name: string; rolle?: string; geburt?: string; auchAls?: string[] };
+export type HaushaltFuerRahmen = { name: string; personen: Array<{ id: string; vorname: string; name: string; anrede: string; /** 2.28.144: weitere Schreibweisen in Briefen; in Dateinamen gehört immer der Anzeigename (vorname + name) */ auchAls?: string[] }> };
 const KIND_ROLLE = /\b(?:kind|sohn|tochter|enkel(?:in)?|pflegekind|baby)\b/i;
 const FRAU_ROLLE = /\b(?:mutter|mama|ehefrau|frau|partnerin|oma|gro(?:ß|ss)mutter|schwester|tante|lebensgef[äa]hrtin)\b/i;
 const HERR_ROLLE = /\b(?:vater|papa|ehemann|mann|partner|opa|gro(?:ß|ss)vater|bruder|onkel|lebensgef[äa]hrte)\b/i;
@@ -133,8 +135,8 @@ export function haushaltFuerRahmen(quelle: ReadonlyArray<HaushaltQuelle>, heute 
     if (!teile.length) return null;
     const rolle = String(q.rolle || ""), alter = alterJahre(q.geburt, heute);
     const anrede = KIND_ROLLE.test(rolle) || (alter !== null && alter < 18) ? "Kind" : FRAU_ROLLE.test(rolle) ? "Frau" : HERR_ROLLE.test(rolle) ? "Herr" : "";
-    return { id: q.id, vorname: teile[0], name: teile.length > 1 ? teile[teile.length - 1] : "", anrede }; // nur ein Wort („Mara“): Vorname, damit der Organizer es verdecken kann
-  }).filter((p): p is { id: string; vorname: string; name: string; anrede: string } => !!p);
+    return { id: q.id, vorname: teile[0], name: teile.length > 1 ? teile[teile.length - 1] : "", anrede, ...(q.auchAls?.length ? { auchAls: q.auchAls } : {}) }; // nur ein Wort („Mara“): Vorname, damit der Organizer es verdecken kann
+  }).filter((p): p is NonNullable<typeof p> => !!p);
   const zahl = new Map<string, number>(); for (const p of personen) if (p.name) zahl.set(p.name, (zahl.get(p.name) || 0) + 1);
   const name = [...zahl.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
   return { name, personen };
@@ -155,7 +157,8 @@ export function personNameTeile(name: string): { vor: string[]; nach: string; zu
 /** Passt dieser Name aus einem Brief zu genau einer Person der Akte? Gleicher Nachname, und die Vornamen des einen stecken vollständig im anderen (auch „M.“).
  *  Anderer zweiter Vorname, sen./jun., anderes Geburtsdatum oder zwei Treffer → „fragen“ (Vater und Sohn), nie zusammenlegen. */
 export function gleichePerson(name: string, personen: ReadonlyArray<{ id: string; name: string; geburt?: string | null }>, geburt?: string | null): PersonGleich {
-  const genau = personen.filter((p) => ichNorm(p.name) === ichNorm(name) && ichNorm(name).trim());
+  // 2.28.144: dieselbe Person kann mit mehreren Schreibweisen in der Liste stehen (gleiche Kennung) – sie zählt einmal
+  const genau = personen.filter((p) => ichNorm(p.name) === ichNorm(name) && ichNorm(name).trim()).filter((p, i, l) => l.findIndex((x) => x.id === p.id) === i);
   if ((globalThis as { __personGleichAlt?: boolean }).__personGleichAlt) return genau.length ? { art: "gleich", id: genau[0].id } : { art: "neu" };
   const anders = (p: { geburt?: string | null }) => !!geburt && !!p.geburt && geburt.slice(0, 10) !== p.geburt.slice(0, 10);
   if (genau.length === 1 && !anders(genau[0])) return { art: "gleich", id: genau[0].id };
@@ -167,6 +170,7 @@ export function gleichePerson(name: string, personen: ReadonlyArray<{ id: string
     const [kurz, lang] = a.vor.length <= b.vor.length ? [a.vor, b.vor] : [b.vor, a.vor]; let i = 0; for (const v of lang) if (i < kurz.length && passt(kurz[i], v)) i++;
     (i === kurz.length && a.zusatz === b.zusatz && !anders(p) ? gleich : fragen).push(p.id);
   }
-  if (gleich.length === 1 && !fragen.length) return { art: "gleich", id: gleich[0] };
-  return gleich.length || fragen.length ? { art: "fragen", ids: [...gleich, ...fragen] } : { art: "neu" };
+  const ja = [...new Set(gleich)], offen = [...new Set(fragen)].filter((id) => !ja.includes(id));
+  if (ja.length === 1 && !offen.length) return { art: "gleich", id: ja[0] };
+  return ja.length || offen.length ? { art: "fragen", ids: [...ja, ...offen] } : { art: "neu" };
 }

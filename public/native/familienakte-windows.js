@@ -24,14 +24,14 @@
   };
   // Derselbe freiwillige Pro-Anschluss wie unter Android. Dialoge und Schlüssel bleiben nativ.
   window.Capacitor.Plugins.FamilienakteTresor = Object.fromEntries(
-    ['zustand', 'verbinden', 'entsperren', 'sperren', 'speichern', 'lesen', 'uebergabeSenden', 'uebergabeEingang', 'uebergabeLesen', 'uebergabeQuittieren', 'uebergabeStand', 'profilLesen', 'profilSchreiben'].map((aktion) =>
+    ['zustand', 'verbinden', 'entsperren', 'sperren', 'speichern', 'lesen', 'uebergabeSenden', 'uebergabeEingang', 'uebergabeLesen', 'uebergabeQuittieren', 'uebergabeStand', 'uebergabeGesendetLesen', 'profilLesen', 'profilSchreiben'].map((aktion) =>
       [aktion, (daten = {}) => invoke('fa_pro_tresor', { anfrage: { ...daten, aktion } })])
   );
   window.Capacitor.Plugins.ProDevice = { measure: () => invoke('fa_modelle', { anfrage: { method: 'measure' } }) };
   window.Capacitor.Plugins.FamilyOutput = { save: options => invoke('fa_pro_tresor', { anfrage: { ...options, aktion: 'dateiExportieren' } }) };
   // P4/P5 (Plan 07.11.): frei gewählter Ordner für die Vollsicherung und stückweise Ausgabe bis 100 MB, dieselben Aktionen wie Android.
   window.Capacitor.Plugins.FamilyFolders = Object.fromEntries(
-    ['ordnerWaehlen', 'ordnerListe', 'ordnerAnlegen', 'dateiInfo', 'dateiLesen', 'eigeneDateiEntfernen', 'sicherungEntfernen', 'arbeitEntfernen', 'dateiBeginn', 'dateiAnhaengen', 'dateiFertig', 'dateiVerwerfen', 'ordnerMerken', 'ordnerOeffnen', 'laufwerkeSuchen', 'ordnerIntern',
+    ['datentraeger', 'speicherplatz', 'ordnerWaehlen', 'ordnerListe', 'ordnerAnlegen', 'dateiInfo', 'dateiLesen', 'eigeneDateiEntfernen', 'sicherungEntfernen', 'arbeitEntfernen', 'dateiBeginn', 'dateiAnhaengen', 'dateiFertig', 'dateiVerwerfen', 'ordnerMerken', 'ordnerOeffnen', 'laufwerkeSuchen', 'ordnerIntern',
       'ausgabeBeginn', 'ausgabeAnhaengen', 'ausgabeFertig', 'ausgabeSpeichern', 'ausgabeVerwerfen'].map((aktion) =>
       [aktion, (daten = {}) => invoke('fa_pro_tresor', { anfrage: { ...daten, aktion } })])
   );

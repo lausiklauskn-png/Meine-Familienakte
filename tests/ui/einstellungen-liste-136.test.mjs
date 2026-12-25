@@ -16,10 +16,10 @@ try {
     const offen = () => page.evaluate(() => [...document.querySelectorAll("details[data-einst][open]")].map((d) => d.dataset.einst).join());
     const foto = async (name) => { if (FOTO) { await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(300); await page.screenshot({ path: `${FOTO}/${name}-${w}.png` }); } };
     await hin();
-    await step(`${n}: acht Zeilen zu je 36 px mit Zustand, alles ohne Rollen im Bild`, async () => {
+    await step(`${n}: neun Zeilen zu je 36 px mit Zustand, alles ohne Rollen im Bild`, async () => {
       const m = await page.evaluate(() => { const z = [...document.querySelectorAll("[data-einst-liste] > details > summary")]; return { zahl: z.length, hoehen: [...new Set(z.map((e) => Math.round(e.getBoundingClientRect().height)))], unten: Math.round(document.querySelector("[data-einst-liste]").getBoundingClientRect().bottom), innen: innerHeight, breit: document.documentElement.scrollWidth - innerWidth,
         zustand: Object.fromEntries([...document.querySelectorAll("details[data-einst]")].map((d) => [d.dataset.einst, d.querySelector("[data-einst-zustand]")?.textContent])) }; });
-      await foto("einstellungen"); return soll(m.zahl === 8 && m.hoehen.join() === "36" && m.unten <= m.innen && m.breit <= 0 && m.zustand.sprache === "Google" && m.zustand.texterkennung === "Schnell" && m.zustand.bedeutung === "nicht eingerichtet" && /^Fassung \d/.test(m.zustand.ueber), m) && JSON.stringify(m.zustand);
+      await foto("einstellungen"); return soll(m.zahl === 9 && m.hoehen.join() === "36" && m.unten <= m.innen && m.breit <= 0 && m.zustand.sprache === "Google" && m.zustand.texterkennung === "Schnell" && m.zustand.bedeutung === "nicht eingerichtet" && /^Fassung \d/.test(m.zustand.ueber), m) && JSON.stringify(m.zustand);
     });
     await step(`${n}: Tipp klappt auf, ein zweiter Abschnitt schließt den ersten; Überschrift steht nur einmal da, ⓘ in der Zeile`, async () => {
       await page.locator("[data-einst=drucker] > summary").click(); await page.locator("[data-drucker-karte]").waitFor(); await page.locator("[data-einst=sprache] > summary").click(); await page.waitForTimeout(300); soll(await offen() === "sprache", await offen());

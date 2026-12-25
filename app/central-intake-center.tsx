@@ -7,7 +7,7 @@ import { sammelFristBefund, sammelLage } from "./sammel-ablage";
 import { fristBestaetigenOeffnen } from "./fristen-bestaetigen";
 
 import { Camera, CheckCircle2, ChevronDown, ChevronRight, Eye, Info, Trash2, Cloud, FileText, Folder, FolderSearch, Mail, PenLine, RefreshCw, Undo2, Upload, FolderInput, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { EingangKacheln, type EingangKachel } from "./eingang-kacheln";
 import { AktionsLeiste } from "./aktions-leiste";
 import {
@@ -23,6 +23,7 @@ import { ANNAHME_QUELLE, herkunftSatz, rueckwegMoeglich } from "../lib/akte-anna
 import { mailOeffnen, postfachDa } from "./postfach";
 import { aehnlichInAkte, type AktenEintrag, type Aehnlich } from "../lib/aehnlich-in-akte";
 import { eingangDokument, type BestandsDokument } from "../lib/eingang-bestand";
+import { befundOffen, type EingangBefund } from "../lib/eingang-befund";
 import { titelSchlecht } from "../stapel-werkzeug/ki-einordnen";
 const ZEILEN_SCHLUESSEL = "familienakte-eingang-zeilen-v1";
 /** Gerätetest 03.12.2026 Punkt 7: alle Kästen der Eingangszentrale einklappbar; ab Werk offen nur „Eingänge prüfen“. Ein Sprung öffnet sein Ziel (umgebungOeffnen). */
@@ -47,6 +48,19 @@ const statusClass: Record<CentralIntakeStatus, string> = {
 const fmtBytes = (value: number) => value < 1024 * 1024
   ? `${Math.max(1, Math.round(value / 1024))} KB`
   : `${(value / 1024 / 1024).toFixed(1)} MB`;
+
+const BEFUND_WORT: Record<EingangBefund["art"], string> = { verwechselt: "Anderer Brief?", fehlt: "Fehlt?", gleich: "unter neuem Eintrag in der Akte", geloescht: "endgültig gelöscht", fremd: "aus einer anderen Akte" };
+const tagVon = (iso: string) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+const NOCHMAL = "Bitte im Datei-Organizer noch einmal übergeben – er wird dann als eigene Unterlage abgelegt.";
+function befundSatz(b: EingangBefund, holbar: boolean) {
+  switch (b.art) {
+    case "verwechselt": return <><b>Vermutlich nicht abgelegt.</b> Die Akte hielt diesen Brief für „{b.titel}“. {b.unklar ? "Die Zahlen darin sind nicht alle gleich oder fehlen – bitte vergleichen." : "Datum, Kennzeichen oder Nummern sind aber andere."}{b.jetzt ? ` Sie heißt seitdem „${b.jetzt}“.` : ""} {holbar ? "„Diesen Brief jetzt ablegen“ holt ihn aus deiner Übergabe im Pro-Tresor." : NOCHMAL}{b.quelle ? ` Er stammt aus „${b.quelle}“.` : ""}</>;
+    case "fehlt": return <><b>Fehlt in der Akte.</b> {tagVon(b.am) ? `Am ${tagVon(b.am)} abgelegt, ` : "Hier abgelegt, "}jetzt nicht mehr da, und im Protokoll steht keine Löschung. {holbar ? "„Diesen Brief jetzt ablegen“ holt ihn aus deiner Übergabe im Pro-Tresor." : NOCHMAL}</>;
+    case "gleich": return <>Aus einer früheren Übergabe. {b.sicher ? "Dieselbe Datei" : "Vermutlich derselbe Brief"} liegt als „{b.titel}“ in der Akte.</>;
+    case "geloescht": return <>{tagVon(b.am) ? `Am ${tagVon(b.am)}` : "Früher"} endgültig gelöscht (Papierkorb geleert). Soll sie wieder in die Akte, gib die Datei noch einmal in den Eingang. „Löschen“ nimmt nur diese Zeile weg.</>;
+    default: return <>Aus einer früheren oder anderen Akte auf diesem Gerät. In dieser Akte war die Unterlage nie. Soll sie hinein, gib die Datei noch einmal in den Eingang. „Löschen“ nimmt nur diese Zeile weg.</>;
+  }
+}
 
 export function CentralIntakeCenter({
   queue,
@@ -75,7 +89,7 @@ export function CentralIntakeCenter({
   onKiSortieren, onBesserBenennen, angefangen = [], onWeitermachen, onVerwerfen,
   grenzeBytes = Infinity,
   onGo,
-  bestand = null, onNeuAblegen, onUebernommeneWeg, onStapelZurueck, onAngaben, angabenWahl,
+  bestand = null, befunde, befundZeigen = 0, onNachholen, onDerselbe, onAngabenZurueck, onNeuAblegen, onUebernommeneWeg, onStapelZurueck, onAngaben, angabenWahl,
 }: {
   /** 2.28.121 B Punkt 10: Titel/Bereich/Person/Vorgang in einem schmalen Feld an der Zeile (wartende Eingänge). */
   onAngaben?: (id: string, a: { titel: string; bereich: string; personId: string; vorgangId: string }) => void;
@@ -127,6 +141,14 @@ export function CentralIntakeCenter({
   onGo: (id: "help" | "documents" | "security" | "reminders", targetId?: string) => void;
   /** Brief 2026-12-08: Bestand der Akte (null = nicht geladen); ein „Übernommen“ zeigt den echten Bereich, Titel und ob das Dokument noch da ist. */
   bestand?: Map<string, BestandsDokument> | null;
+  /** 2.28.144: was hinter „Übernommen“ wirklich steht (lib/eingang-befund.ts); befundZeigen zählt hoch, wenn die Meldung „Ansehen“ hierher springt. */
+  befunde?: { je: Map<string, EingangBefund>; wieder: number }; befundZeigen?: number;
+  /** Den nicht abgelegten Brief aus der eigenen Übergabe im Pro-Tresor holen und ablegen (fehlt, wo es keinen Pro-Tresor gibt). */
+  onNachholen?: (id: string) => Promise<void>;
+  /** Der Nutzer hat verglichen: es ist derselbe Brief – der Hinweis geht weg. */
+  onDerselbe?: (id: string) => void;
+  /** Titel, Bereich und Datum der verwechselten Unterlage auf vorher. */
+  onAngabenZurueck?: (docId: string) => void;
   /** „Neu ablegen“: ein Übernommen, dessen Dokument fehlt, wird wieder ein offener Eingang. */
   onNeuAblegen?: (id: string) => void;
   /** „Übernommene aus der Liste nehmen“: nur die Zeilen, nie die Dokumente. */
@@ -150,7 +172,15 @@ export function CentralIntakeCenter({
   const [nurBrain, setNurBrain] = useState(false);
   const ausBrain = (item: CentralIntakeQueueItem) => item.uebergabeVorschlag?.quelle === ANNAHME_QUELLE || item.proUebergabe?.quelle === "private-brain";
   const brainZahl = activeQueue.filter(ausBrain).length;
-  const nachStatus = filter === "alle" ? queue : queue.filter((item) => item.status === FILTER_STATUS[filter]);
+  // 2.28.144: Zeilen, die der Nutzer ansehen muss (Brief nicht abgelegt oder Unterlage verschwunden)
+  const befund = (id: string) => befunde?.je.get(id) || null;
+  const befundIds = queue.filter((item) => befundOffen(befund(item.id))).map((item) => item.id), verwechselt = befundIds.filter((id) => befund(id)?.art === "verwechselt").length;
+  const [nurBefund, setNurBefund] = useState(false), [holt, setHolt] = useState<string | null>(null);
+  const befundAn = () => { setNurBefund(true); setFilter("alle"); setNurBrain(false); gleichZumZiel("#intake-queue-list"); };
+  useEffect(() => { if (befundZeigen) befundAn(); }, [befundZeigen]);
+  const befundText = verwechselt && verwechselt === befundIds.length ? `${verwechselt} von ${Math.max(verwechselt, befunde?.wieder || 0)} wiedererkannten Briefen bitte ansehen?` : `${befundIds.length} ${befundIds.length === 1 ? "Zeile" : "Zeilen"} im Eingang bitte ansehen?`;
+  const erledigtWeg = (item: CentralIntakeQueueItem) => istErledigt(item) && !befundOffen(befund(item.id)); // was noch anzusehen ist, bleibt stehen
+  const nachStatus = nurBefund && befundIds.length ? queue.filter((item) => befundOffen(befund(item.id))) : filter === "alle" ? queue : queue.filter((item) => item.status === FILTER_STATUS[filter]);
   const sichtbar = nurBrain && brainZahl ? nachStatus.filter(ausBrain) : nachStatus;
   const zeigeFilter = (f: QueueFilter) => { setFilter((alt) => alt === f ? "alle" : f); gleichZumZiel("#intake-queue-list", { nurWennNoetig: true }); };
   // U8 (2.28.39): ein Zähler mit 0 ist kein Knopf (er hätte nichts zu zeigen); sonst filtert er die Liste, zweiter Tipp zeigt alle.
@@ -200,6 +230,10 @@ export function CentralIntakeCenter({
       <span className="page-title-rechts"><KlappLeiste seite="eingang" vorgabeZu={EINGANG_ZU}/></span>
     </header>
 
+    {befundIds.length > 0 && <div className="eingang-befund" data-eingang-befund={befundIds.length}>
+      <button type="button" className="button knopf-roter-faden" data-roter-faden={befundText} aria-pressed={nurBefund} onClick={() => nurBefund ? setNurBefund(false) : befundAn()} data-eingang-befund-zeigen>{nurBefund ? "Alle Zeilen zeigen" : befundText}</button>
+      <InfoPopover label="Warum ansehen?" text="Manche Briefe sehen fast gleich aus, etwa Prüfbescheinigungen für zwei Autos. Die Akte hielt einen solchen Brief für einen, der schon da war, und legte ihn nicht ab. Seit 2.28.144 passiert das nicht mehr. Hier stehen die Zeilen, bei denen Datum, Kennzeichen oder Nummern nicht zusammenpassen oder fehlen. Beim Ablegen bekommt die verwechselte Unterlage ihren alten Titel zurück. Es wird nichts von selbst geändert."/>
+    </div>}
     {angefangen.length > 0 && onWeitermachen && <section className="card angefangene-stapel" aria-labelledby="angefangen-titel" data-angefangene-stapel={angefangen.length}>
       <div className="card-heading"><span className="ui-heading-help"><h2 id="angefangen-titel">Angefangene Stapel</h2><InfoPopover label="Angefangene Stapel erklären" text="Mit „Später weitermachen“ in „Stapel prüfen“ gemerkt – auch nach einem Neustart. „Weitermachen“ öffnet den Stapel dort, wo du aufgehört hast. „Verwerfen“ löscht nur den gemerkten Stand; Briefe, die schon im Eingang stehen, bleiben."/></span></div>
       <ul className="angefangen-liste">{angefangen.map((a) => <li key={a.id} data-angefangen={a.id}>
@@ -271,11 +305,11 @@ export function CentralIntakeCenter({
           // Punkt 9: was der Datei-Organizer eingeordnet hat, heißt ehrlich so – mit seinem Vorschlag in der Zeile, damit ein Blick reicht.
           const stand = vomOrganizer && !erledigt && item.status !== "Analyse läuft" && item.status !== "Zurückgestellt" ? "vom Organizer eingeordnet" : item.status;
           // Punkt 15/16: ein „Übernommen“ zeigt Bereich und Titel des Dokuments in der Akte – oder dass es nicht mehr da ist.
-          const dok = eingangDokument(item, bestand);
+          const dok = eingangDokument(item, bestand), bef = befund(item.id);
           const bereich = dok?.stand === "da" ? dok.bereich : item.angaben?.bereich ? item.angaben.bereich : vomOrganizer && item.uebergabeVorschlag?.lebensbereich ? item.uebergabeVorschlag.lebensbereich : analysis?.plan.lifeArea;
           const titel = dok && dok.stand !== "fehlt" ? dok.titel : titelEingang;
           const teilImTitel = !!item.stapelTeil && titel.includes(`Brief ${item.stapelTeil.nr} von ${item.stapelTeil.anzahl}`);
-          return <article className={`intake-queue-item status-${statusClass[item.status]}${erledigt ? " erledigt" : ""}${auf ? " auf" : " zu"}${vomOrganizer ? " vom-organizer" : ""}`} key={item.id} id={`eingang-${item.id}`} data-eingang-auf={auf ? "ja" : "nein"}>
+          return <article className={`intake-queue-item status-${statusClass[item.status]}${erledigt ? " erledigt" : ""}${auf ? " auf" : " zu"}${vomOrganizer ? " vom-organizer" : ""}${befundOffen(bef) ? " ansehen" : ""}`} key={item.id} id={`eingang-${item.id}`} data-eingang-auf={auf ? "ja" : "nein"}>
             <span className="queue-select">{!erledigt && <AuswahlKaestchen an={item.selected} titel={titel} onWechsel={() => onToggle(item.id)} data-queue-wahl={item.id}/>}</span>
             <div className="queue-icon">{analysis?.email ? <Mail/> : <FileText/>}</div>
             <div className="queue-copy">
@@ -285,9 +319,10 @@ export function CentralIntakeCenter({
                 {/* B8 (HS2 10.12.2026, Klaus 10.12. „Handy: kein Leerraum“): der Titel hat die Zeile für sich; Stand, Angaben und Zusatzschilder stehen in der Unterzeile. „Brief n von m“ nur, wenn es nicht schon im Titel steht. */}
                 <span className="queue-zeile-unter" data-eingang-unterzeile>
                   {/* Block F + B8: Stand vorn in der Unterzeile, Schilder nie übereinander */}
-                  <span className="queue-zeile-schilder" data-eingang-schilder><span className={`badge ${dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand title={!item.aufgeteilt && !dok?.stand && stand === "Prüfung erforderlich" ? "Prüfung erforderlich – antippen und prüfen" : undefined}>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand === "Prüfung erforderlich" ? "Prüfen?" : stand}</span></span>
+                  <span className="queue-zeile-schilder" data-eingang-schilder><span data-stand={bef && befundOffen(bef) ? "rot" : undefined} data-befund={bef?.art} className={`badge ${bef ? befundOffen(bef) ? "warning" : "neutral" : dok?.stand === "fehlt" ? "warning" : vomOrganizer && stand !== item.status ? "success" : statusClass[item.status]}`} data-eingang-stand title={!item.aufgeteilt && !dok?.stand && stand === "Prüfung erforderlich" ? "Prüfung erforderlich – antippen und prüfen" : undefined}>{item.aufgeteilt ? `in ${item.aufgeteilt.teile.length} Briefe aufgeteilt` : bef ? BEFUND_WORT[bef.art] : dok?.stand === "fehlt" ? "nicht mehr in der Akte" : dok?.stand === "aussortiert" ? "aus der Akte genommen" : stand === "Prüfung erforderlich" ? "Prüfen?" : stand}</span></span>
                   <small className="queue-zeile-angaben">{analysis ? `${analysis.fileKind} · ${bereich} · ${fmtBytes(item.file.size)}` : `${fmtBytes(item.file.size)} · Analyse läuft`}{vomOrganizer && item.uebergabeVorschlag?.dokumentart ? ` · ${item.uebergabeVorschlag.dokumentart}` : ""}</small>
                   {aehnlich.get(item.id) && <span className="badge warning queue-aehnlich" data-aehnlich={item.id} title={`ähnlich wie „${aehnlich.get(item.id)!.titel}“ in der Akte`}>ähnlich wie „{aehnlich.get(item.id)!.titel}“ in der Akte</span>}
+                  {!bef && item.aehnlichWie && !item.aehnlichWie.widerspruch && bestand?.has(item.aehnlichWie.id) && <span className="badge queue-aehnlich" data-aehnlich-wie={item.aehnlichWie.id} title={`ähnlich wie „${item.aehnlichWie.titel}“ in der Akte`}>ähnlich wie „{item.aehnlichWie.titel}“</span>}
                   {ausBrain(item) && <span className="badge" data-eingang-brain>aus Private Brain</span>}
                   {item.stapelTeil && !teilImTitel && <span className="badge" data-stapel-teil>Brief {item.stapelTeil.nr} von {item.stapelTeil.anzahl}</span>}
                 </span>
@@ -302,7 +337,9 @@ export function CentralIntakeCenter({
                 {fristTag && <label className="check-row queue-frist-an" data-sammel-frist={item.id}><input type="checkbox" checked={fristAn.has(item.id)} onChange={(e) => setFristAn((alt) => { const n = new Set(alt); if (e.target.checked) n.add(item.id); else n.delete(item.id); return n; })}/><span>Frist {deutsch(fristTag)} beim Ablegen mit anlegen{fristBefund?.rot && <small className="frist-gegenlesen" data-sammel-frist-rot> · bitte gegenlesen – die zwei Lesungen stimmen nicht überein (✎ zeigt die Textstelle)</small>}</span></label>}
                 {item.uebergabeVorschlag?.mail && <p className="queue-herkunft" data-eingang-herkunft={item.id}>{herkunftSatz(item.uebergabeVorschlag.mail)}{item.uebergabeVorschlag.mail.betreff ? ` · „${item.uebergabeVorschlag.mail.betreff}“` : ""}{rueckwegMoeglich(item.uebergabeVorschlag.mail) && postfachDa() && <> · <button type="button" className="text-link" onClick={() => mailOeffnen(item.uebergabeVorschlag!.mail!)} data-mail-oeffnen={item.id}>Mail öffnen ›</button></>}</p>}
                 {item.error && <p className="form-error">{item.error}</p>}
-                {dok?.stand === "fehlt" && <p className="queue-warning" data-dokument-fehlt={item.id}><b>Dokument nicht mehr in der Akte.</b> Es wurde hier übernommen, steht aber nicht (mehr) in der Bibliothek – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. {item.ordnerDatei || item.file instanceof File ? "„Neu ablegen“ legt die Datei noch einmal ab" : "Die Datei selbst hebt der Eingang nach dem Ablegen nicht auf – bitte neu in den Eingang ziehen"}, „Löschen“ nimmt nur diese Zeile weg.</p>}
+                {!bef && item.aehnlichWie && bestand?.has(item.aehnlichWie.id) && <p className="queue-sammel" data-aehnlich-wie-text>{item.aehnlichWie.widerspruch ? `Ähnlicher Brief mit anderen Zahlen: „${item.aehnlichWie.titel}“. Beide liegen in der Akte.` : `Vermutlich derselbe Brief wie „${item.aehnlichWie.titel}“, nur neu getrennt. Beide liegen in der Akte, nichts wurde überschrieben.`}</p>}
+                {bef && <p className={befundOffen(bef) ? "queue-warning" : "queue-sammel"} data-befund-text={bef.art}>{befundSatz(bef, !!onNachholen)}</p>}
+                {!bef && dok?.stand === "fehlt" && <p className="queue-warning" data-dokument-fehlt={item.id}><b>Dokument nicht mehr in der Akte.</b> Es wurde hier übernommen, steht aber nicht (mehr) in der Bibliothek – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. {item.ordnerDatei || item.file instanceof File ? "„Neu ablegen“ legt die Datei noch einmal ab" : "Die Datei selbst hebt der Eingang nach dem Ablegen nicht auf – bitte neu in den Eingang ziehen"}, „Löschen“ nimmt nur diese Zeile weg.</p>}
                 {dok?.stand === "aussortiert" && <p className="queue-sammel" data-dokument-aussortiert={item.id}>Aus der Akte genommen – steht in der Bibliothek unter „Aussortiert“ und lässt sich dort zurückholen.</p>}
                 {analysis && <>{!erledigt && analysis.possibleTask && <p><b>Aufgabe:</b> {analysis.possibleTask}</p>}{!erledigt && analysis.possibleDeadline && <p><b>Frist:</b> {deutsch(analysis.possibleDeadline)} <button type="button" className="text-link" data-frist-uebernehmen disabled={item.status === "Analyse läuft"} onClick={() => onReview(item.id, true)} title="Öffnet die Prüfung mit angehakter Frist; Dokument und Frist werden zusammen gespeichert und verknüpft">Als Frist übernehmen</button></p>}{!erledigt && analysis.plan.duplicateIds.length > 0 && <p className="queue-warning"><b>Mögliche Dublette:</b> vorhandenes Dokument zuerst ansehen.</p>}</>}
                 <div className="queue-erklaerung" id={`eingang-erklaerung-${item.id}`} hidden={!erklaert.has(item.id)} data-eingang-erklaerung={item.id}>
@@ -318,6 +355,11 @@ export function CentralIntakeCenter({
               </div>}
             </div>
             {auf && <AktionsLeiste klein className="queue-actions" aktionen={[
+              ...(bef && befundOffen(bef) && onNachholen ? [{ id: "nachholen", text: holt === item.id ? "Wird geholt …" : "Diesen Brief jetzt ablegen", kurz: holt === item.id ? "Holt …" : "Jetzt ablegen", art: "haupt" as const, disabled: holt === item.id, titel: "Holt den Brief aus deiner Übergabe im Pro-Tresor und legt ihn als eigene Unterlage ab", onClick: () => { setHolt(item.id); void onNachholen(item.id).finally(() => setHolt(null)); }, data: { "data-nachholen": item.id } }] : []),
+              ...(bef?.art === "verwechselt" && onDerselbe ? [{ id: "derselbe", text: "Ist derselbe Brief", titel: "Verglichen: es ist derselbe Brief. Der Hinweis geht weg, abgelegt wird nichts.", art: "mehr" as const, onClick: () => onDerselbe(item.id), data: { "data-befund-derselbe": item.id } }] : []),
+              ...(bef?.art === "verwechselt" && bef.jetzt && onAngabenZurueck ? [{ id: "angaben-zurueck", text: "Alten Titel zurückgeben", titel: `Die andere Unterlage heißt dann wieder „${bef.titel}“, mit altem Bereich und Datum`, art: "mehr" as const, onClick: () => onAngabenZurueck(bef.docId), data: { "data-befund-angaben": bef.docId } }] : []),
+              ...(!bef && item.aehnlichWie && bestand?.has(item.aehnlichWie.id) && onAnsehen ? [{ id: "aehnlich-wie", text: "Ähnliche ansehen", titel: `„${item.aehnlichWie.titel}“ in der Akte ansehen`, symbol: <Eye size={16} aria-hidden="true"/>, art: "symbol" as const, onClick: () => onAnsehen(item.aehnlichWie!.id), data: { "data-aehnlich-wie-auge": item.aehnlichWie.id } }] : []),
+              ...(bef && "docId" in bef ? [{ id: "befund-dok", text: bef.art === "verwechselt" ? "Ähnlichen Brief ansehen" : "Zur Unterlage", symbol: <ChevronRight size={16} aria-hidden="true"/>, art: "symbol" as const, onClick: () => onGo("documents", bef.docId), data: { "data-befund-dokument": bef.docId } }] : []),
               ...(dok?.stand === "fehlt" && onNeuAblegen && (item.ordnerDatei || item.file instanceof File) ? [{ id: "neu-ablegen", text: "Neu ablegen", art: "haupt" as const, onClick: () => onNeuAblegen(item.id), data: { "data-neu-ablegen": item.id } }] : []),
               ...(!erledigt ? [{ id: "pruefen", text: "Zuordnung prüfen", kurz: "Prüfen", symbol: <PenLine size={15} aria-hidden="true"/>, art: "haupt" as const, sperre: item.status === "Analyse läuft" ? { grund: "Die Datei wird noch gelesen – gleich lässt sie sich prüfen." } : null, titel: "Einzeln prüfen: alle Angaben ansehen und ändern", onClick: () => onReview(item.id), data: { "data-einzeln-pruefen": item.id } }] : []),
               ...(aehnlich.get(item.id) && onAnsehen ? [{ id: "ansehen", text: "Ähnliche ansehen", titel: `„${aehnlich.get(item.id)!.titel}“ in der Akte ansehen`, symbol: <Eye size={16} aria-hidden="true"/>, art: "symbol" as const, onClick: () => onAnsehen(aehnlich.get(item.id)!.id), data: { "data-aehnlich-auge": "" } }] : []),
@@ -327,16 +369,16 @@ export function CentralIntakeCenter({
               ...(onKi ? [{ id: "ki", text: "An KI", titel: analysis?.email ? "Mail mit Text und allen Anlagen pseudonymisiert ins Pseudo-Fenster" : "Pseudonymisiert ins Pseudo-Fenster", art: "mehr" as const, onClick: () => onKi([item.id]), data: { "data-eingang-ki": item.id } }] : []),
               ...(item.aufgeteilt && onStapelZurueck ? [{ id: "zurueckholen", text: "Zurückholen", symbol: <Undo2 size={14} aria-hidden="true"/>, titel: "Aufteilen rückgängig machen: der Stapel wartet wieder als ein Eingang", art: "mehr" as const, onClick: () => onStapelZurueck(item.id), data: { "data-stapel-zurueck": item.id } }] : []),
               ...(!erledigt && analysis?.email?.attachmentNames.length ? [{ id: "anlagen", text: "Anlagen in Warteschlange prüfen", art: "mehr" as const, onClick: () => onExtractAttachments(item.id) }] : []),
-              ...(item.status === "Übernommen" && item.savedDocumentId && dok?.stand !== "fehlt" ? [{ id: "zum-dokument", text: "Zum Dokument", symbol: <ChevronRight size={16} aria-hidden="true"/>, art: "symbol" as const, onClick: () => onGo("documents", item.savedDocumentId!), data: { "data-zum-dokument": "" } }] : []),
+              ...(item.status === "Übernommen" && item.savedDocumentId && dok?.stand !== "fehlt" && bef?.art !== "verwechselt" ? [{ id: "zum-dokument", text: "Zum Dokument", symbol: <ChevronRight size={16} aria-hidden="true"/>, art: "symbol" as const, onClick: () => onGo("documents", item.savedDocumentId!), data: { "data-zum-dokument": "" } }] : []),
               ...(onLoeschen ? [{ id: "loeschen", text: "Löschen", symbol: <Trash2 size={15} aria-hidden="true"/>, art: "symbol" as const, gefahr: true, titel: erledigt ? "Nur die Zeile aus dem Eingang nehmen; die Unterlage bleibt in der Akte" : "Löschen", onClick: () => void onLoeschen([item.id]), data: { "data-eingang-loeschen": item.id } }] : []),
             ]} zusatz={<>
-              {item.status === "Übernommen" && dok?.stand !== "fehlt" && <span className="queue-gespeichert nur-breit" data-gespeichert>{item.dasselbe ? "War schon in der Akte ✓" : "Gespeichert ✓"}</span>}
+              {item.status === "Übernommen" && dok?.stand !== "fehlt" && bef?.art !== "verwechselt" && <span className="queue-gespeichert nur-breit" data-gespeichert>{item.dasselbe ? "War schon in der Akte ✓" : "Gespeichert ✓"}</span>}
               <button type="button" className="start-info-trigger queue-erklaer-knopf" aria-label="Erklärung" title="Erklärung" aria-expanded={erklaert.has(item.id)} aria-controls={`eingang-erklaerung-${item.id}`} onClick={() => setErklaert((alt) => { const n = new Set(alt); if (n.has(item.id)) n.delete(item.id); else n.add(item.id); return n; })} data-eingang-erklaer-knopf={item.id}><Info size={14} aria-hidden="true"/></button>
             </>}/>}
           </article>;
         })}
       </div>}
-      {onUebernommeneWeg && queue.some(istErledigt) && <button type="button" className="text-link queue-erledigte-weg" onClick={() => onUebernommeneWeg(queue.filter(istErledigt).map((item) => item.id))} data-erledigte-weg>Erledigte aus der Liste nehmen ({queue.filter(istErledigt).length}) – die Unterlagen bleiben in der Akte</button>}
+      {onUebernommeneWeg && queue.some(erledigtWeg) && <button type="button" className="text-link queue-erledigte-weg" onClick={() => onUebernommeneWeg(queue.filter(erledigtWeg).map((item) => item.id))} data-erledigte-weg>Erledigte aus der Liste nehmen ({queue.filter(erledigtWeg).length})<span className="nur-breit"> – die Unterlagen bleiben in der Akte</span></button>}
       {queue.some((item) => item.status === "Übernommen") && <button className="intake-receipt" onClick={() => onGo("documents")}><CheckCircle2/><span><strong>Übernommene Dokumente anzeigen</strong><small>Bibliothek, Suche und Vorgänge verwenden denselben Dokumentdatensatz.</small></span><ChevronRight/></button>}
     </section>
   </>;

@@ -1,7 +1,7 @@
 // 2.28.125 (3) / 2.28.134: Organizer-Ziele „Private Akte“ und „Private Brain Pro“ – über den gemeinsamen Pro-Tresor ins Fach eingang-private-akte (lib/organizer-ziel.ts).
 import { proTresor } from "./pro-tresor";
 import { stapelDatenbank } from "./stapel-ablage";
-import { proDateiWeitergeben, proVerbundFehler } from "./pro-verbund";
+import { proDateiWeitergeben, proVerbundFehler, uebergabeTresor } from "./pro-verbund";
 import { bezugFuer, dokumentIdFuer, INDEX_DOKUMENT, INDEX_NAME, eintragFuer, indexFuer, zielAn, type TresorOrganizerZiel } from "../lib/organizer-ziel";
 
 export const PRIVATE_AKTE_NICHT_BEREIT = "Für die Private Akte den gemeinsamen Pro-Tresor in der Android- oder Windows-App verbinden und entsperren – dann noch einmal übergeben.";
@@ -37,7 +37,7 @@ export async function anPrivateAkte(uebergabe: string, dateien: Array<{ pfad: st
   jeDatei: (r: PrivateAkteErgebnis) => void = () => undefined): Promise<{ ergebnis: PrivateAkteErgebnis[]; ohneSortierung: boolean }> {
   const aus: PrivateAkteErgebnis[] = [], ok = ziel === "private-brain" ? PRIVATE_BRAIN_OK : PRIVATE_AKTE_OK;
   const melden = (r: PrivateAkteErgebnis) => { aus.push(r); jeDatei(r); };
-  const vaultId = (await proTresor.zustand().catch(() => null))?.id || "", offen = await offeneLesen(vaultId, ziel).catch(() => [] as OffenerEintrag[]);
+  const vaultId = (await uebergabeTresor(ziel).catch(() => null))?.id || "", offen = await offeneLesen(vaultId, ziel).catch(() => [] as OffenerEintrag[]);
   const bezug = offen[0]?.bezug || bezugFuer(uebergabe);
   for (const [i, { pfad, datei }] of dateien.entries()) {
     stand(i);

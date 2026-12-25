@@ -52,6 +52,15 @@ check("Manifest: die Tastatur verkleinert die Seite (adjustResize); Gegenprobe o
 const streifen = (q) => /FensterRaender\.anInhalt\(this\);[^\n]*\n\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/.test(q) && /super\.onConfigurationChanged\(neu\);\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/.test(q);
 check("TastenStreifen: beim Start und nach jedem Hell/Dunkel-Wechsel; Gegenprobe ohne den zweiten Aufruf erkannt", streifen(main) && !streifen(main.replace(/super\.onConfigurationChanged\(neu\);\s*de\.familyprojekt\.fenster\.TastenStreifen\.anwenden\(this\);/, "super.onConfigurationChanged(neu);")));
 check("MainActivity registriert ProNetwork, ProSpeech, FamilienakteShare", ["FamilienakteNetworkPlugin", "FamilienakteSpeechPlugin", "FamilienakteSharePlugin"].every((p) => main.includes(`registerPlugin(${p}.class)`)));
+// 2.28.144 Gemeinsamer Tresor: vor dem Anlegen fragen, neu nur „Family_Projekt_de“, der zweite Platz für Übergaben hält seine Freigabe und legt nie einen Tresor an.
+{
+  const j = (n) => read(`android/app/src/main/java/de/familyprojekt/familienakte/${n}.java`), t = j("FamilienakteTresorPlugin");
+  const fragt = (q) => /if \(e\.gefunden\(\)\) getActivity\(\)\.runOnUiThread\(\(\) -> einrichtenPasswort\(call, uri, s, e, n\)\);\s*else getActivity\(\)\.runOnUiThread\(\(\) -> neuOderVorhanden\(/.test(q) && /setPositiveButton\("Diesen wählen"/.test(q);
+  check("Tresor: vor dem Anlegen kommt die Frage nach dem gemeinsamen; Gegenprobe ohne Frage erkannt", fragt(t) && !fragt(t.replace("neuOderVorhanden(call, uri, s, e, n)", "einrichtenPasswort(call, uri, s, e, n)")));
+  check("Tresor: neuer Name fest „Family_Projekt_de“", /GEMEINSAM = "Family_Projekt_de"/.test(j("ProTresorAdapter")) && !/Hauptordner\.VORSCHLAG/.test(t));
+  const ort = t.slice(t.indexOf("private void uebergabeOrtGewaehlt("), t.indexOf("private LinearLayout kasten()"));
+  check("Übergabe-Ort: nur ein vorhandener Tresor, nie anlegen; seine Freigabe zählt als benutzt", /if \(!e\.gefunden\(\)\) throw new IOException\("FA_TRESOR_NICHT_VORHANDEN"\)/.test(ort) && !/ProTresorAdapter\.einrichten\(/.test(ort) && /"u_uri"/.test(j("Freigaben")) && /prefs\(\)\.getString\("u_uri", ""\)\) \|\| schonFreigegeben/.test(t));
+}
 check("Internetschalter: Standard aus in AppNetwork", read("android/app/src/main/java/de/familyprojekt/familienakte/AppNetwork.java").includes('getBoolean("offline", true)'));
 check("Plugin-Namen passen zum Klebstoff (ProNetwork, ProSpeech, FamilienakteShare)", read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteNetworkPlugin.java").includes('name = "ProNetwork"') && read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteSpeechPlugin.java").includes('name = "ProSpeech"') && read("android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteSharePlugin.java").includes('name = "FamilienakteShare"'));
 check("Klebstoff liegt im Paket und ist in index.html eingebunden", existsSync(path.join(root, "public/native/familienakte-android.js")) && read("index.html").includes("native/familienakte-android.js") && read("index.html").includes("native/native-network.js"));

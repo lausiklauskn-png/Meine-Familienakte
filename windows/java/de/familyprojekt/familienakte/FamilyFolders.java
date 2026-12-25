@@ -23,7 +23,7 @@ final class FamilyFolders {
     private static final class Schreiben { Path ziel, teil; long groesse; MessageDigest sha; boolean ausgabe; boolean fertig; String name; }
 
     static boolean aktion(String a) {
-        return a.startsWith("ordner") || a.startsWith("datei") && !a.equals("dateiExportieren") || a.startsWith("ausgabe") || a.equals("eigeneDateiEntfernen") || a.equals("sicherungEntfernen") || a.equals("arbeitEntfernen") || a.equals("laufwerkeSuchen");
+        return a.startsWith("ordner") || a.startsWith("datei") && !a.equals("dateiExportieren") || a.startsWith("ausgabe") || a.equals("datentraeger") || a.equals("speicherplatz") || a.equals("eigeneDateiEntfernen") || a.equals("sicherungEntfernen") || a.equals("arbeitEntfernen") || a.equals("laufwerkeSuchen");
     }
 
     Object aufruf(Map<String, Object> m, ProTresorEngine.Dialoge dialoge) throws IOException {
@@ -36,6 +36,18 @@ final class FamilyFolders {
                 if (!Files.isDirectory(p) || Files.isSymbolicLink(p)) throw new IOException("FA_ORDNER_UNGUELTIG");
                 String token = UUID.randomUUID().toString(); ordner.put(token, p);
                 return Map.of("token", token, "name", p.getFileName() == null ? p.toString() : p.getFileName().toString());
+            }
+            case "speicherplatz": { // 2.28.144: freier Platz, bevor die Kopie auf diesem Gerät geschrieben wird
+                java.nio.file.FileStore s = Files.getFileStore(Files.isDirectory(daten) ? daten : daten.toAbsolutePath().getRoot());
+                return Map.of("frei", s.getUsableSpace(), "gesamt", s.getTotalSpace());
+            }
+            case "datentraeger": { // 2.28.144: Namen der Laufwerke („Extreme SSD“) für die Anzeige der Orte
+                java.util.Map<String, Object> namen = new java.util.TreeMap<>();
+                for (java.nio.file.Path w : java.nio.file.FileSystems.getDefault().getRootDirectories()) {
+                    try { String n = java.nio.file.Files.getFileStore(w).name(), l = w.toString(); if (l.matches("[A-Za-z]:.*") && n != null && !n.isBlank()) namen.put(l.substring(0, 2).toLowerCase(java.util.Locale.ROOT), n.strip()); }
+                    catch (java.io.IOException | SecurityException leer) { /* Laufwerk ohne Datenträger */ }
+                }
+                return java.util.Map.of("namen", namen);
             }
             // Stufe C (Plan 08.11.): Ort merken und wieder öffnen; Laufwerke nach einer Kennungsdatei absuchen (anderer Buchstabe egal).
             case "ordnerIntern": {
@@ -210,7 +222,7 @@ final class FamilyFolders {
     }
 
     static final java.util.regex.Pattern ARBEIT_NAME = java.util.regex.Pattern.compile("_Organizer-Arbeit/(?!\\.{1,2}$)[^/\\\\:*?\"<>|\\x00-\\x1f]{1,200}");
-    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner (07.12.2026: auch „Private-Akte-Backup/“ der Privaten Akte)
+    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?(Familienakte|Private-Akte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner (07.12.2026: auch „Private-Akte-Backup/“ der Privaten Akte)
     static final String MARKE = "Zweiter_Ort.json";
 
     private Map<String, Object> beginnen(Path ziel, Path teil, boolean ausgabe, String name) throws IOException {

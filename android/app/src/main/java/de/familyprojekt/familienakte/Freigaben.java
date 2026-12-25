@@ -11,7 +11,7 @@ import java.util.Set;
 /** Ein Arbeitsplatz (Klaus 03.12.2026, Befund Private Brain Pro 1.0.67): eine Android-Ordnerfreigabe wird nur zurückgegeben,
  *  wenn kein anderer Teil der App denselben Ordner benutzt. Eine Freigabe gilt je Baum-Uri für die ganze App – gibt der
  *  Pro-Tresor sie zurück, verliert auch die Modellablage oder das Backup am selben Ordner den Zugriff.
- *  Gezählt werden: Pro-Tresor (familienakte-pro-tresor/uri), Modellablage (modellablage/baum) und jeder dauerhaft gemerkte
+ *  Gezählt werden: Pro-Tresor (familienakte-pro-tresor/uri, u_uri), Modellablage (modellablage/baum) und jeder dauerhaft gemerkte
  *  Ordner der Seite (Backup, zweiter Ort, gemeinsame Festplatte, Eingangsordner, Cloud-Ordner; FamilienakteOrdnerPlugin). */
 public final class Freigaben {
     static final String ORDNER = "familienakte-ordner-freigaben";
@@ -29,6 +29,7 @@ public final class Freigaben {
     static Set<String> genutzt(Context c, String ausser) {
         Set<String> s = new HashSet<>();
         if (!TRESOR.equals(ausser)) s.add(c.getSharedPreferences("familienakte-pro-tresor", 0).getString("uri", ""));
+        if (!TRESOR.equals(ausser)) s.add(c.getSharedPreferences("familienakte-pro-tresor", 0).getString("u_uri", "")); // 2.28.144: gemeinsamer Tresor nur für Übergaben
         if (!MODELLABLAGE.equals(ausser)) s.add(c.getSharedPreferences("modellablage", 0).getString("baum", ""));
         s.addAll(c.getSharedPreferences(ORDNER, 0).getStringSet("orte", new HashSet<>()));
         s.remove("");

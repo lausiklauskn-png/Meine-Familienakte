@@ -90,6 +90,19 @@ export function zentriert(a: Float32Array, b: Float32Array, mitte: Float32Array)
   return cosinus(a.map((v, i) => v - mitte[i]), b.map((v, i) => v - mitte[i]));
 }
 
+/** 2.28.144: nächste Unterlagen allein nach Bedeutung (zentriert, je Unterlage ihr bester Abschnitt) – für die Suche, die von selbst mitläuft. Was deutlich schwächer ist als der
+ *  beste Treffer, bleibt weg: lieber drei passende als zehn ungefähre. */
+export const NAH = { MIN: 0.12, ANTEIL: 0.6 } as const;
+export function naechste(frage: Float32Array, zeilen: ReadonlyArray<{ id: string; v: Float32Array }>, max = 8): Array<{ id: string; naehe: number }> {
+  if (!zeilen.length) return [];
+  const d = frage.length, mitte = new Float32Array(d), genug = zeilen.length >= RANG.MITTE_AB; if (genug) for (const z of zeilen) for (let i = 0; i < d; i++) mitte[i] += z.v[i] / zeilen.length;
+  let nf = 0; const f = new Float32Array(d); for (let i = 0; i < d; i++) { f[i] = frage[i] - mitte[i]; nf += f[i] * f[i]; }
+  const je = new Map<string, number>();
+  for (const z of zeilen) { let p = 0, n = 0; for (let i = 0; i < d; i++) { const x = z.v[i] - mitte[i]; p += x * f[i]; n += x * x; } const c = n > 0 && nf > 0 ? p / Math.sqrt(n * nf) : 0; if (c > (je.get(z.id) ?? -2)) je.set(z.id, c); }
+  const alle = [...je].map(([id, naehe]) => ({ id, naehe })).sort((a, b) => b.naehe - a.naehe), grenze = Math.max(genug ? NAH.MIN : RANG.VEKTOR_BODEN, (alle[0]?.naehe || 0) * NAH.ANTEIL);
+  return alle.filter((t) => t.naehe >= grenze).slice(0, max);
+}
+
 /**
  * Rangliste der Unterlagen zur Frage, beste zuerst. Je Unterlage zählt ihr bester Abschnitt in der verschmolzenen Rangliste.
  * Herausgefiltert wird nur, was weder die Wörter der Frage im Text trägt noch zentriert nahe liegt. Ist der Bestand für einen

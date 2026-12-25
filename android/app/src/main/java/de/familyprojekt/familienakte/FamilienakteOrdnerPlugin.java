@@ -21,7 +21,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -35,19 +34,24 @@ import java.util.concurrent.Executors;
 public final class FamilienakteOrdnerPlugin extends Plugin {
     static final int STUECK = 1024 * 1024;
     static final long MAX_DATEI = 100L * 1024 * 1024 + 8192 + 12;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Map<String, Ablage> ordner = new HashMap<>();
+    /** 2.28.144: zwei Bahnen. Hängt ein Zugriff auf einen weggefallenen Datenträger, geht die Kopie auf diesem Gerät trotzdem weiter. */
+    private final ExecutorService worker = Executors.newSingleThreadExecutor(), intern = Executors.newSingleThreadExecutor();
+    private final java.util.Set<String> interneToken = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final String INTERN = "intern-";
+    private ExecutorService bahn(PluginCall c) { return interneToken.contains(c.getString("token", "")) || c.getString("id", "").startsWith(INTERN) ? intern : worker; }
+    private final Map<String, Ablage> ordner = new java.util.concurrent.ConcurrentHashMap<>();
     /** Stufe C: Baum-Uri je Kennung, damit eine Freigabe dauerhaft gemerkt werden kann (gemeinsame Festplatte). */
-    private final Map<String, Uri> baeume = new HashMap<>();
+    private final Map<String, Uri> baeume = new java.util.concurrent.ConcurrentHashMap<>();
     /** 2.28.142: Nachsehen und Lesen mit einer Abfrage je Ordner; fehlt der Eintrag (app-eigener Ordner), gilt der Weg über Ablage. */
-    private final Map<Ablage, SafOrdner> schnell = new java.util.IdentityHashMap<>();
-    private final Map<String, Schreiben> offen = new HashMap<>();
-    private final java.util.Set<String> selbstAngelegt = new java.util.HashSet<>();
+    private final Map<Ablage, SafOrdner> schnell = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+    private final Map<String, Schreiben> offen = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Set<String> selbstAngelegt = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final class Schreiben { Ablage ablage; String token; String pfad; OutputStream out; long groesse; MessageDigest sha; }
     private interface Arbeit { JSObject run() throws Exception; }
 
-    private void arbeit(PluginCall call, Arbeit a) {
-        worker.execute(() -> {
+    private void arbeit(PluginCall call, Arbeit a) { arbeit(bahn(call), call, a); }
+    private void arbeit(ExecutorService bahn, PluginCall call, Arbeit a) {
+        bahn.execute(() -> {
             try { call.resolve(a.run()); }
             catch (Exception e) {
                 // „CODE [Grund]“: der Code steuert die Meldung in der App, der Grund wird angehängt (Gerätetest 11.11.).
@@ -111,6 +115,10 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         return getContext().getContentResolver().getPersistedUriPermissions().stream()
             .anyMatch(p -> p.getUri().equals(baum) && p.isReadPermission() && p.isWritePermission());
     }
+    /** 2.28.144: Namen der Datenträger für die Anzeige der Orte. */
+    @PluginMethod public void datentraeger(PluginCall call) {
+        arbeit(intern, call, () -> { JSObject n = new JSObject(); for (java.util.Map.Entry<String, String> e : Datentraeger.namen(getContext()).entrySet()) n.put(e.getKey(), e.getValue()); return new JSObject().put("namen", n); });
+    }
     /** Gemerkten Ort wieder öffnen; ohne Freigabe oder ohne Laufwerk kommt erreichbar=false statt eines Fehlers. */
     @PluginMethod public void ordnerOeffnen(PluginCall call) {
         arbeit(call, () -> {
@@ -142,14 +150,18 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             return new JSObject().put("treffer", treffer);
         });
     }
+    /** 2.28.144: freier Platz im Hauptspeicher, bevor die Kopie auf diesem Gerät geschrieben wird. */
+    @PluginMethod public void speicherplatz(PluginCall call) {
+        arbeit(intern, call, () -> { android.os.StatFs s = new android.os.StatFs(getContext().getFilesDir().getAbsolutePath()); return new JSObject().put("frei", s.getAvailableBytes()).put("gesamt", s.getTotalBytes()); });
+    }
     /** Stufe F: app-eigener Ordner (Gastgeber des Netz-Abgleichs) als Ordner-Kennung, dieselben Aktionen wie ein gewählter Ordner. */
     @PluginMethod public void ordnerIntern(PluginCall call) {
-        arbeit(call, () -> {
+        arbeit(intern, call, () -> {
             String name = call.getString("name", "");
             if (!name.matches("[A-Za-z0-9_-]{1,64}")) throw new IOException("FA_PFAD_UNGUELTIG");
             java.io.File wurzel = new java.io.File(getContext().getFilesDir(), name);
             if (!wurzel.isDirectory() && !wurzel.mkdirs()) throw new IOException("FA_ORDNER_NICHT_ERREICHBAR");
-            String token = UUID.randomUUID().toString(); ordner.put(token, new de.familyprojekt.tresor.DateiAblage(wurzel));
+            String token = UUID.randomUUID().toString(); ordner.put(token, new de.familyprojekt.tresor.DateiAblage(wurzel)); interneToken.add(token);
             return new JSObject().put("token", token).put("name", name).put("pfad", wurzel.getAbsolutePath());
         });
     }
@@ -250,7 +262,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         });
     }
     static final java.util.regex.Pattern ARBEIT_NAME = java.util.regex.Pattern.compile("_Organizer-Arbeit/(?!\\.{1,2}$)[^/\\\\:*?\"<>|\\x00-\\x1f]{1,200}");
-    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?Familienakte_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner (07.12.2026: auch „Private-Akte-Backup/“ der Privaten Akte)
+    static final java.util.regex.Pattern SICHERUNG_NAME = java.util.regex.Pattern.compile("((Familienakte_Backup|Private-Akte-Backup)/)?(Familienakte|Private-Akte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?"); // Ein Arbeitsplatz 03.12.2026: auch im festen Backup-Ordner (07.12.2026: auch „Private-Akte-Backup/“ der Privaten Akte)
     static final String MARKE = "Zweiter_Ort.json";
     private static int baumLoeschen(Ablage a, String pfad, int tiefe) throws IOException {
         if (tiefe > 12) throw new IOException("FA_NICHT_ERLAUBT");
@@ -265,7 +277,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
             if (p.isEmpty() || a.istOrdner(p)) throw new IOException("FA_ORDNER_UNGUELTIG");
             if (a.gibtEs(p)) { a.loeschen(p); vergessen(a, p); }
             Schreiben s = new Schreiben(); s.ablage = a; s.token = call.getString("token", ""); s.pfad = p; s.out = a.neu(p); s.sha = MessageDigest.getInstance("SHA-256");
-            String id = UUID.randomUUID().toString(); offen.put(id, s);
+            String id = (interneToken.contains(s.token) ? INTERN : "") + UUID.randomUUID(); offen.put(id, s);
             return new JSObject().put("id", id);
         });
     }
@@ -309,7 +321,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         arbeit(call, () -> {
             Ablage a = ablage(call); String ordnerPfad = pfad(call);
             PackageInfo info = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
-            String name = "Familienakte-Pro-" + info.versionName.replaceAll("[^0-9A-Za-z.\\-]", "_") + ".apk";
+            String name = ("Private-Akte-Pro".equals(call.getString("name")) ? "Private-Akte-Pro-" : "Familienakte-Pro-") + info.versionName.replaceAll("[^0-9A-Za-z.\\-]", "_") + ".apk";
             String ziel = ordnerPfad.isEmpty() ? name : ordnerPfad + "/" + name;
             if (a.gibtEs(ziel)) a.loeschen(ziel);
             MessageDigest d = MessageDigest.getInstance("SHA-256"); long n = 0;
@@ -367,6 +379,6 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
     private static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x)); return s.toString(); }
     @Override protected void handleOnDestroy() {
         for (Schreiben s : offen.values()) { try { s.out.close(); s.ablage.loeschen(s.pfad); } catch (Exception ignoriert) { } }
-        offen.clear(); ordner.clear(); schnell.clear(); selbstAngelegt.clear(); worker.shutdownNow();
+        offen.clear(); ordner.clear(); schnell.clear(); selbstAngelegt.clear(); interneToken.clear(); worker.shutdownNow(); intern.shutdownNow();
     }
 }

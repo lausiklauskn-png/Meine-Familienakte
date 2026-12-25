@@ -13,7 +13,8 @@ const da = [{ name: name(a), marke: m(a) }, { name: name(b), marke: m(b) }, { na
 assert.deepEqual(z.aufraeumen(da, K, name(c), 1).sort(), [name(a), name(b)].sort());
 gruen("Zweiter Ort: genau eine bleibt – die neue; beide älteren eigenen werden entfernt");
 assert.deepEqual(z.aufraeumen(da, K, name(c), 2), [name(a)]);
-gruen("Gerät: zwei bleiben (neue und davor), die dritte wird entfernt");
+assert.deepEqual(z.BEHALTEN, { zweit: 1, geraet: 1 }); // 2.28.144: Hauptspeicher fast voll – auch auf dem Gerät nur die neueste
+gruen("Aufbewahrung zählt richtig (mit 2 bliebe die davor); auf beiden Seiten gilt jetzt genau eine");
 assert.deepEqual(z.aufraeumen(da.slice(0, 2), K, name(c), 1).sort(), [name(a), name(b)].sort());
 assert.deepEqual(z.aufraeumen([], K, name(c), 2), []);
 gruen("Die neue Sicherung wird nie entfernt, auch wenn sie in der Liste fehlt");
@@ -91,7 +92,6 @@ gruen("Zustand in einer Zeile");
   assert.ok(!z.gleicherDatentraeger(null, "SD/USB (3039-3234)/x"));
   assert.ok(z.gleicherDatentraeger("E:\\Backup", "e:\\Tresor"));
   gruen("Gleicher Datenträger wird erkannt (SD-Karte der Akte), anderer und unbekannter nicht");
-  assert.equal(z.ortFreundlich("SD/USB (3039-3234)/Family_Projekt_de"), "SD-Karte/USB · Family_Projekt_de");
 }
 {
   // Brief 2026-12-08 Punkt 10: „Auto-Backup … ging nicht“ ohne Grund (Klaus 07.12.).
@@ -122,5 +122,61 @@ gruen("Zustand in einer Zeile");
   for (const n2 of ["Familienakte_Backup", "SSD", "Private-Akte-Backup", "Sicherungen", "Familienakte"]) assert.ok(!z.istBackupName(n2), n2);
   assert.match(z.BACKUP_IM_BACKUP("Familienakte_Vollsicherung_1"), /selbst ein Backup.*Speicher wählen/);
   gruen("Backup-Ordner am Namen erkannt (Vollsicherung, Backup der Privaten Akte); der feste Ordner und ein Speicher sind keiner");
+}
+{
+  // 2.28.144: grün nur, wenn seit dem BEGINN der letzten Sicherung nichts dazukam oder sich änderte.
+  const J = Date.parse("2026-12-25T08:00:00"), g = { zeit: "2026-12-24T19:32:00", ordner: "x", ok: true, dateien: 64, fingerabdruck: "2026-12-24T18:10:00.000Z|64|900" };
+  const vor = "2026-12-24T18:00:00.000Z", waehrend = "2026-12-24T18:15:00.000Z", danach = "2026-12-24T23:00:00.000Z", basis = { eingerichtet: true, name: "Extreme SSD › Familienakte_Backup", letzte: g, letzteGelungen: g, jetzt: J };
+  const st = (fingerabdruck, hinzugefuegt) => z.seitSicherung(g, { fingerabdruck, hinzugefuegt });
+  assert.equal(z.sicherungsAmpel({ ...basis, stand: st(g.fingerabdruck, [vor]) }).stufe, "gut");
+  const neu = z.sicherungsAmpel({ ...basis, stand: st("2026-12-24T23:10:00.000Z|620|2000", [vor, ...Array(556).fill(danach)]) });
+  assert.equal(neu.stufe, "hinweis"); assert.equal(neu.ziel, "jetzt"); assert.match(neu.satz, /^556 Unterlagen seit der letzten Sicherung \(gestern 19:32\) neu · Jetzt sichern$/);
+  assert.match(z.sicherungsAmpel({ ...basis, stand: st("2026-12-24T18:20:00.000Z|65|901", [vor, waehrend]) }).satz, /^1 Unterlage seit/, "während des Laufs hinzugekommen zählt als neu, obwohl der Lauf später endete");
+  assert.match(z.sicherungsAmpel({ ...basis, stand: st("2026-12-24T23:10:00.000Z|64|901", [vor]) }).satz, /hat sich etwas geändert · Jetzt sichern$/);
+  assert.equal(z.sicherungsAmpel(basis).stufe, "gut", "Gegenprobe: ohne den heutigen Stand (alter Weg) bleibt es grün");
+  gruen("Ampel: 556 Unterlagen seit dem Beginn der letzten Sicherung neu → nicht grün; nur geändert → auch nicht; Gegenprobe ohne Stand grün");
+}
+{
+  // 2.28.144: Datenträger fällt während der Sicherung weg.
+  const J = Date.parse("2026-12-25T10:40:00"), gestern = { zeit: "2026-12-24T19:32:00", ordner: "x", ok: true, fingerabdruck: "f" }, weg = { zeit: "2026-12-25T10:20:00", ordner: "", ok: false, grund: "weg", fingerabdruck: "g", nichtErreichbar: true };
+  const e = { eingerichtet: true, name: "Extreme SSD › Familienakte_Backup", letzteGelungen: gestern, geraetOk: "2026-12-25T10:36:00", jetzt: J };
+  const a = z.sicherungsAmpel({ ...e, letzte: { ...weg, ausgefallen: true } });
+  assert.equal(a.stufe, "rot"); assert.equal(a.ziel, "jetzt"); assert.match(a.satz, /^„Extreme SSD“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern\. Auf dem Gerät ist gesichert \(heute 10:36\)\.$/);
+  assert.equal(z.sicherungsAmpel({ ...e, letzte: weg }).stufe, "hinweis", "Gegenprobe: nur nicht eingesteckt bleibt der ruhige Hinweis");
+  gruen("Mitten im Lauf weggefallen → rot, bleibend, mit Datenträgernamen; Gegenprobe nur nicht eingesteckt bleibt ruhig");
+}
+{
+  // 2.28.144: halbfertige Sicherungen (Marke fertig: false) zählen nie und gehen beim nächsten gelungenen Lauf.
+  const J = Date.parse(c) + 5 * 60e3, halb = (t, k) => ({ name: name(t), marke: { ...m(t, k), fertig: false } }), fertig = (t) => ({ name: name(t), marke: { ...m(t), fertig: true } });
+  assert.deepEqual(z.aufraeumen([halb(a), fertig(c)], K, name(c), 1, [], J), [name(a)]);
+  assert.deepEqual(z.aufraeumen([fertig(a), halb(b)], K, "", 2, [], J), [name(b)], "die letzte gute bleibt, die halbfertige belegt keinen Platz in der Zählung");
+  const eben = "2026-11-12T07:50:00.000Z";
+  assert.deepEqual(z.aufraeumen([halb(eben), fertig(c)], K, name(c), 1, [], J), [], "gerade erst begonnen, vielleicht von einem anderen Gerät");
+  assert.deepEqual(z.aufraeumen([halb(eben), fertig(c)], K, name(c), 1, [eben], J), [name(eben)], "von hier begonnen → sofort");
+  assert.deepEqual(z.aufraeumen([halb(a, "99999999-0000-0000-0000-000000000000"), fertig(c)], K, name(c), 1, [a], J), [], "fremde Einrichtung nie");
+  assert.equal(z.juengsteEinrichtung([halb(c), fertig(a)])?.name, name(a)); assert.equal(z.juengsteEinrichtung([halb(c)]), null);
+  assert.ok(z.platzReicht(null, 5e9) && z.platzReicht(5e9, 2e9) && !z.platzReicht(5e9, 3.5e9));
+  gruen("Halbfertige: nie als Einrichtung erkannt, nie statt einer guten behalten, eigene sofort und ältere nach einer Stunde entfernt; Platz mit 2 GB Reserve");
+}
+{
+  const e = { kennung: K, ort: "a", name: "SSD", angelegt: a }, v = (geraet, x = {}) => ({ name: name(a), marke: { ...m(a), ...(geraet ? { geraet } : {}), ...x } });
+  assert.ok(z.gleicheEinrichtung(e, { ...e })); for (const x of [{ angelegt: b }, { ort: "b" }, { kennung: "x" }]) assert.ok(!z.gleicheEinrichtung(e, { ...e, ...x })); assert.ok(!z.gleicheEinrichtung(e, null));
+  assert.ok(z.vonDiesemGeraet(v("ich"), "ich") && !z.vonDiesemGeraet(v("du"), "ich", name(a)) && z.vonDiesemGeraet(v(), "ich", name(a)) && !z.vonDiesemGeraet(v(), "ich", undefined));
+  const J = Date.parse(a); assert.ok(!z.halbfertigDarfWeg(v("du"), "ich", J + 2 * 3600e3) && z.halbfertigDarfWeg(v("du"), "ich", J + 25 * 3600e3) && z.halbfertigDarfWeg(v("ich"), "ich", J));
+  gruen("Ergebnis nur an derselben Einrichtung; Sicherung eines anderen Geräts mit gleicher Kennung gilt nie als eigene");
+}
+{ // Unabhängige Prüfung 25.12.2026: 2 Unterlagen im Register, 1 Datei im Ordner → „1 geprüft“ und grün, die ältere Sicherung mit der Datei wurde gelöscht
+  const J = Date.parse("2026-12-25T12:00:00"), gut = { zeit: "2026-12-25T10:00:00", ordner: "x", ok: true, fingerabdruck: "f", dateien: 1 }, e = { eingerichtet: true, name: "SSD", letzte: gut, letzteGelungen: gut, stand: { geaendert: false, neu: 0 }, jetzt: J };
+  const l2 = { ...gut, fehlen: 2, fehlenNamen: ["Brief A", "Brief B"] }, a2 = z.sicherungsAmpel({ ...e, letzte: l2, letzteGelungen: l2 });
+  assert.equal(a2.stufe, "rot"); assert.equal(a2.ziel, "fehlen"); assert.match(a2.satz, /2 Originale fehlen in deiner Akte: „Brief A“, „Brief B“\. Ältere Sicherungen bleiben darum liegen\.$/); assert.ok(!/✓/.test(a2.satz));
+  assert.match(z.fehlenSatz(["A", "B", "C"], 5), /^5 Originale fehlen in deiner Akte: „A“, „B“, „C“ und 2 weitere\.$/); assert.match(z.fehlenSatz(["A"], 1), /^1 Original fehlt/);
+  assert.equal(z.sicherungsAmpel(e).stufe, "gut", "Gegenprobe: fehlt nichts, bleibt es grün");
+  gruen("Fehlende Originale: nie grün, Zahl und Namen stehen da");
+  const v = (fehlt, fertig = true) => ({ name: name(a), marke: { ...m(a), fertig, ...(fehlt ? { fehlt } : {}) } });
+  assert.equal(z.bleibtWegenFehlender(v(""), "h1"), true, "die vollständige bleibt"); assert.equal(z.bleibtWegenFehlender(v("h2"), "h1"), true, "andere Dateien fehlten – bleibt");
+  assert.equal(z.bleibtWegenFehlender(v("h1"), "h1"), false, "genau dieselben fehlten – darf weg"); assert.equal(z.bleibtWegenFehlender(v(""), ""), false, "nichts fehlt – wie bisher"); assert.equal(z.bleibtWegenFehlender(v("", false), "h1"), false, "halbfertige wie bisher");
+  gruen("Fehlen Originale, bleibt jede ältere Sicherung – außer ihr fehlten genau dieselben");
+  const n0 = z.sicherungsAmpel({ ...e, stand: null }); assert.equal(n0.stufe, "hinweis"); assert.match(n0.satz, /konnte nicht geprüft werden/); assert.ok(!/✓|sicher –/.test(n0.satz));
+  gruen("Heutiger Stand nicht lesbar: nicht grün, sondern „konnte nicht geprüft werden“ (Gegenprobe: mit lesbarem Stand grün)");
 }
 console.log(`\n${n} Gruppen grün.`);

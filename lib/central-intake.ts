@@ -92,6 +92,8 @@ export type CentralIntakeQueueItem = {
   pdfKennung?: string | null;
   /** „Beide behalten“: dieses ähnliche Dokument der Akte wird an diesem Eingang nicht mehr gemeldet. */
   aehnlichBehalten?: string[];
+  /** 2.28.144: neu abgelegt, ähnelt aber einer älteren Unterlage desselben Stapels; widerspruch = Zahlen, Datum oder Name sind andere. Nur ein Hinweis. */
+  aehnlichWie?: { id: string; titel: string; widerspruch: boolean };
   /** Stufe E: die Datei liegt im Eingangsordner und wird von dort gelesen – keine zweite Kopie im Arbeitsspeicher. */
   ordnerDatei?: string | null;
   /** S4 (07.12.2026): Fristen bei Ankunft gelesen – angelegte „erkannte“ Fristen und nicht lesbare Teile („Frist nicht prüfbar“). */

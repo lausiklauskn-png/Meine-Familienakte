@@ -21,13 +21,13 @@ const MAX_ZEILE: u64 = 30 * 1024 * 1024;
 
 fn aktion_erlaubt(request: &Value) -> bool {
     matches!(request.get("aktion").and_then(Value::as_str),
-        Some("zustand" | "verbinden" | "entsperren" | "sperren" | "speichern" | "lesen" | "uebergabeSenden" | "uebergabeEingang" | "uebergabeLesen" | "uebergabeQuittieren" | "uebergabeStand" | "dateiExportieren"
+        Some("zustand" | "verbinden" | "entsperren" | "sperren" | "speichern" | "lesen" | "uebergabeSenden" | "uebergabeEingang" | "uebergabeLesen" | "uebergabeQuittieren" | "uebergabeStand" | "uebergabeGesendetLesen" | "dateiExportieren"
             // Stufe C (Plan Pseudonymisieren): Profile für die Maske im gemeinsamen Fach „profile“
             | "profilLesen" | "profilSchreiben"
             // P4/P5: frei gewählter Sicherungsordner und stückweise Ausgabe bis 100 MB (FamilyFolders.java)
             | "ordnerWaehlen" | "ordnerListe" | "ordnerAnlegen" | "dateiInfo" | "dateiLesen" | "eigeneDateiEntfernen" | "sicherungEntfernen" | "arbeitEntfernen"
             // Stufe C (Plan 08.11.): gemeinsame Festplatte – Ort merken, wieder öffnen, Laufwerke nach der Kennung absuchen
-            | "ordnerMerken" | "ordnerOeffnen" | "laufwerkeSuchen" | "ordnerIntern"
+            | "ordnerMerken" | "ordnerOeffnen" | "laufwerkeSuchen" | "ordnerIntern" | "datentraeger" | "speicherplatz"
             // Stufe F: Abgleich im eigenen Netz – Gastgeber-Dienst und Gast-Anfragen (NetzDienst.java)
             | "netzStart" | "netzStop" | "netzZustand" | "netzSuchen" | "netzAnfrage"
             | "dateiBeginn" | "dateiAnhaengen" | "dateiFertig" | "dateiVerwerfen"
@@ -105,11 +105,11 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test] fn nur_tresoraktionen() {
-        for aktion in ["zustand", "verbinden", "entsperren", "sperren", "speichern", "lesen", "uebergabeSenden", "uebergabeEingang", "uebergabeLesen", "uebergabeQuittieren", "uebergabeStand", "profilLesen", "profilSchreiben"] {
+        for aktion in ["zustand", "verbinden", "entsperren", "sperren", "speichern", "lesen", "uebergabeSenden", "uebergabeEingang", "uebergabeLesen", "uebergabeQuittieren", "uebergabeStand", "uebergabeGesendetLesen", "profilLesen", "profilSchreiben"] {
             assert!(aktion_erlaubt(&json!({"aktion": aktion})));
         }
         // P5: Sicherungsordner-Aktionen; ein allgemeines Löschen gibt es weiterhin nicht.
-        for aktion in ["ordnerWaehlen", "dateiBeginn", "dateiAnhaengen", "dateiFertig", "eigeneDateiEntfernen", "sicherungEntfernen", "arbeitEntfernen", "ausgabeBeginn", "ausgabeSpeichern", "ordnerMerken", "ordnerOeffnen", "laufwerkeSuchen", "ordnerIntern", "netzStart", "netzAnfrage"] {
+        for aktion in ["ordnerWaehlen", "dateiBeginn", "dateiAnhaengen", "dateiFertig", "eigeneDateiEntfernen", "sicherungEntfernen", "arbeitEntfernen", "ausgabeBeginn", "ausgabeSpeichern", "ordnerMerken", "ordnerOeffnen", "laufwerkeSuchen", "ordnerIntern", "datentraeger", "speicherplatz", "netzStart", "netzAnfrage"] {
             assert!(aktion_erlaubt(&json!({"aktion": aktion})));
         }
         for bad in [json!({}), json!({"aktion": "shell"}), json!({"aktion": "dateiLoeschen"})] {

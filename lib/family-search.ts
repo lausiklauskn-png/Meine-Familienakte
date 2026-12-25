@@ -1,3 +1,4 @@
+import { alltagsFrage, alltagsImText } from "./alltagswoerter.ts";
 import { VORGAENGE_NAME } from "./vorgaenge-name.ts";
 export type FamilySearchIntent = {
   id: string;
@@ -10,7 +11,7 @@ export type FamilySearchIntent = {
 };
 
 /** Ein Suchwort mit seinen gleichbedeutenden Formen; ein Treffer braucht jedes Pflichtwort (UND). */
-export type FamilySearchGroup = { word: string; alternatives: string[]; optional: boolean };
+export type FamilySearchGroup = { word: string; alternatives: string[]; optional: boolean; /** 2.28.144: Gruppe aus lib/alltagswoerter.ts – dieselbe Sache unter anderem Namen */ alltag?: string };
 /** Aus der Frage erkannter Zeitraum (Monat, Tag, Jahr). */
 export type FamilySearchDate = { year?: number; month?: number; day?: number; label: string };
 
@@ -43,6 +44,8 @@ const stopWords = new Set([
 ]);
 /** 2.28.124: allgemeine Wörter für Schriftstücke sind im Satz nur Beiwerk – helfen beim Einordnen, sind aber nie Pflicht. */
 const DOKUMENT_WOERTER = new Set(["unterlagen", "unterlage", "dokumente", "dokument", "briefe", "brief", "schreiben", "dateien", "datei", "papiere", "belege", "beleg"]);
+/** 2.28.144: neben einem Alltagswort sagen sie nichts Eigenes („TÜV-Bericht“ = Hauptuntersuchung). */
+const PAPIER_WOERTER = new Set(["bericht", "bescheinigung", "nachweis", "kopie", "papier", "zettel"]);
 const satzAlt = () => !!(globalThis as { __sucheSatzAlt?: boolean }).__sucheSatzAlt;
 
 /** Kleine Liste gleichbedeutender Wörter (Alltagswort → Formen, die in Akte und Dateinamen stehen).
@@ -172,14 +175,16 @@ function stem(word: string) {
 function interpretSingle(value: string, intents: FamilySearchIntent[], now?: Date): FamilySearchInterpretation {
   const { date, rest } = readQueryDate(value, now);
   const normalized = normalizeFamilySearch(value);
-  const tokens = normalizeFamilySearch(rest).split(/\s+/).filter(Boolean);
+  // 2.28.144: erst die Alltagswörter („gelber Schein“, „Krankschreibungen“) als ganze Sache erkennen, dann den Rest Wort für Wort
+  const alltag = (globalThis as { __alltagAlt?: boolean }).__alltagAlt ? { gruppen: [], rest: normalizeFamilySearch(rest) } : alltagsFrage(normalizeFamilySearch(rest));
+  const tokens = alltag.rest.split(/\s+/).filter(Boolean);
   const intentWords = new Set(intents.flatMap((intent) => intent.triggerTerms.map(normalizeFamilySearch)));
   const meaningful = [...new Set(tokens.filter((word) => word.length > 1 && !stopWords.has(word)))];
-  const groups = meaningful.map((word): FamilySearchGroup => {
+  const groups = [...alltag.gruppen.map((g): FamilySearchGroup => { const formen = [...g.art, ...g.sonst].map(normalizeFamilySearch); return { word: formen[0], alternatives: formen, optional: false, alltag: g.id }; }), ...meaningful.map((word): FamilySearchGroup => {
     const base = stem(word);
     const alternatives = [...new Set([word, ...(base ? [base] : []), ...(synonyms[word] || []), ...(base ? synonyms[base] || [] : [])].map(normalizeFamilySearch).filter(Boolean))];
-    return { word, alternatives, optional: intentWords.has(word) || (!satzAlt() && DOKUMENT_WOERTER.has(word)) };
-  });
+    return { word, alternatives, optional: intentWords.has(word) || (!satzAlt() && DOKUMENT_WOERTER.has(word)) || (alltag.gruppen.length > 0 && PAPIER_WOERTER.has(word)) };
+  })];
   // Bereichswörter („Erinnerung“, „Dokumente“) helfen nur beim Einordnen; Pflicht werden sie, wenn sonst nichts gesucht wird.
   if (!groups.some((group) => !group.optional) && !date) groups.forEach((group) => { group.optional = false; });
   const terms = [...new Set(groups.flatMap((group) => group.alternatives))];
@@ -194,7 +199,8 @@ export function interpretFamilySearchQuery(value: string, now?: Date): FamilySea
   if (!normalized) return { original: value, normalized, terms: [], groups: [], date: null, alternatives: [], intents: [], labels: [] };
   const tokens = normalized.split(/\s+/).filter(Boolean);
   const tokenSet = new Set(tokens);
-  const intents = intentDefinitions.filter((intent) => intent.triggerTerms.some((trigger) => triggerMatches(normalized, tokenSet, trigger)));
+  const krank = alltagsFrage(normalized).gruppen.some((g) => g.id === "krankschreibung");
+  const intents = intentDefinitions.filter((intent) => intent.triggerTerms.some((trigger) => triggerMatches(normalized, tokenSet, trigger)) || (krank && intent.id === "medical"));
   const parts = value.split(/\s+oder\s+/i).map((part) => part.trim()).filter(Boolean);
   if (parts.length > 1) {
     const alternatives = parts.map((part) => interpretSingle(part, intents, now)).filter((part) => part.groups.length || part.date);
@@ -280,6 +286,7 @@ export function scoreFamilySearchText(text: string, interpretation: FamilySearch
   let score = 0;
   let required = 0;
   for (const group of interpretation.groups) {
+    if (group.alltag) { const da = alltagsImText(normalizedText, group.alltag); if (!da) return 0; required += 1; score += da === "art" ? 3 : 2; continue; }
     const direct = wordMatches(normalizedText, group.word);
     const matched = direct || group.alternatives.some((alternative) => alternativeMatches(normalizedText, alternative));
     if (!matched) { if (group.optional) continue; return 0; }

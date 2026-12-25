@@ -1,6 +1,8 @@
+import { ortKlar } from "../lib/datentraeger.ts";
 import { stapelDatenbank } from "./stapel-ablage";
 import { proUebergabeAnnehmen, proUebergabeBauen, type ProApp, type ProQuittung, type ProUebergabe } from "./pro-uebergabe";
-import { proTresor, proTresorUebergaben } from "./pro-tresor";
+import { proTresor, proTresorUebergaben, tresorOffen } from "./pro-tresor";
+import { merkerLesen } from "../lib/gemeinsamer-tresor";
 import { istProBegleitdatei, type BegleitStand } from "../lib/pro-begleitdatei";
 import { proBegleitAbgleichen, proBegleitAnnehmen, proBegleitStand } from "./pro-begleit";
 import { proUebergabePruefen } from "./pro-uebergabe";
@@ -32,8 +34,18 @@ async function offen() {
   if(stand.status!=="offen" || !stand.id || !stand.uebergaben) throw new Error("Bitte den gemeinsamen Pro-Tresor in der aktuellen Android-/Windows-App verbinden und entsperren.");
   return stand.id;
 }
+export const UEBERGABE_MERKER = "familienakte-uebergabe-ort-v1";
+/** 2.28.144: Tresor, in den eine Übergabe an diese App geht – nach der gemerkten Antwort (gefragt wird vorher in app/uebergabe-ort.ts). */
+export async function uebergabeTresor(ziel: ProZiel): Promise<{ id: string; ort?: string }> {
+  const stand=await proTresor.zustand(), m=merkerLesen(localStorage.getItem(UEBERGABE_MERKER),stand.id||"");
+  if(stand.id && m.gemeinsam && !m.hier.includes(ziel) && stand.uebergabeOrt) {
+    if(stand.uebergabeOrt.status!=="offen") throw new Error(`Der gemeinsame Tresor „${ortKlar(stand.uebergabeOrt.ort)}“ ist ${stand.uebergabeOrt.status==="gesperrt"?"noch gesperrt":"gerade nicht erreichbar"}. Es wurde nichts übergeben.`);
+    return {id:stand.uebergabeOrt.id,ort:stand.uebergabeOrt.ort};
+  }
+  return {id:await offen(),ort:stand.ort};
+}
 export async function proDateiWeitergeben(roh: File,dokumentId: string,ziel: ProZiel,bezug?: string): Promise<ProAusgang> {
-  const vaultId=await offen(), file=await ohneReste(roh);
+  const {id:vaultId}=await uebergabeTresor(ziel), file=await ohneReste(roh);
   const pdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name),bild=file.type.startsWith("image/")||/\.(jpe?g|png|webp|gif|heic|heif|tiff?)$/i.test(file.name),mail=file.type==="message/rfc822"||/\.eml$/i.test(file.name);
   if(ziel==="workflow-pdf-pro"&&!pdf&&!bild)throw new Error("Workflow PDF Pro nimmt über diesen Weg PDF und Bilder an.");
   // Steuermappe (Bausitzung D, 08.12.2026): zur Mappe gehören die Tabelle und die Daten (steuermappe-<jahr>.json), nur mit passendem Bezug.
@@ -57,8 +69,21 @@ export async function proAusgaengeLesen(vaultId: string): Promise<ProAusgang[]> 
   try {return await new Promise((resolve,reject)=>{const t=db.transaction("uebergaben"),r=t.objectStore("uebergaben").getAll();t.oncomplete=()=>resolve(r.result.filter((x): x is ProAusgang=>x.typ==="ausgang"&&x.vaultId===vaultId));t.onabort=()=>reject(t.error);});}
   finally {db.close();}
 }
+/** 2.28.144: die Übergabe an eine andere Pro-App, in der diese Datei steckt (Name, dann Größe). Mehrere gleichnamige mit verschiedenem Inhalt = keine – nichts raten. */
+export function ausgangZurDatei(ausgaenge: readonly ProAusgang[], datei: { name: string; size: number }): ProAusgang | null {
+  const name=datei.name.toLocaleLowerCase("de"), da=ausgaenge.filter(a=>!!a.entryId&&a.vertrag.name.toLocaleLowerCase("de")===name);
+  const genau=da.filter(a=>a.vertrag.groesse===datei.size), wahl=genau.length?genau:da;
+  return wahl.length&&new Set(wahl.map(a=>a.vertrag.sha256)).size===1?wahl[0]:null;
+}
+/** Alle offenen Tresore dieser Akte (Arbeitsplatz und Übergabe-Ort) mit ihren Ausgängen. */
+export async function gesendeteUebergaben(): Promise<ProAusgang[]> {
+  if(!proTresorUebergaben.gesendetLesbar())return [];
+  const s=await proTresor.zustand().catch(()=>null); if(!s)return [];
+  const ids=[s.status==="offen"?s.id:"",s.uebergabeOrt?.status==="offen"?s.uebergabeOrt.id:""].filter((x): x is string=>!!x);
+  return (await Promise.all(ids.map(id=>proAusgaengeLesen(id)))).flat();
+}
 export async function proAusgangPruefen(auftrag: ProAusgang): Promise<ProAusgang> {
-  if(await offen()!==auftrag.vaultId || !auftrag.entryId) throw new Error("Bitte den zu dieser Übergabe gehörenden Tresor öffnen und die Datei erneut weitergeben.");
+  if(!tresorOffen(await proTresor.zustand(),auftrag.vaultId) || !auftrag.entryId) throw new Error("Bitte den zu dieser Übergabe gehörenden Tresor öffnen und die Datei erneut weitergeben.");
   const {bestaetigt}=await proTresorUebergaben.stand(auftrag.vaultId,auftrag.vertrag.ziel,auftrag.entryId);
   if(!bestaetigt) return auftrag;
   return ausgangAendern(auftrag.id,alt=>{if(!alt || alt.entryId!==auftrag.entryId)throw new Error("Ausgang verändert.");return {...alt,stand:"im-eingang"};});
