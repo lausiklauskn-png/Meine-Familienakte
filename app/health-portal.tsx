@@ -56,7 +56,8 @@ import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
 import { dokumentSuchtext, buildPortalSearchResults, groupSearchResults, orteSuchen, BEDEUTUNG_GRUPPE, bedeutungsZeilen, bedeutungZuerst, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { ausgangZurDatei, gesendeteUebergaben, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
-import { aktenUmzugAnbinden, akteUmziehenMitFrage, uebergabeOrtKlaeren } from "./uebergabe-ort";
+import { uebergabeOrtKlaeren } from "./uebergabe-ort";
+import { fehlenSatz } from "../lib/zweiter-ort";
 import { wohinText } from "../lib/gemeinsamer-tresor";
 import { inMailAppOeffnen, proEingangAbholen } from "./mail-wege";
 import { mailNeuJetzt } from "./mail-neu";
@@ -109,7 +110,7 @@ import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { istProOriginal, proTresor, proTresorUebergaben, proTresorVerfuegbar } from "./pro-tresor";
-import { akteInTresorUmziehen, personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, verwechslungZuruecknehmen, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, verwechslungZuruecknehmen, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { luft } from "../lib/arbeit";
 import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { befundOffen, eingangBefunde, wiedererkannt, zeilenText, type EingangBefund } from "../lib/eingang-befund";
@@ -1770,23 +1771,6 @@ function HealthPortalContent() {
       setNotice({ kind: "success", issue: "pro-tresor-anschluss", text: "Das ausgewählte Original liegt geprüft im Pro-Tresor. Der bisherige Bestand wurde beibehalten." });
     } catch (e) { setNotice({ kind: "error", text: e instanceof Error ? e.message : "Das Original wurde nicht übernommen; die Quelle bleibt erhalten." }); }
   };
-  // 2.28.144: „Akte dorthin umziehen …“ aus der Frage vor einer Übergabe (app/uebergabe-ort.ts) – die Seite kennt die geöffnete Akte.
-  useEffect(() => {
-    if (!vaultHandle) return;
-    const handle = vaultHandle;
-    aktenUmzugAnbinden(async (vonId, nachId) => {
-      const r = await akteUmziehenMitFrage(vonId, nachId, async () => {
-        try { return await akteInTresorUmziehen(handle, vonId, nachId, (n, gesamt) => vorgangMelden({ id: "akte-umzug", name: "Akte in den gemeinsamen Tresor umziehen", n, gesamt })); }
-        finally { vorgangEnde("akte-umzug"); }
-      });
-      if (!r) return true; // ohne Umzug geht nur die Übergabe dorthin
-      await refreshLocal(handle);
-      setNotice(r.fehler.length ? { kind: "error", text: `${r.kopiert} Unterlagen sind umgezogen, ${r.fehler.length} liegen noch im bisherigen Tresor: ${r.fehler.slice(0, 2).join(" · ")}` }
-        : { kind: "success", text: `✓ Deine Akte liegt jetzt im gemeinsamen Tresor (${r.kopiert} Unterlagen, geprüft). Der alte Ordner blieb liegen; löschen kannst du ihn selbst.` });
-      return true;
-    });
-    return () => aktenUmzugAnbinden(null);
-  }, [vaultHandle]); // eslint-disable-line react-hooks/exhaustive-deps
   const anProApp = async (id: string, ziel: ProZiel) => {
     if (!vaultHandle) return;
     try {
@@ -1994,7 +1978,7 @@ function HealthPortalContent() {
       catch (error) { programm = ` Das Programm konnte nicht beigelegt werden (${error instanceof Error ? error.message : "unbekannt"}).`; }
       backupLaeuftMerken(null);
       await refreshLocal();
-      setNotice({ kind: "success", text: `Die vollständige Familienakten-Sicherung „${result.folderName}“ wurde ${passwort ? "verschlüsselt " : ""}mit Register, Verknüpfungen, Tagebuch-Einträge, Medien und Prüfsummen erstellt.${result.ausgelassen ? " Bsp.-Akten nicht mitgesichert." : ""}${programm}${passwort ? "" : " Für die endgültige Bestätigung folgt die Wiederherstellung in einem leeren Testordner."}` });
+      setNotice({ kind: result.fehlen.length ? "error" : "success", text: `${result.fehlen.length ? `${fehlenSatz(result.fehlen.map((x) => x.titel), result.fehlen.length)} ` : ""}Die ${result.fehlen.length ? "" : "vollständige "}Familienakten-Sicherung „${result.folderName}“ wurde ${passwort ? "verschlüsselt " : ""}mit Register, Verknüpfungen, Tagebuch-Einträge, Medien und Prüfsummen erstellt.${result.ausgelassen ? " Bsp.-Akten nicht mitgesichert." : ""}${programm}${passwort ? "" : " Für die endgültige Bestätigung folgt die Wiederherstellung in einem leeren Testordner."}` });
       if (result.notfall) { setNotfallblatt({ notfall: result.notfall, ordner: result.folderName, erstellt: result.manifest.createdAt }); notfallMerken({ ordner: result.folderName, erstellt: result.manifest.createdAt, bestaetigt: null }); }
     } catch (error) { backupLaeuftMerken(null); if ((error as DOMException)?.name !== "AbortError") setNotice({ kind: "error", text: `Backup nicht erstellt: ${error instanceof Error ? ordnerFehlerText(error) : "unbekannter Fehler."}` }); else setNotice(null); }
     finally { setVaultBusy(false); vorgangEnde("sicherung"); }

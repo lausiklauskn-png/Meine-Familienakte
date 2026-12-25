@@ -24,7 +24,7 @@ export const AUTO_ABSTAND_MS = 24 * 60 * 60 * 1000;
 export const SICHERUNG_NAME = /^(Familienakte|Private-Akte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
 export const istSicherungsName = (name: string) => SICHERUNG_NAME.test(name);
 
-export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean; /** 2.28.144: welches Gerät schrieb – zwei Geräte können dieselbe Einrichtung (Passwort, Kennung) am selben Speicher haben */ geraet?: string };
+export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean; /** 2.28.144: welches Gerät schrieb – zwei Geräte können dieselbe Einrichtung (Passwort, Kennung) am selben Speicher haben */ geraet?: string; /** 2.28.144: Fingerabdruck der Unterlagen, deren Datei beim Sichern fehlte (fehlt das Feld: keine) */ fehlt?: string };
 
 export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; geraet?: string }): Marke {
   if (!/^[A-Za-z0-9-]{8,80}$/.test(a.kennung)) throw new Error("Ungültige Kennung des zweiten Orts.");
@@ -68,9 +68,12 @@ export function aufraeumen(vorhanden: Vorhanden[], kennung: string, neu: string,
 export const vonDiesemGeraet = (v: Vorhanden, geraet: string, zuletzt: string | undefined) => v.marke?.geraet === geraet || (!v.marke?.geraet && v.name === zuletzt);
 /** Halbfertige eines anderen Geräts: es könnte noch schreiben – erst nach einem Tag. */
 export const halbfertigDarfWeg = (v: Vorhanden, geraet: string, jetzt = Date.now()) => !v.marke?.geraet || v.marke.geraet === geraet || jetzt - Date.parse(v.marke.erstellt) >= 24 * HALBFERTIG_MS;
+/** Fehlen in der neuen Sicherung Originale, bleibt jede ältere liegen – darin können sie noch stecken. Einzige Ausnahme: der älteren fehlten GENAU dieselben (sonst läge jeden Tag
+ *  eine weitere volle Kopie da, bis der Speicher voll ist). */
+export const bleibtWegenFehlender = (v: Vorhanden, fehlt: string) => !!fehlt && v.marke?.fertig !== false && v.marke?.fehlt !== fehlt;
 /** Dieselbe Einrichtung (gleicher Ort, gleicher Beginn)? Wechselt der Speicher während eines Laufs, darf dessen Ergebnis nicht am neuen stehen. */
 export const gleicheEinrichtung = (a: { kennung: string; ort: string | null; name: string; angelegt: string }, b: typeof a | null | undefined) => Boolean(b && a.kennung === b.kennung && a.ort === b.ort && a.name === b.name && a.angelegt === b.angelegt);
-export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean; /** 2.28.144: der Datenträger fiel während der Sicherung weg */ ausgefallen?: boolean; /** 2.28.144: so viele Dateien wurden zurückgelesen und geprüft */ dateien?: number } | null;
+export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean; /** 2.28.144: der Datenträger fiel während der Sicherung weg */ ausgefallen?: boolean; /** 2.28.144: so viele Dateien wurden zurückgelesen und geprüft */ dateien?: number; /** 2.28.144: so viele Unterlagen des Registers haben keine Datei mehr (und liegen darum nicht in dieser Sicherung) */ fehlen?: number; /** die ersten davon beim Namen */ fehlenNamen?: string[] } | null;
 
 /** Soll jetzt von selbst gesichert werden? Nur mit Daten, nur bei Änderung seit der letzten gelungenen Sicherung,
  *  höchstens einmal je Abstand. Nach einem Fehler wird beim nächsten Anlass erneut versucht (wieder höchstens einmal am Tag). */
@@ -119,8 +122,11 @@ export function seitSicherung(gelungen: Letzte, jetzt: { fingerabdruck: string; 
   const beginn = gelungen.fingerabdruck.split("|")[0]; return { geaendert: true, neu: jetzt.hinzugefuegt.filter((am) => am > beginn).length };
 }
 export const seitSicherungSatz = (s: SeitSicherung, wann: string): string => !s.geaendert ? "" : s.neu ? `${s.neu} ${s.neu === 1 ? "Unterlage" : "Unterlagen"} seit der letzten Sicherung (${wann}) neu · Jetzt sichern` : `Seit der letzten Sicherung (${wann}) hat sich etwas geändert · Jetzt sichern`;
+/** „2 Originale fehlen in deiner Akte: „A“, „B“.“ */
+export const fehlenSatz = (namen: readonly string[], n: number) => `${n} ${n === 1 ? "Original fehlt" : "Originale fehlen"} in deiner Akte: ${namen.slice(0, 3).map((x) => `„${x}“`).join(", ")}${n > 3 ? ` und ${n - 3} weitere` : ""}.`;
+export const nichtGeprueftSatz = (wann: string) => `Zuletzt gesichert ${wann}. Ob seitdem etwas neu ist, konnte nicht geprüft werden.`;
 export const ausgefallenSatz = (name?: string) => `„${(name || "Der Speicher").split(" › ")[0]}“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern.`;
-export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" };
+export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" | "fehlen" };
 const wannText = (iso: string, jetzt: number) => {
   const d = new Date(iso); const tage = Math.floor((new Date(jetzt).setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5);
   const uhr = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -140,7 +146,7 @@ export const BACKUP_NAME = /^((familienakte|private-akte)_vollsicherung_.+|priva
 export const istBackupName = (name: string) => BACKUP_NAME.test(name);
 export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein Backup. Bitte den Speicher wählen, auf dem es liegt (z. B. den USB-Stick oder die Festplatte selbst) – kein Backup im Backup.`;
 /** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */
-export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.144: heutiger Stand der Akte (fehlt = nicht gelesen, dann keine Aussage darüber) */ stand?: SeitSicherung | null }): Ampel {
+export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
   if (!a.eingerichtet) return { stufe: "leer", satz: "Noch kein Speicher für die Sicherung gewählt.", ziel: "waehlen" };
   a = { ...a, letzte: letzteLesen(a.letzte) };
   const seit = Date.parse(a.letzteGelungen?.zeit || a.angelegt || "");
@@ -156,7 +162,9 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
     return { stufe: "rot", ziel: "anderer", satz: `Sicherung auf „${a.name}“ nicht gelungen: ${a.letzte.grund || "unbekannter Grund"}` };
   }
   if (!a.letzteGelungen) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – noch keine Sicherung dort.` };
+  if (a.letzteGelungen.fehlen) return { stufe: "rot", ziel: "fehlen", satz: `Gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}, aber ${fehlenSatz(a.letzteGelungen.fehlenNamen || [], a.letzteGelungen.fehlen)} Ältere Sicherungen bleiben darum liegen.` };
   const offen = a.stand && seitSicherungSatz(a.stand, wannText(a.letzteGelungen.zeit, a.jetzt)); if (offen) return { stufe: "hinweis", ziel: "jetzt", satz: offen };
+  if (a.stand === null) return { stufe: "hinweis", ziel: "jetzt", satz: nichtGeprueftSatz(wannText(a.letzteGelungen.zeit, a.jetzt)) };
   if (alt) return { stufe: "hinweis", ziel: "jetzt", satz: `Zuletzt gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)} – seitdem nichts geändert oder noch nicht wieder gesichert.` };
   return { stufe: "gut", ziel: "jetzt", satz: `✓ Deine Akte ist sicher – gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}${a.letzteGelungen.dateien ? `, ${a.letzteGelungen.dateien} ${a.letzteGelungen.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""}` };
 }

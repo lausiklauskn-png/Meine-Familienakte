@@ -9,7 +9,7 @@ import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderSync, HardDrive, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, passwortPruefen } from "../lib/sicherung-krypto";
-import { GLEICHER_SPEICHER, fehlschlagText, gleicherDatentraeger, ausgefallenSatz, sicherungsAmpel, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
+import { GLEICHER_SPEICHER, fehlschlagText, gleicherDatentraeger, ausgefallenSatz, fehlenSatz, sicherungsAmpel, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
 import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { gemerkteLaufwerke } from "./laufwerk";
 import { paketPartnerAlle } from "./paket";
@@ -36,11 +36,13 @@ let behebenWartend = false;
 export function zweiterOrtNeuAnfordern() { behebenWartend = true; window.dispatchEvent(new Event(ORT_NEU_JETZT)); }
 export const WOHIN = "Neuer Ort: ein anderer Datenträger als der Pro-Tresor – USB-Stick oder Tabletspeicher, keine Cloud.";
 const BEHEBEN_SATZ: Record<Ampel["ziel"], string> = {
+  fehlen: "Diese Dateien liegen nicht mehr im Ordner der Akte, darum fehlen sie auch in der neuen Sicherung. Vielleicht stecken sie noch in einer älteren – bitte keine Sicherung von Hand löschen.",
   jetzt: "Speicher einstecken und „Jetzt sichern“ tippen – oder einen anderen Speicher wählen (USB, Festplatte, Tabletspeicher – nicht die Karte der Akte, keine Cloud).",
   anderer: "„Anderen Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
   waehlen: "„Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
 };
 export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
+  if (r.zweit.ok && r.zweit.fehlen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Gesichert, aber ${fehlenSatz(r.zweit.fehlenNamen || [], r.zweit.fehlen)} Ältere Sicherungen bleiben darum liegen.` };
   // Brief 2026-12-08 Punkt 10: die Meldung nennt den Grund (nicht erreichbar, Freigabe, gleicher Datenträger, Schreibfehler …).
   if (r.zweit.ausgefallen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: ausgefallenSatz(name) };
   const was = fehlschlagText(r.zweit);
@@ -50,11 +52,11 @@ export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
 const ampelMeldung = (a: Ampel): Notice => ({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: a.satz });
 export async function sicherungAmpelLesen(z?: ZweiterOrt | null, akte?: FileSystemDirectoryHandle | null): Promise<Ampel> {
   const w = z === undefined ? await zweiterOrtLesen() : z; await datentraegerLaden();
-  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w ? zielName(w) : undefined, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok ? w.geraet.letzte.zeit : null, stand: w && akte ? await standSeitSicherung(w, akte) : null, jetzt: Date.now() });
+  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w ? zielName(w) : undefined, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok && !w.geraet.letzte.fehlen ? w.geraet.letzte.zeit : null, stand: w && akte ? await standSeitSicherung(w, akte) : null, jetzt: Date.now() });
 }
 
 export const ZWEITER_ORT_HILFE = {
-  wo: "Wozu ein zweiter Ort?\n• Geht das Gerät verloren oder kaputt, liegt die Akte noch dort – z. B. im OneDrive-Ordner am PC, auf einem USB-Stick, der SD-Karte oder einem Netzordner.\n• Die App sichert von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und mit „Jetzt sichern“.\n• **Was passiert mit älteren Sicherungen?** Am zweiten Ort bleibt genau eine (die neueste), auf dem Gerät auch. Ist dort zu wenig Platz, entfällt die Kopie auf dem Gerät. Die neue wird erst ganz geschrieben und geprüft (Länge, SHA-256), dann wird die alte entfernt. Bricht etwas ab, bleibt die alte heil.\n• Entfernt werden nur Sicherungen, die die App selbst angelegt hat (Kennungsdatei „Zweiter_Ort.json“), nie fremde Dateien.\n• OneDrive hebt frühere Fassungen einer Datei selbst eine Zeit lang auf.\n• **Im Notfall an jedem PC:** App installieren (liegt bei Android als Datei daneben), „Sicherung einlesen“, Passwort oder Notfallblatt.",
+  wo: "Wozu ein zweiter Ort?\n• Geht das Gerät verloren oder kaputt, liegt die Akte noch dort – z. B. im OneDrive-Ordner am PC, auf einem USB-Stick, der SD-Karte oder einem Netzordner.\n• Die App sichert von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und mit „Jetzt sichern“.\n• **Was passiert mit älteren Sicherungen?** Am zweiten Ort bleibt genau eine (die neueste), auf dem Gerät auch. Ist dort zu wenig Platz, entfällt die Kopie auf dem Gerät. Die neue wird erst ganz geschrieben und geprüft (Länge, SHA-256), dann wird die alte entfernt. Bricht etwas ab, bleibt die alte heil. Fehlt eine Datei deiner Akte, sagt die Karte das, und ältere Sicherungen bleiben liegen.\n• Entfernt werden nur Sicherungen, die die App selbst angelegt hat (Kennungsdatei „Zweiter_Ort.json“), nie fremde Dateien.\n• OneDrive hebt frühere Fassungen einer Datei selbst eine Zeit lang auf.\n• **Im Notfall an jedem PC:** App installieren (liegt bei Android als Datei daneben), „Sicherung einlesen“, Passwort oder Notfallblatt.",
   art: "Verschlüsselt oder lesbar?\n• **Verschlüsselt (empfohlen):** nur mit Passwort oder Notfallblatt lesbar. Richtig für Cloud-Ordner und Sticks, die mitgehen.\n• **Lesbar:** jeder, der den Ordner hat, kann alle Unterlagen öffnen – auch ohne die App. Nur für einen Speicher, der zu Hause bleibt.\n• Das Passwort wird nirgends gespeichert. Dieses Gerät merkt sich nur den Schlüssel, damit es von selbst sichern kann.\n• Notfallblatt ausdrucken und getrennt vom Gerät zu den Papieren legen.",
   modus: "Nur sichern oder synchron halten?\n• **Nur sichern:** eine Sicherung zum Zurückholen. Andere Geräte ändern daran nichts.\n• **Synchron halten:** zusätzlich die gemeinsame Festplatte im selben Ordner – andere Geräte mit demselben Passwort gleichen darüber ab, in beide Richtungen, verschlüsselt. Bei Unterschieden fragt die App.\n• Die Sicherung läuft in beiden Fällen mit, damit ein Fehler im Abgleich nie alles mitreißt.",
 };
@@ -85,7 +87,7 @@ export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVer
         const a = await sicherungAmpelLesen(undefined, akte);
         if (a.stufe === "rot") { if (r || !rotGemeldet) cb.current.onNotice(ampelMeldung(a)); rotGemeldet = true; return; }
         rotGemeldet = false;
-        if (r) cb.current.onNotice(r.zweit.ok ? { kind: "info", issue: MELDUNG, text: `Selbsttätige Sicherung: ${ergebnisText(r, zielName(z))}` } : { kind: "info", issue: MELDUNG, text: a.satz });
+        if (r) cb.current.onNotice(r.zweit.ok && r.zweit.fehlen ? fehlerMeldung(r, zielName(z)) : r.zweit.ok ? { kind: "info", issue: MELDUNG, text: `Selbsttätige Sicherung: ${ergebnisText(r, zielName(z))}` } : { kind: "info", issue: MELDUNG, text: a.satz });
       } catch (e) { console.warn("Zweiter Ort", e); if (lebt) cb.current.onNotice({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Auto-Backup ging nicht: ${e instanceof Error ? e.message : String(e)}` }); }
     };
     const start = window.setTimeout(() => void lauf(), 20000);
@@ -159,7 +161,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const kann = geraetKann();
   const [einstellungFehler, setEinstellungFehler] = useState<unknown>(null);
   const laden = useCallback(async () => { const g = await zweiterOrtLesenGeprueft(); setEinstellungFehler(g.fehler); const w = g.z; setZ(w); setAmpel(g.fehler ? { stufe: "hinweis", satz: "Gemerkte Sicherung gerade nicht lesbar.", ziel: "waehlen" } : await sicherungAmpelLesen(w, akteRef.current)); if (w) void geraeteKopienBytes().then(setKopien); else setKopien(null); /* ohne Einrichtung nichts anfragen: der Blick legt den Ordner sonst an */ if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
-  useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
+  useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden, akte]); // wird die Akte erst später lesbar, gilt die Ampel neu
   useEffect(() => {
     let lebt = true;
     if (proTresorVerfuegbar()) void proTresor.zustand().then((s) => { if (lebt && s.ort) setArbeitsort(s.ort); }).catch(() => undefined);
@@ -192,7 +194,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     if (!akte) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
     // B7: der Balken steht an der Karte (Ort des Vorgangs), keine zweite Laufmeldung oben
     onBusy(true); setLaeuft(true); setBeheben(null); setFehlt("");
-    try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.(), stand: setLauf, zielFehlt: (e, wohin) => { setFehlt(e.ausgefallen ? ausgefallenSatz(wohin) : `„${wohin}“: ${e.grund || "nicht gelungen"}`); /* sofort – sonst stünde oben noch das grüne „gesichert“ vom letzten Mal */ onNotice(fehlerMeldung({ zweit: e, geraet: { ok: false, entfernt: 0, grund: "Die Kopie auf diesem Gerät läuft noch." } }, wohin)); } }); if (r) onNotice(r.zweit.ok ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zielName(zz)) } : fehlerMeldung(r, zielName(zz))); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
+    try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.(), stand: setLauf, zielFehlt: (e, wohin) => { setFehlt(e.ausgefallen ? ausgefallenSatz(wohin) : `„${wohin}“: ${e.grund || "nicht gelungen"}`); /* sofort – sonst stünde oben noch das grüne „gesichert“ vom letzten Mal */ onNotice(fehlerMeldung({ zweit: e, geraet: { ok: false, entfernt: 0, grund: "Die Kopie auf diesem Gerät läuft noch." } }, wohin)); } }); if (r) onNotice(r.zweit.ok && !r.zweit.fehlen ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zielName(zz)) } : fehlerMeldung(r, zielName(zz))); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
     catch (e) { fehler(e, "Die Sicherung ist nicht gelungen."); }
     finally { await laden(); setLaeuft(false); setLauf(null); onBusy(false); }
   };

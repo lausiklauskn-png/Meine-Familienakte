@@ -165,4 +165,18 @@ gruen("Zustand in einer Zeile");
   const J = Date.parse(a); assert.ok(!z.halbfertigDarfWeg(v("du"), "ich", J + 2 * 3600e3) && z.halbfertigDarfWeg(v("du"), "ich", J + 25 * 3600e3) && z.halbfertigDarfWeg(v("ich"), "ich", J));
   gruen("Ergebnis nur an derselben Einrichtung; Sicherung eines anderen Geräts mit gleicher Kennung gilt nie als eigene");
 }
+{ // Unabhängige Prüfung 25.12.2026: 2 Unterlagen im Register, 1 Datei im Ordner → „1 geprüft“ und grün, die ältere Sicherung mit der Datei wurde gelöscht
+  const J = Date.parse("2026-12-25T12:00:00"), gut = { zeit: "2026-12-25T10:00:00", ordner: "x", ok: true, fingerabdruck: "f", dateien: 1 }, e = { eingerichtet: true, name: "SSD", letzte: gut, letzteGelungen: gut, stand: { geaendert: false, neu: 0 }, jetzt: J };
+  const l2 = { ...gut, fehlen: 2, fehlenNamen: ["Brief A", "Brief B"] }, a2 = z.sicherungsAmpel({ ...e, letzte: l2, letzteGelungen: l2 });
+  assert.equal(a2.stufe, "rot"); assert.equal(a2.ziel, "fehlen"); assert.match(a2.satz, /2 Originale fehlen in deiner Akte: „Brief A“, „Brief B“\. Ältere Sicherungen bleiben darum liegen\.$/); assert.ok(!/✓/.test(a2.satz));
+  assert.match(z.fehlenSatz(["A", "B", "C"], 5), /^5 Originale fehlen in deiner Akte: „A“, „B“, „C“ und 2 weitere\.$/); assert.match(z.fehlenSatz(["A"], 1), /^1 Original fehlt/);
+  assert.equal(z.sicherungsAmpel(e).stufe, "gut", "Gegenprobe: fehlt nichts, bleibt es grün");
+  gruen("Fehlende Originale: nie grün, Zahl und Namen stehen da");
+  const v = (fehlt, fertig = true) => ({ name: name(a), marke: { ...m(a), fertig, ...(fehlt ? { fehlt } : {}) } });
+  assert.equal(z.bleibtWegenFehlender(v(""), "h1"), true, "die vollständige bleibt"); assert.equal(z.bleibtWegenFehlender(v("h2"), "h1"), true, "andere Dateien fehlten – bleibt");
+  assert.equal(z.bleibtWegenFehlender(v("h1"), "h1"), false, "genau dieselben fehlten – darf weg"); assert.equal(z.bleibtWegenFehlender(v(""), ""), false, "nichts fehlt – wie bisher"); assert.equal(z.bleibtWegenFehlender(v("", false), "h1"), false, "halbfertige wie bisher");
+  gruen("Fehlen Originale, bleibt jede ältere Sicherung – außer ihr fehlten genau dieselben");
+  const n0 = z.sicherungsAmpel({ ...e, stand: null }); assert.equal(n0.stufe, "hinweis"); assert.match(n0.satz, /konnte nicht geprüft werden/); assert.ok(!/✓|sicher –/.test(n0.satz));
+  gruen("Heutiger Stand nicht lesbar: nicht grün, sondern „konnte nicht geprüft werden“ (Gegenprobe: mit lesbarem Stand grün)");
+}
 console.log(`\n${n} Gruppen grün.`);

@@ -14,7 +14,7 @@ export { DEMO_VERLASSEN, liveBerechnen, SICHERUNG_TAGE, type Live, type LiveEing
 export function useLiveZustand(datentresor?: string, letzteSicherung?: string | null, speicher?: "pro-gesperrt" | "app", ordnerWahl = false): LiveZustand {
   const [pro, setPro] = useState<ProTresorZustand | null>(null);
   const [laufwerke, setLaufwerke] = useState(0);
-  const [zweiterOrt, setZweiterOrt] = useState<{ name: string; letzteGelungen: string | null; fehler: string | null } | null>(null);
+  const [zweiterOrt, setZweiterOrt] = useState<{ name: string; letzteGelungen: string | null; fehler: string | null; fehlen?: number } | null>(null);
   const [cloudOrdner, setCloudOrdner] = useState<string | null>(null);
   // Neu zeichnen nach jedem Lesen, damit Kalender und Glocke frisch gelesen werden.
   const [, setTakt] = useState(0);
@@ -24,7 +24,7 @@ export function useLiveZustand(datentresor?: string, letzteSicherung?: string | 
     const lesen = () => {
       if (nativ) void proTresor.zustand().then((s) => { if (lebt) setPro(s); }).catch(() => { if (lebt) setPro({ status: "nicht_erreichbar" }); });
       void gemerkteLaufwerke().then((l) => { if (lebt) setLaufwerke(l.length); }).catch(() => { if (lebt) setLaufwerke(0); });
-      void zweiterOrtLesen().then((z) => { if (lebt) setZweiterOrt(z ? { name: z.name, letzteGelungen: z.letzteGelungen?.zeit || null, fehler: z.letzte && !z.letzte.ok ? z.letzte.grund || "Fehler" : null } : null); }).catch(() => {});
+      void zweiterOrtLesen().then((z) => { if (lebt) setZweiterOrt(z ? { name: z.name, letzteGelungen: z.letzteGelungen?.zeit || null, fehler: z.letzte && !z.letzte.ok ? z.letzte.grund || "Fehler" : null, fehlen: z.letzteGelungen?.fehlen } : null); }).catch(() => {});
       void cloudOrdnerLesen().then((c) => { if (lebt) setCloudOrdner(c?.name || null); }).catch(() => {});
       setTakt((t) => t + 1);
     };

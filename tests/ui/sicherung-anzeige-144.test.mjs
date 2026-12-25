@@ -25,10 +25,10 @@ try {
   await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
   await page.reload({ waitUntil: "networkidle" }); await ready(page); await footer(page, "Tresor & Backup");
   const karte = page.locator("[data-sicherung-karte]"); await karte.waitFor(); const text = async (s) => (await page.locator(s).first().innerText()).replace(/\s+/g, " ").trim();
-  await step("„Hier arbeitest du“ nennt den Datenträger zuerst, mit Zeichen; die Tresor-Karte sagt „noch nicht der gemeinsame“ und bietet „Umziehen …“", async () => {
+  await step("„Hier arbeitest du“ nennt den Datenträger zuerst, mit Zeichen; die Tresor-Karte sagt „noch nicht der gemeinsame“ und nennt den gemeinsamen, ohne einen Umzug anzubieten", async () => {
     await page.waitForFunction(() => /SD-Karte/.test(document.querySelector("[data-sicherung-hier]")?.textContent || ""));
     const hier = await text("[data-sicherung-hier] dd"), titel = await text("[data-pro-tresor-titel]"), ort = await text("[data-pro-tresor-status]"), zeichen = await page.locator("[data-sicherung-hier] svg").count();
-    await page.locator("[data-tresor-umziehen-gemeinsam]").click(); await page.waitForFunction(() => window.__gewaehlt === 1);
+    const eigener = await text("[data-tresor-eigener]"), knoepfe = await page.locator("[data-pro-tresor] button").allInnerTexts(); if (/umziehen …/i.test(knoepfe.join(" ")) || !/Family_Projekt_de/.test(eigener) || await page.evaluate(() => window.__gewaehlt)) return soll(false, { eigener, knoepfe });
     return soll(hier === "SD-Karte › Meine Familienakte" && titel === "Tresor der Familienakte (noch nicht der gemeinsame)" && ort === "Entsperrt · SD-Karte › Meine Familienakte" && zeichen === 1 && !/SD\/USB/.test(await page.locator("body").innerText()), { hier, titel, ort, zeichen }) && `${hier} · ${titel}`;
   });
   await step("Während der Sicherung: Dateien, Menge und Datenträger mit Ordner, Balken mit echtem Anteil, der nur wächst; danach „✓ gesichert …, n Dateien geprüft“", async () => {
@@ -49,7 +49,7 @@ try {
     await page.evaluate(() => { window.__tresor.ort = "SD/USB (1A2B-3C4D)/Family_Projekt_de"; }); await footer(page, "Startseite").catch(() => page.evaluate(() => { location.hash = "#overview"; })); await page.waitForTimeout(400); await footer(page, "Tresor & Backup"); await karte.waitFor();
     await page.locator("[data-gleicher-traeger]").waitFor(); const satz = await text("[data-gleicher-traeger]"), titel = await text("[data-pro-tresor-titel]");
     if (FOTO) { await karte.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${FOTO}/gleicher-datentraeger-1280.png` }); }
-    return soll(/auf demselben Datenträger/.test(satz) && titel === "Gemeinsamer Pro-Tresor" && await page.locator("[data-tresor-umziehen-gemeinsam]").count() === 0, { satz, titel }) && satz;
+    return soll(/auf demselben Datenträger/.test(satz) && titel === "Gemeinsamer Pro-Tresor" && await page.locator("[data-tresor-eigener]").count() === 0, { satz, titel }) && satz;
   });
   await step("Gegenprobe: ältere Hülle ohne Namen → Kennung statt eines geratenen Namens, nie „SD/USB“", async () => {
     const p = await ctx.newPage(); await p.addInitScript(() => { window.__ohneNamen = true; }); await p.goto(app.base, { waitUntil: "networkidle" }); await ready(p); await footer(p, "Tresor & Backup"); await p.locator("[data-pro-tresor-status]").waitFor(); await p.waitForTimeout(500);
@@ -86,10 +86,36 @@ try {
     await q.waitForFunction(() => /✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 }); await fertigGeworden();
     const l = await lage(); return soll(l.ssd === 1 && !l.ssdHalb && l.geraet === 1 && !await q.locator("[data-ziel-ausgefallen]").count(), l) && "1 auf der SSD, 1 auf dem Gerät";
   });
+  // ---- Unabhängige Prüfung 25.12.: fehlende Originale, nicht lesbarer Stand ----
+  await vaultFixture(q);
+  const datei = (was) => q.evaluate(async (was) => { const f = window.__vaultFixture, h = await f.browserVault(), docs = (await f.readLocalVaultData(h)).documents.slice(0, 2); window.__originale ||= new Map();
+    for (const d of docs) { const teile = d.storedPath.split("/").filter(Boolean), name = teile.pop(); let o = h; for (const t of teile) o = await o.getDirectoryHandle(t);
+      if (was === "weg") { window.__originale.set(d.id, await (await (await o.getFileHandle(name)).getFile()).arrayBuffer()); await o.removeEntry(name); } else { const w = await (await o.getFileHandle(name, { create: true })).createWritable(); await w.write(window.__originale.get(d.id)); await w.close(); } }
+    return docs.map((d) => d.titel || d.originalName); }, was);
+  const laufen = async () => { await sichern(); await q.waitForFunction(() => document.querySelector("[data-sicherung-stand]"), null, { timeout: 5000 }).catch(() => {}); await fertigGeworden(); await q.waitForTimeout(400); };
+  const marken = () => q.evaluate(() => { const S = window.__ordner, d = new TextDecoder(); return [...S.dateien].filter(([k]) => /^R\|.*Zweiter_Ort\.json$/.test(k)).map(([k, u]) => ({ ordner: k.slice(0, -17), ...JSON.parse(d.decode(u)) })); });
+  const vollR = async () => (await lage()).namen.filter((n) => n.startsWith("R|"));
+  await step("Zwei Dateien der Akte fehlen: Sicherung ist nicht grün, nennt Zahl und Namen, die vollständige ältere bleibt auf SSD und Gerät liegen; ein weiterer Lauf häuft nichts an", async () => {
+    const [alt] = await vollR(), namen = await datei("weg"); await laufen(); const satz = await t2("[data-zweiter-ort-zustand]"), stufe = await k2.getAttribute("data-ampel"), titel = await t2("[data-sicherung-titel]"), l1 = await lage(), meldung = (await q.locator(".global-activity-row.activity-error").allInnerTexts()).join(" ");
+    if (FOTO) for (const [w, h] of [[1280, 800], [360, 740]]) { await q.setViewportSize({ width: w, height: h }); await k2.scrollIntoViewIfNeeded(); await q.waitForTimeout(150); await q.screenshot({ path: `${FOTO}/originale-fehlen-${w}.png` }); } await q.setViewportSize(DESKTOP.viewport);
+    await laufen(); const l2 = await lage();
+    return soll(stufe === "rot" && titel === "Sicherung" && /2 Originale fehlen in deiner Akte: /.test(satz) && namen.every((n) => satz.includes(n)) && !/✓/.test(satz) && /2 Originale fehlen/.test(meldung) && l1.ssd === 2 && l1.geraet === 2 && l2.ssd === 2 && l2.geraet === 2 && l2.namen.includes(alt) && !l2.ssdHalb, { satz, stufe, titel, meldung: meldung.slice(0, 200), l1, l2, alt }) && satz;
+  });
+  await step("Dateien wieder da → vollständig gesichert, grün, danach wieder genau eine je Ort", async () => {
+    await datei("zurueck"); await laufen(); const satz = await t2("[data-zweiter-ort-zustand]"), l = await lage(); return soll(/^✓ Deine Akte ist sicher/.test(satz) && l.ssd === 1 && l.geraet === 1, { satz, l }) && satz;
+  });
+  await step("Gegenprobe alter Stand (__fehlendeOriginaleAlt): dieselben Dateien fehlen, es steht grün da und die vollständige ältere Sicherung ist weg", async () => {
+    const [alt] = await vollR(); await datei("weg"); await q.evaluate(() => { globalThis.__fehlendeOriginaleAlt = true; }); await laufen(); const satz = await t2("[data-zweiter-ort-zustand]"), nach = await marken(), l = await lage();
+    await q.evaluate(() => { globalThis.__fehlendeOriginaleAlt = false; }); await datei("zurueck"); await laufen(); return soll(/^✓ Deine Akte ist sicher/.test(satz) && l.ssd === 1, { satz, l, alt, nach }) && "grün, nur noch die unvollständige";
+  });
+  await step("Akte gerade nicht lesbar: die Ampel wird nicht grün, sondern sagt „konnte nicht geprüft werden“; wieder lesbar → grün", async () => {
+    const register = (neu) => q.evaluate(async (neu) => { const h = await window.__vaultFixture.browserVault(), r = await (await h.getDirectoryHandle("Me_Myself_and_I_Familienakte").catch(() => h)).getDirectoryHandle("00_Register"), f = await r.getFileHandle("Familienakte_Register.json"), alt = await (await f.getFile()).text(), w = await f.createWritable(); await w.write(neu); await w.close(); window.dispatchEvent(new Event("familienakte:zweiter-ort")); return alt; }, neu);
+    const vorher = await t2("[data-zweiter-ort-zustand]"), text = await register("{ kaputt"); await q.waitForFunction(() => /konnte nicht geprüft werden/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || "")); const satz = await t2("[data-zweiter-ort-zustand]"), stufe = await k2.getAttribute("data-ampel");
+    await register(text); await q.waitForFunction(() => /^✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || "")); return soll(/^✓/.test(vorher) && stufe === "hinweis" && !/✓/.test(satz), { vorher, satz, stufe }) && satz;
+  });
   // ---- Funde der Privaten Akte 25.12. ----
   const einst = (f, a) => q.evaluate(async ([f, a]) => { const db = await new Promise((j, n) => { const o = indexedDB.open(window.__lwDb); o.onsuccess = () => j(o.result); o.onerror = () => n(o.error); }); const tx = db.transaction("handles", "readwrite"), s = tx.objectStore("handles"); const z = await new Promise((j) => { const g = s.get("zweiter-ort-einstellung"); g.onsuccess = () => j(g.result); }); if (f === "wechsel") s.put({ ...z, angelegt: a, letzte: null, letzteGelungen: null }, "zweiter-ort-einstellung"); await new Promise((j) => { tx.oncomplete = j; }); db.close(); return { kennung: z.kennung, letzte: z.letzte, gelungen: z.letzteGelungen, angelegt: z.angelegt }; }, [f, a]);
   await q.evaluate((n) => { window.__lwDb = n; }, "FamilienakteLaufwerk1");
-  const marken = () => q.evaluate(() => { const S = window.__ordner, d = new TextDecoder(); return [...S.dateien].filter(([k]) => /^R\|.*Zweiter_Ort\.json$/.test(k)).map(([k, u]) => ({ ordner: k.slice(0, -17), ...JSON.parse(d.decode(u)) })); });
   await step("Speicher während des Laufs gewechselt: das Ergebnis des alten Laufs steht nie am neuen, dort wird gleich selbst gesichert", async () => {
     await q.evaluate(() => { window.__langsam = 60; }); await sichern(); await q.waitForFunction(() => /^[1-9]\d* von/.test(document.querySelector("[data-sicherung-stand]")?.innerText || ""));
     const seit = new Date().toISOString(); await einst("wechsel", seit); await fertigGeworden(); const gleich = await einst("lesen"); await q.evaluate(() => { window.__langsam = 0; });

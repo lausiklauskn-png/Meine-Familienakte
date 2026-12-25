@@ -94,24 +94,12 @@ try {
     const { ctx, p } = await seite({ name: "Meine Familienakte", alteHuelle: true }); await anProApp(p, "private-akte"); await fenster(p).waitFor(); const k = await fenster(p).getByRole("button").allInnerTexts(), s = await stand(p); await ctx.close();
     return soll(k.length === 2 && k.some((x) => x === "Ja, trotzdem geben") && k.includes("Abbrechen") && !s.a.length, { k, s });
   });
-  await step("„Akte dorthin umziehen …“: jede Datei geprüft in B, Register zeigt auf B, A unverändert, Übergabe in B; eine unlesbare Datei bleibt in A und lesbar verbunden", async () => {
-    const { ctx, p } = await seite({ name: "Meine Familienakte" }); const vorA = await p.evaluate(() => [...window.__t.a.dateien.keys()].sort().join());
-    await p.evaluate(() => { window.__t.kaputt = "Erfundene Rechnung.txt"; }); await anProApp(p, "private-akte"); await fenster(p).getByRole("button", { name: "Akte dorthin umziehen …" }).click();
-    await p.getByRole("alertdialog").filter({ hasText: "umziehen?" }).getByRole("button").first().waitFor(); const vorher = await stand(p);
-    await p.getByRole("alertdialog").filter({ hasText: "umziehen?" }).getByRole("button", { name: /^(Ja|OK|Weiter|Umziehen|Bestätigen)/ }).click(); await p.waitForFunction(() => window.__t.b.sends.length === 1 || window.__t.a.sends.length, null, { timeout: 60000 });
-    await p.evaluate(() => { window.__t.kaputt = null; });
-    const r = await p.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), d = { documents: (await f.readLocalVaultData(h)).documents.filter((x) => /^Erfund/.test(x.originalName)) }, lesbar = [];
-      for (const x of d.documents) { try { lesbar.push((await (await f.readLocalDocumentFile(h, x.id)).text()).startsWith(x.originalName)); } catch (e) { lesbar.push(String(e)); } }
-      return { wo: Object.fromEntries(d.documents.map((x) => [x.originalName, x.storedPath.slice(13, 21)])), voll: d.documents.filter((x) => x.volltext).map((x) => x.volltext.pfad.slice(13, 21)), lesbar, ziel: await f.readProDocumentVault(h), a: [...window.__t.a.dateien.keys()].sort().join() }; });
-    const s = await stand(p); await ctx.close(); if (process.env.DBG) console.log(r.lesbar, vorA, r.a, JSON.stringify(s));
-    return soll(!vorher.b.length && r.wo["Erfundener Brief.txt"] === "tresor-b" && r.wo["Erfundener Vertrag.txt"] === "tresor-b" && r.wo["Erfundene Rechnung.txt"] === "tresor-a" && r.voll.join() === "tresor-b" && r.lesbar.every((x) => x === true)
-      && r.ziel === "tresor-b" && vorA.split(",").every((k) => r.a.split(",").includes(k)) && s.haupt === "b" && s.zweit === "a" && s.b.length === 1 && !s.a.length, { vorher, r, s });
-  });
-  await step("Gegenprobe Umzug: keine Datei lesbar → die Akte bleibt im bisherigen Tresor, nichts umgestellt, nichts gesendet, Grund steht da", async () => {
-    const { ctx, p } = await seite({ name: "Meine Familienakte" }); await p.evaluate(() => { window.__t.a.dateien.clear(); });
-    await anProApp(p, "private-akte"); await fenster(p).getByRole("button", { name: "Akte dorthin umziehen …" }).click(); await p.getByRole("alertdialog").filter({ hasText: "umziehen?" }).getByRole("button", { name: /^(Ja|OK|Weiter|Umziehen|Bestätigen)/ }).click();
-    await p.getByText(/Umzug hat nicht geklappt, die Akte bleibt/).first().waitFor(); const s = await stand(p), ziel = await p.evaluate(async () => { const v = window.__vaultFixture; return v.readProDocumentVault(await v.browserVault()); }); await ctx.close();
-    return soll(s.haupt === "a" && ziel === "tresor-a" && !s.a.length && !s.b.length, { s, ziel });
+  // Unabhängige Prüfung 25.12.2026: der Umzug der ganzen Akte konnte Originale im alten Tresor zurücklassen – er ist in 2.28.144 nicht dabei (Wächter über den Quelltext: run-gemeinsamer-tresor-tests).
+  await step("Kein Umzug der Akte: vor der Übergabe nur „Ja, dorthin“, „Nein, hier lassen“ und Abbrechen; an der Tresor-Karte kein Knopf; nach „Ja, dorthin“ liegt jede Unterlage der Akte unverändert in ihrem Tresor", async () => {
+    const { ctx, p } = await seite({ name: "Meine Familienakte" }), lage = () => p.evaluate(async () => { const v = window.__vaultFixture, h = await v.browserVault(), l = (await v.readLocalVaultData(h)).documents.filter((x) => /^Erfund/.test(x.originalName)), lesbar = []; for (const x of l) lesbar.push((await (await v.readLocalDocumentFile(h, x.id)).text()).startsWith(x.originalName)); return { wo: l.map((x) => x.storedPath.slice(13, 21)).join(), lesbar, ziel: await v.readProDocumentVault(h), a: [...window.__t.a.dateien.keys()].sort().join() }; });
+    const vor = await lage(); await anProApp(p, "private-akte"); await fenster(p).waitFor(); const k = await fenster(p).getByRole("button").allInnerTexts(), t = await fenster(p).innerText(); await fenster(p).getByRole("button", { name: "Ja, dorthin" }).click(); await p.waitForFunction(() => window.__t.b.sends.length === 1); const nach = await lage(), s = await stand(p);
+    await footer(p, "Tresor & Backup"); await p.locator("[data-pro-tresor]").waitFor(); await p.waitForTimeout(400); const karte = (await p.locator("[data-pro-tresor]").first().innerText()) + (await p.locator("[data-pro-tresor] button").allInnerTexts()).join(" "); await ctx.close();
+    return soll(k.join("|") === "Abbrechen|Nein, hier lassen|Ja, dorthin" && !/umzieh/i.test(t) && !/umziehen …/i.test(karte) && /Family_Projekt_de/.test(karte) && vor.wo === nach.wo && vor.a.split(",").every((x) => nach.a.split(",").includes(x)) && nach.wo === "tresor-a,tresor-a,tresor-a" && nach.lesbar.every(Boolean) && nach.ziel === "tresor-a" && s.haupt === "a" && !s.a.length, { k, wo: nach.wo, lesbar: nach.lesbar, ziel: nach.ziel, haupt: s.haupt, a: s.a.length, umz: karte.match(/.{0,30}umziehen.{0,20}/gi), fam: /Family_Projekt_de/.test(karte) });
   });
   await step("Übergabe aus dem Datei-Organizer (Klaus' Weg): die Frage steht über dem Vollbild und ist bedienbar; Abbrechen sendet nichts; „Ja, dorthin“ → alles in B, der Ort steht in der Schlussmeldung", async () => {
     const { ctx, p } = await seite({ name: "Meine Familienakte" }); await p.locator("[data-ablegen-knopf]").click(); await p.locator('[data-ablegen="organizer"]').click();
@@ -124,13 +112,6 @@ try {
     await fenster(p).getByRole("button", { name: "Abbrechen" }).click(); const r1 = await eins, s1 = await stand(p);
     const zwei = geben(); await fenster(p).getByRole("button", { name: "Ja, dorthin" }).click(); const r2 = await zwei; await p.waitForFunction(() => window.__t.b.sends.length === 2); await p.locator("[data-organizer-meldung]").filter({ hasText: "Family_Projekt_de" }).waitFor(); const s2 = await stand(p); await ctx.close();
     return soll(oben && r1.ok === false && /abgebrochen/.test(r1.text) && !s1.b.length && r2.ok === true && !s2.a.length && s2.b.map((x) => x.name).join() === "Beitrag erfunden.txt,organizer-index.json", { oben, r1, r2, s1, s2 });
-  });
-  await step("Umzug ohne Fehler: der alte Tresor wird nicht mehr gebraucht; Umzug abgelehnt → nur die Übergabe geht nach B", async () => {
-    const { ctx, p } = await seite({ name: "Meine Familienakte" }); const f = p.getByRole("alertdialog").filter({ hasText: "umziehen?" });
-    await anProApp(p, "private-akte"); await fenster(p).getByRole("button", { name: "Akte dorthin umziehen …" }).click(); await f.getByRole("button", { name: /^(Abbrechen|Nein)/ }).click(); await p.waitForFunction(() => window.__t.b.sends.length === 1); const nein = await stand(p);
-    await p.evaluate(() => { localStorage.removeItem("familienakte-uebergabe-ort-v1"); window.__t.zweit = null; }); await anProApp(p, "private-akte"); await fenster(p).getByRole("button", { name: "Akte dorthin umziehen …" }).click(); await f.getByRole("button", { name: /^(Ja|OK|Weiter|Umziehen|Bestätigen)/ }).click();
-    await p.waitForFunction(() => window.__t.b.sends.length === 2, null, { timeout: 60000 }); const ja = await stand(p), wo = await p.evaluate(async () => { const v = window.__vaultFixture; return (await v.readLocalVaultData(await v.browserVault())).documents.filter((x) => /^Erfund/.test(x.originalName)).map((x) => x.storedPath.slice(13, 21)).join(); }); await ctx.close();
-    return soll(nein.haupt === "a" && !nein.a.length && ja.haupt === "b" && ja.zweit === null && wo === "tresor-b,tresor-b,tresor-b", { nein, ja, wo });
   });
 } catch (e) { fail("Ablauf", String(e?.stack || e)); }
 finally { await browser.close(); await app.stop(); }

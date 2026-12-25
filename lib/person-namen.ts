@@ -44,3 +44,9 @@ export function personenDatenZusammen(bleibt: Record<string, unknown>, geht: Rec
   }
   return neu;
 }
+
+/** An so vielen Terminen stehen beide Personen zusammen (für wen, von wem, Antwort). Beim Zusammenlegen bleibt dort nur eine, und „Rückgängig“ trennt sie an diesen Terminen nicht wieder. */
+export function gemeinsameTermine(records: readonly { status?: string; data: unknown }[], a: string, b: string): number {
+  return records.filter((r) => { const d = (r.data || {}) as { fuer?: unknown; von?: unknown; antworten?: unknown };
+    const da = new Set<unknown>([...(Array.isArray(d.fuer) ? d.fuer : []), d.von, ...Object.keys(d.antworten && typeof d.antworten === "object" ? d.antworten : {})]); return r.status !== "archiviert" && da.has(a) && da.has(b); }).length;
+}

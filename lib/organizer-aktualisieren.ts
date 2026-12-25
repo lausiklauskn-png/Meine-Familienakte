@@ -74,8 +74,10 @@ export const fassungVonLesen = bereinigtVonLesen;
 export const FASSUNG_VERKNUEPFT = "bearbeitete Fassung";
 /** Ist diese Unterlage das Original mit der Prüfsumme `sha` (auch vor dem Bereinigen oder nach einer Bearbeitung in der Akte)? */
 export const istOriginalVon = (d: Pick<GegenstueckDok, "checksum" | "bereinigtVon" | "original">, sha: string) => [d.checksum, d.bereinigtVon, d.original?.checksum].some((s) => !!s && s.toLowerCase() === sha);
+/** Gleicher Name und gleiche Seiten genügen nie: „Scan.pdf“ Seite 1 gibt es oft. Ohne die Größe BEIDER Quelldateien ist es ein neuer Brief (unabhängige Prüfung 25.12.2026: sonst wurde
+ *  er nicht abgelegt und überschrieb Titel und Datum des alten). Gegenprobe-Schalter `__herkunftOhneGroesseAlt`. */
 const gleicheHerkunft = (a: OrganizerHerkunft, b: OrganizerHerkunft) => a.datei.toLocaleLowerCase("de") === b.datei.toLocaleLowerCase("de")
-  && (!a.groesse || !b.groesse || a.groesse === b.groesse) && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
+  && (a.groesse && b.groesse ? a.groesse === b.groesse : !!(globalThis as { __herkunftOhneGroesseAlt?: boolean }).__herkunftOhneGroesseAlt) && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
 /** „<Stapel> – Brief k von n.pdf“ → „<stapel> – brief “ (klein), sonst null. */
 const BRIEF = /^(.*?) – Brief \d+ von \d+(?:_\d+)?\.[a-z0-9]{2,5}$/i;
 const stapelVon = (name: string) => { const m = BRIEF.exec(name.trim()); return m ? `${m[1].toLocaleLowerCase("de")} – brief ` : null; };

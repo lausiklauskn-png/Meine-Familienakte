@@ -4114,6 +4114,15 @@ export function backupLaeuftMerken(an: { ordner: string; seit: string } | null) 
 export function backupAbgebrochen(): { ordner: string; seit: string } | null {
   try { const r = JSON.parse(localStorage.getItem(BACKUP_LAEUFT) || "null"); return r && typeof r.seit === "string" ? r : null; } catch { return null; }
 }
+/** Eine Unterlage des Registers, deren Datei nicht in der Sicherung liegt, weil sie im Aktenordner fehlt (`original`: das Original einer bearbeiteten Fassung). */
+export type FehlendesOriginal = { id: string; titel: string; original?: true };
+/** 2.28.144 (unabhängige Prüfung): das Register nennt 2 Unterlagen, im Ordner lag nur noch 1 Datei – die Sicherung meldete „1 geprüft“ und war grün. */
+function fehlendeOriginale(index: VaultIndex, files: readonly { path: string }[]): FehlendesOriginal[] {
+  const da = new Set<string>(); for (const f of files) { const pfad = f.path.normalize("NFC"); da.add(pfad); da.add(`#${pfad.split("/").pop()}`); }
+  const liegt = (pfad: string, id: string) => { const teile = pfad.normalize("NFC").split("/").filter(Boolean); if (teile[0] === ROOT) teile.shift(); const name = teile.at(-1) || ""; return da.has(teile.join("/")) || (name.includes(id.slice(0, 8)) && da.has(`#${name}`)); };
+  return index.documents.flatMap((d) => { const titel = d.titel || d.originalName || d.id;
+    return [...(liegt(d.storedPath || "", d.id) ? [] : [{ id: d.id, titel }]), ...(d.original && !liegt(d.original.pfad, d.id) ? [{ id: d.id, titel: `${titel} (Original)`, original: true as const }] : [])]; });
+}
 export async function writeFullFamilyBackup(input: {
   destination: FileSystemDirectoryHandle;
   source: FileSystemDirectoryHandle;
@@ -4126,10 +4135,10 @@ export async function writeFullFamilyBackup(input: {
   /** 2.28.65 (zweiter Ort): fester Kopf und Datenschlüssel – jede selbsttätige Sicherung öffnet mit demselben Passwort und Notfallblatt. */
   tresorFest?: { kopf: SicherungsKopf; daten: CryptoKey } | null;
   /** 2.28.65: Kennungsdatei (Zweiter_Ort.json), zuerst geschrieben; `fertig` ersetzt sie am Ende. */
-  marke?: { name: string; anfang: string; fertig: string } | null;
+  marke?: { name: string; anfang: string; fertig: string | ((fehlen: FehlendesOriginal[]) => string | Promise<string>) } | null;
   /** Plan 02.12.2026 P1: meldet Schlüssel, jede gesicherte Datei (n von gesamt) und das Register. */
   fortschritt?: (stand: SicherungsFortschritt) => void;
-}): Promise<FullBackupResult & { ausgelassen: number }> {
+}): Promise<FullBackupResult & { ausgelassen: number; fehlen: FehlendesOriginal[] }> {
   if (!(await requestVaultPermission(input.source)) || !(await requestVaultPermission(input.destination))) throw new Error("Quell- und Sicherungsordner müssen ausdrücklich freigegeben sein.");
   // Ein nativer Ordner (Android/Windows, P5) ist nie derselbe wie der Browser-Tresor; der Browser lehnt den Vergleich dann ab.
   if (!istNativerOrdner(input.destination) && await (input.source as ComparableHandle).isSameEntry?.(input.destination)) throw new Error("Die Backup benötigt einen getrennten Zielordner.");
@@ -4232,11 +4241,13 @@ export async function writeFullFamilyBackup(input: {
     await writeTextFile(backup.handle, `${BACKUP_NAMEN.register}.json`, registerText);
     await writeTextFile(backup.handle, "Vollsicherung_Manifest.json", JSON.stringify(manifest, null, 2));
   }
-  if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.fertig);
+  const fehlen = (globalThis as { __fehlendeOriginaleAlt?: boolean }).__fehlendeOriginaleAlt ? [] : fehlendeOriginale(index, files); // Schalter nur für die Gegenprobe
+  if (input.marke) await writeTextFile(backup.handle, input.marke.name, typeof input.marke.fertig === "string" ? input.marke.fertig : await input.marke.fertig(fehlen));
   // Stufe B (Entscheidung 7): Zeitpunkt dem letzten Backup im Register merken, für die Erinnerung nach 7 Tagen.
-  try { const aktuell = await readIndex(input.source); aktuell.letzteVollsicherung = createdAt; aktuell.letzteVollsicherungVerschluesselt = Boolean(tresor); await writeIndex(input.source, aktuell, { preserveTimestamp: true }); }
+  // Fehlen Originale, ist es keine ganze Sicherung – dann bleibt der Merker (und die Erinnerung) beim letzten vollständigen Backup.
+  if (!fehlen.length) try { const aktuell = await readIndex(input.source); aktuell.letzteVollsicherung = createdAt; aktuell.letzteVollsicherungVerschluesselt = Boolean(tresor); await writeIndex(input.source, aktuell, { preserveTimestamp: true }); }
   catch { /* die Sicherung selbst ist fertig; der Merker ist nur für die Erinnerung */ }
-  return { folderName: backup.name, manifest, notfall: tresor?.notfall || undefined, ausgelassen };
+  return { folderName: backup.name, manifest, notfall: tresor?.notfall || undefined, ausgelassen, fehlen };
 }
 async function writeBlobFile(directory: FileSystemDirectoryHandle, name: string, contents: Blob) {
   const file = await directory.getFileHandle(name, { create: true });

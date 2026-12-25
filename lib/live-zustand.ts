@@ -22,7 +22,7 @@ const TAG = 86400000;
 export type LiveEingaben = { datentresor?: string; speicher?: "pro-gesperrt" | "app"; ordnerWahl?: boolean; letzteSicherung?: string | null; pro: { status: "getrennt" | "offen" | "gesperrt" | "nicht_erreichbar"; ort?: string } | null; nativ: boolean;
   kalender: boolean; glocke: boolean; laufwerke: number; demo: boolean; jetzt?: number;
   /** 2.28.65: Auto-Backup – Name, letzte gelungene Sicherung, Fehler der letzten. */
-  zweiterOrt?: { name: string; letzteGelungen: string | null; fehler: string | null } | null; cloudOrdner?: string | null };
+  zweiterOrt?: { name: string; letzteGelungen: string | null; fehler: string | null; fehlen?: number } | null; cloudOrdner?: string | null };
 
 const SICHERHEIT: SectionId = "security";
 const PRO_ZIEL = "[data-pro-tresor]";
@@ -67,6 +67,7 @@ export function liveBerechnen(e: LiveEingaben): LiveZustand {
   z["aus-zweiter-ort"] = e.demo ? { farbe: "grau", text: "in der Demo nicht eingerichtet" }
     : !zo ? { farbe: "grau", text: "freiwillig · noch kein zweiter Ort", los: "Einrichten", seite: SICHERHEIT, ziel: "[data-zweiter-ort]" }
     : zo.fehler ? { farbe: "gelb", text: `„${zo.name}“ · letzte nicht gelungen`, los: "Jetzt sichern", seite: SICHERHEIT, ziel: "[data-zweiter-ort]" }
+    : zo.fehlen ? { farbe: "gelb", text: `„${zo.name}“ · ${zo.fehlen} ${zo.fehlen === 1 ? "Original fehlt" : "Originale fehlen"}`, los: "Ansehen", seite: SICHERHEIT, ziel: "[data-zweiter-ort]" }
     : zoTage === null ? { farbe: "gelb", text: `„${zo.name}“ · noch keine Sicherung dort`, los: "Jetzt sichern", seite: SICHERHEIT, ziel: "[data-zweiter-ort]" }
     : zoTage <= SICHERUNG_TAGE ? { farbe: "gruen", text: `„${zo.name}“ · ${zoTage === 0 ? "heute" : `vor ${zoTage} Tag${zoTage === 1 ? "" : "en"}`} gesichert` }
     : { farbe: "gelb", text: `„${zo.name}“ · letzte vor ${zoTage} Tagen`, los: "Jetzt sichern", seite: SICHERHEIT, ziel: "[data-zweiter-ort]" };
