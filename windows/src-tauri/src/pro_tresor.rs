@@ -27,7 +27,7 @@ fn aktion_erlaubt(request: &Value) -> bool {
             // P4/P5: frei gewählter Sicherungsordner und stückweise Ausgabe bis 100 MB (FamilyFolders.java)
             | "ordnerWaehlen" | "ordnerListe" | "ordnerAnlegen" | "dateiInfo" | "dateiLesen" | "eigeneDateiEntfernen" | "sicherungEntfernen" | "arbeitEntfernen"
             // Stufe C (Plan 08.11.): gemeinsame Festplatte – Ort merken, wieder öffnen, Laufwerke nach der Kennung absuchen
-            | "ordnerMerken" | "ordnerOeffnen" | "laufwerkeSuchen" | "ordnerIntern" | "datentraeger"
+            | "ordnerMerken" | "ordnerOeffnen" | "laufwerkeSuchen" | "ordnerIntern" | "datentraeger" | "speicherplatz"
             // Stufe F: Abgleich im eigenen Netz – Gastgeber-Dienst und Gast-Anfragen (NetzDienst.java)
             | "netzStart" | "netzStop" | "netzZustand" | "netzSuchen" | "netzAnfrage"
             | "dateiBeginn" | "dateiAnhaengen" | "dateiFertig" | "dateiVerwerfen"
@@ -109,7 +109,7 @@ mod tests {
             assert!(aktion_erlaubt(&json!({"aktion": aktion})));
         }
         // P5: Sicherungsordner-Aktionen; ein allgemeines Löschen gibt es weiterhin nicht.
-        for aktion in ["ordnerWaehlen", "dateiBeginn", "dateiAnhaengen", "dateiFertig", "eigeneDateiEntfernen", "sicherungEntfernen", "arbeitEntfernen", "ausgabeBeginn", "ausgabeSpeichern", "ordnerMerken", "ordnerOeffnen", "laufwerkeSuchen", "ordnerIntern", "datentraeger", "netzStart", "netzAnfrage"] {
+        for aktion in ["ordnerWaehlen", "dateiBeginn", "dateiAnhaengen", "dateiFertig", "eigeneDateiEntfernen", "sicherungEntfernen", "arbeitEntfernen", "ausgabeBeginn", "ausgabeSpeichern", "ordnerMerken", "ordnerOeffnen", "laufwerkeSuchen", "ordnerIntern", "datentraeger", "speicherplatz", "netzStart", "netzAnfrage"] {
             assert!(aktion_erlaubt(&json!({"aktion": aktion})));
         }
         for bad in [json!({}), json!({"aktion": "shell"}), json!({"aktion": "dateiLoeschen"})] {

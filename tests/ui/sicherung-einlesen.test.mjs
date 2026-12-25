@@ -39,6 +39,12 @@ try {
     await dialog.locator("button", { hasText: "Schließen" }).click();
     return `${(await zaehlen()).dokumente} Dokumente unverändert`;
   });
+  await step("2.28.144: eine jüngere, halbfertige Sicherung (SSD fiel weg) wird übergangen – genommen wird die jüngste vollständige", async () => {
+    const jung = await page.evaluate(() => { const S = window.__ordner, alt = [...S.ordner].find((o) => /Familienakte_Vollsicherung_[^/|]+$/.test(o)), neu = alt.replace(/Vollsicherung_\d{4}/, "Vollsicherung_2099"); S.ordner.add(neu); S.dateien.set(`${neu}/Zweiter_Ort.json`, new TextEncoder().encode(JSON.stringify({ format: "familienakte-zweiter-ort", fertig: false }))); return neu; });
+    await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 }); const text = (await dialog.innerText()).replace(/\s+/g, " "); await dialog.locator("button", { hasText: "Schließen" }).click();
+    await page.evaluate((o) => { const S = window.__ordner; S.ordner.delete(o); S.dateien.delete(`${o}/Zweiter_Ort.json`); }, jung);
+    if (!/1 unvollständige übergangen/.test(text) || /2099/.test(text)) throw new Error(text.slice(0, 400)); return "1 unvollständige übergangen";
+  });
   await step("Akte leeren (wie Neuinstallation), Sicherung wieder einsetzen", async () => {
     await page.evaluate(async () => { const f = window.__vaultFixture; await (await navigator.storage.getDirectory()).removeEntry(f.BROWSER_VAULT_NAME, { recursive: true }); });
     // Ohne ready(): das legt in Proben von selbst die erfundene Familie an; hier soll die Akte leer bleiben.

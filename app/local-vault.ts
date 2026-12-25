@@ -4360,12 +4360,13 @@ async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ h
     if (fest) await sammeln(fest);
   }
   if (!kandidaten.length) throw new Error("Auf diesem Speicher liegt kein Backup der Familienakte (weder hier noch im Ordner „Familienakte_Backup“). Bitte den Speicher mit dem Backup wählen.");
-  kandidaten.sort((a, b) => a.name.localeCompare(b.name));
-  const { name, eltern } = kandidaten[kandidaten.length - 1];
-  const handle = await eltern.getDirectoryHandle(name);
-  const hinweis = kandidaten.length > 1 ? `${kandidaten.length} Sicherungen gefunden, die jüngste wird verwendet.` : "";
-  if (await dateiVorhanden(handle, "Vollsicherung_Manifest.json")) return { handle, name, hinweis, verschluesselt: false };
-  if (await dateiVorhanden(handle, KOPF_DATEI)) return { handle, name, hinweis, verschluesselt: true };
+  kandidaten.sort((a, b) => b.name.localeCompare(a.name));
+  // 2.28.144: eine mittendrin abgebrochene Sicherung (kein Manifest, keine Kopfdatei) zählt nie – die jüngste VOLLSTÄNDIGE wird genommen.
+  for (const [i, { name, eltern }] of kandidaten.entries()) {
+    const handle = await eltern.getDirectoryHandle(name), lesbar = await dateiVorhanden(handle, "Vollsicherung_Manifest.json"); if (!lesbar && !await dateiVorhanden(handle, KOPF_DATEI)) continue;
+    return { handle, name, hinweis: [kandidaten.length > 1 ? `${kandidaten.length} Sicherungen gefunden, die jüngste ${i ? "vollständige " : ""}wird verwendet.` : "", i ? `${i} unvollständige übergangen.` : ""].filter(Boolean).join(" "), verschluesselt: !lesbar };
+  }
+  const name = kandidaten[0].name;
   throw new Error(`Im Ordner „${name}“ fehlen Manifest und Kopfdatei. Die Sicherung ist unvollständig.`);
 }
 /** 2.28.65 (zweiter Ort): eine gerade geschriebene Sicherung zurücklesen, bevor eine ältere entfernt wird. Register per

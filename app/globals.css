@@ -3912,7 +3912,7 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .sicherung-orte > div { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line, #d5dfe8); flex-wrap: wrap; }
 .sicherung-orte dt { min-width: 170px; color: #64748b; font-weight: 600; }
 .sicherung-orte dd { margin: 0; overflow-wrap: anywhere; }
-.sicherung-beheben { background: #fff7e6; border: 1px solid #f5c26b; border-radius: 10px; padding: 8px 12px; margin: 10px 0 0; }
+.sicherung-beheben { font-size: .8125rem; font-weight: 600; line-height: 1.4; color: var(--ink, #1f2937); background: #fff7e6; border: 1px solid #f5c26b; border-radius: 10px; padding: 8px 12px; margin: 10px 0 0; }
 .mehr-moeglichkeiten { padding: 12px 18px; }
 .mehr-moeglichkeiten > summary { cursor: pointer; color: var(--blue, #164a78); }
 .mehr-moeglichkeiten > summary small { color: #64748b; font-weight: 400; margin-left: 6px; }

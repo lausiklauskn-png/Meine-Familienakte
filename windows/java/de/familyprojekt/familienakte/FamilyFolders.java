@@ -23,7 +23,7 @@ final class FamilyFolders {
     private static final class Schreiben { Path ziel, teil; long groesse; MessageDigest sha; boolean ausgabe; boolean fertig; String name; }
 
     static boolean aktion(String a) {
-        return a.startsWith("ordner") || a.startsWith("datei") && !a.equals("dateiExportieren") || a.startsWith("ausgabe") || a.equals("datentraeger") || a.equals("eigeneDateiEntfernen") || a.equals("sicherungEntfernen") || a.equals("arbeitEntfernen") || a.equals("laufwerkeSuchen");
+        return a.startsWith("ordner") || a.startsWith("datei") && !a.equals("dateiExportieren") || a.startsWith("ausgabe") || a.equals("datentraeger") || a.equals("speicherplatz") || a.equals("eigeneDateiEntfernen") || a.equals("sicherungEntfernen") || a.equals("arbeitEntfernen") || a.equals("laufwerkeSuchen");
     }
 
     Object aufruf(Map<String, Object> m, ProTresorEngine.Dialoge dialoge) throws IOException {
@@ -36,6 +36,10 @@ final class FamilyFolders {
                 if (!Files.isDirectory(p) || Files.isSymbolicLink(p)) throw new IOException("FA_ORDNER_UNGUELTIG");
                 String token = UUID.randomUUID().toString(); ordner.put(token, p);
                 return Map.of("token", token, "name", p.getFileName() == null ? p.toString() : p.getFileName().toString());
+            }
+            case "speicherplatz": { // 2.28.144: freier Platz, bevor die Kopie auf diesem Gerät geschrieben wird
+                java.nio.file.FileStore s = Files.getFileStore(Files.isDirectory(daten) ? daten : daten.toAbsolutePath().getRoot());
+                return Map.of("frei", s.getUsableSpace(), "gesamt", s.getTotalSpace());
             }
             case "datentraeger": { // 2.28.144: Namen der Laufwerke („Extreme SSD“) für die Anzeige der Orte
                 java.util.Map<String, Object> namen = new java.util.TreeMap<>();

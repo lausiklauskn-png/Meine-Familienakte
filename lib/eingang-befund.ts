@@ -14,7 +14,7 @@ import type { CentralIntakeQueueItem } from "./central-intake";
 import { merkmaleAehnlich, merkmaleWidersprechen, nurUeberText, NUR_TEXT, textMerkmale, textVergleich, ueberschrieben, type OrganizerHerkunft, type TextMerkmale } from "./organizer-aktualisieren.ts";
 
 export type EingangBefund =
-  | { art: "verwechselt"; docId: string; /** Titel vor der Verwechslung */ titel: string; /** heutiger Titel, wenn er dabei überschrieben wurde */ jetzt?: string; unklar: boolean }
+  | { art: "verwechselt"; docId: string; /** Titel vor der Verwechslung */ titel: string; /** heutiger Titel, wenn er dabei überschrieben wurde */ jetzt?: string; unklar: boolean; /** Quelldatei und Seiten des nicht abgelegten Briefs */ quelle?: string }
   | { art: "gleich"; docId: string; titel: string; /** Name + Größe oder Herkunft; sonst nur gleicher Text */ sicher: boolean }
   | { art: "geloescht" | "fehlt"; am: string }
   | { art: "fremd" };
@@ -26,6 +26,8 @@ export const zeilenText = (z: Pick<Zeile, "organizerText" | "analysis">) => (z.o
 /** Muss sich der Nutzer das ansehen? (verwechselt: noch ablegen; fehlt: nachsehen) */
 export const befundOffen = (b: EingangBefund | null | undefined) => b?.art === "verwechselt" || b?.art === "fehlt";
 const gleicheSeiten = (a?: OrganizerHerkunft | null, b?: OrganizerHerkunft | null) => !!a && !!b && a.datei.toLocaleLowerCase("de") === b.datei.toLocaleLowerCase("de") && a.seiten.length === b.seiten.length && a.seiten.every((s, i) => s === b.seiten[i]);
+
+export const quelleText = (h: OrganizerHerkunft) => `${h.datei}, Seite ${h.seiten[0]}${h.seiten.length > 1 ? `–${h.seiten[h.seiten.length - 1]}` : ""}`;
 
 export async function eingangBefunde(queue: readonly Zeile[], docs: readonly BefundDok[], protokoll: readonly BefundProtokoll[], luft: () => Promise<void> = async () => undefined): Promise<Map<string, EingangBefund>> {
   const aus = new Map<string, EingangBefund>(), nachId = new Map(docs.map((d) => [d.id, d])), ueberText = nurUeberText(protokoll);
@@ -47,7 +49,7 @@ export async function eingangBefunde(queue: readonly Zeile[], docs: readonly Bef
       if (da.addedAt && z.addedAt <= da.addedAt) continue; // die eigene Zeile der Unterlage: sie lag im Eingang, bevor es die Unterlage gab
       const v = z.dasselbe ? "gleich" : textVergleich(text, da.textAuszug); if (v === "gleich" || await suchen()) continue;
       const titel = ueberschrieben(protokoll.find((e) => e.recordId === da.id && e.details?.includes(NUR_TEXT))?.details).titel?.alt || da.titel;
-      aus.set(z.id, { art: "verwechselt", docId: da.id, titel, ...(titel !== da.titel ? { jetzt: da.titel } : {}), unklar: v === "unklar" }); continue;
+      aus.set(z.id, { art: "verwechselt", docId: da.id, titel, ...(titel !== da.titel ? { jetzt: da.titel } : {}), unklar: v === "unklar", ...(her ? { quelle: quelleText(her) } : {}) }); continue;
     }
     const g = await suchen(); if (g) { aus.set(z.id, { art: "gleich", docId: g.d.id, titel: g.d.titel, sicher: g.sicher }); continue; }
     const eigene = protokoll.filter((e) => e.recordId === z.savedDocumentId), weg = eigene.find((e) => e.action === "Endgültig gelöscht");

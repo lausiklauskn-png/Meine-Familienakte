@@ -41,8 +41,8 @@ try {
     await page.waitForFunction(() => /✓ Deine Akte ist sicher – gesichert heute \d\d:\d\d, \d+ Dateien geprüft/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 });
     const st = await page.evaluate(() => window.__staende), zweit = st.filter(([s]) => /Extreme SSD › Familienakte_Backup/.test(s)), proz = zweit.map(([, p]) => Number(p)).filter((p) => Number.isFinite(p) && p > 0);
     const wohin = await text("[data-sicherung-wohin] dd"), ende = await text("[data-zweiter-ort-zustand]");
-    return soll(zweit.some(([s]) => /^\d+ von \d+ Dateien · [\d,]+ von [\d,]+ (KB|MB) .*Teil 1 von 2: Extreme SSD › Familienakte_Backup$/.test(s)) && st.some(([s]) => /Teil 2 von 2: auf diesem Gerät/.test(s)) && new Set(proz).size > 3 && proz.every((p, i) => !i || p >= proz[i - 1]) && proz.at(-1) >= 90
-      && /^Extreme SSD › Familienakte_Backup · verschlüsselt/.test(wohin) && mass.every((m) => m.ueber <= 0 && !m.raus), { proz: proz.join(), geraet: st.filter(([s]) => /Teil 2/.test(s)).length, wohin, mass, erste: zweit.slice(1, 3) }) && `${zweit.find(([s]) => /^[1-9]/.test(s))?.[0]} → ${ende}`;
+    return soll(zweit.some(([s]) => /^\d+ von \d+ Dateien · [\d,]+ von [\d,]+ (KB|MB) .*1 von 2 · Extreme SSD › Familienakte_Backup$/.test(s)) && st.some(([s]) => /2 von 2 · Kopie auf diesem Gerät/.test(s)) && new Set(proz).size > 3 && proz.every((p, i) => !i || p >= proz[i - 1]) && proz.at(-1) >= 90
+      && /^Extreme SSD › Familienakte_Backup · verschlüsselt/.test(wohin) && mass.every((m) => m.ueber <= 0 && !m.raus), { proz: proz.join(), geraet: st.filter(([s]) => /2 von 2 ·/.test(s)).length, wohin, mass, erste: zweit.slice(1, 3) }) && `${zweit.find(([s]) => /^[1-9]/.test(s))?.[0]} → ${ende}`;
   });
   await step("Restzeit erscheint, sobald genug Tempo gemessen ist (gestellte Uhr im Kern geprüft); zwei verschiedene Datenträger → keine Warnung", async () => soll(await page.locator("[data-gleicher-traeger]").count() === 0, "Warnung trotz verschiedener Datenträger") && "keine Warnung");
   await step("Akte und Sicherung auf demselben Datenträger → deutlicher Satz mit Weg", async () => {
@@ -54,6 +54,51 @@ try {
   await step("Gegenprobe: ältere Hülle ohne Namen → Kennung statt eines geratenen Namens, nie „SD/USB“", async () => {
     const p = await ctx.newPage(); await p.addInitScript(() => { window.__ohneNamen = true; }); await p.goto(app.base, { waitUntil: "networkidle" }); await ready(p); await footer(p, "Tresor & Backup"); await p.locator("[data-pro-tresor-status]").waitFor(); await p.waitForTimeout(500);
     const ort = (await p.locator("[data-pro-tresor-status]").innerText()).replace(/\s+/g, " "); await p.close(); return soll(ort === "Entsperrt · USB-Speicher (3039-3234) › Meine Familienakte", ort) && ort;
+  });
+  // ---- 2.28.144: Datenträger fällt aus ----
+  const q = await ctx.newPage(); q.setDefaultTimeout(30000); 
+  await q.goto(app.base, { waitUntil: "networkidle" }); await ready(q); await footer(q, "Tresor & Backup"); const k2 = q.locator("[data-sicherung-karte]"); await k2.waitFor();
+  const t2 = async (s) => (await q.locator(s).first().innerText()).replace(/\s+/g, " ").trim();
+  const sichern = async () => { await k2.locator("[data-zweiter-ort-jetzt]").click(); };
+  const fertigGeworden = () => q.waitForFunction(() => !document.querySelector("[data-sicherung-stand]") && !document.querySelector("[data-sicherung-karte] [role=progressbar]"), null, { timeout: 120000 });
+  const lage = () => q.evaluate(() => { const S = window.__ordner, sich = (v) => [...S.ordner].filter((o) => o.startsWith(v) && /Familienakte_Vollsicherung_[^/|]+$/.test(o)), d = new TextDecoder(), halb = (o) => /"fertig":\s*false/.test(d.decode(S.dateien.get(`${o}/Zweiter_Ort.json`) || new Uint8Array())); const r = sich("R|"), g = sich("G|"); return { ssd: r.length, ssdHalb: r.filter(halb).length, geraet: g.length, geraetHalb: g.filter(halb).length, namen: [...r, ...g] }; });
+  await q.evaluate(() => { const F = window.Capacitor.Plugins.FamilyFolders, S = window.__ordner, weg = () => Object.assign(new Error("FA_ORDNER_NICHT_ERREICHBAR"), { code: "FA_ORDNER_NICHT_ERREICHBAR" });
+    // nur Zugriffe auf den gewählten Speicher fallen aus (Kennung „T…“ bzw. dort begonnene Dateien), der App-Speicher läuft weiter
+    window.__faellt = ""; window.__nach = 0; const ids = new Set(); const extern = (a) => /^T/.test(a?.token || "") || ids.has(a?.id);
+    for (const n of ["ordnerListe", "ordnerAnlegen", "dateiInfo", "dateiLesen", "dateiBeginn", "dateiAnhaengen", "dateiFertig"]) { const alt = F[n]; F[n] = async (a) => {
+      if (extern(a)) { if (window.__faellt && n === "dateiFertig") window.__nach--; if (window.__faellt && window.__nach < 0) { if (window.__faellt === "weg") S.angesteckt = false; window.__ausfall = window.__ausfall || Date.now(); if (window.__faellt === "haengt") return new Promise(() => undefined); throw weg(); } }
+      const r = await alt(a); if (n === "dateiBeginn" && extern(a)) ids.add(r.id); return r; }; } });
+  await step("Erste Sicherung mit beiden Schritten: danach auf SSD und Gerät je genau eine, Größe der Kopien steht da", async () => {
+    await sichern(); await q.waitForFunction(() => /✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 }); await fertigGeworden(); await q.locator("[data-kopien-geraet]").waitFor();
+    const l = await lage(), kopien = await t2("[data-kopien-geraet]"); return soll(l.ssd === 1 && l.geraet === 1 && !l.ssdHalb && !l.geraetHalb && /Kopien auf diesem Gerät: [\d,]+ (KB|MB|GB)/.test(kopien), { l, kopien }) && kopien;
+  });
+  const gut = (await lage()).namen;
+  await step("SSD fällt mitten im Schreiben weg: sofort (noch während der Kopie auf dem Gerät) steht der Satz da, danach bleibt er rot; die letzte gute Sicherung bleibt", async () => {
+    await q.evaluate(() => { window.__faellt = "weg"; window.__nach = 5; window.__ausfall = 0; window.__langsam = 60; window.__sofort = null; const k = document.querySelector("[data-sicherung-karte]"); new MutationObserver(() => { const f = k.querySelector("[data-ziel-ausgefallen]"), st = k.querySelector("[data-sicherung-stand]"); if (f && st && !window.__sofort) window.__sofort = { ms: Date.now() - window.__ausfall, satz: f.innerText, stand: st.innerText.replace(/\s+/g, " ") }; }).observe(k, { subtree: true, childList: true, characterData: true }); });
+    await sichern(); await q.waitForFunction(() => window.__sofort && /2 von 2/.test(document.querySelector("[data-sicherung-stand]")?.innerText || ""), null, { timeout: 60000 });
+    if (FOTO) for (const [w, h] of [[1280, 800], [360, 740]]) { await q.setViewportSize({ width: w, height: h }); await q.locator("[data-ziel-ausgefallen]").scrollIntoViewIfNeeded(); await q.waitForTimeout(150); await q.screenshot({ path: `${FOTO}/ssd-ausgefallen-${w}.png` }); }
+    await q.setViewportSize(DESKTOP.viewport); await q.evaluate(() => { window.__langsam = 0; }); await fertigGeworden(); await q.waitForTimeout(300);
+    const s = await q.evaluate(() => window.__sofort), nachher = await t2("[data-zweiter-ort-zustand]"), l = await lage(), stufe = await k2.getAttribute("data-ampel");
+    return soll(s.ms < 3000 && /^„Extreme SSD“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern\.$/.test(s.satz) && stufe === "rot" && nachher.includes("war während der Sicherung nicht mehr erreichbar") && l.namen.includes(gut.find((n) => n.startsWith("R|"))) && l.ssdHalb === 1 && l.geraet === 1 && !l.geraetHalb, { s, nachher, l, stufe }) && `${s.ms} ms · ${s.satz}`;
+  });
+  await step("Wieder eingesteckt → noch einmal: gelungen, die halbfertige und die vorige Sicherung sind weg, genau eine gute bleibt", async () => {
+    await q.evaluate(() => { window.__faellt = ""; window.__ordner.angesteckt = true; }); await sichern();
+    await q.waitForFunction(() => /✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 }); await fertigGeworden();
+    const l = await lage(); return soll(l.ssd === 1 && !l.ssdHalb && l.geraet === 1 && !await q.locator("[data-ziel-ausgefallen]").count(), l) && "1 auf der SSD, 1 auf dem Gerät";
+  });
+  await step("Zugriff hängt ohne Antwort: die Frist beendet Schritt 1, die Kopie auf dem Gerät gelingt; Gegenprobe ohne Frist läuft endlos weiter", async () => {
+    await q.evaluate(() => { globalThis.__ordnerFristMs = 700; window.__faellt = "haengt"; window.__nach = 5; window.__sofort = null; window.__ausfall = 0; }); await sichern();
+    await q.waitForFunction(() => /war während der Sicherung nicht mehr erreichbar/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || "") && !document.querySelector("[data-sicherung-stand]"), null, { timeout: 60000 });
+    const l = await lage(); if (!(l.geraet === 1 && !l.geraetHalb)) return soll(false, l);
+    await q.evaluate(() => { globalThis.__ordnerFristMs = 600000; window.__nach = 5; }); await sichern(); await q.waitForTimeout(6000);
+    const endlos = await q.locator("[data-sicherung-stand]").count(); return soll(endlos === 1, { endlos }) && "Frist greift; ohne sie steht die Sicherung nach 6 s noch";
+  });
+  await step("Zu wenig Platz: die Kopie auf dem Gerät entfällt mit ruhigem Satz, die letzte gute bleibt, die auf der SSD gelingt", async () => {
+    const sicher = await q.evaluate(() => window.__ordnerSichern()); await q.reload({ waitUntil: "networkidle" }); await ready(q);
+    await q.evaluate((d) => { window.__ordnerEinsetzen(d, "T77"); window.Capacitor.Plugins.FamilyFolders.speicherplatz = async () => ({ frei: 1.4e9, gesamt: 128e9 }); }, sicher); const vor = await lage(); await footer(q, "Tresor & Backup"); await k2.waitFor(); await sichern();
+    await q.waitForFunction(() => /✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || "") && document.querySelector("[data-kopie-ausgelassen]"), null, { timeout: 120000 });
+    const satz = await t2("[data-kopie-ausgelassen]"), l = await lage(), gv = vor.namen.filter((n) => n.startsWith("G|")), gn = l.namen.filter((n) => n.startsWith("G|"));
+    return soll(/Kopie auf diesem Gerät ausgelassen: nur noch 1,4 GB frei/.test(satz) && gn.join() === gv.join() && l.ssd === 1 && !l.ssdHalb, { satz, l, gv }) && satz;
   });
 } catch (e) { fail("Ablauf", String(e?.message || e)); }
 finally { await browser.close(); await app.stop(); }

@@ -9,7 +9,7 @@ import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderSync, HardDrive, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, passwortPruefen } from "../lib/sicherung-krypto";
-import { GLEICHER_SPEICHER, fehlschlagText, gleicherDatentraeger, sicherungsAmpel, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
+import { GLEICHER_SPEICHER, fehlschlagText, gleicherDatentraeger, ausgefallenSatz, sicherungsAmpel, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
 import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { gemerkteLaufwerke } from "./laufwerk";
 import { paketPartnerAlle } from "./paket";
@@ -17,7 +17,7 @@ import { abgleichZeigenErzwungen } from "./laufwerk-karte";
 import { hierZumZiel } from "./sprung";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { BACKUP_ORDNER } from "../lib/backup-ordner";
 import { datentraegerLaden, Ort, useDatentraeger } from "./datentraeger";
 import { demoActive } from "../lib/demo-workspace";
@@ -42,29 +42,31 @@ const BEHEBEN_SATZ: Record<Ampel["ziel"], string> = {
 };
 export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
   // Brief 2026-12-08 Punkt 10: die Meldung nennt den Grund (nicht erreichbar, Freigabe, gleicher Datenträger, Schreibfehler …).
+  if (r.zweit.ausgefallen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: ausgefallenSatz(name) };
   const was = fehlschlagText(r.zweit);
   if (zugriffFehlt(r.zweit.grund)) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: zugriffSatz(name) };
   return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Sicherung nach „${name}“ ${was}. ${WOHIN}` };
 }
 const ampelMeldung = (a: Ampel): Notice => ({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: a.satz });
-export async function sicherungAmpelLesen(z?: ZweiterOrt | null): Promise<Ampel> {
+export async function sicherungAmpelLesen(z?: ZweiterOrt | null, akte?: FileSystemDirectoryHandle | null): Promise<Ampel> {
   const w = z === undefined ? await zweiterOrtLesen() : z; await datentraegerLaden();
-  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w ? zielName(w) : undefined, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok ? w.geraet.letzte.zeit : null, jetzt: Date.now() });
+  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w ? zielName(w) : undefined, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok ? w.geraet.letzte.zeit : null, stand: w && akte ? await standSeitSicherung(w, akte) : null, jetzt: Date.now() });
 }
 
 export const ZWEITER_ORT_HILFE = {
-  wo: "Wozu ein zweiter Ort?\n• Geht das Gerät verloren oder kaputt, liegt die Akte noch dort – z. B. im OneDrive-Ordner am PC, auf einem USB-Stick, der SD-Karte oder einem Netzordner.\n• Die App sichert von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und mit „Jetzt sichern“.\n• **Was passiert mit älteren Sicherungen?** Am zweiten Ort bleibt genau eine (die neueste), auf dem Gerät bleiben zwei. Die neue wird erst ganz geschrieben und geprüft (Länge, SHA-256), dann wird die alte entfernt. Bricht etwas ab, bleibt die alte heil.\n• Entfernt werden nur Sicherungen, die die App selbst angelegt hat (Kennungsdatei „Zweiter_Ort.json“), nie fremde Dateien.\n• OneDrive hebt frühere Fassungen einer Datei selbst eine Zeit lang auf.\n• **Im Notfall an jedem PC:** App installieren (liegt bei Android als Datei daneben), „Sicherung einlesen“, Passwort oder Notfallblatt.",
+  wo: "Wozu ein zweiter Ort?\n• Geht das Gerät verloren oder kaputt, liegt die Akte noch dort – z. B. im OneDrive-Ordner am PC, auf einem USB-Stick, der SD-Karte oder einem Netzordner.\n• Die App sichert von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und mit „Jetzt sichern“.\n• **Was passiert mit älteren Sicherungen?** Am zweiten Ort bleibt genau eine (die neueste), auf dem Gerät auch. Ist dort zu wenig Platz, entfällt die Kopie auf dem Gerät. Die neue wird erst ganz geschrieben und geprüft (Länge, SHA-256), dann wird die alte entfernt. Bricht etwas ab, bleibt die alte heil.\n• Entfernt werden nur Sicherungen, die die App selbst angelegt hat (Kennungsdatei „Zweiter_Ort.json“), nie fremde Dateien.\n• OneDrive hebt frühere Fassungen einer Datei selbst eine Zeit lang auf.\n• **Im Notfall an jedem PC:** App installieren (liegt bei Android als Datei daneben), „Sicherung einlesen“, Passwort oder Notfallblatt.",
   art: "Verschlüsselt oder lesbar?\n• **Verschlüsselt (empfohlen):** nur mit Passwort oder Notfallblatt lesbar. Richtig für Cloud-Ordner und Sticks, die mitgehen.\n• **Lesbar:** jeder, der den Ordner hat, kann alle Unterlagen öffnen – auch ohne die App. Nur für einen Speicher, der zu Hause bleibt.\n• Das Passwort wird nirgends gespeichert. Dieses Gerät merkt sich nur den Schlüssel, damit es von selbst sichern kann.\n• Notfallblatt ausdrucken und getrennt vom Gerät zu den Papieren legen.",
   modus: "Nur sichern oder synchron halten?\n• **Nur sichern:** eine Sicherung zum Zurückholen. Andere Geräte ändern daran nichts.\n• **Synchron halten:** zusätzlich die gemeinsame Festplatte im selben Ordner – andere Geräte mit demselben Passwort gleichen darüber ab, in beide Richtungen, verschlüsselt. Bei Unterschieden fragt die App.\n• Die Sicherung läuft in beiden Fällen mit, damit ein Fehler im Abgleich nie alles mitreißt.",
 };
 
+const gross = (b: number) => b >= 1e9 ? `${(b / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 })} GB` : b >= 1e6 ? `${Math.round(b / 1e6)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`;
 const uhr = (iso: string) => new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 const zeit = (iso?: string | null) => { if (!iso) return "–"; const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }); };
 
 export function ergebnisText(r: LaufErgebnis, name: string) {
   const teile: string[] = [];
   teile.push(r.zweit.ok ? `✓ gesichert ${uhr(new Date().toISOString())}${r.zweit.dateien ? `, ${r.zweit.dateien} ${r.zweit.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""} – „${name}“${r.zweit.entfernt ? `, ${r.zweit.entfernt} ältere entfernt` : ""}.` : `Zweiter Ort: ${r.zweit.grund}`);
-  teile.push(r.geraet.ok ? "Auf dem Gerät: neu geschrieben und geprüft." : `Auf dem Gerät: ${r.geraet.grund}`);
+  teile.push(r.geraet.ok ? "Auf dem Gerät: neu geschrieben und geprüft." : r.geraet.ausgelassen ? r.geraet.grund! : `Auf dem Gerät: ${r.geraet.grund}`);
   return teile.join(" ");
 }
 
@@ -80,7 +82,7 @@ export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVer
         const z = await zweiterOrtLesen(); if (!z) return;
         const r = await zweiterOrtSichern(akte, appVersion, { auto: true, ohne: await cb.current.ohne?.() });
         if (!lebt) return;
-        const a = await sicherungAmpelLesen();
+        const a = await sicherungAmpelLesen(undefined, akte);
         if (a.stufe === "rot") { if (r || !rotGemeldet) cb.current.onNotice(ampelMeldung(a)); rotGemeldet = true; return; }
         rotGemeldet = false;
         if (r) cb.current.onNotice(r.zweit.ok ? { kind: "info", issue: MELDUNG, text: `Selbsttätige Sicherung: ${ergebnisText(r, zielName(z))}` } : { kind: "info", issue: MELDUNG, text: a.satz });
@@ -88,9 +90,11 @@ export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVer
     };
     const start = window.setTimeout(() => void lauf(), 20000);
     const takt = window.setInterval(() => void lauf(), 30 * 60 * 1000);
+    // steckt der Datenträger nicht, wird im Vordergrund jede Minute leise nachgesehen und gleich gesichert, sobald er da ist
+    const minute = window.setInterval(() => void zweiterOrtLesen().then((z) => z?.letzte && !z.letzte.ok && z.letzte.nichtErreichbar ? lauf() : undefined).catch(() => undefined), 60 * 1000);
     const sichtbar = () => { if (document.visibilityState === "visible") void lauf(); };
     document.addEventListener("visibilitychange", sichtbar);
-    return () => { lebt = false; window.clearTimeout(start); window.clearInterval(takt); document.removeEventListener("visibilitychange", sichtbar); };
+    return () => { lebt = false; window.clearTimeout(start); window.clearInterval(takt); window.clearInterval(minute); document.removeEventListener("visibilitychange", sichtbar); };
   }, [akte, appVersion]);
 }
 
@@ -132,7 +136,8 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   // 2.28.115 Block H (Klaus 10.12.): während der Sicherung zeigte die Karte zugleich „sicher“, „noch keine Sicherung“ und „nicht gelungen“ –
   // jetzt nur „Sicherung läuft …“; „Deine Akte ist sicher“ erst, wenn am gewählten Ort wirklich eine liegt.
   const [laeuft, setLaeuft] = useState(false);
-  const [lauf, setLauf] = useState<LaufStand | null>(null);
+  const [lauf, setLauf] = useState<LaufStand | null>(null), [fehlt, setFehlt] = useState(""), [kopien, setKopien] = useState<number | null>(null);
+  const akteRef = useRef(akte); akteRef.current = akte;
   useDatentraeger();
   // Pro-Tresor gesperrt: kurzer Satz, Sprung zum Knopf „Pro-Tresor entsperren“ (hervorgehoben); verschwindet von selbst nach dem Entsperren.
   const [tresorZu, setTresorZu] = useState(false);
@@ -152,7 +157,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     window.setTimeout(springen, 600); }, [tresorZu]);
   const kann = geraetKann();
   const [einstellungFehler, setEinstellungFehler] = useState<unknown>(null);
-  const laden = useCallback(async () => { const g = await zweiterOrtLesenGeprueft(); setEinstellungFehler(g.fehler); const w = g.z; setZ(w); setAmpel(g.fehler ? { stufe: "hinweis", satz: "Gemerkte Sicherung gerade nicht lesbar.", ziel: "waehlen" } : await sicherungAmpelLesen(w)); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
+  const laden = useCallback(async () => { const g = await zweiterOrtLesenGeprueft(); setEinstellungFehler(g.fehler); const w = g.z; setZ(w); setAmpel(g.fehler ? { stufe: "hinweis", satz: "Gemerkte Sicherung gerade nicht lesbar.", ziel: "waehlen" } : await sicherungAmpelLesen(w, akteRef.current)); void geraeteKopienBytes().then(setKopien); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
   useEffect(() => {
     let lebt = true;
@@ -185,8 +190,8 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const sichern = async (zz: ZweiterOrt) => {
     if (!akte) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
     // B7: der Balken steht an der Karte (Ort des Vorgangs), keine zweite Laufmeldung oben
-    onBusy(true); setLaeuft(true); setBeheben(null);
-    try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.(), stand: setLauf }); if (r) onNotice(r.zweit.ok ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zielName(zz)) } : fehlerMeldung(r, zielName(zz))); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
+    onBusy(true); setLaeuft(true); setBeheben(null); setFehlt("");
+    try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.(), stand: setLauf, zielFehlt: (e, wohin) => { setFehlt(e.ausgefallen ? ausgefallenSatz(wohin) : `„${wohin}“: ${e.grund || "nicht gelungen"}`); /* sofort – sonst stünde oben noch das grüne „gesichert“ vom letzten Mal */ onNotice(fehlerMeldung({ zweit: e, geraet: { ok: false, entfernt: 0, grund: "Die Kopie auf diesem Gerät läuft noch." } }, wohin)); } }); if (r) onNotice(r.zweit.ok ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zielName(zz)) } : fehlerMeldung(r, zielName(zz))); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
     catch (e) { fehler(e, "Die Sicherung ist nicht gelungen."); }
     finally { await laden(); setLaeuft(false); setLauf(null); onBusy(false); }
   };
@@ -257,13 +262,14 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   <article className={`card security-action-card zweiter-ort-karte sicherung-karte stufe-${stufe}`} data-zweiter-ort data-sicherung-karte data-hilfe-ziel="zweiter-ort" data-ampel={stufe}>
     <div className="security-card-heading"><h2 data-sicherung-titel>{laeuft ? "Sicherung läuft …" : stufe === "gut" ? "Deine Akte ist sicher" : "Sicherung"}</h2><InfoPopover label="Sicherung erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
     {laeuft ? <div className="sicherung-ampel entscheid-zustand" role="status" data-zweiter-ort-zustand data-sicherung-laeuft><Fortschritt name="Sicherung" {...(lauf && lauf.prozent !== null ? { n: lauf.prozent, gesamt: 100, kurz: `${lauf.prozent} %` } : { text: lauf?.text || "wird vorbereitet" })}/>
-        {lauf && <small className="sicherung-stand" data-sicherung-stand>{lauf.prozent !== null && <span>{lauf.text}</span>}<span>{lauf.teile > 1 ? `Teil ${lauf.teil} von ${lauf.teile}: ` : ""}{lauf.wohin}</span></small>}</div>
+        {lauf && <small className="sicherung-stand" data-sicherung-stand>{lauf.prozent !== null && <span>{lauf.text}</span>}<span>{lauf.teil} von {lauf.teile} · {lauf.wohin}</span></small>}
+        {fehlt && <p className="sicherung-beheben" role="alert" data-ziel-ausgefallen>{fehlt}</p>}</div>
       : <p className={`sicherung-ampel entscheid-zustand${stufe === "rot" ? " warnung" : stufe === "gut" ? " gut" : ""}`} role="status" data-zweiter-ort-zustand>{geladen && a ? a.satz : "…"}</p>}
     {tresorZu && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-tresor-zu>Pro-Tresor gesperrt – zuerst entsperren.</p>}
     {!kann.ordner ? <p className="sync-message warning" data-zweiter-ort-nicht-hier>{kann.satz}</p> : <>
       <dl className="sicherung-orte">
         <div data-sicherung-hier><dt>Hier arbeitest du</dt><dd>{arbeitsort ? <Ort ort={arbeitsort}/> : hier || "noch kein Tresor gewählt"}</dd></div>
-        <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{z ? <><Ort ort={z.ort} sonst={z.name} dazu={z.fest ? BACKUP_ORDNER : ""}/> · {z.verschluesselt ? "verschlüsselt" : "lesbar"}{z.modus === "synchron" ? " · synchron" : ""}</> : "noch nicht gewählt"}{!laeuft && z?.geraet?.letzte ? <small data-zweiter-ort-geraet> · auf dem Gerät {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}</small> : null}</dd></div>
+        <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{z ? <><Ort ort={z.ort} sonst={z.name} dazu={z.fest ? BACKUP_ORDNER : ""}/> · {z.verschluesselt ? "verschlüsselt" : "lesbar"}{z.modus === "synchron" ? " · synchron" : ""}</> : "noch nicht gewählt"}{!laeuft && z?.geraet?.letzte ? <small data-zweiter-ort-geraet> · auf dem Gerät {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}</small> : null}{!laeuft && kopien ? <small data-kopien-geraet> · Kopien auf diesem Gerät: {gross(kopien)}</small> : null}{!laeuft && z?.geraet?.ausgelassen ? <small data-kopie-ausgelassen> · {z.geraet.ausgelassen}</small> : null}</dd></div>
       </dl>
       {gleicherTraeger && <p className="sicherung-beheben" role="status" data-gleicher-traeger>Achtung: Akte und Sicherung liegen auf demselben Datenträger. Geht er kaputt oder verloren, ist beides weg. Bitte einen anderen Speicher wählen.</p>}
       {einstellungFehler ? <p role="alert" className="pro-tresor-meldung" data-zweiter-ort-lesefehler>Gemerkte Sicherung gerade nicht lesbar{speicherFehler(einstellungFehler).voll ? ": Speicher der App ist voll" : ""}. <InfoPopover text={`Technischer Grund: ${speicherFehler(einstellungFehler).grund}`} label="Technischer Grund"/>{" "}

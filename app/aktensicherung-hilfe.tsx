@@ -57,7 +57,7 @@ const ORTE: Ort[] = [
   ] },
   { titel: "Zweiter Ort", unter: "Sicherheit › Auto-Backup · OneDrive-Ordner, USB-Stick, SD-Karte, Netzordner", ziel: "zweiter-ort", punkte: [
     { id: "kopie", titel: "Zweiten Ort eingerichtet", unter: "sichert von selbst bei Änderungen, höchstens einmal am Tag, und auf Knopf" },
-    { titel: "Dort eine, auf dem Gerät zwei", unter: "neue erst geprüft, dann die alte entfernt · nur eigene Sicherungen" },
+    { titel: "Dort eine, auf dem Gerät eine", unter: "neue erst geprüft, dann die alte entfernt · nur eigene Sicherungen" },
     { id: "app", titel: "App-Installationsdatei dabei", unter: "Android legt die APK bei · Windows-Setup laden" },
     { id: "rhythmus", titel: "Notfallblatt auf Papier", unter: "getrennt vom Gerät; im Notfall: App installieren, „Sicherung einlesen“" },
   ] },
