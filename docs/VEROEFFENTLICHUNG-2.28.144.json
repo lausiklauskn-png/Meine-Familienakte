@@ -1,0 +1,62 @@
+{
+  "version": "2.28.144",
+  "source": "f899907e",
+  "recordedUtc": "2026-12-25T23:25:00Z",
+  "freigabe": "Klaus gegenüber der Hauptsitzung (HS-NEU) am 25.12. für alle vier Apps (von HS-NEU so weitergegeben); unabhängig geprüft, zusammengeführt und veröffentlicht von HS-NEU am 25.12.; Nachweis von der Bausitzung eingetragen (Größen, Digests und Läufe gegen GitHub gegengeprüft).",
+  "inhalt": "#484 kein Brief gilt mehr nur wegen Ähnlichkeit als schon abgelegt (mit Nachholen), Sicherung mit Stand, Restzeit und ohne falsches Grün (fehlende Originale beim Namen, ältere Sicherungen bleiben), Übergabe an andere Pro-Apps fragt nach dem gemeinsamen Tresor, Datenträger beim Namen, Schreibweisen je Person und Zusammenlegen, Suche mit Alltagswörtern und mitlaufender Bedeutungssuche, Bereichsseiten mit passenden Unterlagen, Bedeutungsmodell in der gemeinsamen Ablage, Testaufzeichnung. Der Umzug der ganzen Akte in den gemeinsamen Tresor ist bewusst nicht dabei. Datei-Organizer-Klon weiter 0.4.61.",
+  "releases": [
+    {
+      "tag": "android-v2.28.144",
+      "run": 51854322373,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release von main; SHA256SUMS 206 Bytes."
+    },
+    {
+      "tag": "windows-v2.28.144",
+      "run": 51854324797,
+      "attempt": 1,
+      "updateServer": "server=ja",
+      "ergebnis": "success",
+      "hinweis": "Release von main; latest.json 568 Bytes."
+    },
+    {
+      "tag": "pwa",
+      "run": 51854320312,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "PWA über GitHub Pages von main (Push-Lauf)."
+    },
+    {
+      "tag": "v2.28.144",
+      "run": 51857535576,
+      "attempt": 1,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz-Release: APK und Windows-Installer mit gleicher Größe und gleichem GitHub-Digest, dazu SHA256SUMS-marktplatz (211 Bytes, sha256 0e885ef6ff0b146456fb9c5f689ae7340ea61cf06aecdffd3a8d5f845be0b4ff)."
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.144.apk",
+      "bytes": 128024088,
+      "sha256": "33a77e4d4065d023641a4da577b82b8f45cb3c88b31db7fb8f5a62f05c70e3d6",
+      "quelle": "von HS-NEU ohne Anmeldung geladen und geprüft (25.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.144.html",
+      "bytes": 7733341,
+      "sha256": "bb3076b6d9c4d6ba70889152eb4cf21a6434a194e94bd1c8a87590fdd611074a",
+      "quelle": "GitHub-Digest des Release-Assets"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.144-x64-setup.exe",
+      "bytes": 118344422,
+      "sha256": "ce6fe11825395aa2115db7fcc541630e23012f70749a01d8630e0a8e52c5ed37",
+      "quelle": "von HS-NEU ohne Anmeldung geladen und geprüft (25.12.2026); stimmt mit dem GitHub-Digest des Release-Assets"
+    }
+  ],
+  "ci": "Release-Läufe 51854322373 (Android), 51854324797 (Windows), 51854320312 (PWA) und 51857535576 (Marktplatz) grün (je Versuch 1). PR-Lauf auf bf42ccbf (gleicher Inhalt) ganz grün, samt Android-Produktproben API 31 und 35. Prüflauf 51854320220 auf main f899907e ebenfalls grün.",
+  "geraet": "am Gerät noch nicht geprüft",
+  "grenzen": "Trefferqualität der Bedeutungssuche nur mit gestellten Vektoren geprüft. Beim Sichern muss das Tablet anbleiben. Den alten Aktenordner nicht löschen: dort liegen Register, Fotos und nicht Umgezogenes. Offene Punkte für 2.28.145 stehen in CLAUDE.md."
+}
