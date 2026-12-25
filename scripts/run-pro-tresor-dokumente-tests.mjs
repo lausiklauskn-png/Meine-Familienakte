@@ -290,7 +290,7 @@ await probe("2.28.144: Private Akte sichert unter eigenem Namen (Ordner, Verzeic
     b.backupNamenSetzen("private-akte");
     assert.equal((await vault.sicherungArt(ssd.root)).name, alt.folderName, "nur das alte da → es wird gelesen");
     const neu = await schreiben("2026-11-01T10:00:00.000Z"), geheim = await schreiben("2026-12-02T10:00:00.000Z", "Erfundenes-Passwort-1");
-    assert.match(neu.folderName, /^Privatakte_Vollsicherung_/); assert.ok(ssd.root.find(`${neu.folderName}/Privatakte_Register.json`) && !ssd.root.find(`${neu.folderName}/Familienakte_Register.json`)); assert.ok(ssd.root.find(`${geheim.folderName}/Privatakte_Register.fav`));
+    assert.match(neu.folderName, /^Private-Akte_Vollsicherung_/); assert.ok(ssd.root.find(`${neu.folderName}/Private-Akte_Register.json`) && !ssd.root.find(`${neu.folderName}/Familienakte_Register.json`)); assert.ok(ssd.root.find(`${geheim.folderName}/Private-Akte_Register.fav`));
     await vault.sicherungNachpruefen(ssd.root, neu.folderName, null);
     const p = await vault.sicherungProben(ssd.root, fs("Leer").root, { passwort: "Erfundenes-Passwort-1" }); assert.ok(p.ok, p.fehler.join(" · ")); assert.equal((await vault.sicherungArt(ssd.root)).name, geheim.folderName, "eigener Name geht vor");
   } finally { b.backupNamenSetzen("familienakte"); }

@@ -158,4 +158,11 @@ gruen("Zustand in einer Zeile");
   assert.ok(z.platzReicht(null, 5e9) && z.platzReicht(5e9, 2e9) && !z.platzReicht(5e9, 3.5e9));
   gruen("Halbfertige: nie als Einrichtung erkannt, nie statt einer guten behalten, eigene sofort und ältere nach einer Stunde entfernt; Platz mit 2 GB Reserve");
 }
+{
+  const e = { kennung: K, ort: "a", name: "SSD", angelegt: a }, v = (geraet, x = {}) => ({ name: name(a), marke: { ...m(a), ...(geraet ? { geraet } : {}), ...x } });
+  assert.ok(z.gleicheEinrichtung(e, { ...e })); for (const x of [{ angelegt: b }, { ort: "b" }, { kennung: "x" }]) assert.ok(!z.gleicheEinrichtung(e, { ...e, ...x })); assert.ok(!z.gleicheEinrichtung(e, null));
+  assert.ok(z.vonDiesemGeraet(v("ich"), "ich") && !z.vonDiesemGeraet(v("du"), "ich", name(a)) && z.vonDiesemGeraet(v(), "ich", name(a)) && !z.vonDiesemGeraet(v(), "ich", undefined));
+  const J = Date.parse(a); assert.ok(!z.halbfertigDarfWeg(v("du"), "ich", J + 2 * 3600e3) && z.halbfertigDarfWeg(v("du"), "ich", J + 25 * 3600e3) && z.halbfertigDarfWeg(v("ich"), "ich", J));
+  gruen("Ergebnis nur an derselben Einrichtung; Sicherung eines anderen Geräts mit gleicher Kennung gilt nie als eigene");
+}
 console.log(`\n${n} Gruppen grün.`);

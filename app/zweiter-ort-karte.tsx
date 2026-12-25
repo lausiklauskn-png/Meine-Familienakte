@@ -17,7 +17,7 @@ import { abgleichZeigenErzwungen } from "./laufwerk-karte";
 import { hierZumZiel } from "./sprung";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { SICHERUNG_FAELLIG, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { BACKUP_ORDNER } from "../lib/backup-ordner";
 import { datentraegerLaden, Ort, useDatentraeger } from "./datentraeger";
 import { demoActive } from "../lib/demo-workspace";
@@ -93,8 +93,9 @@ export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVer
     // steckt der Datenträger nicht, wird im Vordergrund jede Minute leise nachgesehen und gleich gesichert, sobald er da ist
     const minute = window.setInterval(() => void zweiterOrtLesen().then((z) => z?.letzte && !z.letzte.ok && z.letzte.nichtErreichbar ? lauf() : undefined).catch(() => undefined), 60 * 1000);
     const sichtbar = () => { if (document.visibilityState === "visible") void lauf(); };
+    const faellig = () => void lauf(); window.addEventListener(SICHERUNG_FAELLIG, faellig);
     document.addEventListener("visibilitychange", sichtbar);
-    return () => { lebt = false; window.clearTimeout(start); window.clearInterval(takt); window.clearInterval(minute); document.removeEventListener("visibilitychange", sichtbar); };
+    return () => { lebt = false; window.removeEventListener(SICHERUNG_FAELLIG, faellig); window.clearTimeout(start); window.clearInterval(takt); window.clearInterval(minute); document.removeEventListener("visibilitychange", sichtbar); };
   }, [akte, appVersion]);
 }
 

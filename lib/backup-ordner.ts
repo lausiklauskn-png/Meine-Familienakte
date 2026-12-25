@@ -16,7 +16,7 @@ export function backupOrdnerSetzen(name: (typeof ERLAUBTE_BACKUP_ORDNER)[number]
 export type BackupNamen = { app: string; derApp: string; sicherung: string; register: string; programm: string; seite: string; frueher: readonly string[] };
 export const BACKUP_NAMEN_JE_APP = {
   "familienakte": { app: "Familienakte", derApp: "der Familienakte", sicherung: "Familienakte_Vollsicherung_", register: "Familienakte_Register", programm: "Familienakte-Pro", seite: "https://github.com/lausiklauskn-png/Meine-Familienakte/releases/tag/windows-v", frueher: [] },
-  "private-akte": { app: "Private Akte", derApp: "der Privaten Akte", sicherung: "Privatakte_Vollsicherung_", register: "Privatakte_Register", programm: "Private-Akte-Pro", seite: "", frueher: ["Familienakte_Vollsicherung_"] },
+  "private-akte": { app: "Private Akte", derApp: "der Privaten Akte", sicherung: "Private-Akte_Vollsicherung_", register: "Private-Akte_Register", programm: "Private-Akte-Pro", seite: "", frueher: ["Familienakte_Vollsicherung_"] },
 } as const satisfies Record<string, BackupNamen>;
 export let BACKUP_NAMEN: BackupNamen = BACKUP_NAMEN_JE_APP.familienakte;
 /** Wie `backupOrdnerSetzen`: nur eine App, die diesen Baustein mitnimmt, ruft es einmal beim Start; nur bekannte Apps (der native Löschbefehl kennt genau diese Namen). */

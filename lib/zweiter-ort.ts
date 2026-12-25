@@ -21,14 +21,14 @@ export type Ziel = keyof typeof BEHALTEN;
 export const AUTO_ABSTAND_MS = 24 * 60 * 60 * 1000;
 
 /** Gleiches Muster wie im nativen Teil (Android `FamilienakteOrdnerPlugin.SICHERUNG_NAME`, Windows `FamilyFolders`). */
-export const SICHERUNG_NAME = /^(Familienakte|Privatakte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
+export const SICHERUNG_NAME = /^(Familienakte|Private-Akte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
 export const istSicherungsName = (name: string) => SICHERUNG_NAME.test(name);
 
-export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean };
+export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean; /** 2.28.144: welches Gerät schrieb – zwei Geräte können dieselbe Einrichtung (Passwort, Kennung) am selben Speicher haben */ geraet?: string };
 
-export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean }): Marke {
+export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; geraet?: string }): Marke {
   if (!/^[A-Za-z0-9-]{8,80}$/.test(a.kennung)) throw new Error("Ungültige Kennung des zweiten Orts.");
-  return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt,
+  return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt, ...(a.geraet ? { geraet: a.geraet } : {}),
     hinweis: `Selbsttätige Sicherung ${BACKUP_NAMEN.derApp}. Die App räumt hier nur ihre eigenen älteren Sicherungen auf (gleiche Kennung).` };
 }
 
@@ -63,6 +63,13 @@ export function aufraeumen(vorhanden: Vorhanden[], kennung: string, neu: string,
   return [...eigene.slice(Math.max(0, behalten - 1)).map((v) => v.name), ...halb];
 }
 
+/** 2.28.144 (Fund der Privaten Akte): zwei Geräte mit demselben Passwort am selben Speicher teilen sich die Kennung. Nur was dieses Gerät selbst schrieb, darf ohne
+ *  Weiteres weg; alles andere erst, wenn es vollständig in der neuen Sicherung steckt (z. B. nach einer Neuinstallation). */
+export const vonDiesemGeraet = (v: Vorhanden, geraet: string, zuletzt: string | undefined) => v.marke?.geraet === geraet || (!v.marke?.geraet && v.name === zuletzt);
+/** Halbfertige eines anderen Geräts: es könnte noch schreiben – erst nach einem Tag. */
+export const halbfertigDarfWeg = (v: Vorhanden, geraet: string, jetzt = Date.now()) => !v.marke?.geraet || v.marke.geraet === geraet || jetzt - Date.parse(v.marke.erstellt) >= 24 * HALBFERTIG_MS;
+/** Dieselbe Einrichtung (gleicher Ort, gleicher Beginn)? Wechselt der Speicher während eines Laufs, darf dessen Ergebnis nicht am neuen stehen. */
+export const gleicheEinrichtung = (a: { kennung: string; ort: string | null; name: string; angelegt: string }, b: typeof a | null | undefined) => Boolean(b && a.kennung === b.kennung && a.ort === b.ort && a.name === b.name && a.angelegt === b.angelegt);
 export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean; /** 2.28.144: der Datenträger fiel während der Sicherung weg */ ausgefallen?: boolean; /** 2.28.144: so viele Dateien wurden zurückgelesen und geprüft */ dateien?: number } | null;
 
 /** Soll jetzt von selbst gesichert werden? Nur mit Daten, nur bei Änderung seit der letzten gelungenen Sicherung,
@@ -129,7 +136,7 @@ export function letzteLesen(l: Letzte): Letzte {
 /** Ein Ordner, der selbst ein Backup ist (Vorbild Private Akte 0.9.39 `istBackupOrdner`, Klaus 07.12.2026: alter Backup-Ordner als
  *  Speicher gewählt → Backup im Backup): eine Vollsicherung der Familienakte, ein Backup der Privaten Akte, oder ein Ordner mit der
  *  Kennungsdatei einer Sicherung. Der feste Ordner „Familienakte_Backup“ selbst ist kein Backup, sondern der Speicherplatz (wird weiterbenutzt). */
-export const BACKUP_NAME = /^((familienakte|privatakte)_vollsicherung_.+|privatakte_backup_.+)$/i;
+export const BACKUP_NAME = /^((familienakte|private-akte)_vollsicherung_.+|privatakte_backup_.+)$/i;
 export const istBackupName = (name: string) => BACKUP_NAME.test(name);
 export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein Backup. Bitte den Speicher wählen, auf dem es liegt (z. B. den USB-Stick oder die Festplatte selbst) – kein Backup im Backup.`;
 /** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */

@@ -4402,6 +4402,17 @@ export async function sicherungNachpruefen(ziel: FileSystemDirectoryHandle, ordn
   }
   return { dateien: manifest.files.length };
 }
+/** 2.28.144: steckt alles aus der Sicherung `alt` auch in `neu` (jede Datei an der Prüfsumme, jeder Eintrag an Kennung und mindestens gleichem Stand)? Unlesbar = nein. */
+export async function sicherungEnthalten(ziel: FileSystemDirectoryHandle, alt: string, neu: string, daten: CryptoKey | null): Promise<boolean> {
+  const lesen = async (name: string) => { const o = await ziel.getDirectoryHandle(name);
+    const text = await dateiVorhanden(o, KOPF_DATEI) ? await textEntschluesseln(daten!, await (await backupRegister(o, "fav")).getFile()) : await (await (await backupRegister(o, "json")).getFile()).text(); return JSON.parse(text) as VaultIndex; };
+  try {
+    const a = await lesen(alt), n = await lesen(neu), da = new Map(n.documents.map((d) => [d.checksum, d])), eintrag = new Map(n.records.map((x) => [x.id, x]));
+    const neuer = (x: object, y: object) => { const u = (o: object) => (o as { updatedAt?: string }).updatedAt; return Boolean(u(x) && u(y) && u(y)! >= u(x)!); };
+    return a.documents.every((d) => { const x = d.checksum ? da.get(d.checksum) : undefined; return Boolean(x) && (x!.titel === d.titel || neuer(d, x!)); })
+      && a.records.every((x) => { const y = eintrag.get(x.id); return Boolean(y) && (JSON.stringify(y) === JSON.stringify(x) || neuer(x, y!)); });
+  } catch { return false; }
+}
 /** Stufe B: Art der gewählten Sicherung, damit die Oberfläche bei einer verschlüsselten erst nach dem Passwort fragt. */
 export async function sicherungArt(gewaehlt: FileSystemDirectoryHandle): Promise<{ name: string; verschluesselt: boolean; erstellt: string | null }> {
   const fund = await sicherungFinden(gewaehlt);

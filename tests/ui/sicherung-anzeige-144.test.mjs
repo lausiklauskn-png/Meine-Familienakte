@@ -86,6 +86,30 @@ try {
     await q.waitForFunction(() => /✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 }); await fertigGeworden();
     const l = await lage(); return soll(l.ssd === 1 && !l.ssdHalb && l.geraet === 1 && !await q.locator("[data-ziel-ausgefallen]").count(), l) && "1 auf der SSD, 1 auf dem Gerät";
   });
+  // ---- Funde der Privaten Akte 25.12. ----
+  const einst = (f, a) => q.evaluate(async ([f, a]) => { const db = await new Promise((j, n) => { const o = indexedDB.open(window.__lwDb); o.onsuccess = () => j(o.result); o.onerror = () => n(o.error); }); const tx = db.transaction("handles", "readwrite"), s = tx.objectStore("handles"); const z = await new Promise((j) => { const g = s.get("zweiter-ort-einstellung"); g.onsuccess = () => j(g.result); }); if (f === "wechsel") s.put({ ...z, angelegt: a, letzte: null, letzteGelungen: null }, "zweiter-ort-einstellung"); await new Promise((j) => { tx.oncomplete = j; }); db.close(); return { kennung: z.kennung, letzte: z.letzte, gelungen: z.letzteGelungen, angelegt: z.angelegt }; }, [f, a]);
+  await q.evaluate((n) => { window.__lwDb = n; }, "FamilienakteLaufwerk1");
+  const marken = () => q.evaluate(() => { const S = window.__ordner, d = new TextDecoder(); return [...S.dateien].filter(([k]) => /^R\|.*Zweiter_Ort\.json$/.test(k)).map(([k, u]) => ({ ordner: k.slice(0, -17), ...JSON.parse(d.decode(u)) })); });
+  await step("Speicher während des Laufs gewechselt: das Ergebnis des alten Laufs steht nie am neuen, dort wird gleich selbst gesichert", async () => {
+    await q.evaluate(() => { window.__langsam = 60; }); await sichern(); await q.waitForFunction(() => /^[1-9]\d* von/.test(document.querySelector("[data-sicherung-stand]")?.innerText || ""));
+    const seit = new Date().toISOString(); await einst("wechsel", seit); await fertigGeworden(); const gleich = await einst("lesen"); await q.evaluate(() => { window.__langsam = 0; });
+    if (gleich.gelungen && !(await marken()).some((m) => m.fertig && m.erstellt > seit)) return soll(false, { falschGruen: gleich });
+    let z; for (let i = 0; i < 60; i++) { z = await einst("lesen"); if (z.gelungen) break; await q.waitForTimeout(500); } await fertigGeworden();
+    const m = await marken(); return soll(z.gelungen?.ok && z.angelegt === seit && m.some((x) => x.fertig && x.erstellt > seit), { z, m }) && "erst leer, dann eigene Sicherung am neuen Speicher";
+  });
+  await step("Zwei Fenster: nur eines sichert, das andere sagt es", async () => {
+    const zweites = await ctx.newPage(); await zweites.goto(app.base, { waitUntil: "networkidle" }); await ready(zweites); await footer(zweites, "Tresor & Backup"); await zweites.locator("[data-zweiter-ort-jetzt]").waitFor();
+    await q.evaluate(() => { window.__langsam = 60; }); await sichern(); await q.waitForFunction(() => document.querySelector("[data-sicherung-stand]"));
+    await zweites.locator("[data-zweiter-ort-jetzt]").click(); await zweites.waitForFunction(() => /Es läuft schon eine Sicherung/.test(document.body.innerText), null, { timeout: 15000 }); const geschrieben = await zweites.evaluate(() => [...window.__ordner.ordner].filter((o) => /Vollsicherung/.test(o)).length); await zweites.close();
+    await q.evaluate(() => { window.__langsam = 0; }); await fertigGeworden(); return soll(geschrieben === 0, { geschrieben }) && "Es läuft schon eine Sicherung.";
+  });
+  await step("Anderes Gerät mit gleichem Passwort am selben Speicher: seine Sicherung bleibt, solange etwas nur dort steckt; steckt alles in der neuen, geht sie", async () => {
+    const { kennung } = await einst("lesen"), O = "R|Familienakte_Backup/Familienakte_Vollsicherung_2026-12-20_08-00";
+    const legen = (docs) => q.evaluate(([o, k, docs]) => { const S = window.__ordner, u = (x) => new TextEncoder().encode(JSON.stringify(x)); S.ordner.add(o); S.dateien.set(`${o}/Zweiter_Ort.json`, u({ format: "familienakte-zweiter-ort", kennung: k, ziel: "zweit", erstellt: "2026-12-20T07:00:00.000Z", appVersion: "x", verschluesselt: false, fertig: true, geraet: "anderes-geraet-1" })); S.dateien.set(`${o}/Familienakte_Register.json`, u({ documents: docs, records: [] })); }, [O, kennung, docs]);
+    const da = () => q.evaluate((o) => window.__ordner.ordner.has(o), O), lauf = async () => { await sichern(); await q.waitForFunction(() => document.querySelector("[data-sicherung-stand]"), null, { timeout: 5000 }).catch(() => {}); await fertigGeworden(); };
+    await legen([{ id: "DOC-X", checksum: "nur-dort", titel: "Erfundener Brief" }]); await lauf(); const bleibt = await da(); await legen([]); await lauf(); const weg = !(await da());
+    return soll(bleibt && weg, { bleibt, weg }) && "bleibt mit Eigenem, geht ohne";
+  });
   await step("Zugriff hängt ohne Antwort: die Frist beendet Schritt 1, die Kopie auf dem Gerät gelingt; Gegenprobe ohne Frist läuft endlos weiter", async () => {
     await q.evaluate(() => { globalThis.__ordnerFristMs = 700; window.__faellt = "haengt"; window.__nach = 5; window.__sofort = null; window.__ausfall = 0; }); await sichern();
     await q.waitForFunction(() => /war während der Sicherung nicht mehr erreichbar/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || "") && !document.querySelector("[data-sicherung-stand]"), null, { timeout: 60000 });

@@ -10,14 +10,14 @@ assert.throws(() => b.backupOrdnerSetzen("Irgendwas"));
 assert.equal(b.BACKUP_ORDNER, "Private-Akte-Backup");
 // 2.28.144: Namen im Backup je App
 const z = await import("../lib/zweiter-ort.ts"), k = await import("../lib/sicherung-krypto.ts");
-const FA = "Familienakte_Vollsicherung_2026-12-25_12-00_verschluesselt", PA = "Privatakte_Vollsicherung_2026-12-25_12-00_verschluesselt";
+const FA = "Familienakte_Vollsicherung_2026-12-25_12-00_verschluesselt", PA = "Private-Akte_Vollsicherung_2026-12-25_12-00_verschluesselt";
 assert.equal(b.BACKUP_NAMEN.sicherung, "Familienakte_Vollsicherung_"); assert.equal(b.registerNamen("fav")[0], "Familienakte_Register.fav");
 assert.ok(b.eigenesBackup(FA) && !b.eigenesBackup(PA), "die Familienakte liest nur ihr eigenes Backup");
 assert.ok([FA, PA].every((n) => z.istSicherungsName(n) && z.istBackupName(n)), "erkannt werden beide"); assert.ok(!z.istSicherungsName("Fremd_Vollsicherung_2026-12-25_12-00"));
 const marke = (ziel) => z.markeBauen({ kennung: "11111111-2222", ziel, erstellt: "2026-12-25T11:00:00.000Z", appVersion: "x", verschluesselt: true });
 assert.equal(z.juengsteEinrichtung([{ name: PA, marke: marke("zweit") }]), null, "fremde Einrichtung wird nicht übernommen"); assert.match(marke("zweit").hinweis, /Sicherung der Familienakte\./);
 b.backupNamenSetzen("private-akte");
-assert.equal(b.BACKUP_NAMEN.sicherung, "Privatakte_Vollsicherung_"); assert.deepEqual(b.registerNamen("json"), ["Privatakte_Register.json", "Familienakte_Register.json"]);
+assert.equal(b.BACKUP_NAMEN.sicherung, "Private-Akte_Vollsicherung_"); assert.deepEqual(b.registerNamen("json"), ["Private-Akte_Register.json", "Familienakte_Register.json"]);
 assert.ok(b.eigenesBackup(PA) && b.eigenesBackup(FA), "ihre alten Backups unter dem früheren Namen bleiben lesbar"); assert.ok(b.backupZeit(PA) === b.backupZeit(FA));
 assert.match(marke("zweit").hinweis, /Sicherung der Privaten Akte\./); assert.equal(z.juengsteEinrichtung([{ name: PA, marke: marke("zweit") }])?.name, PA);
 assert.match(k.notfallblattText({ ordner: PA, erstellt: "2026-12-25T11:00:00.000Z", appVersion: "x", notfall: "AAAA" }), /Private Akte installieren/);
