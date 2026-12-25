@@ -137,7 +137,8 @@ public final class FamilyModels implements AutoCloseable {
         for (Map.Entry<String, Slot> entry : models.entrySet()) {
             Slot s = entry.getValue();
             boolean app = s.model.installed(); String ab = inAblage(s);
-            states.put(entry.getKey(), new JSONObject(s.identity.toString()).put("installed", app || ("ja".equals(ab) && lib.installed()))
+            // „installed“ erst nach der Gegenprüfung: solange der Auftrag läuft, weist asset()/oeffne() ab (MODEL_BUSY).
+            states.put(entry.getKey(), new JSONObject(s.identity.toString()).put("installed", !s.running && (app || ("ja".equals(ab) && lib.installed())))
                 .put("ort", app ? "app" : "ja".equals(ab) ? "ablage" : "").put("ablage", ab)
                 .put("running", s.running).put("present", s.model.present()).put("total", s.model.total())
                 .put("done", s.done).put("error", s.error).put("source", s.source));

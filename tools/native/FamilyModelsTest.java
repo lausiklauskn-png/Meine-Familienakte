@@ -169,6 +169,10 @@ public final class FamilyModelsTest {
                 check(stage(models, "klein").getString("ort").equals("app"), "ohne Ablage: Ort App-Speicher wie bisher");
                 check(Arrays.equals(Files.readAllBytes(asset.toPath()), source.content.get("config.json")), "local route reopens exact checked model bytes");
                 rejects(() -> models.asset("klein", "../../outside"), "no arbitrary path through model asset boundary");
+                // CI-Fund 25.12.2026 (Windows): der Stand hieß schon „abgelegt“, während die Dateien noch gegengeprüft wurden und gesperrt waren.
+                JSONObject waehrend = models.install("klein").getJSONObject("models").getJSONObject("klein");
+                check(waehrend.getBoolean("running") && !waehrend.getBoolean("installed"), "not reported as installed while the final check still locks the files");
+                done(models, "klein"); check(stage(models, "klein").getBoolean("installed") && models.asset("klein", "model/config.json").isFile(), "installed after the final check, files readable");
                 byte[] corrupt = Files.readAllBytes(asset.toPath()); corrupt[0] ^= 1; Files.write(asset.toPath(), corrupt);
                 rejects(() -> models.asset("klein", "model/config.json"), "same-size corruption rejected despite original checksum stamp");
                 check(!stage(models, "klein").getBoolean("installed"), "corrupt model loses installed marker");
