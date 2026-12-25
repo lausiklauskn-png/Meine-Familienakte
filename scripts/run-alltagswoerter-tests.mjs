@@ -27,6 +27,13 @@ for (const [f, id] of [["Lohnzettel", "gehalt"], ["Gehaltszettel", "gehalt"], ["
 soll("Umgekehrt: „Zulassungsbescheinigung Teil I“ trifft nie Teil II", dok("Zulassungsbescheinigung Teil I").join() === "zb1", dok("Zulassungsbescheinigung Teil I"));
 soll("Rentenbescheid und Renteninformation bleiben getrennt", dok("Rentenbescheid").join() === "bescheid" && dok("Renteninformation").join() === "info", [dok("Rentenbescheid"), dok("Renteninformation")]);
 soll("„AU“ trifft nie „Auto“", !dok("AU").includes("auto"), dok("AU"));
+// Fund der Privaten Akte 25.12.2026: „AU“ im Prüfbericht heißt Abgasuntersuchung.
+for (const text of ["Prüfbericht HU / AU ohne Mängel", "Prüfstelle Beispiel HU/AU 03/2026", "HU: bestanden 03/2026 AU: bestanden 03/2026", "Nachweis Abgasuntersuchung (AU)", "AU-Bescheinigung zur Hauptuntersuchung"]) {
+  const mit = [...docs, d("pruef", "Prüfbericht Beispielwagen", "Auto & Mobilität", text)], ids = (f) => (m.groupSearchResults(m.buildPortalSearchResults(nav, f, [], mit), f).find((x) => x.name === "Dokumente")?.items || []).map((i) => i.targetId);
+  const l = ["meine Krankschreibung", "gelber Schein", "AU"].map(ids); soll(`Krankschreibung findet den Prüfbericht nicht: „${text}“`, l.every((x) => !x.includes("pruef") && x.slice(0, 2).sort().join() === "au,au2"), l);
+}
+{ const l = ["HU/AU", "HU und AU", "AU-Bescheinigung vom TÜV"].map(dok); soll("Frage „HU/AU“, „HU und AU“, „AU-Bescheinigung vom TÜV“ → der Prüfbericht, keine Krankschreibung", l.every((x) => x.includes("hu") && !x.includes("au") && !x.includes("au2")), l); }
+soll("Ausgeschrieben zählt weiter, auch wenn im Text vom TÜV die Rede ist", m.alltagsImText("arbeitsunfahig seit dem termin beim tuv", "krankschreibung") === "erwaehnt" && m.alltagsImText("au vom arzt bis freitag", "krankschreibung") === "erwaehnt");
 const g = suche("ich suche meine Krankschreibungen").map((x) => x.name); soll("Dokumente mit Treffer im Titel stehen vor „Orte in der Familienakte“", g[0] === "Dokumente" && g.at(-1) === m.SEARCH_AREA_GROUP, g);
 soll("Wer nach dem Ordner fragt, bekommt zuerst die Orte", suche("wo ist der Ordner für die Krankschreibungen")[0].name === m.SEARCH_AREA_GROUP);
 if (!ALT) {
