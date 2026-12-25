@@ -155,7 +155,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
         <div className="button-row">
           <button className="button secondary" disabled={busy || Boolean(downloading) || !state?.localAssets} onClick={install}>{selected?.installed ? "Modelldateien erneut prüfen" : "Gewähltes Modell laden / fortsetzen"}</button>
           <button className="button secondary" disabled={!selected?.running} onClick={() => action(async () => { await modelPlugin()!.cancel({ stage }); await refresh(); })}>Download anhalten</button>
-          {ablage && selected?.ort === "app" && <button className="button secondary" data-ablage-umzug disabled={busy || Boolean(downloading)} onClick={() => umziehen(stage)}>In die gemeinsame Ablage legen</button>}
+          {ablage && selected?.ort === "app" && <button className="button secondary" data-ablage-umzug aria-busy={busy || Boolean(downloading) || undefined} onClick={() => umziehen(stage)}>In die gemeinsame Ablage legen</button>}
           <button className="button secondary" disabled={busy || Boolean(downloading) || !(selected?.present || selected?.ort === "ablage")} onClick={() => action(async () => {
             if (selected?.ort === "ablage") {
               const andere = await bedeutungAndereApps();
