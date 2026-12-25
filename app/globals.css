@@ -2678,17 +2678,17 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .liste-mehr { justify-content: center; align-items: center; gap: 12px; margin: 14px 0; color: var(--muted); }
 
 /* 2.28.39 Punkt 9: Suchtreffer als kompakte Zeilen (Datum · Titel · Bereich), nach Art getrennt */
-.search-results .such-zeile { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
-.search-results .such-zeile-knopf { flex: 1; min-width: 0; display: grid; grid-template-columns: 6.4em minmax(0,1fr) auto 16px; align-items: center; gap: 10px; border: 0; padding: 9px 13px; text-align: left; color: var(--ink); background: white; }
-.search-results .such-zeile-knopf:hover { background: var(--blue-soft); }
-.search-results .such-datum { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.search-results .such-zeile-knopf strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.search-results .such-zeile-knopf small { margin: 0; max-width: 15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.search-results .such-zusammenhang { margin: 0 10px 0 0; white-space: nowrap; font-size: .8rem; }
+:is(.search-results, .bereich-unterlagen) .such-zeile { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+:is(.search-results, .bereich-unterlagen) .such-zeile-knopf { flex: 1; min-width: 0; display: grid; grid-template-columns: 6.4em minmax(0,1fr) auto 16px; align-items: center; gap: 10px; border: 0; padding: 9px 13px; text-align: left; color: var(--ink); background: white; }
+:is(.search-results, .bereich-unterlagen) .such-zeile-knopf:hover { background: var(--blue-soft); }
+:is(.search-results, .bereich-unterlagen) .such-datum { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(.search-results, .bereich-unterlagen) .such-zeile-knopf strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.search-results, .bereich-unterlagen) .such-zeile-knopf small { margin: 0; max-width: 15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.search-results, .bereich-unterlagen) .such-zusammenhang { margin: 0 10px 0 0; white-space: nowrap; font-size: .8rem; }
 @media (max-width: 600px) {
-  .search-results .such-zeile-knopf { grid-template-columns: 5.6em minmax(0,1fr) 16px; row-gap: 2px; padding: 8px 10px; }
-  .search-results .such-zeile-knopf small { grid-column: 2; grid-row: 2; max-width: none; }
-  .search-results .such-zeile-knopf > svg { grid-column: 3; grid-row: 1 / span 2; }
+  :is(.search-results, .bereich-unterlagen) .such-zeile-knopf { grid-template-columns: 5.6em minmax(0,1fr) 16px; row-gap: 2px; padding: 8px 10px; }
+  :is(.search-results, .bereich-unterlagen) .such-zeile-knopf small { grid-column: 2; grid-row: 2; max-width: none; }
+  :is(.search-results, .bereich-unterlagen) .such-zeile-knopf > svg { grid-column: 3; grid-row: 1 / span 2; }
 }
 
 /* 2.28.39 Punkt 8: Personen, Organisationen, Objekte, Vorgänge anlegen */
@@ -4996,3 +4996,10 @@ html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
 .eingang-befund { display: flex; align-items: center; gap: var(--knopf-luecke); margin: 0 0 var(--karte-luecke); min-width: 0; }
 .eingang-befund .button { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .intake-queue-item.ansehen { border-left-color: var(--amber); opacity: 1; }
+
+/* 2.28.144: Bedeutungssuche läuft in der Trefferliste mit */
+.such-bedeutung { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; margin: 0; padding: .25rem .8125rem .5rem; font-size: .8125rem; color: var(--muted); }
+.such-besser { position: sticky; top: 4.25rem; z-index: 3; display: flex; justify-content: center; padding: .375rem; }
+.bereich-unterlagen { padding: .625rem; }
+.bereich-unterlagen > h3 { margin: .25rem 0; }
+.bereich-unterlagen .search-more { align-items: center; padding: .375rem 0 0; }

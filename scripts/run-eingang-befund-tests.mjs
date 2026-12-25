@@ -4,7 +4,7 @@
 //   node scripts/run-eingang-befund-tests.mjs              → grün
 //   node scripts/run-eingang-befund-tests.mjs --gegenprobe → Stand 2.28.143 (__textAlleinAlt): muss ROT werden (exit 1)
 if (process.argv.includes("--gegenprobe")) globalThis.__textAlleinAlt = true;
-const { aehnlicherBrief, organizerGegenstueck, textAehnlich, textVergleich, merkmaleWidersprechen, textMerkmale, NUR_TEXT, ORGANIZER_AKTUALISIERT, ueberschrieben } = await import("../lib/organizer-aktualisieren.ts");
+const { aehnlicherBrief, organizerGegenstueck, textAehnlich, textVergleich, merkmaleWidersprechen, textMerkmale, NUR_TEXT, ORGANIZER_AKTUALISIERT, SCHON_IN_AKTE, ueberschrieben } = await import("../lib/organizer-aktualisieren.ts");
 const { eingangBefunde, befundOffen, quelleText, wiedererkannt } = await import("../lib/eingang-befund.ts");
 const { eingangAufraeumen } = await import("../lib/eingang-bestand.ts");
 let gruen = 0, rot = 0;
@@ -45,6 +45,7 @@ const bef = async (q, docs, p = protokoll) => Object.fromEntries([...await einga
 soll("Eingang: der verschluckte Brief B heißt „verwechselt“, der echte A nicht", JSON.stringify(await bef([zeile("b"), zeile("a", { analysis: { contentHint: A } })], [dok()])) === '{"b":"verwechselt"}' && befundOffen({ art: "verwechselt" }));
 const unklar = (await eingangBefunde([zeile("b", { analysis: { contentHint: A.replace("4711001", "") } })], [dok()], protokoll)).get("b");
 soll("Fehlt auf einer Seite eine Zahl, steht die Zeile auch da – als „bitte vergleichen“", unklar?.art === "verwechselt" && unklar.unklar === true);
+soll("Der Satz an den Organizer bleibt wortgleich (daran erkennt er „lag schon da“)", SCHON_IN_AKTE === "Lag schon in der Familienakte – dort aktualisiert.");
 soll("Die Zeile nennt Quelldatei und Seiten, damit nur dieser Scan noch einmal übergeben werden muss; ohne Herkunft steht keine da", unklar.quelle === "Scan 7.pdf, Seite 9" && quelleText({ datei: "S.pdf", groesse: 1, seiten: [3, 4, 5] }) === "S.pdf, Seite 3–5" && !(await eingangBefunde([zeile("b", { organizerFertig: undefined })], [dok()], protokoll)).get("b").quelle);
 soll("„Ist derselbe Brief“ vom Nutzer bestätigt → kein Hinweis mehr; die eigene Zeile der Unterlage ist nie verdächtig", JSON.stringify(await bef([zeile("b", { dasselbe: true }), zeile("a", { addedAt: "2026-12-01T07:59:00.000Z", analysis: { contentHint: "kurz" } })], [dok()])) === "{}");
 soll("Liegt B inzwischen als eigene Unterlage da, verschwindet der Hinweis", JSON.stringify(await bef([zeile("b")], [dok(), { ...dok(), id: "DOC-B", textAuszug: B }])) === "{}");

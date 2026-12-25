@@ -264,6 +264,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     <div className="security-card-heading"><h2 data-sicherung-titel>{laeuft ? "Sicherung läuft …" : stufe === "gut" ? "Deine Akte ist sicher" : "Sicherung"}</h2><InfoPopover label="Sicherung erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
     {laeuft ? <div className="sicherung-ampel entscheid-zustand" role="status" data-zweiter-ort-zustand data-sicherung-laeuft><Fortschritt name="Sicherung" {...(lauf && lauf.prozent !== null ? { n: lauf.prozent, gesamt: 100, kurz: `${lauf.prozent} %` } : { text: lauf?.text || "wird vorbereitet" })}/>
         {lauf && <small className="sicherung-stand" data-sicherung-stand>{lauf.prozent !== null && <span>{lauf.text}</span>}<span>{lauf.teil} von {lauf.teile} · {lauf.wohin}</span></small>}
+        {lauf && <small className="sicherung-stand" data-sicherung-anlassen>Bitte die App offen und den Bildschirm anlassen, bis beides fertig ist.</small>}
         {fehlt && <p className="sicherung-beheben" role="alert" data-ziel-ausgefallen>{fehlt}</p>}</div>
       : <p className={`sicherung-ampel entscheid-zustand${stufe === "rot" ? " warnung" : stufe === "gut" ? " gut" : ""}`} role="status" data-zweiter-ort-zustand>{geladen && a ? a.satz : "…"}</p>}
     {tresorZu && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-tresor-zu>Pro-Tresor gesperrt – zuerst entsperren.</p>}

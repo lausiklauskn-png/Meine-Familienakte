@@ -1,6 +1,8 @@
 import { datumFormat } from "@/lib/datum-format";
 import { aehnlicherBrief, FASSUNG_VERKNUEPFT, istOriginalVon, SCHON_IN_AKTE } from "../lib/organizer-aktualisieren.ts";
-import { bedeutungAnbinden } from "./bedeutung-aufbau";
+import { bedeutungAnbinden, bedeutungAnstossen, bedeutungEinrichten, bedeutungWeiter } from "./bedeutung-aufbau";
+import { Aktiv } from "../stapel-werkzeug/aktiv";
+import { useBedeutungSuche, type BedeutungStand } from "./bedeutung-suche";
 import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
 import { betragText, hauptBetrag } from "../lib/betraege";
 import { titelReparieren } from "../lib/titel-reparatur";
@@ -43,6 +45,7 @@ import { workspaceStorage } from "../lib/demo-workspace.ts";
 import { beginLocalPdfEdit, saveLocalPdfEdit } from "./local-vault";
 import type { PdfQuelle } from "../lib/pdf-bearbeitung";
 import type { SectionId, UploadedDocument } from "./portal-types";
+import { BereichUnterlagen } from "./bereich-unterlagen";
 import { PrivateMeaningPanel } from "./private-meaning-panel";
 import { SpracherkennungKarte } from "./spracherkennung-karte";
 import { TexterkennungKarte } from "./texterkennung-karte";
@@ -50,7 +53,7 @@ import { WegeKarte } from "./wege-karte";
 import { ProGeraetetransportPanel } from "./pro-geraetetransport-panel";
 import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
-import { dokumentSuchtext, buildPortalSearchResults, groupSearchResults, orteSuchen, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
+import { dokumentSuchtext, buildPortalSearchResults, groupSearchResults, orteSuchen, BEDEUTUNG_GRUPPE, bedeutungsZeilen, bedeutungZuerst, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { ausgangZurDatei, gesendeteUebergaben, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { aktenUmzugAnbinden, akteUmziehenMitFrage, uebergabeOrtKlaeren } from "./uebergabe-ort";
@@ -233,6 +236,7 @@ import { buildDocumentLibraryItems, dokumentBereich, filterDocumentLibraryItems,
 import { cockpitBereichAus, dossierTypeOrder, menuPageActions, passtZumBereich, runMenuOptimizationSelfTests, zielFuerDatensatz, type MenuAction, type MenuTarget } from "@/lib/menu-optimization";
 import { buildDocumentIntakePlan, extractDocumentIntakeTextHint, FAWOGA_LIFE_AREAS, type DocumentIntakePlan, type DocumentIntakeSource, runDocumentIntakeSelfTests } from "@/lib/document-intake";
 import { buildIntakeChoiceOptions, buildStoredPersonalLifeAreas, INTAKE_PRIVACY_CLASSES, type IntakePrivacyClass } from "@/lib/document-intake-metadata";
+import { angabenBezug, angabenIndex } from "@/lib/pro-angaben";
 import { suchWoerter, type VolltextQuelle } from "@/lib/volltext";
 import { analyzeCentralIntakeFile, centralIntakeDisplayTitle, detectCentralIntakeFileKind, emailAngaben, deutschesDatum, erkenneAufgabe, erkenneDokumentDatum, erkenneFristen, extractEmlAttachments, groupCentralIntakeAnalyses, initialCentralIntakeStatus, organizerTextAnhaengen, runCentralIntakeSelfTests, type CentralIntakeAnalysis, type CentralIntakeQueueItem, type CentralIntakeStatus } from "@/lib/central-intake";
 const CentralIntakeCenter = lazy(() => import("./central-intake-center").then((m) => ({ default: m.CentralIntakeCenter })));
@@ -1606,6 +1610,9 @@ function HealthPortalContent() {
   // 2.28.122: Bedeutungssuche aufbereiten im Hintergrund – Anhalten/Weiter in der Zeile oben, Neuberechnung nach „Genau“ auch ohne offenes Fenster
   const bedeutungAkte = useRef(vaultHandle); bedeutungAkte.current = demoActive() ? null : vaultHandle;
   useEffect(() => bedeutungAnbinden(() => bedeutungAkte.current), []);
+  // nach dem Ablegen (und sobald die Akte offen ist) Neues von selbst aufbereiten – eine Minute nach der letzten Änderung
+  const unterlagenZahl = localDocuments.length;
+  useEffect(() => { if (vaultHandle && unterlagenZahl) bedeutungAnstossen(); }, [vaultHandle, unterlagenZahl]);
   // ---------- Werkzeug „Stapel prüfen“ (Bausitzung L, 09.12.2026): nur Anschluss an die vorhandenen Wege des Eingangs ----------
   const [stapelPruefenAuf, setStapelPruefenAuf] = useState(false);
   // 2.28.115 Block D: angefangene Stapel (IndexedDB, über einen Neustart) – Liste im Eingang, „Weitermachen“ öffnet das Werkzeug mit dem Stand
@@ -1788,7 +1795,10 @@ function HealthPortalContent() {
       if (!document) throw new Error("Die ausgewählte Unterlage ist nicht mehr im geöffneten Bestand.");
       const stored = await readLocalDocumentFile(vaultHandle, id);
       const file = new File([stored], document.originalName, { type: document.mimeType || stored.type, lastModified: stored.lastModified });
-      const r = await proDateiWeitergeben(file, id, ziel, document.proUebergabe?.id || document.proBezug);
+      const eigenerBezug = document.proUebergabe?.id || document.proBezug, mitAngaben = ziel === "private-brain" && !eigenerBezug, bezug = mitAngaben ? angabenBezug(id) : eigenerBezug;
+      const r = await proDateiWeitergeben(file, id, ziel, bezug);
+      // Die Datei liegt drüben; scheitern die Angaben, holt Private Brain sie trotzdem (ohne Titel) – darum nur ein Hinweis in der Konsole.
+      if (mitAngaben) await proDateiWeitergeben(new File([angabenIndex(document, dokumentBereich(document as never), r.vertrag)], "organizer-index.json", { type: "application/json" }), `organizer:index:akte-${id}`, ziel, bezug).catch((e) => console.warn("Angaben nicht übergeben", e));
       setNotice({ kind: "success", text: r.stand === "im-eingang" ? `${PRO_ZIELE[ziel]} hat diese Fassung bereits im Eingang bestätigt. Die Quelle bleibt erhalten.` : `An ${PRO_ZIELE[ziel]} weitergegeben. ${wohinText((await uebergabeTresor(ziel).catch(() => null))?.ort, PRO_ZIELE[ziel])}` });
     } catch (e) { setNotice({ kind: "error", text: proVerbundFehler(e) }); }
   };
@@ -2204,6 +2214,7 @@ function HealthPortalContent() {
   }, [query]);
   const bibliothekDokumente = useMemo(() => cockpitDocuments(documents, localDocuments, (globalThis as { __textLesenAlt?: boolean }).__textLesenAlt ? undefined : volltexte), [documents, localDocuments, volltexte]);
   const searchResults = useMemo(() => buildSearchResults(suchFrage, documents, suchDokumente, familyRecords, familyRelations, { beispiele: searchBeispiele }), [suchFrage, documents, suchDokumente, familyRecords, familyRelations, searchBeispiele]);
+  const bereichUnterlagen = (seite: string) => <BereichUnterlagen seite={seite} docs={bibliothekDokumente} records={familyRecords} onGo={go} onDocuments={openDocumentLibrary}/>;
   const searchInterpretation = useMemo(() => interpretFamilySearchQuery(query), [query]);
 
   const loadDocuments = async () => { setLoadingDocs(false); };
@@ -2750,7 +2761,7 @@ function HealthPortalContent() {
             : <><button className={active !== "overview" ? "pfad-start" : undefined} onClick={() => go("overview")}>Startseite</button>{active !== "overview" && <><ChevronRight className="pfad-start" size={14}/>{parentArea && parentArea.label !== sectionLabels[active] && <><button onClick={() => go(parentArea.landing, undefined, { bereich: parentArea.id })} data-pfad-bereich={parentArea.id}>{parentArea.label}</button><ChevronRight size={14}/></>}{pfadZiel ? <><button onClick={() => go(active, undefined, { bereich: parentArea?.id })}>{sectionLabels[active]}</button><ChevronRight size={14}/><span className="pfad-ende" aria-current="page" data-pfad-detail>{pfadZiel}</span></> : <span className="pfad-ende" aria-current="page">{sectionLabels[active]}</span>}</>}</>}
           </nav>
         </div>
-        {query && <><SearchPanel query={query} wartet={query !== suchFrage} results={searchResults} interpretation={searchInterpretation} onOpen={go} onDocuments={openDocumentLibrary}/><PrivateMeaningPanel handle={vaultHandle} query={query} onOpen={go}/></>}
+        {query && <><SearchPanel query={query} wartet={query !== suchFrage} results={searchResults} interpretation={searchInterpretation} akte={vaultHandle} documents={aktenDokumente} records={familyRecords} onOpen={go} onDocuments={openDocumentLibrary}/></>}
         {!query && active === "overview" && <Overview akteNichtLesbar={!!akteFehler} laedt={startLaeuft && !akteGeladen}
           documents={documents} localDocuments={localDocuments}
           oneDriveName={oneDriveName} localVaultName={localVaultName}
@@ -2765,7 +2776,7 @@ function HealthPortalContent() {
          schnell={{ mail: () => postfachZeigen(true), postfach: () => postfachZeigen(false), ki: () => openChatGPTEdit() }}
           eingangListe={centralIntakeQueue} onAktualisieren={() => jetztAktualisieren()}
           einrichten={demoActive() ? null : <EinrichtenLeiste tresor={tresorStand} backupMoeglich={!!vaultHandle} letzteSicherung={letzteSicherung} geaendert={geaendertZuletzt} ziele={einrichtenZiele}/>}/>}
-        {!query && active === "health" && <HealthHub onGo={go} onDocuments={openDocumentLibrary}/>}
+        {!query && active === "health" && <HealthHub unterlagen={searchBeispiele ? null : bereichUnterlagen("health")} onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "steuer" && <SteuermappeSeite dokumente={localDocuments} personen={steuerPersonen}
           speichern={vaultHandle ? async (liste) => { await dokumentSteuerSetzen(vaultHandle, liste); await refreshLocal(vaultHandle); } : undefined}
           onOpenDocument={openDocument} onBibliothek={() => go("documents")}
@@ -2911,11 +2922,11 @@ function HealthPortalContent() {
           ordnerWahl={sicherungsOrdnerWaehlbar()} onEingang={() => go("inbox")} pruef={pruef} pruefLaeuft={pruefLaeuft} onPruefSchliessen={pruefSchliessen} notfallStand={notfallStand} sicherungsziel={sicherungsziel} onSicherungszielWechseln={() => void sicherungszielWechseln()}
         />}
         {!query && active === "einstellungen" && <Einstellungen aktenHandle={vaultHandle} onMeaningOpen={go} onGo={go} onEingang={() => go("inbox")} maskeProfileKarte={<MaskeProfileKarte records={familyRecords as unknown as Array<{ id?: string; type?: string; data?: Record<string, unknown> }>} basic={APP_VARIANTE === "Basic"}/>}/>}
-        {!query && active === "medical" && (searchBeispiele ? <Medical diagnoses={filteredDiagnoses} query={query} onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<HeartPulse/>} titel="Diagnosen, AU & ICD-Codes" actions={menuPageActions.medical} onGo={go} onDocuments={openDocumentLibrary}/>)}
-        {!query && active === "benefits" && (searchBeispiele ? <Benefits onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<BriefcaseMedical/>} titel="Krankenkasse & Leistungen" actions={menuPageActions.benefits} onGo={go} onDocuments={openDocumentLibrary}/>)}
-        {!query && active === "work" && (searchBeispiele ? <Work onGo={go} onDocuments={openDocumentLibrary}/> : <OhneBeispiele icon={<Landmark/>} titel="Arbeit & Arbeitgeber" actions={menuPageActions.work} onGo={go} onDocuments={openDocumentLibrary}/>)}
-        {!query && active === "assessment" && (searchBeispiele ? <Assessment onGo={go} onDocuments={openDocumentLibrary}/> : <OhneBeispiele icon={<Users/>} titel="Anträge & Bescheide" actions={menuPageActions.assessment} onGo={go} onDocuments={openDocumentLibrary}/>)}
-        {!query && active === "correspondence" && <>{searchBeispiele ? <Correspondence onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<FileClock/>} titel="Anfragen & Antworten" actions={menuPageActions.correspondence} onGo={go} onDocuments={openDocumentLibrary}/>}
+        {!query && active === "medical" && (searchBeispiele ? <Medical diagnoses={filteredDiagnoses} query={query} onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<HeartPulse/>} titel="Diagnosen, AU & ICD-Codes" unterlagen={bereichUnterlagen("medical")} actions={menuPageActions.medical} onGo={go} onDocuments={openDocumentLibrary}/>)}
+        {!query && active === "benefits" && (searchBeispiele ? <Benefits onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<BriefcaseMedical/>} titel="Krankenkasse & Leistungen" unterlagen={bereichUnterlagen("benefits")} actions={menuPageActions.benefits} onGo={go} onDocuments={openDocumentLibrary}/>)}
+        {!query && active === "work" && (searchBeispiele ? <Work onGo={go} onDocuments={openDocumentLibrary}/> : <OhneBeispiele icon={<Landmark/>} titel="Arbeit & Arbeitgeber" unterlagen={bereichUnterlagen("work")} actions={menuPageActions.work} onGo={go} onDocuments={openDocumentLibrary}/>)}
+        {!query && active === "assessment" && (searchBeispiele ? <Assessment onGo={go} onDocuments={openDocumentLibrary}/> : <OhneBeispiele icon={<Users/>} titel="Anträge & Bescheide" unterlagen={bereichUnterlagen("assessment")} actions={menuPageActions.assessment} onGo={go} onDocuments={openDocumentLibrary}/>)}
+        {!query && active === "correspondence" && <>{searchBeispiele ? <Correspondence onGo={go} onDocuments={openDocumentLibrary} onSearch={setQuery}/> : <OhneBeispiele icon={<FileClock/>} titel="Anfragen & Antworten" unterlagen={bereichUnterlagen("correspondence")} actions={menuPageActions.correspondence} onGo={go} onDocuments={openDocumentLibrary}/>}
           <Suspense fallback={null}><GespeicherteKorrespondenz records={familyRecords} onOpenRecord={(id) => { const record = familyRecords.find((item) => item.id === id); go(record && ["deadline", "task", "reminder"].includes(record.recordType) ? "reminders" : "cockpit", id); }}
             onWorkflowPdf={demoActive() ? undefined : (file) => { setWfpdfSitzung(null); setWfpdfOeffnen([file]); setWfpdfScan(false); setWfpdfStart((n) => n + 1); go("workflowpdf"); }}/></Suspense></>}
         {!query && active === "family" && <FamilyArea onGo={go} onDocuments={openDocumentLibrary} records={familyRecords} relations={familyRelations} dokumente={cockpitDocuments(documents, localDocuments)} vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onSaveContact={savePersonContact} onNotice={setNotice}/>}
@@ -2936,9 +2947,9 @@ function HealthPortalContent() {
           onQueue={queueMemoryDraft} onReview={reviewMemoryDraft} onOpenDraft={openMemoryDraftForReview} onEditDraft={editMemoryDraft} onDeleteDraft={removeMemoryDraft}
           onGo={go} onOpenDocument={openDocument} onUnlink={unlinkContext} onChange={changeContextLink} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={setNotice}
         />}
-        {!query && active === "home" && <PreparedArea kind="home" onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
-        {!query && active === "vehicles" && <PreparedArea kind="vehicles" onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
-        {!query && active === "purchases" && <PreparedArea kind="purchases" onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
+        {!query && active === "home" && <PreparedArea kind="home" unterlagen={bereichUnterlagen("home")} onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
+        {!query && active === "vehicles" && <PreparedArea kind="vehicles" unterlagen={bereichUnterlagen("vehicles")} onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
+        {!query && active === "purchases" && <PreparedArea kind="purchases" unterlagen={bereichUnterlagen("purchases")} onUpload={openLocalUpload} onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "help" && <HelpCenter onGo={go} herkunft={navigation.vorher} letzteSicherung={letzteSicherung} speicher={demoActive() ? undefined : proDestination ? (proDestination.ready ? undefined : "pro-gesperrt") : !oneDriveReachable && localVaultReachable && browserStorage ? "app" : undefined} ordnerWahl={folderPickerSupported()} datentresor={demoActive() ? undefined : (proDestination ? (proDestination.ready ? "Pro-Tresor" : "") : oneDriveReachable ? (oneDriveName || "OneDrive") : localVaultReachable && !browserStorage ? localVaultName : "") || undefined} onSearch={(value) => { setQuery(value); window.scrollTo({ top: 0, behavior: "smooth" }); }} demo={<DemoStarten aktiv={demoActive()} gesperrt={demoGesperrt} grund={!vaultHandle ? "Zuerst unter „Tresor & Backup“ einen Tresor wählen, dann lässt sich die Demo starten." : undefined} starten={() => void loadSampleData()}/>}/>} 
         {!query && active === "systemcheck" && <SystemCheck
           documents={documents}
@@ -3553,7 +3564,15 @@ const suchMehr = new Map<string, number>();
 const SUCH_SEITE = 5;
 const SUCH_MEHR = 20;
 
-function SearchPanel({ query, wartet = false, results, interpretation, onOpen, onDocuments }: {
+/** Eine ehrliche Zeile: was die Bedeutungssuche gerade tut. */
+function BedeutungZeile({ stand, onEinrichten }: { stand: BedeutungStand; onEinrichten: () => void }) {
+  if (stand.art === "keine") return null;
+  return <p className="such-bedeutung" role="status" data-such-bedeutung={stand.art}>{["sucht", "rechnet"].includes(stand.art) && <Aktiv art="lesen"/>}<span>{stand.text}</span>{stand.art === "einrichten" && <button type="button" className="text-link" onClick={onEinrichten} data-bedeutung-einrichten>Einrichten</button>}{stand.art === "angehalten" && <button type="button" className="text-link" onClick={bedeutungWeiter} data-bedeutung-weiter>Weiter</button>}</p>;
+}
+
+function SearchPanel({ query, wartet = false, results, interpretation, akte, documents, records, onOpen, onDocuments }: {
+  /** 2.28.144: für die Bedeutungssuche, die nach der Wortsuche von selbst mitläuft */
+  akte: FileSystemDirectoryHandle | null; documents: LocalDocument[]; records: FamilyRecordUnion[];
   query: string;
   /** 2.28.122: Eingabe läuft noch (gesucht wird 250 ms nach der letzten) – keine alten Treffer zeigen */
   wartet?: boolean;
@@ -3563,7 +3582,17 @@ function SearchPanel({ query, wartet = false, results, interpretation, onOpen, o
   onDocuments: OpenDocumentLibrary;
 }) {
   const [, setStand] = useState(0);
-  const groups = groupSearchResults(results);
+  const ids = useMemo(() => new Set([...documents.map((d) => `d:${d.id}`), ...records.filter((r) => r.status !== "archiviert").map((r) => `r:${r.id}`)]), [documents, records]);
+  const nah = useBedeutungSuche(akte, wartet ? "" : query, interpretation, ids), nahZeilen = useMemo(() => bedeutungsZeilen(nah.treffer, results, documents, records), [nah.treffer, results, documents, records]);
+  // Die Liste springt nicht unter dem Finger: wurde schon gerollt oder getippt, stehen bessere Treffer erst nach einem Tipp oben.
+  const flaeche = useRef<HTMLDivElement>(null), beruehrt = useRef(false), [gezeigt, setGezeigt] = useState(false);
+  useEffect(() => { beruehrt.current = false; setGezeigt(false); const y = window.scrollY, rollt = () => { if (Math.abs(window.scrollY - y) > 40) beruehrt.current = true; }, tippt = (e: Event) => { if (flaeche.current?.contains(e.target as Node)) beruehrt.current = true; };
+    window.addEventListener("scroll", rollt, { passive: true }); window.addEventListener("pointerdown", tippt, { passive: true }); return () => { window.removeEventListener("scroll", rollt); window.removeEventListener("pointerdown", tippt); }; }, [query]);
+  const nahOben = bedeutungZuerst(results), [frei, setFrei] = useState(false);
+  useEffect(() => { setFrei(nahZeilen.length > 0 && !beruehrt.current); }, [nahZeilen.length > 0, query]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zeigeNah = nahZeilen.length > 0 && (!nahOben || frei || gezeigt), nahGruppe = { name: BEDEUTUNG_GRUPPE, items: nahZeilen }, doppelt = new Set(zeigeNah ? nahZeilen.map((z) => z.targetId) : []);
+  const wortGruppen = groupSearchResults(results, query).map((g) => g.name === "Dokumente" && doppelt.size ? { ...g, items: g.items.filter((i) => !doppelt.has(i.targetId)) } : g).filter((g) => g.items.length);
+  const groups = !zeigeNah ? wortGruppen : nahOben ? [nahGruppe, ...wortGruppen.filter((g) => g.name !== SEARCH_AREA_GROUP), ...wortGruppen.filter((g) => g.name === SEARCH_AREA_GROUP)] : (() => { const i = wortGruppen.findIndex((g) => g.name === SEARCH_AREA_GROUP); return i > 0 ? [...wortGruppen.slice(0, i), nahGruppe, ...wortGruppen.slice(i)] : [...wortGruppen, nahGruppe]; })();
   const zeigen = (gruppe: string) => suchMehr.get(`${query}\u0000${gruppe}`) || SUCH_SEITE;
   const mehr = (gruppe: string, anzahl: number) => { suchMehr.set(`${query}\u0000${gruppe}`, anzahl); setStand((n) => n + 1); };
   const datenTreffer = results.filter((item) => item.group !== SEARCH_AREA_GROUP).length;
@@ -3572,15 +3601,16 @@ function SearchPanel({ query, wartet = false, results, interpretation, onOpen, o
   return <><PageTitle icon={<Search/>} title={`Suche nach „${query}“`} text="Die Suche versteht häufige Alltagssätze, gleichbedeutende Wörter (Bankauszug = Kontoauszug), Monate und deutsche Daten. Mehrere Wörter grenzen ein, „oder“ verbindet. Ausgewertet wird nur innerhalb der Familienakte; es werden keine Daten an einen externen KI-Dienst gesendet."/>
     <section className="search-privacy"><ShieldCheck size={18}/><span><strong>Lokale interaktive Suche</strong> · berücksichtigt ähnliche Begriffe, Kategorien, Zeiträume, Dokumentbeschreibungen und gespeicherte Textauszüge.</span></section>
     {(interpretation.labels.length > 0 || datumHinweis) && <section className="search-interpretation" aria-live="polite"><strong>Verstanden als:</strong><div>{interpretation.labels.map((label) => <span key={label}>{label}</span>)}{datumHinweis && <span data-such-datum>Zeitraum: {datumHinweis.label}</span>}</div></section>}
-    {wartet ? <section className="card search-wartet" role="status" data-such-wartet>Sucht …</section> : <section className="card search-results" data-such-anzahl={datenTreffer}>{results.length ? <>
-      <p className="search-total" data-such-gesamt>{datenTreffer ? `${datenTreffer} Treffer in der Akte` : "Keine Einträge in der Akte gefunden"}{results.length > datenTreffer ? ` · ${results.length - datenTreffer} passende Bereiche der App` : ""} · nach Art getrennt, neueste zuerst</p>
+    {wartet ? <section className="card search-wartet" role="status" data-such-wartet>Sucht …</section> : <section className="card search-results" data-such-anzahl={datenTreffer} ref={flaeche as React.RefObject<HTMLElement>}>{nahZeilen.length > 0 && !zeigeNah && <div className="such-besser"><button type="button" className="button primary" data-such-besser onClick={() => { setGezeigt(true); flaeche.current?.scrollIntoView({ block: "start" }); }}>{nahZeilen.length} {nahZeilen.length === 1 ? "besserer" : "bessere"} Treffer · zeigen</button></div>}{results.length || zeigeNah ? <>
+      <p className="search-total" data-such-gesamt>{datenTreffer ? `${datenTreffer} Treffer in der Akte` : zeigeNah ? "Mit diesen Wörtern nichts gefunden, aber dem Sinn nach" : "Keine Einträge in der Akte gefunden"}{results.length > datenTreffer ? ` · ${results.length - datenTreffer} passende Bereiche der App` : ""} · nach Art getrennt, neueste zuerst</p>
+      <BedeutungZeile stand={nah.stand} onEinrichten={() => (bedeutungEinrichten.an = true, onOpen("einstellungen", undefined, { ziel: '[data-einst="bedeutung"] .private-meaning' }))}/>
       {groups.map((group) => { const n = zeigen(group.name); const rest = group.items.length - n; return <div className="search-group" key={group.name} data-such-gruppe={group.name}>
         <h3 className="eyebrow dark">{group.name === SEARCH_AREA_GROUP ? "Orte in der Familienakte" : group.name} ({group.items.length})</h3>
         {/* Punkt 9 (2.28.39): eine kompakte Zeile je Treffer – Datum · Titel · Bereich bzw. Art. Die Art steht in der Gruppe. */}
         {group.items.slice(0, n).map((item) => <article key={item.id} className="such-zeile" data-such-art={item.kind}><button className="such-zeile-knopf" onClick={() => oeffnen(item)} title={item.reason}><span className="such-datum">{item.date ? fmtDate(item.date.slice(0, 10)) : ""}</span><strong>{item.title}</strong><small>{item.bereich || item.kind}</small><ChevronRight size={16}/></button>{item.contextCaseId && <button className="text-link context-open-link such-zusammenhang" onClick={() => onOpen("cockpit", item.contextCaseId)} aria-label={`Zusammenhang zu „${item.title}“ öffnen`}>Zusammenhang <ChevronRight size={14}/></button>}</article>)}
         {(rest > 0 || (group.name === "Dokumente" && group.items.length > 1)) && <div className="button-row search-more">{rest > 0 && <button className="button secondary" data-such-mehr onClick={() => mehr(group.name, n + SUCH_MEHR)}>Weitere Ergebnisse ({rest})</button>}{group.name === "Dokumente" && group.items.length > 1 && <button className="text-link" onClick={() => onDocuments({ query })}>Alle in der Dokumentenbibliothek <ChevronRight size={15}/></button>}</div>}
       </div>; })}
-    </> : <div className="empty-state"><Search size={32}/><strong>Keine passende gespeicherte Angabe gefunden</strong><span>Versuche weniger Wörter, einen Namen, ein Datum (15.03.2026, März 2026) oder einen allgemeineren Begriff. Die Familienakte erfindet keine Treffer.</span></div>}</section>}</>;
+    </> : <div className="empty-state"><Search size={32}/><strong>Keine passende gespeicherte Angabe gefunden</strong><span>Versuche weniger Wörter, einen Namen, ein Datum (15.03.2026, März 2026) oder einen allgemeineren Begriff. Die Familienakte erfindet keine Treffer.</span><BedeutungZeile stand={nah.stand} onEinrichten={() => (bedeutungEinrichten.an = true, onOpen("einstellungen", undefined, { ziel: '[data-einst="bedeutung"] .private-meaning' }))}/></div>}</section>}</>;
 }
 
 function InventoryAssignmentEditor({ item, areaOptions, records, busy, onConfirm }: { item: InventoryItem; areaOptions: string[]; records: FamilyRecordUnion[]; busy: boolean; onConfirm: (itemId: string, canonicalLifeArea: string, personalLifeArea: string, documentType: string, keywords: string[], referenceChoices: InventoryReferenceChoice[]) => Promise<void> }) {
@@ -4983,8 +5013,9 @@ function SubpageActions({ actions, onGo, onDocuments }: {
   return <nav className="subpage-actions" aria-label="Wichtige Funktionen dieser Seite">{actions.map((action) => <button key={`${action.label}-${action.section}`} onClick={() => open(action)}><span><strong>{action.label}</strong><small>{action.detail}</small></span><ChevronRight/></button>)}</nav>;
 }
 
-function HealthHub({ onGo, onDocuments }: { onGo: (id: SectionId, targetId?: string) => void; onDocuments: (request?: Partial<Omit<DocumentLibraryRequest, "key">>) => void }) {
+function HealthHub({ unterlagen, onGo, onDocuments }: { unterlagen: ReactNode; onGo: (id: SectionId, targetId?: string) => void; onDocuments: (request?: Partial<Omit<DocumentLibraryRequest, "key">>) => void }) {
   return <><PageTitle icon={<HeartPulse/>} title="Gesundheit & Arbeit" text="Der vollständige bisherige Gesundheitsbereich – jetzt als eigenes Fachmodul innerhalb der Familienakte."/>
+    {unterlagen}
     <SubpageActions actions={menuPageActions.health} onGo={onGo} onDocuments={onDocuments}/>
     <section className="area-grid">{portalAreas.map((area) => <button className="area-card" key={area.id} onClick={() => onGo(area.id as SectionId)}><div className="area-icon">{area.id === "assessment" ? <Users/> : area.id === "work" ? <Landmark/> : area.id === "benefits" ? <BriefcaseMedical/> : <HeartPulse/>}</div><div><span className="badge neutral">{area.count}</span><h3>{area.title}</h3><p>{area.text}</p></div><ChevronRight className="area-arrow"/></button>)}</section>
     <InfoNotice title="Regeln für die Gesundheitsakte"><p>Nur bestätigte Originalunterlagen übernehmen, chronologisch ordnen und Befund, eAU, betriebliche Krankmeldung sowie eigene Notiz klar voneinander unterscheiden.</p></InfoNotice>
@@ -5045,10 +5076,10 @@ const preparedContent = {
   ] },
 } as const;
 
-function PreparedArea({ kind, onUpload, onGo, onDocuments }: { kind: keyof typeof preparedContent; onUpload: () => void; onGo: GehMitZiel; onDocuments: (request?: Partial<Omit<DocumentLibraryRequest, "key">>) => void }) {
+function PreparedArea({ kind, unterlagen, onUpload, onGo, onDocuments }: { kind: keyof typeof preparedContent; unterlagen: ReactNode; onUpload: () => void; onGo: GehMitZiel; onDocuments: (request?: Partial<Omit<DocumentLibraryRequest, "key">>) => void }) {
   const area = preparedContent[kind]; const Icon = area.icon;
   return <><PageTitle icon={<Icon/>} title={area.title} text={area.text}/>
-    <InfoNotice title="Bereich für die schrittweise Befüllung vorbereitet"><p>Nicht vorhandene Inhalte werden nicht vermutet. Neue Originalunterlagen werden nur nach deinem bewussten Befehl abgelegt.</p></InfoNotice>
+    {unterlagen}
     <SubpageActions actions={menuPageActions[kind]} onGo={onGo} onDocuments={onDocuments}/>
     <section className="card action-row"><div><span className="ui-heading-help"><h2>Neue Unterlage</h2><InfoPopover label="Neue Unterlage erklären" text={UI_HELP["Neue Unterlage"]}/></span></div><button className="button primary" onClick={onUpload}><Plus size={17}/> Unterlage hinzufügen</button></section>
     <section className="topic-list">{area.items.map(([title, text], index) => <button key={title} onClick={() => onDocuments({ query: preparedTopicQueries[title] || title, area: menuPageActions[kind][0]?.area || "" })}><span className="topic-number">{String(index + 1).padStart(2, "0")}</span><div><h2>{title}</h2><p>{text}</p></div><span className="badge neutral">Dokumente anzeigen</span><ChevronRight/></button>)}</section>
@@ -6163,10 +6194,10 @@ function ReminderCenter({ vaultHandle, records, relations, documents = [], focus
 }
 
 /** Brief 2026-12-08 Punkt 14: ohne Demo zeigen die Seiten keine festen Beispiele, sondern den Weg zu den eigenen Unterlagen. */
-function OhneBeispiele({ icon, titel, actions, onGo, onDocuments }: { icon: ReactNode; titel: string; actions: MenuAction[]; onGo: GehMitZiel; onDocuments: OpenDocumentLibrary }) {
+function OhneBeispiele({ icon, titel, unterlagen, actions, onGo, onDocuments }: { icon: ReactNode; titel: string; unterlagen: ReactNode; actions: MenuAction[]; onGo: GehMitZiel; onDocuments: OpenDocumentLibrary }) {
   return <><PageTitle icon={icon} title={titel} text="Hier stehen nur deine eigenen Einträge – keine Beispiele."/>
-    <SubpageActions actions={actions} onGo={onGo} onDocuments={onDocuments}/>
-    <section className="card empty-state" data-ohne-beispiele><Archive size={34}/><strong>Noch keine eigenen Einträge auf dieser Seite</strong><span>Deine Unterlagen zu diesem Bereich findest du in der Dokumentenbibliothek. Beispiele gibt es nur in der Demo (Hilfe › Demo).</span><button className="button secondary" onClick={() => onDocuments()}><Archive size={17}/> Zur Dokumentenbibliothek</button></section></>;
+    <div data-ohne-beispiele>{unterlagen}</div>
+    <SubpageActions actions={actions} onGo={onGo} onDocuments={onDocuments}/></>;
 }
 
 function Medical({ diagnoses, query, onGo, onDocuments, onSearch }: { diagnoses: typeof healthData.currentDiagnoses; query: string; onGo: (id: SectionId, targetId?: string) => void; onDocuments: OpenDocumentLibrary; onSearch: (value: string) => void }) {

@@ -14,7 +14,7 @@ async function vorbereiten(alt) {
   const context = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" });
   await context.addInitScript(capacitorStub);
   await context.addInitScript(({ models, alt }) => {
-    if (alt) window.__bedeutungImFenster = true;
+    if (alt) { window.__bedeutungImFenster = true; window.__bedeutungAutoMs = 1e9; } // damals bereitete auch nichts von selbst auf
     const calls = window.__meaningProbe = { embeds: [], workers: 0 };
     const saved = () => JSON.parse(localStorage.getItem("fixture-meaning-installed") || "[]");
     const state = () => ({ localAssets: true, models: Object.fromEntries(Object.entries(models).map(([stage, m]) => [stage, { ...m, installed: saved().includes(stage), running: false, present: saved().includes(stage) ? 1048576 : 0, total: 1048576, done: 0, error: "", source: "" }])) });

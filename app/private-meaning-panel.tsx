@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { activeMeaningModel, clearMeaningIndex, searchMeaningIndex } from "./private-meaning-index";
 import { readMeaningCorpus, type MeaningTarget } from "./private-meaning-corpus";
-import { aufbauAbonnieren, aufbauAmOrt, aufbauStand, bedeutungAnhalten, bedeutungAufbauen, bedeutungAuftrag, bedeutungLaeuft, bedeutungRuntime, type AufbauStand } from "./bedeutung-aufbau";
+import { aufbauAbonnieren, aufbauAmOrt, aufbauStand, bedeutungAnhalten, bedeutungAufbauen, bedeutungAuftrag, bedeutungEinrichten, bedeutungLaeuft, bedeutungRuntime, modelleAnschliessen, restText, type AufbauStand } from "./bedeutung-aufbau";
 import { getVaultSummary } from "./local-vault";
-import { MEANING_MODELS, MODEL_STAGES, browserModelleEinhaengen, deviceModelName, modelDevice, modelImBrowser, modelPlugin, type DeviceMeasurement, type ModelStage, type NativeModelsState } from "./private-meaning-runtime";
-import { browserModelle, browserModelleMoeglich } from "./browser-modelle";
+import { MEANING_MODELS, MODEL_STAGES, deviceModelName, modelDevice, modelImBrowser, modelPlugin, type DeviceMeasurement, type ModelStage, type NativeModelsState } from "./private-meaning-runtime";
 import type { SectionId } from "./portal-types";
 import { askConfirm } from "./page-dialogs";
 import { InfoPopover, SuchFeld } from "./ui-controls";
@@ -35,7 +34,7 @@ export function passendeStufe(state: NativeModelsState | null, aktiv: ModelStage
 }
 
 export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: FileSystemDirectoryHandle | null; query?: string; onOpen?: (section: SectionId, id?: string) => void }) {
-  const [expanded, setExpanded] = useState(false), [state, setState] = useState<NativeModelsState | null>(null);
+  const [expanded, setExpanded] = useState(() => { const an = bedeutungEinrichten.an; bedeutungEinrichten.an = false; return an; }), [state, setState] = useState<NativeModelsState | null>(null);
   const [measurement, setMeasurement] = useState<DeviceMeasurement | null>(null), [stage, setStage] = useState<ModelStage>("klein");
   const [busyOp, setBusy] = useState(false), [message, setMessage] = useState("");
   const [results, setResults] = useState<{ handle: FileSystemDirectoryHandle | null; items: MeaningTarget[] }>({ handle: null, items: [] }), [question, setQuestion] = useState(query);
@@ -43,7 +42,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
   const setHits = (items: MeaningTarget[]) => setResults({ handle, items });
   const runtime = useRef(bedeutungRuntime()), operation = useRef<AbortController | null>(null), currentHandle = useRef(handle);
   // Stufe G: Web-App ohne native Hülle – Modelle im Browser-Speicher, dieselben Knöpfe.
-  if (!modelPlugin() && browserModelleMoeglich()) browserModelleEinhaengen(browserModelle);
+  modelleAnschliessen();
   // 2.28.122: der Aufbau läuft ohne das Fenster weiter (bedeutung-aufbau.ts); beim Schließen endet nur eine laufende Suche.
   useEffect(() => { currentHandle.current = handle; return () => { operation.current?.abort(); if (!bedeutungLaeuft()) runtime.current.stop(); }; }, [handle]);
   const [aufbau, setAufbau] = useState<AufbauStand>(() => aufbauStand());
@@ -64,6 +63,9 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
     window.addEventListener("familienakte:modelle", read);
     return () => { live = false; clearInterval(timer); window.removeEventListener("familienakte:modelle", read); };
   }, [expanded]);
+  // 2.28.144: ist ein Modell gerade fertig geladen (die native Hülle meldet es nicht selbst), beginnt das Aufbereiten von selbst.
+  const geladenVorher = useRef<string | null>(null);
+  useEffect(() => { if (!state) return; const da = MODEL_STAGES.filter((s) => state.models[s]?.installed).join(","); if (geladenVorher.current !== null && da.length > geladenVorher.current.length) window.dispatchEvent(new Event("familienakte:modelle")); geladenVorher.current = da; }, [state]);
   const indexStand = aufbau.laeuft ? aufbau : null;
   const stufeGesetzt = useRef(false), stufeAlt = !!(globalThis as { __bedeutungStufeAlt?: boolean }).__bedeutungStufeAlt;
   useEffect(() => {
@@ -150,7 +152,7 @@ export function PrivateMeaningPanel({ handle, query = "", onOpen }: { handle: Fi
         {selected && ablageMoeglich && <p className="fine-print" data-modell-ort={selected.ort || "keiner"}>{selected.ort === "ablage" ? "Liegt in der gemeinsamen Ablage (KI-Modelle › Bedeutungsmodelle) – andere Pro-Apps nutzen es mit." : selected.ort === "app" ? "Liegt nur in dieser App." : ablage ? "Wird beim Laden in die gemeinsame Ablage gelegt." : "Ohne gewählte Ablage bleibt es nur in dieser App (wählen unter Einstellungen › Spracherkennung)."}</p>}
         {selected?.ablage === "falsch" && <p className="form-error" data-ablage-falsch>In der gemeinsamen Ablage liegt diese Stufe, aber eine Datei trägt nicht den festen Fingerabdruck. Sie wird nicht benutzt.</p>}
         {selected?.error === "MODEL_CHECKSUM" && <p className="form-error" data-modell-pruefsumme>Eine Modelldatei trug nicht den festen Fingerabdruck und wurde verworfen. Bitte erneut laden; passt es wieder nicht, stimmt die Quelle nicht.</p>}
-        {indexStand && indexStand.total > 0 && <div className="modell-fortschritt" data-index-fortschritt={Math.round(indexStand.done / indexStand.total * 100)}><progress max={indexStand.total} value={indexStand.done} aria-label="Aufbau des Suchindex"/><span>{Math.round(indexStand.done / indexStand.total * 100)} % · Dokument {Math.max(1, indexStand.dok)} von {indexStand.doks} · {indexStand.done} von {indexStand.total} Abschnitten</span></div>}
+        {indexStand && indexStand.total > 0 && <div className="modell-fortschritt" data-index-fortschritt={Math.round(indexStand.done / indexStand.total * 100)}><progress max={indexStand.total} value={indexStand.done} aria-label="Aufbau des Suchindex"/><span>{Math.round(indexStand.done / indexStand.total * 100)} % · Dokument {Math.max(1, indexStand.dok)} von {indexStand.doks} · {indexStand.done} von {indexStand.total} Abschnitten{restText(indexStand.restMs) ? ` · ${restText(indexStand.restMs)}` : ""}</span></div>}
         {state && !state.localAssets && <p>Die lokale Modellbereitstellung ist in dieser Hülle nicht verfügbar. Die Akte und die Wortsuche bleiben nutzbar.</p>}
         <div className="button-row">
           <button className="button secondary" disabled={busy || Boolean(downloading) || !state?.localAssets} onClick={install}>{selected?.installed ? "Modelldateien erneut prüfen" : "Gewähltes Modell laden / fortsetzen"}</button>
