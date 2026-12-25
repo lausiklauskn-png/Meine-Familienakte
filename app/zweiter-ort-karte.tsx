@@ -158,7 +158,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     window.setTimeout(springen, 600); }, [tresorZu]);
   const kann = geraetKann();
   const [einstellungFehler, setEinstellungFehler] = useState<unknown>(null);
-  const laden = useCallback(async () => { const g = await zweiterOrtLesenGeprueft(); setEinstellungFehler(g.fehler); const w = g.z; setZ(w); setAmpel(g.fehler ? { stufe: "hinweis", satz: "Gemerkte Sicherung gerade nicht lesbar.", ziel: "waehlen" } : await sicherungAmpelLesen(w, akteRef.current)); void geraeteKopienBytes().then(setKopien); if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
+  const laden = useCallback(async () => { const g = await zweiterOrtLesenGeprueft(); setEinstellungFehler(g.fehler); const w = g.z; setZ(w); setAmpel(g.fehler ? { stufe: "hinweis", satz: "Gemerkte Sicherung gerade nicht lesbar.", ziel: "waehlen" } : await sicherungAmpelLesen(w, akteRef.current)); if (w) void geraeteKopienBytes().then(setKopien); else setKopien(null); /* ohne Einrichtung nichts anfragen: der Blick legt den Ordner sonst an */ if (w) { setArt(w.verschluesselt ? "verschluesselt" : "lesbar"); setModus(w.modus); } setGeladen(true); }, []);
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden]);
   useEffect(() => {
     let lebt = true;
