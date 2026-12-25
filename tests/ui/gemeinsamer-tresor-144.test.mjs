@@ -71,8 +71,9 @@ try {
     await step(`${bn}: „Ja, dorthin“ → die Datei liegt im gemeinsamen Tresor, die Akte bleibt in ihrem; die Meldung nennt den Ort und den nächsten Schritt; danach ohne Frage`, async () => {
       await anProApp(p, "private-akte"); await fenster(p).getByRole("button", { name: "Ja, dorthin" }).click();
       const m = p.getByText(/weitergegeben\. Tresor „USB-Speicher \(1234-5678\) › Family_Projekt_de“\. Jetzt Private Akte öffnen/); await m.first().waitFor(); const s1 = await stand(p);
-      await anProApp(p, "private-brain"); await p.waitForFunction(() => window.__t.b.sends.length === 2); const s2 = await stand(p);
-      return soll(s1.b.length === 1 && !s1.a.length && s1.haupt === "a" && !s2.a.length && await fenster(p).count() === 0, { s1, s2 });
+      // An Private Brain Pro gehen zwei Dateien: die Unterlage und danach ihre Angaben (organizer-index.json, 2.28.144).
+      await anProApp(p, "private-brain"); await p.waitForFunction(() => window.__t.b.sends.length >= 3); const s2 = await stand(p), brain = s2.b.slice(1);
+      return soll(s2.b.length === 3 && brain.every((x) => x.ziel === "private-brain") && brain[0].name !== "organizer-index.json" && brain[1].name === "organizer-index.json" && s1.b.length === 1 && !s1.a.length && s1.haupt === "a" && !s2.a.length && await fenster(p).count() === 0, { s1, s2 });
     });
     await step(`${bn}: gemeinsamer Tresor gesperrt → er wird entsperrt statt nach A zu senden; Karte entnommen → Grund, nichts gesendet`, async () => {
       await p.evaluate(() => { window.__t.b.status = "gesperrt"; }); await anProApp(p, "bookledgerpro").catch(() => undefined); await p.waitForTimeout(600); const auf = await p.evaluate(() => window.__t.b.status);
