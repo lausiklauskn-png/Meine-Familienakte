@@ -27,10 +27,11 @@ await probe("Zusammenlegen: Vorhandenes bleibt, Leeres kommt dazu, Ausweise nur 
   const r = personenDatenZusammen({ displayName: "Max Mustermann", city: "Kiel", ausweise: [{ id: "a", art: "Steuer-ID", nummer: "12 345" }] }, { displayName: "Max Peter Mustermann", city: "Lübeck", phone: "0431 1", auchAls: ["M. Mustermann"], ausweise: [{ id: "b", art: "Steuer-ID", nummer: "12 345" }, { id: "c", art: "Reisepass", nummer: "X1" }] });
   assert.equal(r.city, "Kiel"); assert.equal(r.phone, "0431 1"); assert.deepEqual(r.auchAls, ["Max Peter Mustermann", "M. Mustermann"]); assert.deepEqual(r.ausweise.map((x) => x.id), ["a", "c"]);
 });
+const ohneWeitere = (l) => l.map((x) => { const y = { ...x }; delete y.auchAls; return y; });
 await probe("Organizer: Person im Text über die andere Schreibweise, genannt wird der Anzeigename; geänderte Schreibweise ändert den Prüfwert", () => {
   const p = [{ id: "1", name: "Max Mustermann", auchAls: ["Mäxchen Beispiel"] }, { id: "2", name: "Erika Probe" }];
-  const t = personImText(p, "Sehr geehrter Herr Mäxchen Beispiel, anbei Ihre Rechnung."); assert.equal(t?.name, "Max Mustermann"); assert.equal(t.sicher, true); assert.equal(personImText(p.map(({ auchAls: _, ...x }) => x), "Sehr geehrter Herr Mäxchen Beispiel"), null);
-  assert.notEqual(personenStand(p), personenStand(p.map(({ auchAls: _, ...x }) => x)));
+  const t = personImText(p, "Sehr geehrter Herr Mäxchen Beispiel, anbei Ihre Rechnung."); assert.equal(t?.name, "Max Mustermann"); assert.equal(t.sicher, true); assert.equal(personImText(ohneWeitere(p), "Sehr geehrter Herr Mäxchen Beispiel"), null);
+  assert.notEqual(personenStand(p), personenStand(ohneWeitere(p)));
   assert.deepEqual(haushaltFuerRahmen([{ id: "1", name: "Max Mustermann", auchAls: ["Mäxchen Beispiel"] }]).personen[0], { id: "1", vorname: "Max", name: "Mustermann", anrede: "", auchAls: ["Mäxchen Beispiel"] });
 });
 await probe("Maske: jede Schreibweise bekommt denselben Platzhalter, zurück kommt der Anzeigename; Gegenprobe ohne Schreibweisen zwei verschiedene", async () => {

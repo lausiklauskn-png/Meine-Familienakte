@@ -11,6 +11,8 @@ const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ORDNER = ["app", "lib", "stapel-werkzeug"];
 /** Beispielfamilie, feste Beispielangaben, Fassungsliste, Hilfe-Beispiele: dort stehen erfundene Personen und Beträge. */
 const OHNE = /(sample-family|portal-data|fassungen|hilfe-beispiele|bsp-|demo-daten|beispiel|sortierkern|pseudokern|sprachkern|claudekern|pdfkennung|vornamen|sortier-woerter|lib\/maske|lib\/uebersetzen|fremdsprache|system-check|stapel-werkzeug\/kern)/;
+/** Windows trennt Pfade mit „\\“ – dort griff die Ausnahme sonst nicht (CI-Fund auf #484: Vornamen aus Beispielsätzen standen in der Liste). */
+export const ausgelassen = (pfad) => OHNE.test(pfad.replace(/\\/g, "/"));
 const ATTRIBUTE = new Set(["title", "aria-label", "placeholder", "label", "titel", "name", "alt", "unter", "summary"]);
 const FELDER = new Set(["titel", "title", "label", "kurz", "kurzName", "name", "text", "unter", "beschriftung", "leer"]);
 const ZEICHEN = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&nbsp;": " ", "&quot;": "\"" };
@@ -21,7 +23,7 @@ function dateien(o, aus = []) {
   for (const e of readdirSync(o, { withFileTypes: true })) {
     const p = path.join(o, e.name);
     if (e.isDirectory()) { if (!/node_modules/.test(p)) dateien(p, aus); }
-    else if (/\.(ts|tsx)$/.test(e.name) && !/\.d\.ts$/.test(e.name) && !OHNE.test(path.relative(WURZEL, p))) aus.push(p);
+    else if (/\.(ts|tsx)$/.test(e.name) && !/\.d\.ts$/.test(e.name) && !ausgelassen(path.relative(WURZEL, p))) aus.push(p);
   }
   return aus;
 }

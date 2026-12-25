@@ -1,7 +1,7 @@
 // 2.28.144 „Testaufzeichnung“: Kern (lib/testaufzeichnung.ts) und Freigabeliste aus dem Quelltext (tools/knopf-texte.mjs). Alle Angaben erfunden.
 import assert from "node:assert/strict";
 import { freigabe, INHALT, nurCode, testStandLesen, testText, TEST_GRENZEN } from "../lib/testaufzeichnung.ts";
-import { knopfTexteLesen } from "../tools/knopf-texte.mjs";
+import { ausgelassen, knopfTexteLesen } from "../tools/knopf-texte.mjs";
 let n = 0; const probe = (name, f) => { f(); n++; console.log("🟢", name); };
 const liste = knopfTexteLesen(), p = freigabe(liste);
 probe("Eigene Beschriftungen und Meldungen kommen durch, Mengen in Klammern auch", () => {
@@ -26,6 +26,7 @@ probe("Die Liste trägt keine Personen der Beispielfamilie und keine Vornamenlis
   const alles = liste.map((t) => t.join("…")).join("\n");
   for (const w of ["Jonna", "Mattis", "Ella ", "Petra", "Hildegard", "Schmidt"]) assert.ok(!alles.includes(w), w);
 });
+probe("Ausgelassene Quellen gelten auch mit Windows-Pfaden", () => { for (const x of ["lib/maske.ts", "lib\\maske.ts", "app\\sample-family.ts", "stapel-werkzeug\\kern\\benennen.ts"]) assert.ok(ausgelassen(x), x); assert.ok(!ausgelassen("app\\health-portal.tsx")); });
 probe("Fehler aus Android: nur Codes aus unserem Code", () => {
   assert.equal(nurCode({ code: "FA_TRESOR_ABGEBROCHEN" }), "FA_TRESOR_ABGEBROCHEN"); assert.equal(nurCode("Ordner /storage/Wunderlich fehlt"), ""); assert.equal(nurCode(null), "");
 });
