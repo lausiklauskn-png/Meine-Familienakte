@@ -167,6 +167,11 @@ public final class ProTresorAdapterProbe {
                 try (TresorOrdner pa = TresorOrdner.oeffnen(new DateiAblage(gemeinsam.toFile()), Fach.PRIVATE_AKTE_APP, zugang)) {
                     pa.markeSetzen(Fach.EINGANG_PRIVATE_AKTE.slug, "erfunden-1");
                 }
+                // Fund Private Akte 25.12.2026: einmal Geholtes trägt nur ihre Marke – ihre feste Verbindung kann ein anderer Tresor sein.
+                pruefe(Files.isDirectory(gemeinsam.resolve(TresorOrdner.VERWALTUNG).resolve("marken").resolve(Fach.PRIVATE_AKTE_APP)) && !p.appBenutzt(Fach.PRIVATE_AKTE_APP), "Einmal geholt gilt als feste Verbindung");
+                try (TresorOrdner pa = TresorOrdner.oeffnen(new DateiAblage(gemeinsam.toFile()), Fach.PRIVATE_AKTE_APP, zugang)) {
+                    pa.ablegen(Fach.EINGANG_FAMILIENAKTE.slug, "", "Rueckgabe.txt", "text/plain", 8, quelle(original), "");
+                }
                 try (TresorOrdner wf = TresorOrdner.oeffnen(new DateiAblage(gemeinsam.toFile()), Fach.WORKFLOW_PDF_APP, zugang)) {
                     wf.ablegen(Fach.WORKFLOW_PDF.slug, "", "Erfunden.pdf", "application/pdf", 7, quelle(original), "");
                 }

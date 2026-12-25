@@ -41,4 +41,9 @@ await probe("Maske: jede Schreibweise bekommt denselben Platzhalter, zurück kom
   assert.match(zurueckfuehren(p, `${marken[0]} hat bezahlt.`, m.map).text, /^Max Mustermann hat bezahlt/);
   assert.ok(!/⟦PERSON-/.test(maskieren(p, text, akte(null)).text));
 });
+await probe("Leck-Prüfung vor dem Senden (auch für den Organizer, `DO_RAHMEN.leckPruefen`): eine Schreibweise ohne Anrede hält zurück; Gegenprobe ohne „auchAls“ ginge sie durch", async () => {
+  const { leckVorDemSenden } = await import("../app/claude-direkt.ts"), akte = (auchAls) => profilAusAkte([person("1", "Max Mustermann", auchAls ? { auchAls } : {})]);
+  for (const t of ["Vertrag mit Mäxchen Beispielmann vom 3. Mai", "Beispielmann hat bezahlt"]) { assert.equal(leckVorDemSenden(t, akte(["Mäxchen Beispielmann"])).leck, true, t); assert.equal(leckVorDemSenden(t, akte(null)).leck, false, t); }
+  assert.equal(leckVorDemSenden("Die Rechnung ist bezahlt", akte(["Mäxchen Beispielmann"])).leck, false);
+});
 console.log(`Personen-Schreibweisen: ${n} Proben grün`);

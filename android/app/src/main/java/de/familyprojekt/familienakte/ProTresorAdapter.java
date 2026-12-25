@@ -88,11 +88,12 @@ public final class ProTresorAdapter implements Closeable {
     }
 
     /** Hat diese Pro-App den Tresor schon benutzt? Nur an ihren eigenen Spuren in der Verwaltung (eigenes Fach, eigenes
-     * Inhaltsverzeichnis, eigene „übernommen“-Marken); was die Akte für sie hineingelegt hat, zählt nicht. Nur lesend. */
+     * Inhaltsverzeichnis) – sie entstehen nur, wenn die App selbst über ihre feste Verbindung hineinschreibt. „Übernommen“-Marken
+     * zählen NICHT (Fund Private Akte 25.12.2026): sie holt Briefe auch einmalig aus einem fremden Tresor und hakt sie dort ab,
+     * bleibt aber mit ihrem eigenen verbunden. Was die Akte für sie hineingelegt hat, zählt ebenso wenig. Nur lesend. */
     public synchronized boolean appBenutzt(String app) throws IOException {
         bereit();
         if (!Fach.APPS.contains(app)) throw new IOException("TRESOR_ZIEL_UNBEKANNT");
-        if (ablage.istOrdner(TresorOrdner.VERWALTUNG + "/marken/" + app)) return true;
         for (Fach f : Fach.ALLE)
             if ((app.equals(f.besitzer) && tresor.fachBekannt(f.slug)) || ablage.istOrdner(TresorOrdner.VERWALTUNG + "/verzeichnis/" + f.slug + "/" + app)) return true;
         return false;
