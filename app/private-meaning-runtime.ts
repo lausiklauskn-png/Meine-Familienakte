@@ -3,7 +3,7 @@ import type { MeaningModel } from "./private-meaning-index";
 export type ModelStage = "klein" | "mittel" | "gross";
 export const MODEL_STAGES: ModelStage[] = ["klein", "mittel", "gross"];
 export const MEANING_MODELS = pins.models;
-export type ModelState = MeaningModel & { installed: boolean; running: boolean; present: number; total: number; done: number; error: string; source: string };
+export type ModelState = MeaningModel & { installed: boolean; running: boolean; present: number; total: number; done: number; error: string; source: string; ort?: "app" | "ablage" | ""; ablage?: "ja" | "nein" | "falsch" };
 export type NativeModelsState = { models: Record<ModelStage, ModelState>; localAssets: boolean };
 type ModelPlugin = {
   getState: () => Promise<NativeModelsState>;

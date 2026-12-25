@@ -4986,3 +4986,4 @@ html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
 .schreibweise-weg { min-width: 0; margin-left: 4px; padding: 0 4px; border: 0; background: none; color: inherit; font-size: 1rem; line-height: 1; cursor: pointer; }
 .schreibweise-neu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--knopf-luecke); max-width: 32rem; }
 .schreibweise-neu > :first-child { flex: 1 1 12rem; min-width: 0; }
+.person-schreibweisen > .ui-heading-help { display: inline-flex; align-items: center; gap: 4px; }
