@@ -5,6 +5,7 @@
  *  Sicherung und dürfen beim Aufräumen entfernt werden – nie fremde Ordner oder Dateien, nie die gerade geschriebene.
  *  Aufbewahrung (Klaus): am zweiten Ort genau eine (die neueste), auf dem Gerät zwei; erst schreiben und prüfen, dann löschen. */
 
+import { ortTeile } from "./datentraeger.ts";
 export const MARKE_DATEI = "Zweiter_Ort.json";
 export const MARKE_FORMAT = "familienakte-zweiter-ort";
 export const BEHALTEN = { zweit: 1, geraet: 2 } as const;
@@ -54,7 +55,7 @@ export function aufraeumen(vorhanden: Vorhanden[], kennung: string, neu: string,
   return eigene.slice(Math.max(0, behalten - 1)).map((v) => v.name);
 }
 
-export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean } | null;
+export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean; /** 2.28.144: so viele Dateien wurden zurückgelesen und geprüft */ dateien?: number } | null;
 
 /** Soll jetzt von selbst gesichert werden? Nur mit Daten, nur bei Änderung seit der letzten gelungenen Sicherung,
  *  höchstens einmal je Abstand. Nach einem Fehler wird beim nächsten Anlass erneut versucht (wieder höchstens einmal am Tag). */
@@ -123,7 +124,7 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
   if (a.letzte && !a.letzte.ok) {
     const tage = Number.isFinite(seit) ? Math.max(1, Math.floor((a.jetzt - seit) / 864e5)) : ROT_TAGE;
     if (a.letzte.nichtErreichbar) {
-      if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
+      if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${(a.name || "").split(" › ")[0]}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
       return { stufe: "rot", ziel: "jetzt", satz: `Sicherung auf „${a.name}“ ist seit ${tage} Tagen nicht gelungen.` };
     }
     if (zugriffFehlt(a.letzte.grund)) return { stufe: "rot", ziel: "jetzt", satz: zugriffSatz(a.name) };
@@ -131,26 +132,10 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
   }
   if (!a.letzteGelungen) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – noch keine Sicherung dort.` };
   if (alt) return { stufe: "hinweis", ziel: "jetzt", satz: `Zuletzt gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)} – seitdem nichts geändert oder noch nicht wieder gesichert.` };
-  return { stufe: "gut", ziel: "jetzt", satz: `✓ Deine Akte ist sicher – gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}` };
+  return { stufe: "gut", ziel: "jetzt", satz: `✓ Deine Akte ist sicher – gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}${a.letzteGelungen.dateien ? `, ${a.letzteGelungen.dateien} ${a.letzteGelungen.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""}` };
 }
 
-/** Datenträger eines Orts: Android-Baum-URI (…/tree/3039-3234%3A…), Anzeige des Pro-Tresors („SD/USB (3039-3234)/…“, „Gerät/…“)
- *  oder Windows-Pfad („E:\…“). null = unbekannt (dann entscheidet nur der Inhalt, `tresorordner.json`). */
-export function datentraeger(ort: string | null | undefined): string | null {
-  if (!ort) return null;
-  let s = ort; try { s = decodeURIComponent(ort); } catch { /* so lassen */ }
-  const baum = s.match(/\/(?:tree|document)\/([^/:]+):/); if (baum) return baum[1].toLowerCase();
-  const sd = s.match(/^SD\/USB \(([^)]+)\)/); if (sd) return sd[1].toLowerCase();
-  if (/^Gerät(\/|$)/.test(s)) return "primary";
-  const lw = s.match(/^([A-Za-z]):[\\/]/); if (lw) return `${lw[1].toLowerCase()}:`;
-  return null;
-}
+/** Datenträger eines Orts (lib/datentraeger.ts); null = unbekannt (dann entscheidet nur der Inhalt, `tresorordner.json`). */
+export const datentraeger = (ort: string | null | undefined): string | null => ortTeile(ort)?.traeger || null;
 export const gleicherDatentraeger = (a: string | null | undefined, b: string | null | undefined) => { const x = datentraeger(a), y = datentraeger(b); return Boolean(x && y && x === y); };
 export const GLEICHER_SPEICHER = "Das ist derselbe Speicher wie deine Akte. Bitte einen anderen wählen (USB, Festplatte, Tabletspeicher).";
-/** „SD/USB (3039-3234)/Family_Projekt_de“ → „SD-Karte/USB · Family_Projekt_de“ (nur Anzeige). */
-export function ortFreundlich(ort: string | null | undefined): string {
-  if (!ort) return "";
-  const sd = ort.match(/^SD\/USB \([^)]+\)\/?(.*)$/); if (sd) return `SD-Karte/USB${sd[1] ? ` · ${sd[1]}` : ""}`;
-  const g = ort.match(/^Gerät\/?(.*)$/); if (g) return `Gerätespeicher${g[1] ? ` · ${g[1]}` : ""}`;
-  return ort.replace(/^content:\/\/[^/]+\/(tree\/)?/, "");
-}

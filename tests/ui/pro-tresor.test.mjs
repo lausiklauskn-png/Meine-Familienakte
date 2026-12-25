@@ -31,13 +31,13 @@ try {
     await panel.getByRole("button", { name: "Vorhandenen Pro-Tresor verbinden …", exact: true }).click();
     await panel.getByText("Entsperrt", { exact: true }).waitFor();
     await page.locator('.global-activity-text', { hasText: "Bitte zuerst den gewünschten Pro-Tresor" }).waitFor({ state: "detached" });
-    return (await platz.textContent()).includes("erfundener-tresor-1") && (await panel.textContent()).includes("content://erfundene-sdkarte");
+    return (await platz.textContent()).includes("erfundener-tresor-1") && /Entsperrt · Pro-Tresor/.test(await panel.textContent());
   });
   await step("Pro-Tresor: sofortige Bestätigung nach der Ordnerwahl (gewählt, gespeichert, erreichbar, entsperrt, Ort)", async () => {
     const t = await panel.locator("[data-pro-tresor-bestaetigung]").innerText();
     // Klaus 10.11.: kurze Bestätigung; Ort steht in der Zustandszeile, die Kennung hinter „Mehr“.
     const zeile = await panel.locator("[data-pro-tresor-status]").innerText(), kennung = await platz.locator("[data-tresor-kennung]").textContent();
-    return t === "✓ Tresor verbunden" && /^Entsperrt · content:\/\/erfundene-sdkarte\/Pro-Tresor$/.test(zeile) && /erfundener-tresor-1/.test(kennung || "")
+    return t === "✓ Tresor verbunden" && /^Entsperrt · Pro-Tresor$/.test(zeile.replace(/\s+/g, " ")) && /erfundener-tresor-1/.test(kennung || "")
       && await panel.locator("[data-tresor-kennung]").count() === 0 ? t : (console.log("   ↳", t, zeile), false);
   });
   await step("Pro-Tresor: nach dem Verbinden ist „Neue Originale in diesem Pro-Tresor ablegen“ als Empfehlung (Ordner „Familienakte“) sichtbar", async () => {
@@ -111,7 +111,7 @@ try {
   const winPanel = win.locator("[data-pro-tresor]");
   await step("Windows: gleicher Anschluss über Tauri, kein automatisches Verbinden", async () => {
     await winPanel.waitFor();
-    return await win.evaluate(() => window.__tauriState.proCalls.every((a) => a === 'zustand'));
+    return await win.evaluate(() => window.__tauriState.proCalls.every((a) => a === 'zustand' || a === 'datentraeger'));
   });
   await step("Windows: bewusst verbinden, Ort/Kennung sehen, sperren und entsperren", async () => {
     await winPanel.getByRole("button", { name: "Vorhandenen Pro-Tresor verbinden …", exact: true }).click();

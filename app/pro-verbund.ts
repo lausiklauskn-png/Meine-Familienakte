@@ -1,3 +1,4 @@
+import { ortKlar } from "../lib/datentraeger.ts";
 import { stapelDatenbank } from "./stapel-ablage";
 import { proUebergabeAnnehmen, proUebergabeBauen, type ProApp, type ProQuittung, type ProUebergabe } from "./pro-uebergabe";
 import { proTresor, proTresorUebergaben, tresorOffen } from "./pro-tresor";
@@ -38,7 +39,7 @@ export const UEBERGABE_MERKER = "familienakte-uebergabe-ort-v1";
 export async function uebergabeTresor(ziel: ProZiel): Promise<{ id: string; ort?: string }> {
   const stand=await proTresor.zustand(), m=merkerLesen(localStorage.getItem(UEBERGABE_MERKER),stand.id||"");
   if(stand.id && m.gemeinsam && !m.hier.includes(ziel) && stand.uebergabeOrt) {
-    if(stand.uebergabeOrt.status!=="offen") throw new Error(`Der gemeinsame Tresor „${stand.uebergabeOrt.ort||""}“ ist ${stand.uebergabeOrt.status==="gesperrt"?"noch gesperrt":"gerade nicht erreichbar"}. Es wurde nichts übergeben.`);
+    if(stand.uebergabeOrt.status!=="offen") throw new Error(`Der gemeinsame Tresor „${ortKlar(stand.uebergabeOrt.ort)}“ ist ${stand.uebergabeOrt.status==="gesperrt"?"noch gesperrt":"gerade nicht erreichbar"}. Es wurde nichts übergeben.`);
     return {id:stand.uebergabeOrt.id,ort:stand.uebergabeOrt.ort};
   }
   return {id:await offen(),ort:stand.ort};

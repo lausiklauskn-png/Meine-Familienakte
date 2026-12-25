@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.144: Wiedererkennen nur über Prüfsumme und Herkunft (lib/organizer-aktualisieren.ts), Eingang-Befund (lib/eingang-befund.ts), Stand der Sicherung (lib/sicherung-stand.ts), Datenträgernamen (lib/datentraeger.ts)
   // 2.28.144: gemeinsamer Tresor (lib/gemeinsamer-tresor.ts, app/uebergabe-ort.ts, zweiter Platz im FamilienakteTresorPlugin), Schreibweisen je Person (lib/person-namen.ts), Testaufzeichnung (lib/testaufzeichnung.ts), Bedeutungsmodell in der gemeinsamen Ablage (app/bedeutung-pakete.ts)
   // 2.28.143: Tempo mit 600 Unterlagen (gemerkter Registerstand, Zusammenhänge in Stücken), Fristen-Sammler mit sofortiger Wirkung, Arbeitszeichen, keine Fristen aus Kontoauszügen, „Als Nächstes“ nach Tag, Vergleich „gleiche Person“
   // 2.28.143: Verknüpfungen (Absender, Person, Vorgang) im selben Register-Schreiben wie die Unterlage, Zahl läuft mit, „Ansehen“ zur Bibliothek, Nachtrag fehlender Vorgänge, Register-Vorgänge stellen sich bei Zusammenstoß an

@@ -70,7 +70,7 @@ try {
     });
     await step(`${bn}: „Ja, dorthin“ → die Datei liegt im gemeinsamen Tresor, die Akte bleibt in ihrem; die Meldung nennt den Ort und den nächsten Schritt; danach ohne Frage`, async () => {
       await anProApp(p, "private-akte"); await fenster(p).getByRole("button", { name: "Ja, dorthin" }).click();
-      const m = p.getByText(/weitergegeben\. Tresor „SD\/USB \(1234-5678\)\/Family_Projekt_de“\. Jetzt Private Akte öffnen/); await m.first().waitFor(); const s1 = await stand(p);
+      const m = p.getByText(/weitergegeben\. Tresor „USB-Speicher \(1234-5678\) › Family_Projekt_de“\. Jetzt Private Akte öffnen/); await m.first().waitFor(); const s1 = await stand(p);
       await anProApp(p, "private-brain"); await p.waitForFunction(() => window.__t.b.sends.length === 2); const s2 = await stand(p);
       return soll(s1.b.length === 1 && !s1.a.length && s1.haupt === "a" && !s2.a.length && await fenster(p).count() === 0, { s1, s2 });
     });

@@ -2,6 +2,8 @@
 // Dateiort an jeder Unterlage (2.28.61, Klaus 11.11.): wo die Datei liegt, „Pfad kopieren“, unter Windows „Im Explorer zeigen ›“.
 // Android und Browser können keinen Ordner im Dateimanager öffnen; dort bleibt das Kopieren.
 
+import { useDatentraeger } from "./datentraeger";
+import { nativePlattform } from "./nativer-ordner";
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { istProOriginal, proTresor, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
@@ -28,8 +30,8 @@ export function DateiOrt({ storedPath, ohneDateiname = false }: { storedPath: st
   const [meldung, setMeldung] = useState("");
   const [kopiert, setKopiert] = useState(false);
   useEffect(() => { let aus = false; if (istProOriginal(storedPath)) void tresorZustand().then((z) => { if (!aus) setTresorOrt(z?.ort || null); }); return () => { aus = true; }; }, [storedPath]);
-  if (!storedPath) return null;
-  const a = dateiOrtAngabe(storedPath, akteName, tresorOrt, ohneDateiname);
+  const namen = useDatentraeger(); if (!storedPath) return null;
+  const a = dateiOrtAngabe(storedPath, akteName, tresorOrt, ohneDateiname, namen, nativePlattform() === "android");
   const kopieren = async () => {
     try { await navigator.clipboard.writeText(a.kopie); setKopiert(true); setMeldung(""); window.setTimeout(() => setKopiert(false), 2500); }
     catch { setMeldung("Kopieren ging nicht – bitte den Pfad oben markieren."); }

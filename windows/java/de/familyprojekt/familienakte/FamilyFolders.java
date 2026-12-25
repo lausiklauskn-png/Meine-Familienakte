@@ -23,7 +23,7 @@ final class FamilyFolders {
     private static final class Schreiben { Path ziel, teil; long groesse; MessageDigest sha; boolean ausgabe; boolean fertig; String name; }
 
     static boolean aktion(String a) {
-        return a.startsWith("ordner") || a.startsWith("datei") && !a.equals("dateiExportieren") || a.startsWith("ausgabe") || a.equals("eigeneDateiEntfernen") || a.equals("sicherungEntfernen") || a.equals("arbeitEntfernen") || a.equals("laufwerkeSuchen");
+        return a.startsWith("ordner") || a.startsWith("datei") && !a.equals("dateiExportieren") || a.startsWith("ausgabe") || a.equals("datentraeger") || a.equals("eigeneDateiEntfernen") || a.equals("sicherungEntfernen") || a.equals("arbeitEntfernen") || a.equals("laufwerkeSuchen");
     }
 
     Object aufruf(Map<String, Object> m, ProTresorEngine.Dialoge dialoge) throws IOException {
@@ -36,6 +36,14 @@ final class FamilyFolders {
                 if (!Files.isDirectory(p) || Files.isSymbolicLink(p)) throw new IOException("FA_ORDNER_UNGUELTIG");
                 String token = UUID.randomUUID().toString(); ordner.put(token, p);
                 return Map.of("token", token, "name", p.getFileName() == null ? p.toString() : p.getFileName().toString());
+            }
+            case "datentraeger": { // 2.28.144: Namen der Laufwerke („Extreme SSD“) für die Anzeige der Orte
+                java.util.Map<String, Object> namen = new java.util.TreeMap<>();
+                for (java.nio.file.Path w : java.nio.file.FileSystems.getDefault().getRootDirectories()) {
+                    try { String n = java.nio.file.Files.getFileStore(w).name(), l = w.toString(); if (l.matches("[A-Za-z]:.*") && n != null && !n.isBlank()) namen.put(l.substring(0, 2).toLowerCase(java.util.Locale.ROOT), n.strip()); }
+                    catch (java.io.IOException | SecurityException leer) { /* Laufwerk ohne Datenträger */ }
+                }
+                return java.util.Map.of("namen", namen);
             }
             // Stufe C (Plan 08.11.): Ort merken und wieder öffnen; Laufwerke nach einer Kennungsdatei absuchen (anderer Buchstabe egal).
             case "ordnerIntern": {

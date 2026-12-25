@@ -59,7 +59,7 @@ try {
     const d = page.locator("[data-zweiter-ort-passwort]"); await d.waitFor();
     await d.locator("[data-passwort]").fill(PW); await d.locator("[data-passwort-wieder]").fill(PW); await d.locator("[data-zweiter-ort-pw-los]").click();
     const blatt = page.locator("[data-notfallblatt]"); await blatt.waitFor({ timeout: 30000 });
-    await warteMeldung(/erstellt und geprüft/);
+    await warteMeldung(/✓ gesichert \d\d:\d\d, \d+ Dateien geprüft/);
     await blatt.locator("[data-notfall-bestaetigung] input").check(); await blatt.locator("[data-notfall-fertig]").click(); await blatt.waitFor({ state: "detached" });
     await page.waitForFunction(() => document.querySelector("[data-sicherung-karte]")?.getAttribute("data-ampel") === "gut");
     return true;
@@ -79,7 +79,7 @@ try {
     await karte.locator("[data-zweiter-ort-anderer]").click();
     await warteMeldung(/mit deinem bisherigen Passwort und Notfallblatt/);
     await page.waitForFunction(() => /Andere SSD/.test(document.querySelector("[data-sicherung-wohin]")?.textContent || "") && document.querySelector("[data-sicherung-karte]")?.getAttribute("data-ampel") === "gut", null, { timeout: 60000 });
-    await warteMeldung(/in „Andere SSD“ erstellt und geprüft/);
+    await warteMeldung(/✓ gesichert \d\d:\d\d, \d+ Dateien geprüft – „Andere SSD › Familienakte_Backup“/);
     const z = await einstellungLesen();
     const blatt = await page.locator("[data-notfallblatt]").count();
     const neueSicherung = await page.evaluate((o) => Boolean(o) && window.__ordner.ordner.has(`R|Familienakte_Backup/${o}`), z.letzteGelungen?.ordner || "");

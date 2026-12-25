@@ -91,7 +91,6 @@ gruen("Zustand in einer Zeile");
   assert.ok(!z.gleicherDatentraeger(null, "SD/USB (3039-3234)/x"));
   assert.ok(z.gleicherDatentraeger("E:\\Backup", "e:\\Tresor"));
   gruen("Gleicher Datenträger wird erkannt (SD-Karte der Akte), anderer und unbekannter nicht");
-  assert.equal(z.ortFreundlich("SD/USB (3039-3234)/Family_Projekt_de"), "SD-Karte/USB · Family_Projekt_de");
 }
 {
   // Brief 2026-12-08 Punkt 10: „Auto-Backup … ging nicht“ ohne Grund (Klaus 07.12.).

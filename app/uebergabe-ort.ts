@@ -1,9 +1,10 @@
 // 2.28.144 (Klaus: „Bei anderen Nutzern darf das mit den zwei Tresoren gar nicht erst passieren“): vor einer Übergabe an eine andere Pro-App klären,
 // in welchen Tresor sie geht. Regel in lib/gemeinsamer-tresor.ts, zweiter Platz nativ (FamilienakteTresorPlugin), gesendet wird in app/pro-verbund.ts.
+import { datentraegerLaden, ortText } from "./datentraeger";
 import { askChoice, askConfirm } from "./page-dialogs";
 import { PRO_ZIELE, UEBERGABE_MERKER, type ProZiel } from "./pro-verbund";
 import { proTresor, proTresorCode, proTresorMeldung, proTresorProfile, proUebergabeOrt } from "./pro-tresor";
-import { GEMEINSAMER_NAME, merkerLesen, tresorOrdnerName, uebergabeWeg } from "../lib/gemeinsamer-tresor";
+import { GEMEINSAMER_NAME, istGemeinsamerName, merkerLesen, tresorOrdnerName, uebergabeWeg } from "../lib/gemeinsamer-tresor";
 
 /** Umzug der geöffneten Akte in den gemeinsamen Tresor; die Seite reicht ihn herein (sie kennt die Akte). true = umgezogen. */
 type Umziehen = (vonId: string, nachId: string) => Promise<boolean>;
@@ -30,10 +31,10 @@ async function klaeren(ziel: ProZiel): Promise<boolean> {
   if (weg === "arbeitsplatz") return true;
   if (weg === "gemeinsam") {
     if (stand.uebergabeOrt?.status === "offen") return true;
-    if (stand.uebergabeOrt?.status !== "gesperrt") throw new Error(`Der gemeinsame Tresor „${stand.uebergabeOrt?.ort || ""}“ ist gerade nicht erreichbar (z. B. SD-Karte entnommen). Es wurde nichts übergeben.`);
+    if (stand.uebergabeOrt?.status !== "gesperrt") throw new Error(`Der gemeinsame Tresor „${ortText(stand.uebergabeOrt?.ort)}“ ist gerade nicht erreichbar (z. B. Datenträger entnommen). Es wurde nichts übergeben.`);
     try { await proUebergabeOrt.entsperren(); return true; } catch (e) { if (proTresorCode(e) === "FA_TRESOR_ABGEBROCHEN") return false; throw alsFehler(e); }
   }
-  const eigener = tresorOrdnerName(stand.ort) || "ein anderer Ordner";
+  await datentraegerLaden(); const eigener = ortText(stand.ort) || "ein anderer Ordner";
   const wahl = await askChoice(kann
     ? `Deine anderen Apps benutzen einen gemeinsamen Tresor. Dorthin übergeben?\nDeine Akte liegt im Tresor „${eigener}“. ${name} sucht meist in „${GEMEINSAMER_NAME}“ und sieht die Dateien sonst nicht.`
     : `Benutzt ${name} denselben Tresor?\nDeine Akte liegt im Tresor „${eigener}“. ${name} sucht meist in „${GEMEINSAMER_NAME}“ und sieht die Dateien sonst nicht. Einen anderen Tresor verbindest du unter „Tresor & Backup“.`,
@@ -46,6 +47,20 @@ async function klaeren(ziel: ProZiel): Promise<boolean> {
   if (wahl !== "umziehen" || !umziehen) return true;
   const ok = await umziehen(id, neu.id);
   // Nach dem Umzug liegt die Akte selbst im gemeinsamen Tresor, wie er auch heißt: nicht mehr fragen.
+  if ((await proTresor.zustand()).id === neu.id) merken(neu.id, (m) => { m.hier = Object.keys(PRO_ZIELE); });
+  return ok;
+}
+
+/** 2.28.144: liegt die Akte in einem eigenen Tresor statt im gemeinsamen der Pro-Apps? (Ort unbekannt = nichts behaupten) */
+export const nichtGemeinsam = (ort: string | undefined | null) => !!tresorOrdnerName(ort) && !istGemeinsamerName(ort);
+export const umzugMoeglich = () => proUebergabeOrt.verfuegbar() && !!umziehen;
+/** „Umziehen …“ an der Tresor-Karte: gemeinsamen Tresor wählen, dann dieselbe geprüfte Kopie wie vor einer Übergabe. false = abgebrochen. */
+export async function akteUmziehenStarten(): Promise<boolean> {
+  const stand = await proTresor.zustand(); if (stand.status !== "offen" || !stand.id || !umziehen) throw new Error("Bitte zuerst den Pro-Tresor entsperren.");
+  const id = stand.id; let neu: { id: string };
+  try { neu = await proUebergabeOrt.waehlen(); } catch (e) { if (proTresorCode(e) === "FA_TRESOR_ABGEBROCHEN") return false; throw alsFehler(e); }
+  merken(id, (m) => { m.gemeinsam = true; });
+  const ok = await umziehen(id, neu.id);
   if ((await proTresor.zustand()).id === neu.id) merken(neu.id, (m) => { m.hier = Object.keys(PRO_ZIELE); });
   return ok;
 }

@@ -111,6 +111,10 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
         return getContext().getContentResolver().getPersistedUriPermissions().stream()
             .anyMatch(p -> p.getUri().equals(baum) && p.isReadPermission() && p.isWritePermission());
     }
+    /** 2.28.144: Namen der Datenträger für die Anzeige der Orte. */
+    @PluginMethod public void datentraeger(PluginCall call) {
+        arbeit(call, () -> { JSObject n = new JSObject(); for (java.util.Map.Entry<String, String> e : Datentraeger.namen(getContext()).entrySet()) n.put(e.getKey(), e.getValue()); return new JSObject().put("namen", n); });
+    }
     /** Gemerkten Ort wieder öffnen; ohne Freigabe oder ohne Laufwerk kommt erreichbar=false statt eines Fehlers. */
     @PluginMethod public void ordnerOeffnen(PluginCall call) {
         arbeit(call, () -> {

@@ -4009,16 +4009,19 @@ type FullBackupResult = {
 
 /** Schreibweg einer Backup: lesbar (Datei unter ihrem Pfad) oder verschlüsselt (Dateien/00001.fav …, Pfad nur im
  *  verschlüsselten Manifest). Jede geschriebene Datei wird zurückgelesen und per Prüfsumme bestätigt. */
-type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: () => void };
+type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: (bytes: number) => void };
 /** Fortschritt einer Backup (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
-export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number };
-async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<number> {
-  let n = 0;
-  for await (const e of (ordner as DirectoryWithEntries).values()) n += e.kind === "directory" ? await dateienZaehlen(e as FileSystemDirectoryHandle) : 1;
-  return n;
+export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number };
+async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<{ n: number; bytes: number }> {
+  let n = 0, bytes = 0;
+  for await (const e of (ordner as DirectoryWithEntries).values()) {
+    if (e.kind === "directory") { const u = await dateienZaehlen(e as FileSystemDirectoryHandle); n += u.n; bytes += u.bytes; }
+    else { n++; bytes += await (e as FileSystemFileHandle).getFile().then((f) => f.size, () => 0); }
+  }
+  return { n, bytes };
 }
 async function sicherungsDateiSchreiben(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
-  try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(); }
+  try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(sourceFile.size); }
 }
 async function sicherungsDateiSchreibenRoh(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
   const sourceChecksum = await fileChecksum(sourceFile);
@@ -4149,20 +4152,21 @@ export async function writeFullFamilyBackup(input: {
   }
   const createdAt = input.createdAt || new Date().toISOString();
   const melde = (stand: SicherungsFortschritt) => { try { input.fortschritt?.(stand); } catch { /* Anzeige darf die Sicherung nie stören */ } };
-  if (input.passwort && !input.tresorFest) melde({ phase: "schluessel", n: 0, gesamt: 0 });
+  if (input.passwort && !input.tresorFest) melde({ phase: "schluessel", n: 0, gesamt: 0, bytes: 0, bytesGesamt: 0 });
   const tresor: Tresor | null = input.tresorFest ? { kopf: input.tresorFest.kopf, daten: input.tresorFest.daten, notfall: "" }
     : input.passwort ? await tresorAnlegen(input.passwort, { appVersion: input.appVersion, createdAt }) : null;
   const backup = await uniqueDirectory(input.destination, `Familienakte_Vollsicherung_${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
   if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.anfang);
   const dataDirectory = await backup.handle.getDirectoryHandle("Dateien", { create: true });
   const sourceRoot = await root(input.source);
-  let gesamt = index.documents.filter((d) => istProOriginal(d.storedPath)).reduce((n, d) => n + 1 + (d.proScanOriginals?.length || 0) + (d.original && istProOriginal(d.original.pfad) ? 1 : 0), 0), geschrieben = 0;
+  let gesamt = index.documents.filter((d) => istProOriginal(d.storedPath)).reduce((n, d) => n + 1 + (d.proScanOriginals?.length || 0) + (d.original && istProOriginal(d.original.pfad) ? 1 : 0) + (d.volltext && istProOriginal(d.volltext.pfad) ? 1 : 0), 0), geschrieben = 0;
+  let bytesGesamt = index.documents.filter((d) => istProOriginal(d.storedPath)).reduce((n, d) => n + (d.sizeBytes || 0), 0), bytes = 0;
   if (input.fortschritt) for (const f of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
-    try { gesamt += await dateienZaehlen(await sourceRoot.getDirectoryHandle(f)); } catch (error) { if (!isNotFoundError(error)) throw error; }
+    try { const u = await dateienZaehlen(await sourceRoot.getDirectoryHandle(f)); gesamt += u.n; bytesGesamt += u.bytes; } catch (error) { if (!isNotFoundError(error)) throw error; }
   }
   const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen,
-    gemeldet: () => melde({ phase: "dateien", n: ++geschrieben, gesamt: Math.max(gesamt, geschrieben) }) };
-  melde({ phase: "dateien", n: 0, gesamt });
+    gemeldet: (groesse) => { bytes += groesse; melde({ phase: "dateien", n: ++geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) }); } };
+  melde({ phase: "dateien", n: 0, gesamt, bytes: 0, bytesGesamt });
   const files = w.files;
   for (const folderName of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
     try {
@@ -4214,7 +4218,7 @@ export async function writeFullFamilyBackup(input: {
     } catch (error) { console.warn("Voller Text nicht gesichert – der Auszug im Register bleibt", error); document.volltext = null; }
   }
   if (index.proTresorId != null) index.proTresorId = null;
-  melde({ phase: "register", n: geschrieben, gesamt: Math.max(gesamt, geschrieben) });
+  melde({ phase: "register", n: geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) });
   const registerText = JSON.stringify(index, null, 2);
   const registerChecksum = await fileChecksum(new Blob([registerText], { type: "application/json" }));
   const manifest = createFamilyBackupManifest({ appVersion: input.appVersion, createdAt, registerChecksum, register: index, files });

@@ -44,7 +44,7 @@ try {
     const d = page.locator("[data-zweiter-ort-passwort]"); await d.waitFor();
     await d.locator("[data-passwort]").fill(PW); await d.locator("[data-passwort-wieder]").fill(PW); await d.locator("[data-zweiter-ort-pw-los]").click();
     await page.locator("text=Notfallblatt").first().waitFor({ timeout: 30000 });
-    await warteMeldung(/erstellt und geprüft/);
+    await warteMeldung(/✓ gesichert \d\d:\d\d, \d+ Dateien geprüft/);
     const s = await stand();
     return soll(s.R.length === 1 && s.G.length === 1 && s.fertigR[0] === true && s.apk === 1 && /_verschluesselt$/.test(s.R[0]) && s.fest && s.R[0].startsWith("Familienakte_Backup/"), s) && `dort ${s.R[0]}, Gerät ${s.G[0]}, APK daneben`;
   });
@@ -85,7 +85,7 @@ try {
     const zeilen = page.locator(".global-activity-row.activity-error", { hasText: "Sicherung nach" });
     const n = await zeilen.count(); const t = n ? (await zeilen.first().innerText()).replace(/\s+/g, " ") : "";
     const knopf = n ? (await zeilen.first().locator("[data-meldung-knopf]").innerText()).trim() : "";
-    return soll(n === 1 && /„OneDrive“/.test(t) && /Tabletspeicher/.test(t) && /keine Cloud/.test(t) && knopf === "Beheben", { n, t: t.slice(0, 240), knopf });
+    return soll(n === 1 && /„OneDrive › Familienakte_Backup“/.test(t) && /Tabletspeicher/.test(t) && /keine Cloud/.test(t) && knopf === "Beheben", { n, t: t.slice(0, 240), knopf });
   });
   await step("An der Karte steht „Anderen Speicher wählen“ immer neben „Jetzt sichern“ (nicht hinter „Mehr“)", async () => {
     const sichtbar = await karte.locator("[data-zweiter-ort-anderer]").isVisible(); const imMehr = await mehr.locator("[data-zweiter-ort-anderer]").count();

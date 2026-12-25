@@ -44,12 +44,12 @@ try {
 
   await step("Hauptkarte: nur Ampel-Satz, „Hier arbeitest du“ (Speicher des Pro-Tresors), „Hierhin wird gesichert“ und EIN Knopf „Speicher wählen“", async () => {
     await karte.waitFor();
-    await page.waitForFunction(() => /SD-Karte/.test(document.querySelector("[data-sicherung-hier]")?.textContent || ""));
+    await page.waitForFunction(() => /3039-3234/.test(document.querySelector("[data-sicherung-hier]")?.textContent || ""));
     const hier = (await karte.locator("[data-sicherung-hier]").innerText()).replace(/\s+/g, " ");
     const wohin = (await karte.locator("[data-sicherung-wohin]").innerText()).replace(/\s+/g, " ");
     const knoepfe = await karte.locator("button.button").allInnerTexts();
     const wahlen = await karte.locator("[data-wahl]").count();
-    return soll(/Hier arbeitest du SD-Karte\/USB · Family_Projekt_de/.test(hier) && /noch nicht gewählt/.test(wohin) && knoepfe.length === 1 && /Speicher wählen/.test(knoepfe[0]) && wahlen === 0 && /Noch kein Speicher/.test(await zustand()), { hier, wohin, knoepfe, wahlen });
+    return soll(/Hier arbeitest du USB-Speicher \(3039-3234\) › Family_Projekt_de/.test(hier) && /noch nicht gewählt/.test(wohin) && knoepfe.length === 1 && /Speicher wählen/.test(knoepfe[0]) && wahlen === 0 && /Noch kein Speicher/.test(await zustand()), { hier, wohin, knoepfe, wahlen });
   });
   await step("„Mehr Möglichkeiten“ ist ab Werk zu; darin Zurückholen/Testen, Export, Tresor prüfen, Arbeitsplatz – nichts fällt weg", async () => {
     const zu = !(await mehr.evaluate((d) => d.open));
@@ -84,13 +84,13 @@ try {
     const d = page.locator("[data-zweiter-ort-passwort]"); await d.waitFor();
     await d.locator("[data-passwort]").fill(PW); await d.locator("[data-passwort-wieder]").fill(PW); await d.locator("[data-zweiter-ort-pw-los]").click();
     const blatt = page.locator("[data-notfallblatt]"); await blatt.waitFor({ timeout: 30000 });
-    await warteMeldung(/erstellt und geprüft/);
+    await warteMeldung(/✓ gesichert \d\d:\d\d, \d+ Dateien geprüft/);
     await blatt.locator("[data-notfall-bestaetigung] input").check(); await blatt.locator("[data-notfall-fertig]").click(); await blatt.waitFor({ state: "detached" });
     await page.waitForFunction(() => document.querySelector("[data-sicherung-karte]")?.getAttribute("data-ampel") === "gut");
     const knoepfe = (await karte.locator("button.button").allInnerTexts()).map((x) => x.trim());
     const wohin = (await karte.locator("[data-sicherung-wohin]").innerText()).replace(/\s+/g, " ");
     const imOrdner = await page.evaluate(() => [...window.__ordner.ordner].some((o) => /^R\|Familienakte_Backup\/Familienakte_Vollsicherung_.*_verschluesselt$/.test(o)));
-    return soll(/✓ Deine Akte ist sicher – gesichert heute/.test(await zustand()) && knoepfe.join("|") === "Jetzt sichern|Anderen Speicher wählen" && /Extreme SSD · verschlüsselt/.test(wohin) && imOrdner, { z: await zustand(), knoepfe, wohin, imOrdner });
+    return soll(/✓ Deine Akte ist sicher – gesichert heute/.test(await zustand()) && knoepfe.join("|") === "Jetzt sichern|Anderen Speicher wählen" && /Extreme SSD › Familienakte_Backup · verschlüsselt/.test(wohin) && imOrdner, { z: await zustand(), knoepfe, wohin, imOrdner });
   });
   await step("Ein Gerät: unter „Mehr Möglichkeiten“ steht „Lesbar statt verschlüsselt“, aber kein „Synchron halten“", async () => {
     await mehrAuf(true);
@@ -108,7 +108,7 @@ try {
   await step("Länger als 7 Tage keine Sicherung außerhalb: Karte rot „seit 8 Tagen nicht gelungen“", async () => {
     await einstellung("const t = new Date(Date.now() - 8 * 864e5).toISOString(); z.letzteGelungen = { ...z.letzteGelungen, zeit: t }; z.angelegt = t;");
     await page.waitForFunction(() => document.querySelector("[data-sicherung-karte]")?.getAttribute("data-ampel") === "rot");
-    return soll(/Sicherung auf „Extreme SSD“ ist seit 8 Tagen nicht gelungen/.test(await zustand()), await zustand());
+    return soll(/Sicherung auf „Extreme SSD › Familienakte_Backup“ ist seit 8 Tagen nicht gelungen/.test(await zustand()), await zustand());
   });
   await step("„Jetzt sichern“ ohne SSD: oben EINE rote Meldung mit „Beheben“ (kein „Ordner neu wählen“)", async () => {
     await jetzt(); await jetzt();

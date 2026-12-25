@@ -1,3 +1,6 @@
+import { Ort } from "./datentraeger";
+import { akteUmziehenStarten, nichtGemeinsam, umzugMoeglich as umzugKann } from "./uebergabe-ort";
+import { GEMEINSAMER_NAME } from "../lib/gemeinsamer-tresor";
 import { ProVerbundAnschluss } from "./pro-verbund-anschluss";
 import { Fortschritt } from "./fortschritt";
 import { useEffect, useState } from "react";
@@ -130,10 +133,18 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
       {aktenHandle && ziel && <button className="button secondary" type="button" disabled={busy} onClick={() => void zielAendern(null)}>Neue Originale wieder im bisherigen Aktenordner ablegen</button>}
     </section>;
   }
-  const kurz = teil === "kurz";
+  const kurz = teil === "kurz", eigenerTresor = verfuegbar && nichtGemeinsam(stand.ort) && stand.status !== "getrennt";
+  const inGemeinsamen = async () => {
+    setBusy(true); setMeldung("");
+    try { if (await akteUmziehenStarten()) setBestaetigung("✓ Deine Akte arbeitet jetzt im gemeinsamen Tresor."); setStand(await proTresor.zustand()); }
+    catch (e) { setMeldung(e instanceof Error ? e.message : "Der Umzug hat nicht geklappt. Es wurde nichts umgestellt."); }
+    finally { setBusy(false); onChange?.(); window.dispatchEvent(new Event("familienakte:pro-tresor")); }
+  };
   return <section className="card" data-pro-tresor>
-    <span className="ui-heading-help"><h3>Gemeinsamer Pro-Tresor</h3><InfoPopover label="Gemeinsamer Pro-Tresor erklären" text={ERKLAERUNG} mehr={<ProTresorWoLiegtWas open stand={verfuegbar ? stand : undefined} zahlen={zahlen} onDokumente={onDokumente}/>}/></span>
-    <p role="status" data-pro-tresor-status><span data-pro-tresor-zustand>{statusText}</span>{stand.ort && stand.status !== "getrennt" && <span className="pro-tresor-ort" style={{ overflowWrap: "anywhere" }}> · {stand.ort}</span>}</p>
+    <span className="ui-heading-help"><h3 data-pro-tresor-titel>{eigenerTresor ? "Tresor der Familienakte (noch nicht der gemeinsame)" : "Gemeinsamer Pro-Tresor"}</h3><InfoPopover label="Gemeinsamer Pro-Tresor erklären" text={ERKLAERUNG} mehr={<ProTresorWoLiegtWas open stand={verfuegbar ? stand : undefined} zahlen={zahlen} onDokumente={onDokumente}/>}/></span>
+    <p role="status" data-pro-tresor-status><span data-pro-tresor-zustand>{statusText}</span>{stand.ort && stand.status !== "getrennt" && <span className="pro-tresor-ort" style={{ overflowWrap: "anywhere" }}> · <Ort ort={stand.ort}/></span>}</p>
+    {eigenerTresor && stand.status === "offen" && umzugKann() && <p className="fine-print ui-heading-help" data-tresor-eigener><span>Deine anderen Pro-Apps benutzen „{GEMEINSAMER_NAME}“.</span> <button type="button" className="text-button" disabled={busy} onClick={() => void inGemeinsamen()} data-tresor-umziehen-gemeinsam>Umziehen …</button>
+      <InfoPopover label="Umziehen in den gemeinsamen Tresor erklären" text={"Alle Pro-Apps können denselben Tresor benutzen. Dann sehen sie, was die Familienakte ihnen gibt.\n• Du wählst den gemeinsamen Tresor; jede Datei wird kopiert und geprüft.\n• Erst danach arbeitet die Akte dort. Der bisherige Ordner bleibt unverändert liegen."}/></p>}
     {/* Gerätetest 10.11.: ein Abbruch ist kein Fehler – nicht rot, sondern ein ruhiger Hinweis. */}
     {meldung && (abgebrochen
       ? <p role="status" className="pro-tresor-hinweis" data-pro-tresor-meldung data-abgebrochen>{meldung}</p>

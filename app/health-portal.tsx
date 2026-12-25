@@ -108,6 +108,7 @@ import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, Sic
 import { istProOriginal, proTresor, proTresorUebergaben, proTresorVerfuegbar } from "./pro-tresor";
 import { akteInTresorUmziehen, personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, verwechslungZuruecknehmen, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { luft } from "../lib/arbeit";
+import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { befundOffen, eingangBefunde, wiedererkannt, zeilenText, type EingangBefund } from "../lib/eingang-befund";
 import { eingangAufraeumen, schonImEingang, titelNachtragen, type BestandsDokument } from "../lib/eingang-bestand";
 import { eingangDatei } from "./eingang-ablage";
@@ -690,6 +691,7 @@ function contextDocuments(documents: UploadedDocument[], localDocuments: LocalDo
 
 
 const BEFUND_LEER: { je: Map<string, EingangBefund>; wieder: number } = { je: new Map(), wieder: 0 };
+const VERWECHSELT_ANSEHEN = "familienakte:verwechselt-ansehen";
 const EINGANG_BEFUND_ZEIGEN = "familienakte:eingang-befund";
 export default function HealthPortal() {
   return <ActivityProvider><HealthPortalContent/></ActivityProvider>;
@@ -1376,6 +1378,8 @@ function HealthPortalContent() {
     befundGesagt.current = true;
     setNotice({ kind: "error", issue: "eingang-befund", text: `${n} ${n === 1 ? "Brief" : "Briefe"} im Eingang bitte ansehen: ${n === 1 ? "Er wurde" : "Sie wurden"} vermutlich nicht abgelegt.`, knopf: { text: "Ansehen", ereignis: EINGANG_BEFUND_ZEIGEN } });
   }, [eingangBefund, setNotice]);
+  const verwechseltId = useRef("");
+  useEffect(() => { const auf = () => { if (verwechseltId.current) goRef.current("documents", verwechseltId.current); }; window.addEventListener(VERWECHSELT_ANSEHEN, auf); return () => window.removeEventListener(VERWECHSELT_ANSEHEN, auf); }, []);
   const [befundZeigen, setBefundZeigen] = useState(0);
   useEffect(() => { const auf = () => { goRef.current("inbox"); setBefundZeigen((n) => n + 1); }; window.addEventListener(EINGANG_BEFUND_ZEIGEN, auf); return () => window.removeEventListener(EINGANG_BEFUND_ZEIGEN, auf); }, []);
   // Erledigte Zeilen nach 30 Tagen und doppelte „Übernommen“ auf dasselbe Dokument gehen einmal je Sitzung aus der Liste (nie Dokumente).
@@ -1703,12 +1707,16 @@ function HealthPortalContent() {
       const zusatz = new Map([[datei, { vorschlag: item.uebergabeVorschlag!, hinweis: item.uebergabeHinweis || "", ...(item.organizerFertig ? { fertig: item.organizerFertig } : {}), ...(zeilenText(item) ? { text: zeilenText(item) } : {}) }]]);
       let neu = new Map<File, string>();
       if (!await queueCentralIntakeFiles([datei], "file-picker", null, [], item.uebergabeVorschlag ? zusatz : undefined, { extra: new Map([[datei, {}]]), ids: (m) => { neu = m; } }) || !neu.size) return;
+      if (befund?.art === "verwechselt") { await refreshLocal(vaultHandle!); setNotice({ kind: "info", issue: "eingang-befund", text: `Der Brief wird jetzt als eigene Unterlage abgelegt. ${ANSEHEN_SATZ}`, knopf: ansehenKnopf(befund.docId) }); }
       await setCentralIntakeQueue((current) => current.filter((x) => x.id !== id)); // die neue Zeile steht oben und trägt alles, was diese trug
     } catch (e) { setNotice({ kind: "error", issue: "eingang-befund", text: `„${item.file.name}“ ließ sich nicht aus dem Pro-Tresor holen: ${proVerbundFehler(e)}` }); }
   };
+  // Personen, Absender und Vorgang des anderen Briefs bleiben an der verwechselten Unterlage – das kann nur der Nutzer entscheiden.
+  const ANSEHEN_SATZ = "Bitte an der anderen Unterlage Person, Absender und Vorgang ansehen – sie können vom verwechselten Brief stammen.";
+  const ansehenKnopf = (docId: string) => { verwechseltId.current = docId; return { text: "Unterlage ansehen", ereignis: VERWECHSELT_ANSEHEN }; };
   const angabenZurueck = async (docId: string) => {
     if (!vaultHandle) return;
-    try { const z = await verwechslungZuruecknehmen(vaultHandle, docId); await refreshLocal(vaultHandle); setNotice({ kind: z.length ? "success" : "info", issue: "eingang-befund", text: z.length ? `Zurückgesetzt ✓ ${z.join(" · ")}` : "Es gab nichts zurückzusetzen – die Angaben wurden seitdem geändert." }); }
+    try { const z = await verwechslungZuruecknehmen(vaultHandle, docId); await refreshLocal(vaultHandle); setNotice({ kind: z.length ? "success" : "info", issue: "eingang-befund", text: `${z.length ? `Zurückgesetzt ✓ ${z.join(" · ")}.` : "Es gab nichts zurückzusetzen – die Angaben wurden seitdem geändert."} ${ANSEHEN_SATZ}`, knopf: ansehenKnopf(docId) }); }
     catch (e) { setNotice({ kind: "error", issue: "eingang-befund", text: e instanceof Error ? e.message : "Nicht zurückgesetzt." }); }
   };
   const neuAblegen = (id: string) => void setCentralIntakeQueue((current) => current.map((item) => item.id === id ? { ...item, status: item.analysis?.plan.requiresReview === false ? "Bereit zur Übernahme" : "Prüfung erforderlich", savedDocumentId: null, dasselbe: false, selected: false } : item)).then((ok) => { if (ok) reportActivity({ kind: "info", text: "Der Eingang wartet wieder – „Zuordnung prüfen“ oder „✓ ablegen“ legt ihn neu ab." }); });
@@ -1961,12 +1969,13 @@ function HealthPortalContent() {
       const eigeneDa = Boolean(bestand && bspIdsSicherung && [...bestand.documents, ...bestand.records].some((x) => !bspIdsSicherung.has(x.id)));
       const ohne = eigeneDa ? bspIdsSicherung! : undefined;
       // Plan 02.12.2026 P1: laufend zeigen, was geschieht – sonst wirkt die App auf langsamen Geräten eingefroren.
-      let zuletzt = 0;
+      let zuletzt = 0, seit = 0;
       const fortschritt = (f: SicherungsFortschritt) => {
         const jetzt = Date.now(); if (f.phase === "dateien" && f.n && f.n < f.gesamt && jetzt - zuletzt < 400) return; zuletzt = jetzt;
-        vorgangMelden({ id: "sicherung", name: "Sicherung", ...(f.phase === "dateien" ? { n: f.n, gesamt: f.gesamt } : {}), text: f.phase === "schluessel" ? "Schlüssel aus dem Passwort wird erzeugt – bitte die App offen lassen"
+        if (!seit && f.phase === "dateien") seit = jetzt; const stand = f.phase === "dateien" ? sicherungStandText(f, jetzt - seit) : "";
+        vorgangMelden({ id: "sicherung", name: "Sicherung", ...(f.phase === "dateien" ? { n: sicherungProzent(f), gesamt: 100, kurz: stand } : {}), text: f.phase === "schluessel" ? "Schlüssel aus dem Passwort wird erzeugt – bitte die App offen lassen"
           : f.phase === "register" ? "Register wird geschrieben – gleich fertig"
-          : `Dateien ${passwort ? "verschlüsselt und geprüft" : "kopiert und geprüft"} – bitte die App offen lassen` });
+          : `${stand} · ${passwort ? "verschlüsselt und geprüft" : "kopiert und geprüft"} – bitte die App offen lassen` });
       };
       const result = await writeFullFamilyBackup({ destination, source: vaultHandle, appVersion: APP_VERSION, passwort, ohne, fortschritt });
       // Frage s: Programm dazu, getrennt von den Daten. Android legt die eigene APK bei, Windows einen Lies-mich mit Download und SHA-256.

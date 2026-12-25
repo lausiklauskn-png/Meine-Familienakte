@@ -7,8 +7,10 @@
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) bleiben zwei. Schlüssel und Ort merkt sich nur dieses Gerät. */
 import { BACKUP_IM_BACKUP, BEHALTEN, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, istSicherungsName, jetztFaellig, markeBauen, markeLesen, juengsteEinrichtung, type Letzte, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
 import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
+import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
+import { datentraegerLaden, ortText } from "./datentraeger";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
-import { folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungNachpruefen, writeFullFamilyBackup } from "./local-vault";
+import { folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungNachpruefen, writeFullFamilyBackup, type SicherungsFortschritt } from "./local-vault";
 import { NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
 import { BACKUP_ORDNER, festerBackupOrdner } from "../lib/backup-ordner";
 import { KOPF_DATEI } from "../lib/sicherung-krypto";
@@ -43,6 +45,10 @@ export type ZweiterOrt = {
    *  Nur bei Einrichtungen ab dieser Fassung; ältere sichern weiter direkt in den gewählten Ordner (ihre Sicherungen liegen dort). */
   fest?: boolean;
 };
+/** Wie der Ort überall heißt: „Extreme SSD › Familienakte_Backup“ (2.28.144); ohne bekannten Datenträger der Name des gewählten Ordners. */
+export const zielName = (z: Pick<ZweiterOrt, "ort" | "name" | "fest">) => ortText(z.ort, z.name, z.fest ? BACKUP_ORDNER : "");
+/** 2.28.144: Stand der laufenden Sicherung für die Karte und die Hintergrundzeile. `teil` von `teile`: erst der gewählte Speicher, dann die Kopie auf dem Gerät. */
+export type LaufStand = { ziel: Ziel; wohin: string; teil: number; teile: number; prozent: number | null; text: string };
 const SCHLUESSEL = "zweiter-ort-einstellung";
 let sitzungsHandle: FileSystemDirectoryHandle | null = null;
 const HANDLE = "zweiter-ort";
@@ -242,24 +248,24 @@ async function entfernen(ordner: FileSystemDirectoryHandle, name: string, kennun
   await (ordner as FileSystemDirectoryHandle & { removeEntry: (n: string, o?: { recursive?: boolean }) => Promise<void> }).removeEntry(name, { recursive: true });
 }
 
-export type LaufErgebnis = { zweit: { ok: boolean; ordner?: string; entfernt: number; grund?: string; nichtErreichbar?: boolean }; geraet: { ok: boolean; ordner?: string; entfernt: number; grund?: string } };
+export type LaufErgebnis = { zweit: { ok: boolean; ordner?: string; dateien?: number; entfernt: number; grund?: string; nichtErreichbar?: boolean }; geraet: { ok: boolean; ordner?: string; entfernt: number; grund?: string } };
 
 /** Eine Sicherung an ein Ziel: schreiben, prüfen, aufräumen. Wirft nie; das Ergebnis sagt, was geschah. */
-async function sicherungAn(ziel: Ziel, ordner: FileSystemDirectoryHandle, z: ZweiterOrt, akte: FileSystemDirectoryHandle, appVersion: string, daten: CryptoKey | null, ohne?: ReadonlySet<string>) {
+async function sicherungAn(ziel: Ziel, ordner: FileSystemDirectoryHandle, z: ZweiterOrt, akte: FileSystemDirectoryHandle, appVersion: string, daten: CryptoKey | null, ohne?: ReadonlySet<string>, melden?: (f: SicherungsFortschritt | "pruefen") => void) {
   const erstellt = new Date().toISOString();
   const marke = markeBauen({ kennung: z.kennung, ziel, erstellt, appVersion, verschluesselt: Boolean(daten) });
   try {
-    const r = await writeFullFamilyBackup({ destination: ordner, source: akte, appVersion, createdAt: erstellt, passwort: null, ohne,
+    const r = await writeFullFamilyBackup({ destination: ordner, source: akte, appVersion, createdAt: erstellt, passwort: null, ohne, fortschritt: melden,
       tresorFest: daten && z.kopf ? { kopf: z.kopf, daten } : null,
       marke: { name: MARKE_DATEI, anfang: JSON.stringify({ ...marke, fertig: false }, null, 2), fertig: JSON.stringify({ ...marke, fertig: true }, null, 2) } });
-    await sicherungNachpruefen(ordner, r.folderName, daten);
+    melden?.("pruefen"); const geprueft = await sicherungNachpruefen(ordner, r.folderName, daten);
     if (ziel === "zweit") { try { await programmBeilegen(ordner, r.folderName, appVersion); } catch { /* Programm ist Beigabe, die Sicherung ist fertig */ } }
     // Erst jetzt aufräumen – und nur eigene Sicherungen dieser Einrichtung.
     let entfernt = 0;
     for (const name of aufraeumen(await vorhandeneSicherungen(ordner), z.kennung, r.folderName, BEHALTEN[ziel])) {
       try { await entfernen(ordner, name, z.kennung); entfernt++; } catch (e) { console.warn("Ältere Sicherung nicht entfernt", name, e); }
     }
-    return { ok: true, ordner: r.folderName, entfernt };
+    return { ok: true, ordner: r.folderName, entfernt, dateien: geprueft.dateien };
   } catch (e) { return { ok: false, entfernt: 0, grund: ordnerFehlerText(e) }; }
 }
 
@@ -267,7 +273,7 @@ async function sicherungAn(ziel: Ziel, ordner: FileSystemDirectoryHandle, z: Zwe
 const festOderSo = async (handle: FileSystemDirectoryHandle, z: ZweiterOrt) => z.fest ? festerBackupOrdner(handle) : handle;
 let laeuft = false;
 /** Jetzt sichern (Knopf) oder von selbst (`auto`: nur wenn fällig, Browser ohne Erlaubnisfrage). */
-export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVersion: string, o: { auto: boolean; ohne?: ReadonlySet<string> }): Promise<LaufErgebnis | null> {
+export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVersion: string, o: { auto: boolean; ohne?: ReadonlySet<string>; stand?: (s: LaufStand) => void }): Promise<LaufErgebnis | null> {
   if (laeuft || demoActive()) return null;
   const z = await zweiterOrtLesen(); if (!z) return null;
   const summary = await getVaultSummary(akte);
@@ -280,18 +286,28 @@ export async function zweiterOrtSichern(akte: FileSystemDirectoryHandle, appVers
   if (o.auto && !jetztFaellig({ letzte: z.letzte, letzteGelungen: z.letzteGelungen, fingerabdruck: fp, hatDaten: daten.documents.length + daten.records.length > 0, jetzt: Date.now(), abstand: wiederDa ? 0 : undefined })) return null;
   laeuft = true;
   // B7: das selbsttätige Backup läuft im Hintergrund → eine benannte Zeile oben in der Hülle (von Hand: Balken an der Karte).
-  if (o.auto) vorgangMelden({ id: "auto-backup", name: "Auto-Backup", text: `nach „${z.name}“` });
+  await datentraegerLaden(); const wohin = zielName(z);
+  if (o.auto) vorgangMelden({ id: "auto-backup", name: "Auto-Backup", text: `nach „${wohin}“` });
+  const melder = (ziel: Ziel, teil: number, teile: number) => { let seit = 0, zuletzt = 0; const ort = ziel === "zweit" ? wohin : "auf diesem Gerät";
+    return (f: SicherungsFortschritt | "pruefen") => {
+      const jetzt = Date.now(); if (f !== "pruefen" && f.phase === "schluessel") return; if (!seit) seit = jetzt;
+      if (f !== "pruefen" && f.phase === "dateien" && f.n > 0 && f.n < f.gesamt && jetzt - zuletzt < 400) return; zuletzt = jetzt;
+      const s: LaufStand = f === "pruefen" ? { ziel, wohin: ort, teil, teile, prozent: null, text: "Sicherung wird noch einmal gelesen und geprüft" }
+        : { ziel, wohin: ort, teil, teile, prozent: sicherungProzent(f), text: f.phase === "register" ? "Verzeichnis wird geschrieben" : sicherungStandText(f, jetzt - seit) };
+      try { o.stand?.(s); } catch { /* die Anzeige hält die Sicherung nie an */ }
+      if (o.auto) vorgangMelden({ id: "auto-backup", name: "Auto-Backup", ...(s.prozent === null ? { n: undefined, gesamt: undefined } : { n: s.prozent, gesamt: 100 }), kurz: s.text, text: `nach „${ort}“ · ${s.text}` });
+    }; };
   try {
     const schluessel = z.verschluesselt && z.schluessel ? await schluesselImportieren(z.schluessel) : null;
     if (z.verschluesselt && !schluessel) throw new Error("Der Schlüssel der Sicherung fehlt auf diesem Gerät. Bitte den zweiten Ort neu einrichten.");
     const handle = await ortOeffnen(z, !o.auto);
-    const zweit: LaufErgebnis["zweit"] = handle ? await festOderSo(handle, z).then((ziel) => sicherungAn("zweit", ziel, z, akte, appVersion, schluessel, o.ohne), (e) => ({ ok: false, entfernt: 0, grund: ordnerFehlerText(e) }))
-      : { ok: false, entfernt: 0, nichtErreichbar: true, grund: `„${z.name}“ ist gerade nicht erreichbar (Stick, SD-Karte oder Netz nicht da, oder die Freigabe fehlt). Die Sicherung auf dem Gerät läuft trotzdem.` };
+    const zweit: LaufErgebnis["zweit"] = handle ? await festOderSo(handle, z).then((ziel) => sicherungAn("zweit", ziel, z, akte, appVersion, schluessel, o.ohne, melder("zweit", 1, 2)), (e) => ({ ok: false, entfernt: 0, grund: ordnerFehlerText(e) }))
+      : { ok: false, entfernt: 0, nichtErreichbar: true, grund: `„${wohin}“ ist gerade nicht erreichbar (Stick, SD-Karte oder Netz nicht da, oder die Freigabe fehlt). Die Sicherung auf dem Gerät läuft trotzdem.` };
     const go = await geraeteOrdner().catch(() => null);
-    const geraet: LaufErgebnis["geraet"] = go ? await sicherungAn("geraet", go, z, akte, appVersion, schluessel, o.ohne) : { ok: false, entfernt: 0, grund: "Kein App-Speicher für Sicherungen auf diesem Gerät." };
+    const geraet: LaufErgebnis["geraet"] = go ? await sicherungAn("geraet", go, z, akte, appVersion, schluessel, o.ohne, melder("geraet", handle ? 2 : 1, handle ? 2 : 1)) : { ok: false, entfernt: 0, grund: "Kein App-Speicher für Sicherungen auf diesem Gerät." };
     const jetzt = new Date().toISOString();
     const aktuell = (await zweiterOrtLesen()) || z;
-    const letzte: Letzte = { zeit: jetzt, ordner: zweit.ordner || "", ok: zweit.ok, grund: zweit.grund, fingerabdruck: fp, ...(zweit.nichtErreichbar ? { nichtErreichbar: true } : {}) };
+    const letzte: Letzte = { zeit: jetzt, ordner: zweit.ordner || "", ok: zweit.ok, ...(zweit.dateien ? { dateien: zweit.dateien } : {}), grund: zweit.grund, fingerabdruck: fp, ...(zweit.nichtErreichbar ? { nichtErreichbar: true } : {}) };
     await merken({ ...aktuell, letzte, letzteGelungen: zweit.ok ? letzte : aktuell.letzteGelungen, geraet: { letzte: { zeit: jetzt, ordner: geraet.ordner || "", ok: geraet.ok, grund: geraet.grund, fingerabdruck: fp } } });
     window.dispatchEvent(new Event("familienakte:zweiter-ort"));
     return { zweit, geraet };

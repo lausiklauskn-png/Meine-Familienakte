@@ -51,7 +51,7 @@ try {
     await mitschreiben();
     await d.locator("[data-zweiter-ort-pw-los]").click();
     const blatt = page.locator("[data-notfallblatt]"); await blatt.waitFor({ timeout: 30000 });
-    await page.waitForFunction(() => /erstellt und geprüft/.test(document.body.innerText), null, { timeout: 120000 }).catch(async (e) => { throw new Error(`${e.message} · Karte: ${(await karte.innerText()).replace(/\s+/g, " ").slice(0, 300)} · Seite: ${(await page.locator("body").innerText()).replace(/\s+/g, " ").match(/.{0,200}(Sicherung|Fehl|Zugriff).{0,200}/)?.[0] || "-"}`); });
+    await page.waitForFunction(() => /✓ gesichert \d\d:\d\d, \d+ Dateien geprüft/.test(document.body.innerText), null, { timeout: 120000 }).catch(async (e) => { throw new Error(`${e.message} · Karte: ${(await karte.innerText()).replace(/\s+/g, " ").slice(0, 300)} · Seite: ${(await page.locator("body").innerText()).replace(/\s+/g, " ").match(/.{0,200}(Sicherung|Fehl|Zugriff).{0,200}/)?.[0] || "-"}`); });
     await blatt.locator("[data-notfall-bestaetigung] input").check(); await blatt.locator("[data-notfall-fertig]").click(); await blatt.waitFor({ state: "detached" });
     await page.waitForFunction(() => /gesichert heute/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 }).catch(async (e) => { throw new Error(`${e.message} · Karte: ${(await karte.innerText()).replace(/\s+/g, " ").slice(0, 400)} · Meldung: ${(await page.locator("[role=status], .activity-line").allInnerTexts()).join(" | ").slice(0, 300)}`); });
     return soll(vorher !== "Deine Akte ist sicher" && await titel() === "Deine Akte ist sicher", { vorher, nachher: await titel(), z: await zustand() }) && `${vorher} → ${await titel()}: ${await zustand()}`;
@@ -65,7 +65,7 @@ try {
   await step("Fehlender Zugriff (erster Versuch vor „Zulassen“): „Zugriff auf „Backup FamAkte“ fehlt – bitte zulassen.“, Titel nicht „sicher“", async () => {
     await einstellung("z.letzte = { ...(z.letzte||{}), zeit: new Date().toISOString(), ok: false, grund: 'NotAllowedError: Zugriff verweigert' }; z.letzteGelungen = null;");
     await page.waitForFunction(() => /Zugriff auf/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""));
-    return soll(await zustand() === "Zugriff auf „Backup FamAkte“ fehlt – bitte zulassen." && await titel() === "Sicherung", { z: await zustand(), t: await titel() }) && await zustand();
+    return soll(await zustand() === "Zugriff auf „Backup FamAkte › Familienakte_Backup“ fehlt – bitte zulassen." && await titel() === "Sicherung", { z: await zustand(), t: await titel() }) && await zustand();
   });
   await step("„Jetzt sichern“ (Zugriff da) → wieder „Deine Akte ist sicher“", async () => {
     await mitschreiben(); await karte.locator("[data-zweiter-ort-jetzt]").click();

@@ -63,7 +63,7 @@ try {
     const t = await panel.locator("[data-pro-tresor-bestaetigung]").innerText();
     // Klaus 10.11.: „✓ Tresor eingerichtet“; Ort in der Zustandszeile, Kennung und LIES-MICH hinter „Mehr“.
     const zeile = await panel.locator("[data-pro-tresor-status]").innerText(), mehr = await page.locator("[data-pro-tresor-arbeitsplatz]").textContent();
-    return t === "✓ Tresor eingerichtet" && zeile === "Entsperrt · SD/USB (1234-5678)/Family_Projekt_de" && /erfundener-neuer-tresor/.test(mehr || "") && (mehr || "").includes("LIES-MICH.txt") ? t : (console.log("   ↳", t, zeile), false);
+    return t === "✓ Tresor eingerichtet" && zeile.replace(/\s+/g, " ") === "Entsperrt · USB-Speicher (1234-5678) › Family_Projekt_de" && /erfundener-neuer-tresor/.test(mehr || "") && (mehr || "").includes("LIES-MICH.txt") ? t : (console.log("   ↳", t, zeile), false);
   });
   await step("Einrichten: danach heißt der Knopf „Anderen Speicher wählen …“, Hinweis weg", async () =>
     await page.locator("[data-pro-tresor-arbeitsplatz]").getByRole("button", { name: "Anderen Speicher wählen …", exact: true }).isVisible() && await panel.locator("[data-pro-tresor-einrichten-hinweis]").count() === 0);

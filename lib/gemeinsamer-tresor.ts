@@ -1,6 +1,7 @@
 /** 2.28.144 (Klaus 24.12.2026, über die Hauptsitzung): Fund am Tablet – die Akte lag im Tresor „SD-Karte/Meine Familienakte“, alle anderen Pro-Apps
- *  benutzen „SD-Karte/Family_Projekt_de“. 557 Übergaben kamen an, aber im falschen Tresor. Regel hier, ohne DOM und ohne Importe:
+ *  benutzen „SD-Karte/Family_Projekt_de“. 557 Übergaben kamen an, aber im falschen Tresor. Regel hier, ohne DOM:
  *  wann muss die Akte vor einer Übergabe fragen, und wohin geht sie danach still? */
+import { ortKlar } from "./datentraeger.ts";
 export const GEMEINSAMER_NAME = "Family_Projekt_de";
 /** Letzter Teil eines Anzeigenamens wie „SD/USB (3039-3234)/Meine Familienakte“. */
 export const tresorOrdnerName = (ort: string | undefined | null): string => (ort || "").replace(/\\/g, "/").replace(/\/+$/, "").split("/").pop()!.trim();
@@ -26,4 +27,4 @@ export function uebergabeWeg(o: { stand: Ort & { uebergabeOrt?: Ort | null }; zi
   return "fragen";
 }
 /** Nach der Übergabe: wo die Dateien liegen und was in der anderen App zu tun ist. */
-export const wohinText = (ort: string | undefined, app: string): string => `Tresor „${ort || "verbunden"}“. Jetzt ${app} öffnen und denselben Tresor entsperren – dort steht es im Eingang.`;
+export const wohinText = (ort: string | undefined, app: string): string => `Tresor „${ortKlar(ort) || "verbunden"}“. Jetzt ${app} öffnen und denselben Tresor entsperren – dort steht es im Eingang.`;
