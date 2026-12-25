@@ -1,7 +1,7 @@
 // 2.28.144 (Klaus): „Scheint die Bedeutungssuche gar nicht angesprungen zu sein.“ Sie startet jetzt nach jeder Wortsuche von selbst, sucht auch mitten im Aufbau, sagt ehrlich,
 // was sie tut, und bereitet Neues von selbst auf. Echte Oberfläche und Datenbank, Modell und Vektoren gestellt (wie private-meaning), erfundene Unterlagen.
 import { readFileSync } from "node:fs";
-import { startApp, launchBrowser, DESKTOP, ready, step, soll, fail, summary, collectErrors, ROOT } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, step, soll, fail, summary, collectErrors, ROOT } from "./_harness.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { vaultFixture } from "./_vault-fixture.mjs";
 const models = JSON.parse(readFileSync(`${ROOT}/public/native/meaning-models.json`)).models, FOTO = process.env.FOTOS;
