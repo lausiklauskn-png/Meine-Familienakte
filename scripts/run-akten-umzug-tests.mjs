@@ -3,36 +3,11 @@
 // hartes Ende an JEDER Stelle, voller Speicher, Karte weg, zweiter Versuch: jede Unterlage bleibt immer lesbar. Alle Daten erfunden.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-const merk = new Map();
-globalThis.localStorage = { getItem: (k) => merk.get(k) ?? null, setItem: (k, v) => merk.set(k, String(v)), removeItem: (k) => merk.delete(k) };
-Object.defineProperty(globalThis, "navigator", { value: { storage: {} }, configurable: true });
-globalThis.window = globalThis; globalThis.indexedDB = {};
-globalThis.FileReader = class {
-  readAsDataURL(blob) { blob.arrayBuffer().then((bytes) => { this.result = `data:application/octet-stream;base64,${Buffer.from(bytes).toString("base64")}`; this.onload?.(); }).catch(() => this.onerror?.()); }
-};
-class Datei {
-  constructor(name, dir) { this.kind = "file"; this.name = name; this.dir = dir; this.bytes = new Uint8Array(); }
-  async getFile() { return new File([this.bytes], this.name); }
-  async createWritable() {
-    if (tot()) throw new Error("TOT"); if (this.dir.fs.fail.delete(this.name)) throw new DOMException("Probe: Speicher voll", "QuotaExceededError");
-    const parts = [];
-    return { write: async (v) => parts.push(typeof v === "string" ? Buffer.from(v) : v instanceof Blob ? new Uint8Array(await v.arrayBuffer()) : v),
-      close: async () => { this.bytes = Buffer.concat(parts.map((p) => Buffer.from(p))); } };
-  }
-}
-class Ordner {
-  constructor(name, fs) { this.kind = "directory"; this.name = name; this.fs = fs; this.inhalt = new Map(); }
-  async getDirectoryHandle(name, o = {}) { let e = this.inhalt.get(name); if (!e && o.create) { e = new Ordner(name, this.fs); this.inhalt.set(name, e); } if (!e) throw new DOMException("fehlt", "NotFoundError"); assert.equal(e.kind, "directory"); return e; }
-  async getFileHandle(name, o = {}) { let e = this.inhalt.get(name); if (!e && o.create) { e = new Datei(name, this); this.inhalt.set(name, e); } if (!e) throw new DOMException("fehlt", "NotFoundError"); assert.equal(e.kind, "file"); return e; }
-  async removeEntry(name) { if (!this.inhalt.delete(name)) throw new DOMException("fehlt", "NotFoundError"); }
-  async *values() { yield* this.inhalt.values(); }
-  find(path) { return path.split("/").reduce((d, part) => d?.inhalt?.get(part) ?? null, this); }
-}
-function fs(name = "Erfundene Akte") { const f = { fail: new Set() }; f.root = new Ordner(name, f); return f; }
+import { fs } from "./_akte-im-speicher.mjs";
 const summe = (b) => createHash("sha256").update(b).digest("hex");
 /** Hartes Ende: ab dem n-ten Schritt (nativer Aufruf oder Schreiben einer Datei) antwortet nichts mehr. */
 const T = { schritt: 0, endeBei: Infinity, tresor: {}, voll: Infinity, weg: null, falsch: null, beim: null };
-const tot = () => ++T.schritt >= T.endeBei;
+const tot = globalThis.akteSchreibt = () => ++T.schritt >= T.endeBei;
 const offen = (id) => { const t = T.tresor[id]; if (!t || T.weg === id) throw Object.assign(new Error("weg"), { code: "FA_TRESOR_NICHT_ERREICHBAR" }); return t; };
 globalThis.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { FamilienakteTresor: {
   zustand: async () => ({ status: "offen", id: "tresor-a", uebergabeOrt: { id: "tresor-b", status: T.weg === "tresor-b" ? "nicht_erreichbar" : "offen" } }),

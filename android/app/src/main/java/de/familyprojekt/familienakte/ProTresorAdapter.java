@@ -36,6 +36,9 @@ public final class ProTresorAdapter implements Closeable {
 
     private ProTresorAdapter(Ablage ablage, TresorOrdner tresor) {
         this.ablage = ablage; this.tresor = tresor; this.kennung = tresor.id();
+        // 2.28.145: ein halb geschriebenes Inhaltsverzeichnis darf auf den Stand davor zurückfallen. Nur erlaubt, weil jede Antwort die
+        // Hinweise mitträgt (hinweise()) und die Oberfläche sie zeigt (app/tresor-befund.tsx) – nie still.
+        tresor.heilenErlauben();
     }
 
     /** Öffnet ausschließlich einen vorhandenen Tresor. Auch ein leeres Ziel wird nie angelegt. */
@@ -191,6 +194,28 @@ public final class ProTresorAdapter implements Closeable {
     }
 
     public String kennung() { return kennung; }
+
+    /** Für JEDE Antwort an die Oberfläche: welche Inhaltsverzeichnisse unlesbar waren oder beiseiteliegen. Leer = nichts gewesen. */
+    public synchronized List<Map<String, Object>> hinweise() {
+        if (geschlossen) return new ArrayList<>();
+        List<Map<String, Object>> aus = new ArrayList<>();
+        for (Map<String, Object> h : tresor.alleHinweise()) { Map<String, Object> m = new java.util.LinkedHashMap<>(h); m.put("tresor", kennung); aus.add(m); }
+        return aus;
+    }
+
+    /** Dateien ohne Eintrag in den Übergabefächern, in denen ein eigenes Inhaltsverzeichnis unlesbar war oder ist. Nur nennen: Eingetragen
+     * wird eine Datei allein durch erneutes Senden aus dem eigenen Ausgang, gelöscht wird nie etwas. */
+    public synchronized List<Map<String, Object>> ohneEintrag() throws IOException {
+        bereit();
+        List<Map<String, Object>> aus = new ArrayList<>();
+        for (Fach f : Fach.ALLE) {
+            if (!f.istUebergabe() || !f.darfSchreiben(Fach.FAMILIENAKTE_APP) || !tresor.fachBekannt(f.slug) || !tresor.hatBeiseite(f.slug)) continue;
+            for (Map<String, Object> d : tresor.ohneEintrag(f.slug)) {
+                Map<String, Object> m = new java.util.LinkedHashMap<>(d); m.put("ziel", f.empfaenger); m.put("ordner", f.ordner); aus.add(m);
+            }
+        }
+        return aus;
+    }
 
     public synchronized List<Eintrag> dokumente() throws IOException {
         bereit();

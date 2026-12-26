@@ -123,7 +123,17 @@ public final class ProTresorEngine implements Closeable {
         ablage(ort, id);
         return adapter;
     }
-    public synchronized Object aufruf(Map<String, Object> m) throws IOException {
+    /** 2.28.145: Hinweise auf unlesbare Inhaltsverzeichnisse gehen mit jeder Tresor-Antwort hinaus (app/tresor-befund.tsx zeigt sie). */
+    @SuppressWarnings("unchecked") public synchronized Object aufruf(Map<String, Object> m) throws IOException {
+        Object antwort = ausfuehren(m);
+        if (adapter == null || !(antwort instanceof Map) || !TRESOR_AKTIONEN.contains(Json.text(m, "aktion"))) return antwort;
+        List<Map<String, Object>> neu = adapter.hinweise();
+        if (neu.isEmpty()) return antwort;
+        Map<String, Object> aus = new LinkedHashMap<>((Map<String, Object>) antwort); aus.put("tresorHinweise", neu); return aus;
+    }
+    private static final Set<String> TRESOR_AKTIONEN = Set.of("zustand", "verbinden", "entsperren", "speichern", "lesen", "uebergabeEingang", "uebergabeLesen", "uebergabeQuittieren",
+        "uebergabeGesendetLesen", "uebergabeStand", "uebergabeSenden", "ohneEintrag", "profilLesen", "profilSchreiben");
+    private Object ausfuehren(Map<String, Object> m) throws IOException {
         String aktion = Json.text(m, "aktion");
         if (FamilyFolders.aktion(aktion)) return ordnerWege.aufruf(m, dialoge);
         if (FamilyNetz.aktion(aktion)) { if (netz == null) netz = new FamilyNetz(FamilyFolders.datenOrdner()); return netz.aufruf(m); }
@@ -157,6 +167,7 @@ public final class ProTresorEngine implements Closeable {
                 return Map.of("stand","im-eingang");
             }
             case "uebergabeGesendetLesen": return Map.of("data",Base64.getEncoder().encodeToString(offen(m).uebergabeGesendetLesen(Json.text(m,"ziel"),Json.text(m,"entryId"))));
+            case "ohneEintrag": return Map.of("items",offen(m).ohneEintrag());
             case "uebergabeStand": return Map.of("bestaetigt",offen(m).uebergabeStand(Json.text(m,"ziel"),Json.text(m,"entryId")));
             case "uebergabeSenden": {
                 ProTresorAdapter p=offen(m); String data=Json.text(m,"data");

@@ -9,7 +9,7 @@ import { Lock, LockOpen } from "lucide-react";
 import { proTresor, proTresorCode, proTresorEinrichtenVerfuegbar, proTresorMeldung, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 import { ProTresorWoLiegtWas, PRO_TRESOR_FACH } from "./pro-tresor-hilfe";
 import { mitDienst } from "./arbeit-dienst";
-import { ausserhalbDesTresors, originaleInTresorUmziehen, readLocalVaultData, readProDocumentVault, setProDocumentVault } from "./local-vault";
+import { ausserhalbDesTresors, originaleInTresorUmziehen, readLocalDocumentFile, readLocalVaultData, readProDocumentVault, setProDocumentVault } from "./local-vault";
 import { istProOriginal } from "./pro-tresor";
 import { useResolveActivity } from "./ui-activity";
 import { InfoPopover } from "./ui-controls";
@@ -138,7 +138,8 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
   const statusText = stand.status === "nicht_erreichbar" && stand.code === "FA_TRESOR_FREMDE_KENNUNG" ? proTresorMeldung(stand.code)
     : stand.status === "nicht_erreichbar" && stand.code === "FA_TRESOR_UMGEZOGEN" ? proTresorMeldung(stand.code) : text[stand.status];
   const empfehlen = Boolean(aktenHandle && stand.status === "offen" && stand.id && ziel !== stand.id);
-  if (teil === "proapps") return <section className="card" data-pro-tresor-proapps><h3>Zusammenarbeit mit Pro-Apps</h3><ProVerbundAnschluss stand={stand}/></section>;
+  const dateiLesen = aktenHandle ? (id: string) => readLocalDocumentFile(aktenHandle, id) : undefined;
+  if (teil === "proapps") return <section className="card" data-pro-tresor-proapps><h3>Zusammenarbeit mit Pro-Apps</h3><ProVerbundAnschluss stand={stand} dateiLesen={dateiLesen}/></section>;
   if (teil === "mehr") {
     if (!stand.id && !(aktenHandle && ziel)) return null;
     return <section className="card" data-pro-tresor-arbeitsplatz>
@@ -203,7 +204,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
       {stand.id && <p>Die App merkt sich diesen Ort; nach einem Neustart wird höchstens das Passwort gefragt. Im Hauptordner liegt LIES-MICH.txt.</p>}
       {aktenHandle && ziel && <button className="button secondary" type="button" disabled={busy} onClick={() => void zielAendern(null)}>Neue Originale wieder im bisherigen Aktenordner ablegen</button>}
     </details>}
-    {!kurz && <ProVerbundAnschluss stand={stand}/>}
+    {!kurz && <ProVerbundAnschluss stand={stand} dateiLesen={dateiLesen}/>}
     {einrichtenMoeglich && !stand.id && <p className="fine-print ui-heading-help" data-pro-tresor-einrichten-hinweis>Nur den Speicher wählen – die App findet „Family_Projekt_de“ oder legt ihn an.<InfoPopover label="Wo arbeitest du erklären" text={"Wo arbeitest du auf diesem Gerät? Gerät oder SD-Karte.\n• Die App findet den gemeinsamen Tresor am Inhalt (tresorordner.json) oder legt ihn an.\n• Darin hat jede Pro-App ihren eigenen Unterordner; die Familienakte schreibt nur in „Familienakte“.\n• Alle Pro-Apps nutzen denselben Tresor."}/></p>}
   </section>;
 }

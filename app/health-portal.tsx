@@ -95,6 +95,7 @@ import { OffenePunkte, zuOffenerGruppe } from "./vorgang-offen";
 import { passendeUnterlagen, ZuordnungFenster } from "./zuordnung-fenster";
 import { useProDestination, type ProDestination } from "./use-pro-destination";
 import { ProTresorAnschluss } from "./pro-tresor-anschluss";
+import { TresorBefundLeiste } from "./tresor-befund";
 import { ProTresorWoLiegtWas } from "./pro-tresor-hilfe";
 import { AktensicherungHilfe } from "./aktensicherung-hilfe";
 import { EmailHilfe } from "./email-hilfe";
@@ -2733,6 +2734,7 @@ function HealthPortalContent() {
         {/* 2.28.121 C Punkt 13: die Hintergrund-Zeilen stehen in der festen Kopfleiste – sie bleiben beim Rollen sichtbar */}
         <HintergrundZeilen/>
       </header>
+      <TresorBefundLeiste onAnsehen={() => go("einstellungen", undefined, { ziel: "[data-tresor-befund-suche]" })}/>
       {stapelBereit !== null && !stapelPruefenAuf && <div className="stapel-bereit-leiste" role="status" data-stapel-bereit-leiste><strong>✓ {stapelBereit} {stapelBereit === 1 ? "Brief" : "Briefe"} bereit zum Prüfen</strong>
         <button type="button" className="button primary" onClick={() => window.dispatchEvent(new Event(STAPEL_PRUEFEN_OEFFNEN))} data-stapel-bereit-pruefen>Jetzt prüfen</button></div>}
       <main className="site-main">

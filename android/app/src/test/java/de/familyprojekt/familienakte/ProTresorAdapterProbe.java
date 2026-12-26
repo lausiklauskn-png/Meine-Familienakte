@@ -41,6 +41,66 @@ public final class ProTresorAdapterProbe {
         Map<String, String> out = bestand(p); out.keySet().removeIf(k -> k.startsWith(ordner + "/")); return out;
     }
     static ByteArrayInputStream quelle(byte[] b) { return new ByteArrayInputStream(b); }
+    /** Wie nach einem harten Ende bis 2.28.144: der neueste Stand des eigenen Inhaltsverzeichnisses ist nur halb geschrieben. */
+    static Path halbSchreiben(Path tresor, String fach) throws Exception {
+        try (var l = Files.list(tresor.resolve(TresorOrdner.VERWALTUNG + "/verzeichnis/" + fach + "/" + Fach.FAMILIENAKTE_APP))) {
+            Path neu = l.filter(p -> p.getFileName().toString().startsWith("v-")).max(Comparator.comparing(p -> p.getFileName().toString())).orElseThrow();
+            byte[] b = Files.readAllBytes(neu); Files.write(neu, Arrays.copyOf(b, b.length / 2)); return neu;
+        }
+    }
+    static Eintrag brief(ProTresorAdapter p, int n) throws Exception {
+        return p.uebergabeSenden(Fach.PRIVATE_AKTE_APP, "brief-" + n, "dok-" + n, "", "Brief " + n + ".pdf", "application/pdf", quelle(("Erfundener Brief " + n).getBytes(StandardCharsets.UTF_8)));
+    }
+    static void nichtsWeg(Map<String, String> vorher, Path tresor) throws Exception {
+        Map<String, String> jetzt = bestand(tresor);
+        for (var e : vorher.entrySet()) if (!e.getKey().startsWith(TresorOrdner.VERWALTUNG)) pruefe(e.getValue().equals(jetzt.get(e.getKey())), "Datei fehlt oder ist verändert: " + e.getKey());
+    }
+    /** 2.28.145: ein in 2.28.144 beschädigtes Fach geht nach dem Update wieder auf – nichts fehlt, nichts doppelt, nie still. */
+    static void halberStand(Path root) throws Exception {
+        String zugang = UUID.randomUUID().toString(), id, eingang = Uebergaben.eingang(Fach.PRIVATE_AKTE_APP).slug, eigen = Fach.FAMILIENAKTE.slug;
+        Path ort = Files.createDirectory(root.resolve("halber-stand")); DateiAblage a = new DateiAblage(ort.toFile());
+        try (TresorOrdner t = TresorOrdner.anlegen(a, Fach.WORKFLOW_PDF_APP, zugang)) { id = t.id(); }
+        Eintrag drei, dok3; byte[] inhalt = "Erfundenes Original 3".getBytes(StandardCharsets.UTF_8);
+        try (ProTresorAdapter p = ProTresorAdapter.oeffnen(a, id, zugang)) {
+            brief(p, 1); brief(p, 2); drei = brief(p, 3);
+            for (int n = 1; n < 3; n++) p.ablegen("dok-" + n, "Original " + n + ".pdf", "application/pdf", n, quelle(("Erfundenes Original " + n).getBytes(StandardCharsets.UTF_8)));
+            dok3 = p.ablegen("dok-3", "Original 3.pdf", "application/pdf", 3, quelle(inhalt));
+            pruefe(p.hinweise().isEmpty() && p.ohneEintrag().isEmpty(), "Hinweis ohne Anlass");
+        }
+        // Die Private Akte hat Brief 3 schon übernommen, bevor das Verzeichnis kaputtging.
+        try (TresorOrdner pa = TresorOrdner.oeffnen(a, Fach.PRIVATE_AKTE_APP, zugang)) { new Uebergaben(pa).quittieren(drei.id, drei.sha256); }
+        halbSchreiben(ort, eingang); halbSchreiben(ort, eigen);
+        Map<String, String> kaputt = bestand(ort);
+        // Gegenprobe: ohne das Einschalten bleiben beide Fächer zu – so war es in 2.28.144.
+        try (TresorOrdner alt = TresorOrdner.oeffnen(a, Fach.FAMILIENAKTE_APP, zugang)) {
+            fehler("TRESOR_BESCHAEDIGT", () -> alt.verzeichnis(eingang)); fehler("TRESOR_BESCHAEDIGT", () -> alt.eigenesVerzeichnis(eigen));
+        }
+        try (ProTresorAdapter p = ProTresorAdapter.oeffnen(a, id, zugang)) {
+            pruefe(p.dokumente().size() == 2, "Die Originale vor dem Abbruch sind wieder da");
+            List<Map<String, Object>> h = p.hinweise();
+            pruefe(h.size() == 2 && h.stream().allMatch(x -> "abgeschnitten".equals(x.get("art")) && id.equals(x.get("tresor")) && Fach.FAMILIENAKTE_APP.equals(x.get("schreiber"))), "Beide Rückfälle werden gemeldet: " + h);
+            List<Map<String, Object>> ohne = p.ohneEintrag();
+            pruefe(ohne.size() == 1 && Fach.PRIVATE_AKTE_APP.equals(ohne.get(0).get("ziel")) && drei.verweis.equals(ohne.get(0).get("verweis")) && Boolean.TRUE.equals(ohne.get(0).get("quittiert")), "Brief 3 wird genannt: " + ohne);
+            pruefe(kaputt.equals(bestand(ort)), "Lesen und Nennen verändert nichts");
+            Eintrag wieder = p.ablegen("dok-3", "Original 3.pdf", "application/pdf", 3, quelle(inhalt));
+            pruefe(Arrays.equals(inhalt, p.lesen(wieder.id)) && p.dokumente().size() == 3, "Original 3 steht genau einmal im Verzeichnis");
+            pruefe(p.dokumente().stream().noneMatch(e -> e.id.equals(dok3.id)) || wieder.id.equals(dok3.id), "Original 3 doppelt");
+            brief(p, 4);
+            Eintrag nochmal = brief(p, 3);
+            pruefe(nochmal.id.equals(drei.id) && brief(p, 3).id.equals(drei.id), "Noch einmal gesendet: dieselbe Datei, dieselbe Kennung");
+            pruefe(p.ohneEintrag().isEmpty(), "Nichts mehr ohne Eintrag");
+            nichtsWeg(kaputt, ort);
+        }
+        try (TresorOrdner pa = TresorOrdner.oeffnen(a, Fach.PRIVATE_AKTE_APP, zugang)) {
+            List<String> namen = new ArrayList<>(); for (Map<String, Object> m : new Uebergaben(pa).offen()) namen.add((String) ((Map<?, ?>) m.get("vertrag")).get("name"));
+            Collections.sort(namen);
+            pruefe(namen.equals(List.of("Brief 1.pdf", "Brief 2.pdf", "Brief 4.pdf")), "Die Private Akte bekommt nichts doppelt: " + namen);
+            pruefe(pa.verzeichnis(eingang).size() == 4, "Im Fach stehen genau vier Briefe");
+        }
+        // Endete die App, bevor der Hinweis zu sehen war, kommt er beim nächsten Öffnen wieder.
+        try (ProTresorAdapter p = ProTresorAdapter.oeffnen(a, id, zugang)) { pruefe(p.hinweise().size() == 2 && p.hinweise().stream().allMatch(x -> Boolean.TRUE.equals(x.get("beiseite"))), "Hinweis geht nicht verloren"); }
+        System.out.println("Halbes Inhaltsverzeichnis aus 2.28.144: beide Fächer wieder offen, gemeldet, nichts fehlt, nichts doppelt; Gegenprobe ohne Heilen bleibt zu grün");
+    }
     public static void main(String[] args) throws Exception {
         Path root = Files.createTempDirectory("fa-pro-probe-");
         // Zufälliger Wegwerfzugang; nie echte Kennwörter oder Nutzerdaten.
@@ -251,6 +311,7 @@ public final class ProTresorAdapterProbe {
             fehler("FA_TRESOR_MEHRERE", () -> ProTresorAdapter.einrichtenPruefen(new DateiAblage(zwei.toFile()), "SD"));
             System.out.println("Ein-Schritt-Tresor: leer, mit Inhalt, Name, Passwortlänge, vorhandener Tresor, falsches Passwort, Lies-mich, Unterordner, mehrere grün");
 
+            halberStand(root);
             pruefe(unveraendert.equals(bestand(alt)), "Quelle am Ende verändert");
             System.out.println("Pro-Tresor: Originale, Kopie, Wiederaufnahme, Duplikate, Grenze, Abbruch, Beschädigung, Sperre, Ort und Rückweg grün");
         } finally {

@@ -7,9 +7,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const quelle = path.resolve(process.argv[2] || "../Workflow-PDF-Pro");
-const dateien = ["Ablage", "DateiAblage", "Eintrag", "Ersatzschluessel", "Fach", "Hauptordner", "Json", "SafAblage", "Profile", "TresorOrdner", "Uebergaben", "Umzug", "UnterAblage", "VaultCrypto"];
+const dateien = ["Ablage", "AppAufruf", "DateiAblage", "DokumentAblage", "Eintrag", "Ersatzschluessel", "Fach", "Hauptordner", "Json", "SafAblage", "Profile", "StandBefund", "TresorOrdner", "Uebergaben", "Umzug", "UnterAblage", "VaultCrypto"];
 const basis = "android/app/src/main/java/de/familyprojekt/tresor";
-const proben = ["TresorOrdnerTest", "HauptordnerTest"].map((n) => `android/app/src/test/java/de/familyprojekt/tresor/${n}.java`);
+const proben = ["TresorOrdnerTest", "HauptordnerTest", "DokumentAblageTest", "AppAufrufTest"].map((n) => `android/app/src/test/java/de/familyprojekt/tresor/${n}.java`);
 const commit = execFileSync("git", ["-C", quelle, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 const herkunft = JSON.parse(readFileSync(path.join(root, "native/HERKUNFT.json"), "utf8"));
 // git show statt Arbeitskopie: ungesicherte Änderungen niemals als kanonischen Stand ausgeben.

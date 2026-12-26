@@ -13,6 +13,7 @@ export type ProZiel = Exclude<ProApp, "familienakte" | "datei-organizer">;
 export const PRO_ZIELE: Record<ProZiel,string> = { "workflow-pdf-pro": "Workflow PDF Pro", "private-brain": "Private Brain Pro", bookledgerpro: "BookLedgerPro", "private-akte": "Private Akte" };
 export function proVerbundFehler(error: unknown): string {
   const wert = typeof error === "string" ? error : error && typeof error === "object" ? String((error as { code?: string; message?: string }).code || (error as { message?: string }).message || "") : "";
+  if (/BESCHAEDIGT/.test(wert)) return "Die Liste in diesem Fach des Tresors ist nicht lesbar. Die Briefe wurden nicht verändert und nicht gelöscht. Bitte im Tresor nichts löschen.";
   if (/ZU_GROSS/.test(wert)) return "Die Übergabe überschreitet 20 MiB. Bitte eine kleinere Datei auswählen.";
   if (/PRUEFSUMME|KONFLIKT/.test(wert)) return "Inhalt und Übergabekennung stimmen nicht überein. Bitte die Quelldatei prüfen und eine geänderte Fassung neu weitergeben.";
   if (/VERTRAG|KENNUNG|ZIEL_UNBEKANNT/.test(wert)) return "Diese Datei enthält noch keinen passenden Pro-Übergabevertrag. Bitte in der Quell-App die aktuelle Weitergabe verwenden.";
@@ -87,6 +88,15 @@ export async function proAusgangPruefen(auftrag: ProAusgang): Promise<ProAusgang
   const {bestaetigt}=await proTresorUebergaben.stand(auftrag.vaultId,auftrag.vertrag.ziel,auftrag.entryId);
   if(!bestaetigt) return auftrag;
   return ausgangAendern(auftrag.id,alt=>{if(!alt || alt.entryId!==auftrag.entryId)throw new Error("Ausgang verändert.");return {...alt,stand:"im-eingang"};});
+}
+/** 2.28.145: derselbe Brief noch einmal, mit derselben Übergabekennung. Liegt seine Datei ohne Eintrag im Fach, trägt der Tresor sie wieder ein
+ *  (gleiche Kennung) – der Empfänger übernimmt nichts doppelt. Nur, wenn die Unterlage noch genau dieselbe ist. */
+export async function proAusgangNochmal(auftrag: ProAusgang,roh: File): Promise<ProAusgang> {
+  const v=auftrag.vertrag, file=await ohneReste(new File([roh],v.name,{type:v.mime,lastModified:roh.lastModified}));
+  const summe=[...new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer()))].map(b=>b.toString(16).padStart(2,"0")).join("");
+  if(file.size!==v.groesse||summe!==v.sha256)throw new Error("Die Unterlage wurde seitdem geändert. Bitte sie neu weitergeben; die Datei im Tresor bleibt, wie sie ist.");
+  const receipt=await proTresorUebergaben.senden(auftrag.vaultId,v,file);
+  return ausgangAendern(auftrag.id,alt=>{if(!alt||alt.vertrag.id!==v.id)throw new Error("Der gemerkte Ausgang hat sich geändert.");return {...alt,entryId:receipt.entryId,stand:alt.stand==="im-eingang"?"im-eingang":"weitergegeben"};});
 }
 /** Brief 2026-12-08 Punkt 12: einen gemerkten Ausgang aus der Liste nehmen (nur der Merker auf diesem Gerät; im Tresor ändert sich nichts). */
 export async function proAusgangVergessen(id: string): Promise<void> {

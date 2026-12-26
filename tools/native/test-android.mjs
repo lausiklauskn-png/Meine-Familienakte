@@ -64,6 +64,10 @@ check("MainActivity registriert ProNetwork, ProSpeech, FamilienakteShare", ["Fam
   const j = (n) => read(`android/app/src/main/java/de/familyprojekt/familienakte/${n}.java`), t = j("FamilienakteTresorPlugin");
   const fragt = (q) => /if \(e\.gefunden\(\)\) getActivity\(\)\.runOnUiThread\(\(\) -> einrichtenPasswort\(call, uri, s, e, n\)\);\s*else getActivity\(\)\.runOnUiThread\(\(\) -> neuOderVorhanden\(/.test(q) && /setPositiveButton\("Diesen wählen"/.test(q);
   check("Tresor: vor dem Anlegen kommt die Frage nach dem gemeinsamen; Gegenprobe ohne Frage erkannt", fragt(t) && !fragt(t.replace("neuOderVorhanden(call, uri, s, e, n)", "einrichtenPasswort(call, uri, s, e, n)")));
+  // 2.28.145: Heilen nur, wenn JEDE Tresor-Antwort die Hinweise trägt – sonst fiele der Tresor still auf ein altes Verzeichnis zurück.
+  const ohneHinweis = (q) => [...q.matchAll(/call\.resolve\(([^;]*)\);/g)].map((m) => m[1]).filter((x) => x && !x.startsWith("mitHinweisen(") && x !== "antwort" && !/"status", "(getrennt|nicht_erreichbar)"|"orte"/.test(x));
+  check("Tresor: jede Antwort trägt die Hinweise, Heilen ist eingeschaltet; Gegenprobe mit einer nackten Antwort erkannt",
+    j("ProTresorAdapter").includes("tresor.heilenErlauben();") && /JSObject antwort = mitHinweisen\(/.test(t) && !ohneHinweis(t).length && ohneHinweis(t.replace("call.resolve(mitHinweisen(aktion.aus(offen(call),call)))", "call.resolve(aktion.aus(offen(call),call))")).length === 1, ohneHinweis(t).join(" | "));
   check("Tresor: neuer Name fest „Family_Projekt_de“", /GEMEINSAM = "Family_Projekt_de"/.test(j("ProTresorAdapter")) && !/Hauptordner\.VORSCHLAG/.test(t));
   const ort = t.slice(t.indexOf("private void uebergabeOrtGewaehlt("), t.indexOf("private LinearLayout kasten()"));
   check("Übergabe-Ort: nur ein vorhandener Tresor, nie anlegen; seine Freigabe zählt als benutzt", /if \(!e\.gefunden\(\)\) throw new IOException\("FA_TRESOR_NICHT_VORHANDEN"\)/.test(ort) && !/ProTresorAdapter\.einrichten\(/.test(ort) && /"u_uri"/.test(j("Freigaben")) && /prefs\(\)\.getString\("u_uri", ""\)\) \|\| schonFreigegeben/.test(t));

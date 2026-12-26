@@ -123,6 +123,15 @@ public final class ProTresorEngineProbe {
                 try (java.util.stream.Stream<Path> alle = Files.walk(tresor)) {
                     for (Path f : alle.filter(Files::isRegularFile).toList()) pruefe(!new String(Files.readAllBytes(f), StandardCharsets.ISO_8859_1).contains("Testfeld"), "Profil im Klartext: " + f);
                 }
+                // 2.28.145: halbes Inhaltsverzeichnis (hartes Ende) – jede Antwort trägt den Hinweis, das Fach bleibt benutzbar, „ohneEintrag“ nennt den Brief.
+                pruefe(!aufruf(e, "zustand").containsKey("tresorHinweise"), "Hinweis ohne Anlass");
+                for (int n = 1; n < 3; n++) { byte[] b = ("Erfundener Brief " + n).getBytes(StandardCharsets.UTF_8);
+                    e.aufruf(Map.of("aktion", "uebergabeSenden", "vaultId", id, "ziel", Fach.PRIVATE_AKTE_APP, "transferId", "brief-" + n, "documentId", "dok-" + n, "name", "Brief.pdf", "mime", "application/pdf", "data", Base64.getEncoder().encodeToString(b))); }
+                Path halb; try (var l = Files.list(tresor.resolve(TresorOrdner.VERWALTUNG + "/verzeichnis/" + Fach.EINGANG_PRIVATE_AKTE.slug + "/" + Fach.FAMILIENAKTE_APP))) { halb = l.max(Comparator.comparing(p -> p.getFileName().toString())).orElseThrow(); }
+                byte[] ganz = Files.readAllBytes(halb); Files.write(halb, Arrays.copyOf(ganz, ganz.length / 2));
+                @SuppressWarnings("unchecked") Map<String,Object> ohne = (Map<String,Object>) e.aufruf(Map.of("aktion", "ohneEintrag", "vaultId", id));
+                pruefe(((List<?>) ohne.get("items")).size() == 1 && ohne.get("tresorHinweise") instanceof List<?> hin && hin.size() == 1, "ohneEintrag und Hinweis: " + ohne);
+                pruefe(aufruf(e, "zustand").get("tresorHinweise") instanceof List<?> h2 && h2.size() == 1 && Json.schreiben(h2).contains("abgeschnitten"), "zustand trägt den Hinweis");
                 fehler("FA_TRESOR_FREMDE_KENNUNG", () -> e.aufruf(Map.of("aktion", "profilLesen", "vaultId", "fremd")));
                 System.out.println("Windows-Profile: schreiben, lesen, andere App liest, verschlüsselt, fremde Kennung grün");
                 fehler("FA_TRESOR_FREMDE_KENNUNG", () -> e.aufruf(Map.of("aktion", "lesen", "vaultId", "fremd", "entryId", eintrag)));

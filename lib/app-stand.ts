@@ -10,6 +10,7 @@ export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datent
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
   // 2.28.145: jüngste vollständige Sicherung jeder Art, Datum und Zahl vorher, fehlende und beschädigte Dateien zurückholen (app/local-vault.ts), Hintergrundaufgabe der Pro-Apps für Sichern und Übergeben (app/arbeit-dienst.ts, public/native/pro-hintergrund.js), Organizer 0.4.62 mit schonDa
+  // 2.28.145: Tresor-Paket mit Heilen halber Inhaltsverzeichnisse, Hinweis und „Briefe ohne Eintrag suchen“ (app/tresor-befund.tsx, lib/tresor-befund.ts)
   // 2.28.145: ausgeblendet – die ganze Akte in den gemeinsamen Tresor (app/akten-umzug.ts, UMZUG_FREI)
   // 2.28.144: Alltagswörter der Suche (lib/alltagswoerter.ts), Bedeutungssuche läuft mit und rechnet von selbst nach (app/bedeutung-suche.ts, app/bedeutung-aufbau.ts), Unterlagen auf den Bereichsseiten (lib/bereich-seiten.ts)
   // 2.28.144: Wiedererkennen nur über Prüfsumme und Herkunft (lib/organizer-aktualisieren.ts), Eingang-Befund (lib/eingang-befund.ts), Stand der Sicherung (lib/sicherung-stand.ts), Ampel „seit der letzten Sicherung neu“, Ausfall des Datenträgers, Platz auf dem Gerät (lib/zweiter-ort.ts, mitFrist in app/nativer-ordner.ts), Datenträgernamen (lib/datentraeger.ts)

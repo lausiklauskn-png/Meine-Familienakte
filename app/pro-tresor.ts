@@ -2,8 +2,10 @@ import { demoActive } from "../lib/demo-workspace.ts";
 import { androidFenster } from "../lib/android-schritt.ts";
 import { tresorOrdnerGueltig } from "../lib/tresor-ordner.ts";
 import type { ProApp, ProUebergabe } from "./pro-uebergabe";
+import type { OhneEintrag } from "../lib/tresor-befund";
 export type ProTresorZustand = { status: "getrennt" | "offen" | "gesperrt" | "nicht_erreichbar"; id?: string; ort?: string; code?: string; uebergaben?: boolean; angelegt?: boolean; /** 2.28.144: gemeinsamer Tresor nur für Übergaben, wenn die Akte woanders liegt (Android). */ uebergabeOrt?: { id: string; ort?: string; status: "offen" | "gesperrt" | "nicht_erreichbar"; code?: string } };
 interface ProTresorPlugin {
+  ohneEintrag?(args: { vaultId: string }): Promise<{ items: OhneEintrag[] }>;
   zustand(): Promise<ProTresorZustand>;
   verbinden(): Promise<ProTresorZustand>;
   /** Nur Android: Speicher wählen, Hauptordner finden oder anlegen, ein Passwort (Klaus 2026-11-04). */
@@ -33,16 +35,33 @@ interface ProTresorPlugin {
 }
 type NativeWindow = Window & { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: { FamilienakteTresor?: ProTresorPlugin } } };
 const cap = () => (window as NativeWindow).Capacitor;
-export const proTresorVerfuegbar = () => Boolean(!demoActive() && cap()?.isNativePlatform?.() && ["android", "windows"].includes(cap()?.getPlatform?.() || "") && cap()?.Plugins?.FamilienakteTresor);
+/** 2.28.145: jede Antwort der Tresor-Brücke geht hier durch. Trägt sie Hinweise auf ein unlesbares Inhaltsverzeichnis (`tresorHinweise`), zeigt
+ *  app/tresor-befund.tsx sie – kein Aufrufer kann sie verwerfen. Die Antwort bleibt unverändert; nachgefragt wird hier nie. */
+function gemeldet<T>(r: T): T {
+  const a = r as { status?: unknown; tresorHinweise?: unknown } | undefined;
+  if (a && typeof a === "object" && (a.tresorHinweise || a.status)) try { window.dispatchEvent(new CustomEvent("familienakte:tresor-antwort", { detail: r })); } catch { /* ohne Fenster */ }
+  return r;
+}
+const huellen = new WeakMap<object, ProTresorPlugin>();
+function bruecke(): ProTresorPlugin | undefined {
+  const p = cap()?.Plugins?.FamilienakteTresor; if (!p || typeof p !== "object") return p;
+  let h = huellen.get(p);
+  if (!h) huellen.set(p, h = new Proxy(p, { get(ziel, name) {
+    const wert = Reflect.get(ziel, name, ziel) as unknown;
+    return typeof wert !== "function" ? wert : (...args: unknown[]) => { const r = wert.apply(ziel, args) as unknown; return r && typeof (r as Promise<unknown>).then === "function" ? (r as Promise<unknown>).then(gemeldet) : r; };
+  } }));
+  return h;
+}
+export const proTresorVerfuegbar = () => Boolean(!demoActive() && cap()?.isNativePlatform?.() && ["android", "windows"].includes(cap()?.getPlatform?.() || "") && bruecke());
 function plugin() {
   if (demoActive()) throw new Error("Der gemeinsame Pro-Tresor bleibt in der Demo getrennt.");
-  const p = cap()?.Plugins?.FamilienakteTresor;
+  const p = bruecke();
   if (!p) throw new Error("Für diesen Pro-Tresor bitte die zugehörige Android- oder Windows-App öffnen.");
   return p;
 }
 async function aufrufen<K extends "zustand" | "verbinden" | "entsperren" | "sperren" | "einrichten">(name: K): Promise<Awaited<ReturnType<NonNullable<ProTresorPlugin[K]>>>> {
   if (demoActive()) throw new Error("Der gemeinsame Pro-Tresor bleibt in der Demo getrennt.");
-  const plugin = cap()?.Plugins?.FamilienakteTresor;
+  const plugin = bruecke();
   const fn = plugin?.[name] as (() => Promise<unknown>) | undefined;
   if (!plugin || typeof fn !== "function") throw new Error("Pro-Tresor ist auf diesem Gerät nicht verfügbar.");
   return await fn.call(plugin) as Awaited<ReturnType<NonNullable<ProTresorPlugin[K]>>>;
@@ -51,12 +70,12 @@ async function aufrufen<K extends "zustand" | "verbinden" | "entsperren" | "sper
  *  ohne geöffneten Tresor; in der Demo leer. */
 export async function akteFreigabeOrte(): Promise<string[]> {
   if (demoActive()) return [];
-  const p = cap()?.Plugins?.FamilienakteTresor;
+  const p = bruecke();
   if (!p || typeof p.orte !== "function") return [];
   try { const r = await p.orte(); return (Array.isArray(r?.orte) ? r.orte : []).filter((o): o is string => typeof o === "string" && o.startsWith("content://")); } catch { return []; }
 }
 /** Ein-Schritt-Weg nur dort, wo die App ihn kann (Android). Windows behält „Vorhandenen Pro-Tresor verbinden“. */
-export const proTresorEinrichtenVerfuegbar = () => proTresorVerfuegbar() && typeof cap()?.Plugins?.FamilienakteTresor?.einrichten === "function";
+export const proTresorEinrichtenVerfuegbar = () => proTresorVerfuegbar() && typeof bruecke()?.einrichten === "function";
 /** Code aus einer Capacitor-Ablehnung ({ code }), einer Tauri-Ablehnung (Zeichenkette) oder einem Zustand. */
 export function proTresorCode(fehler: unknown): string {
   const wert = typeof fehler === "string" ? fehler
@@ -97,10 +116,10 @@ export const proTresor = {
 export const tresorOffen = (stand: ProTresorZustand, id: string) => !!id && ((stand.status === "offen" && stand.id === id) || (stand.uebergabeOrt?.status === "offen" && stand.uebergabeOrt.id === id));
 /** 2.28.144: gemeinsamer Tresor für Übergaben – nur, wo die App ihn kann (Android); sonst fragt die Akte ohne diesen Weg. */
 export const proUebergabeOrt = {
-  verfuegbar: () => proTresorVerfuegbar() && typeof cap()?.Plugins?.FamilienakteTresor?.uebergabeOrtWaehlen === "function",
+  verfuegbar: () => proTresorVerfuegbar() && typeof bruecke()?.uebergabeOrtWaehlen === "function",
   /** null = nicht feststellbar (ältere Hülle, Windows, Tresor zu) */
   async zielBenutzt(vaultId: string, ziel: ProApp): Promise<boolean | null> {
-    const p = cap()?.Plugins?.FamilienakteTresor;
+    const p = bruecke();
     if (typeof p?.zielBenutzt !== "function") return null;
     try { return (await p.zielBenutzt({ vaultId, ziel })).benutzt === true; } catch { return null; }
   },
@@ -182,8 +201,11 @@ export const proTresorUebergaben = {
     const bytes = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
     return { vertrag: r.vertrag, file: new File([bytes], r.vertrag.name, { type: r.vertrag.mime, lastModified: 0 }) };
   },
+  /** 2.28.145: Dateien im Übergabefach, die in keinem Verzeichnis stehen (nur auf Tipp; nur nennen). */
+  ohneEintragVerfuegbar: () => proTresorVerfuegbar() && typeof bruecke()?.ohneEintrag === "function",
+  async ohneEintrag(vaultId: string): Promise<OhneEintrag[]> { const r = await plugin().ohneEintrag!({ vaultId }); return Array.isArray(r?.items) ? r.items : []; },
   /** 2.28.144: ein Brief, der weitergegeben, hier aber nicht abgelegt wurde – Bytes geprüft gegen den gemerkten Ausgang. */
-  gesendetLesbar: () => proTresorVerfuegbar() && typeof cap()?.Plugins?.FamilienakteTresor?.uebergabeGesendetLesen === "function",
+  gesendetLesbar: () => proTresorVerfuegbar() && typeof bruecke()?.uebergabeGesendetLesen === "function",
   async gesendetLesen(vaultId: string, vertrag: ProUebergabe, entryId: string) {
     const r = await plugin().uebergabeGesendetLesen!({ vaultId, ziel: vertrag.ziel, entryId });
     if (typeof r.data !== "string" || r.data.length > Math.ceil(MAX_BYTES / 3) * 4) throw new Error("Die Übergabe überschreitet 20 MiB.");
@@ -199,7 +221,7 @@ export const proTresorUebergaben = {
 
 /** Profile für die Maske im Pro-Tresor (Fach „profile“). Nur wenn die App den Weg kennt (ältere Hüllen: nicht verfügbar). */
 export const proTresorProfile = {
-  verfuegbar: () => proTresorVerfuegbar() && typeof cap()?.Plugins?.FamilienakteTresor?.profilLesen === "function",
+  verfuegbar: () => proTresorVerfuegbar() && typeof bruecke()?.profilLesen === "function",
   async lesen(vaultId: string) {
     const p = plugin();
     if (typeof p.profilLesen !== "function") throw new Error("Diese App-Fassung kann noch keine Profile im Tresor lesen.");
