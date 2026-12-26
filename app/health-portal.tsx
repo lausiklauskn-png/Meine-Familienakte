@@ -55,7 +55,7 @@ import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
 import { dokumentSuchtext, buildPortalSearchResults, groupSearchResults, orteSuchen, BEDEUTUNG_GRUPPE, bedeutungsZeilen, bedeutungZuerst, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
-import { ausgangZurDatei, gesendeteUebergaben, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
+import { ausgangZurDatei, gesendeteUebergaben, proAusgaengeLesen, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { uebergabeOrtKlaeren } from "./uebergabe-ort";
 import { angehalten, fehlenSatz } from "../lib/zweiter-ort";
 import { umzugNachholen } from "./akten-umzug";
@@ -112,7 +112,7 @@ import { WasKannHilfe } from "./was-kann-hilfe";
 import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
-import { istProOriginal, proTresor, proTresorUebergaben, proTresorVerfuegbar } from "./pro-tresor";
+import { istProOriginal, proTresor, proTresorUebergaben, proUebergabeOrt, proTresorVerfuegbar } from "./pro-tresor";
 import { personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, verwechslungZuruecknehmen, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { luft } from "../lib/arbeit";
 import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
@@ -1714,7 +1714,9 @@ function HealthPortalContent() {
   const briefNachholen = async (id: string) => {
     const item = centralIntakeQueue.find((x) => x.id === id); if (!item) return;
     try {
-      const a = ausgangZurDatei(await gesendeteUebergaben(), item.file);
+      let a = ausgangZurDatei(await gesendeteUebergaben(), item.file);
+      // 2.28.146: er liegt im zweiten, noch gesperrten Tresor (nach dem Umzug der Akte der bisherige) – mit diesem Tipp öffnen
+      if (!a?.entryId) { const u = (await proTresor.zustand().catch(() => null))?.uebergabeOrt; if (u?.id && u.status === "gesperrt" && ausgangZurDatei(await proAusgaengeLesen(u.id), item.file)?.entryId) { await proUebergabeOrt.bisherigenEntsperren(); a = ausgangZurDatei(await gesendeteUebergaben(), item.file); } }
       if (!a?.entryId) { setNotice({ kind: "error", issue: "eingang-befund", text: `„${item.file.name}“ liegt nicht in einem geöffneten Pro-Tresor. Pro-Tresor entsperren, oder den Brief im Datei-Organizer noch einmal übergeben – er wird dann als eigene Unterlage abgelegt.` }); return; }
       const datei = await proTresorUebergaben.gesendetLesen(a.vaultId, a.vertrag, a.entryId);
       const befund = eingangBefund.je.get(id); if (vaultHandle && befund?.art === "verwechselt") await verwechslungZuruecknehmen(vaultHandle, befund.docId); // die andere Unterlage bekommt Titel, Bereich und Datum zurück

@@ -29,7 +29,9 @@ interface ProTresorPlugin {
   /** 2.28.144 (Android): gemeinsamer Tresor für Übergaben, Spuren der Ziel-App, Arbeitsplatz-Wechsel nach dem Umzug. */
   zielBenutzt?(args: { vaultId: string; ziel: ProApp }): Promise<{ benutzt: boolean }>;
   uebergabeOrtWaehlen?(): Promise<{ status: string; id: string; ort: string }>;
-  uebergabeOrtEntsperren?(): Promise<{ status: string; id: string; ort: string }>;
+  /** 2.28.146 (Android): freier Platz am Datenträger dieses Tresors in Bytes; -1 = nicht feststellbar */
+  platz?(args: { vaultId: string }): Promise<{ frei: number }>;
+  uebergabeOrtEntsperren?(args?: { bisheriger?: boolean }): Promise<{ status: string; id: string; ort: string }>;
   uebergabeOrtVergessen?(): Promise<void>;
   uebergabeOrtWirdArbeitsplatz?(args: { vaultId: string }): Promise<{ status: string; id: string; ort: string }>;
 }
@@ -101,6 +103,7 @@ export function proTresorMeldung(code: string): string {
     case "FA_TRESOR_ORT_NICHT_GESPEICHERT": return "Der gewählte Ort konnte nicht dauerhaft gemerkt werden. Bitte erneut versuchen.";
     case "FA_TRESOR_ZUSTAND_BESCHAEDIGT": return "Die gemerkte Verbindung ist beschädigt. Bitte den vorhandenen Pro-Tresor neu wählen. Die Tresordateien wurden nicht verändert.";
     case "TRESOR_BESCHAEDIGT": return "Eine Datei im Tresor ist beschädigt oder nicht lesbar. Es wurde nichts verändert.";
+    case "TRESOR_SPEICHER_VOLL": return "Der Datenträger des Tresors ist voll. Es wurde nichts gespeichert. Bitte Platz schaffen und dann noch einmal versuchen.";
     case "TRESOR_FACH_SCHLUESSEL_FEHLT": return "Im Tresor fehlt die Schlüsseldatei eines Ordners, in dem schon etwas liegt. Es wurde nichts geschrieben. Bitte die Datei „fach-….json“ im Ordner „Tresorordner“ aus einer Kopie des Tresors zurückholen.";
     case "TRESOR_FACH_SCHLUESSEL_ANDERS": return "Die Schlüsseldatei eines Ordners im Tresor wurde ausgetauscht. Es wurde nichts geschrieben. Bitte den Tresor sperren und neu öffnen.";
     case "FA_TRESOR_NICHT_ERREICHBAR": case "TRESOR_ORDNER_NICHT_ERREICHBAR": case "TRESOR_DATEI_FEHLT":
@@ -127,6 +130,9 @@ export const proUebergabeOrt = {
   },
   waehlen: () => androidFenster("Gemeinsamen Tresor wählen", () => plugin().uebergabeOrtWaehlen!()),
   entsperren: () => androidFenster("Gemeinsamen Tresor öffnen", () => plugin().uebergabeOrtEntsperren!()),
+  /** Nach dem Umzug der Akte steht hier der bisherige Tresor – das Fenster nennt ihn so. */
+  bisherigenEntsperren: () => androidFenster("Bisherigen Tresor öffnen", () => plugin().uebergabeOrtEntsperren!({ bisheriger: true })),
+  async platz(vaultId: string): Promise<number> { const p = bruecke(); if (typeof p?.platz !== "function") return -1; try { const { frei } = await p.platz({ vaultId }); return typeof frei === "number" && frei >= 0 ? frei : -1; } catch { return -1; } },
   vergessen: () => plugin().uebergabeOrtVergessen!(),
   wirdArbeitsplatz: (vaultId: string) => plugin().uebergabeOrtWirdArbeitsplatz!({ vaultId }),
 };

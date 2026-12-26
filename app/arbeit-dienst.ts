@@ -68,7 +68,9 @@ export const arbeitDienst = {
   async start(text: string, titel = "Familienakte arbeitet", halt?: () => void) {
     nutzer++; if (halt) anhalten.add(halt);
     if (gemeinsam) { (await gemeinsam).stand(text, 0, 0, titel); return; }
-    gemeinsam = beginnen("lesen", titel, text, () => { const l = [...anhalten]; for (const f of l) f(); void gemeinsam?.then((a) => a.stand(l.length ? "Hält an …" : NUR_IN_DER_APP)); });
+    gemeinsam = beginnen("lesen", titel, text, (grund) => {
+      if (grund === "zeit" && !(globalThis as { __tagesgrenzeAlt?: boolean }).__tagesgrenzeAlt) return; // 2.28.146: Androids Tagesgrenze ist kein „Anhalten“ – der Lauf bleibt offen und geht weiter, sobald die App wach ist
+      const l = [...anhalten]; for (const f of l) f(); void gemeinsam?.then((a) => a.stand(l.length ? "Hält an …" : NUR_IN_DER_APP)); });
     await gemeinsam;
   },
   async update(text: string, fortschritt?: number, gesamt?: number, titel?: string) { if (gemeinsam) (await gemeinsam).stand(text, fortschritt, gesamt, titel); },
