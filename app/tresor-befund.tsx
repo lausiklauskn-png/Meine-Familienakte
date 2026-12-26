@@ -24,9 +24,10 @@ window.addEventListener("familienakte:tresor-antwort", (e) => {
   for (const h of neu) gezeigt.add(hinweisSchluessel(h));
   offene = [...offene, ...neu]; melden();
 });
-function verstanden() {
-  try { localStorage.setItem(MERK, JSON.stringify([...new Set([...gesehen(), ...offene.map(hinweisSchluessel)])].slice(-200))); } catch { /* ohne Merker kommt der Hinweis noch einmal */ }
-  offene = []; melden();
+/** Nur, was wirklich dastand, gilt als gesehen: Kommt im selben Augenblick ein neuer Hinweis, bleibt er stehen. */
+function verstanden(standDa: readonly TresorHinweis[]) {
+  try { localStorage.setItem(MERK, JSON.stringify([...new Set([...gesehen(), ...standDa.map(hinweisSchluessel)])].slice(-200))); } catch { /* ohne Merker kommt der Hinweis noch einmal */ }
+  offene = offene.filter((h) => !standDa.includes(h)); melden();
 }
 const abonnieren = (f: () => void) => { hoerer.add(f); return () => { hoerer.delete(f); }; };
 
@@ -36,7 +37,7 @@ export function TresorBefundLeiste({ onAnsehen }: { onAnsehen: () => void }) {
   return <div className="tresor-befund-leiste" role="status" data-tresor-befund>
     <span><strong>{BEFUND_SATZ}</strong> {BEFUND_ZUSATZ} <InfoPopover label="Was ist passiert?" text={befundErklaerung(liste)}/></span>
     <span className="button-row"><button type="button" className="button secondary" onClick={onAnsehen} data-tresor-befund-ansehen>Ansehen ›</button>
-      <button type="button" className="button secondary" onClick={verstanden} data-tresor-befund-verstanden>Verstanden</button></span>
+      <button type="button" className="button secondary" onClick={() => verstanden(liste)} data-tresor-befund-verstanden>Verstanden</button></span>
   </div>;
 }
 

@@ -74,6 +74,14 @@ try {
       const t = await zeile.innerText(), bar = await leiste(p).count(); await p.evaluate(() => { window.__fremd = false; }); await footer(p, "Einstellungen"); await footer(p, "Tresor & Backup"); await p.locator("[data-pro-tresor]").waitFor(); await p.waitForFunction(() => !document.querySelector("[data-tresor-befund-zeile]"), null, { timeout: 8000 });
       return soll(/Private Akte aktualisieren, öffnen/.test(t) && bar === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { t, bar });
     });
+    await step(`${bn}: „Verstanden“ und im selben Augenblick ein neuer Hinweis (davor oder danach) → der neue steht da und gilt nicht als gesehen`, async () => {
+      const neu = (n) => `window.dispatchEvent(new CustomEvent("familienakte:tresor-antwort", { detail: { tresorHinweise: [{ schluessel: "familienakte|familienakte|v-${n}", art: "abgeschnitten", ordner: "Ordner-${n}", schreiber: "familienakte", tresor: "tresor-a" }] } }))`;
+      const tipp = `document.querySelector("[data-tresor-befund-verstanden]").click()`, gesehen = () => p.evaluate(() => localStorage.getItem("familienakte-tresor-befund-v1") || ""), aus = [];
+      await p.evaluate(neu(20)); await leiste(p).waitFor();
+      for (const [n, js] of [[21, `${neu(21)}; ${tipp}`], [22, `${tipp}; ${neu(22)}`]]) { await p.evaluate(js); await p.waitForTimeout(400); aus.push({ n, da: await leiste(p).count(), gesehen: (await gesehen()).includes(`v-${n}`) }); }
+      await p.evaluate(tipp); await p.waitForTimeout(300);
+      return soll(aus.every((x) => x.da === 1 && !x.gesehen) && await leiste(p).count() === 0 && (await gesehen()).includes("v-22"), aus);
+    });
     await ctx.close();
   }
 } catch (e) { fail("Ablauf", String(e?.stack || e)); }
