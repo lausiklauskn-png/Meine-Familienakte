@@ -15,7 +15,7 @@ import { FAWOGA_LIFE_AREAS } from "../lib/document-intake";
 import { ORGANIZER_BRIEF, dateiKopieren, type BriefAntwort } from "./organizer-annahme";
 import { istAbbruch, ordnerHolen, ordnerNativDa } from "./ordner-quelle";
 import { lernFremdZaehlen } from "./lern-zaehler";
-import { arbeitDienst } from "./arbeit-dienst";
+import { arbeitDienst, dienstOffen, mitDienst } from "./arbeit-dienst";
 import { VORGANG_ZIEL, vorgangEnde, vorgangMelden, vorgangStumm } from "../lib/hintergrund";
 import { leserWaehlen, leserWahl } from "./lesekern";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
@@ -97,9 +97,11 @@ export type FamilienakteRahmen = {
 export const ANNAHME_ID = "organizer-annahme", ANNAHME_NAME = "Aus dem Organizer übernehmen";
 const annahmeAlt = () => !!(window as unknown as { __annahmeZeileAlt?: boolean }).__annahmeZeileAlt;
 const annahme = {
-  start(gesamt: number) { if (annahmeAlt()) return; vorgangStumm("eingang-lesen", true); vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n: 0, gesamt, text: "liest die Dateien ein" }); },
-  stand(n: number, gesamt: number, text: string) { if (!annahmeAlt()) vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n, gesamt, text }); },
+  dienst: dienstOffen({ art: "uebergabe", titel: "Aus dem Organizer übernehmen" }),
+  start(gesamt: number) { annahme.dienst.start(`0 von ${gesamt}`); if (annahmeAlt()) return; vorgangStumm("eingang-lesen", true); vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n: 0, gesamt, text: "liest die Dateien ein" }); },
+  stand(n: number, gesamt: number, text: string) { annahme.dienst.stand(`${n} von ${gesamt} · ${text}`, n, gesamt); if (!annahmeAlt()) vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n, gesamt, text }); },
   ende(abgelegt?: number, zurueck = 0, wo = "") {
+    annahme.dienst.ende();
     if (annahmeAlt()) return; vorgangStumm("eingang-lesen", false);
     if (abgelegt === undefined) { vorgangEnde(ANNAHME_ID); return; }
     vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, fertig: true, text: `✓ ${abgelegt} in der Familienakte abgelegt${zurueck ? ` · ${zurueck} zurück im Organizer` : ""}${wo ? ` · ${wo}` : ""}`, ...(abgelegt ? { link: { text: "Ansehen", ziel: "bibliothek-neu" } } : {}) });
@@ -172,8 +174,8 @@ async function anDiePrivateAkte(uid: string, fertig: Array<{ pfad: string; datei
   vorgangMelden({ id: PA_ID, name: PA_NAME, n: 0, gesamt: fertig.length });
   const { anPrivateAkte } = await import("./organizer-private-akte");
   // 2.28.142: jede Datei meldet sich sofort (vorher alle erst nach der letzten)
-  const { ergebnis, ohneSortierung } = await anPrivateAkte(uid, fertig, index, (k) => vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }), ziel,
-    (r) => window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ziel, ...r } })));
+  const { ergebnis, ohneSortierung } = await mitDienst({ art: "uebergabe", titel: PA_NAME }, (dienst) => anPrivateAkte(uid, fertig, index, (k) => { vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }); dienst.stand(`${k} von ${fertig.length}`, k, fertig.length); }, ziel,
+    (r) => window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ziel, ...r } })), dienst.signal)).finally(() => vorgangEnde(PA_ID));
   const gesendet = ergebnis.filter((r) => r.stand === "abgelegt").length;
   const ort = gesendet ? (await (await import("./pro-verbund")).uebergabeTresor(ziel).catch(() => null))?.ort : undefined;
   const text = privateAkteAntwort({ gesendet, gesamt: fertig.length, fehler: fertig.length - gesendet, unbestaetigt, ohneSortierung, ort }, ziel);

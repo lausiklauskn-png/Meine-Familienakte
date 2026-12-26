@@ -9,7 +9,7 @@ import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderSync, HardDrive, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, passwortPruefen } from "../lib/sicherung-krypto";
-import { GLEICHER_SPEICHER, fehlschlagText, gleicherDatentraeger, ausgefallenSatz, fehlenSatz, sicherungsAmpel, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
+import { ANGEHALTEN_SATZ, angehalten, GLEICHER_SPEICHER, fehlschlagText, gleicherDatentraeger, ausgefallenSatz, fehlenSatz, sicherungsAmpel, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
 import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { gemerkteLaufwerke } from "./laufwerk";
 import { paketPartnerAlle } from "./paket";
@@ -45,6 +45,7 @@ export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
   if (r.zweit.ok && r.zweit.fehlen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Gesichert, aber ${fehlenSatz(r.zweit.fehlenNamen || [], r.zweit.fehlen)} Ältere Sicherungen bleiben darum liegen.` };
   // Brief 2026-12-08 Punkt 10: die Meldung nennt den Grund (nicht erreichbar, Freigabe, gleicher Datenträger, Schreibfehler …).
   if (r.zweit.ausgefallen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: ausgefallenSatz(name) };
+  if (angehalten(r.zweit.grund)) return { kind: "info", issue: MELDUNG, text: ANGEHALTEN_SATZ };
   const was = fehlschlagText(r.zweit);
   if (zugriffFehlt(r.zweit.grund)) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: zugriffSatz(name) };
   return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Sicherung nach „${name}“ ${was}. ${WOHIN}` };

@@ -10,6 +10,7 @@ import { uebergabeOrtKlaeren } from "./uebergabe-ort";
 import { wohinText } from "../lib/gemeinsamer-tresor";
 import { pdfsZusammenfuegen } from "./stapel";
 import { istAbgebrochen, ohneReste } from "./pdf-rein";
+import { mitDienst } from "./arbeit-dienst";
 
 const PRO_GRENZE = 20 * 1024 * 1024;
 const hex = async (d: Blob | Uint8Array) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", d instanceof Blob ? await d.arrayBuffer() : (d as Uint8Array<ArrayBuffer>)))].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -71,11 +72,14 @@ export async function mappeAlsZip(handle: FileSystemDirectoryHandle, mappe: Steu
 export async function mappeAnBookLedger(handle: FileSystemDirectoryHandle, mappe: SteuerMappe, situation: SteuerSituation, personen: SteuerPerson[], ich: string | null): Promise<string> {
   if (!mappe.belege.length) throw new Error(`In der Steuermappe ${mappe.jahr} liegt noch kein Beleg.`);
   if (!await uebergabeOrtKlaeren("bookledgerpro")) return "Nicht übergeben.";
+  return mitDienst({ art: "uebergabe", titel: "Steuermappe an BookLedger geben" }, async (dienst) => {
   const bezug = `steuermappe-${mappe.jahr}`;
   const dateien = await belegeLesen(handle, mappe);
   const ausgelassen: string[] = [...dateien.fehlend];
   let n = 0;
   for (const b of dateien.belege) {
+    if (dienst.signal.aborted) throw new Error("Angehalten. Bitte noch einmal übergeben – schon Übergebenes kommt nicht doppelt an.");
+    dienst.stand(`Beleg ${n + 1} von ${dateien.belege.length}`, n, dateien.belege.length);
     try { await proDateiWeitergeben(b.file, b.dokumentId, "bookledgerpro", bezug); n++; }
     catch (e) { if (/nimmt über diesen Weg|20 MiB/.test(e instanceof Error ? e.message : "")) ausgelassen.push(b.file.name); else throw e; }
   }
@@ -94,4 +98,5 @@ export async function mappeAnBookLedger(handle: FileSystemDirectoryHandle, mappe
   await dokumentSteuerSetzen(handle, mappe.belege.map((b) => ({ id: b.dokument.id, steuer: { ...b.merkmal, uebergeben: postenId(b) } })));
   return [`Steuermappe ${mappe.jahr} liegt im Tresor für BookLedger bereit: ${n} ${n === 1 ? "Beleg" : "Belege"}, Mappe als PDF, Tabelle und Daten. ${wohinText((await uebergabeTresor("bookledgerpro").catch(() => null))?.ort, "BookLedgerPro")}`,
     ausgelassen.length ? `Nicht weitergegeben: ${ausgelassen.join(", ")}.` : ""].filter(Boolean).join(" ");
+  });
 }

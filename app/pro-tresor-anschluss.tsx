@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Lock, LockOpen } from "lucide-react";
 import { proTresor, proTresorCode, proTresorEinrichtenVerfuegbar, proTresorMeldung, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 import { ProTresorWoLiegtWas, PRO_TRESOR_FACH } from "./pro-tresor-hilfe";
+import { mitDienst } from "./arbeit-dienst";
 import { ausserhalbDesTresors, originaleInTresorUmziehen, readLocalVaultData, readProDocumentVault, setProDocumentVault } from "./local-vault";
 import { istProOriginal } from "./pro-tresor";
 import { useResolveActivity } from "./ui-activity";
@@ -102,12 +103,13 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     if (!aktenHandle || !stand.id) return;
     setBusy(true); setUmzug({ laeuft: true, text: "jedes Original wird kopiert und geprüft" });
     try {
-      const r = await originaleInTresorUmziehen(aktenHandle, stand.id, (n, gesamt) => setUmzug({ laeuft: true, text: "Originale kopiert und geprüft", n, gesamt }));
+      const akte = aktenHandle, tresorId = stand.id;
+      const r = await mitDienst({ art: "umzug", titel: "Originale kommen in den Tresor" }, (dienst) => originaleInTresorUmziehen(akte, tresorId, (n, gesamt) => { setUmzug({ laeuft: true, text: "Originale kopiert und geprüft", n, gesamt }); dienst.stand(`${n} von ${gesamt}`, n, gesamt); }, dienst.signal));
       setZuordnung({ handle: aktenHandle, id: await readProDocumentVault(aktenHandle) });
       setUmzug({ laeuft: false, fehler: r.fehler.length > 0, text: r.fehler.length
         ? `${r.kopiert} Original${r.kopiert === 1 ? "" : "e"} im Tresor, ${r.fehler.length} am alten Ort geblieben: ${r.fehler.slice(0, 2).join(" · ")}`
         : `✓ ${r.kopiert} Original${r.kopiert === 1 ? "" : "e"} im Tresor, geprüft. Die alten Dateien bleiben im bisherigen Aktenordner, bis du sie löschst.` });
-    } catch (e) { setUmzug({ laeuft: false, fehler: true, text: e instanceof Error ? e.message : "Der Umzug hat nicht geklappt. Es wurde nichts umgestellt." }); }
+    } catch (e) { setUmzug({ laeuft: false, fehler: true, text: e instanceof Error ? e.name === "AbortError" ? `${e.message} Es wurde nichts umgestellt.` : e.message : "Der Umzug hat nicht geklappt. Es wurde nichts umgestellt." }); }
     finally { setBusy(false); onChange?.(); window.dispatchEvent(new Event("familienakte:dateien")); }
   }
   const umzugMoeglich = Boolean(aktenHandle && verfuegbar && stand.status === "offen" && stand.id && zahlen && zahlen.aussen > 0);

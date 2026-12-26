@@ -56,7 +56,7 @@ if (args.includes("--pruefen")) {
   // Maske der Familienakte (Klaus 01.12.2026, „KI beim Schreiben“ lädt sie): die JS-Fassung aus Private Brain Pro, wie dort.
   for (const p of execFileSync("git", ["ls-tree", "--name-only", stand, "assets/maske/"], { cwd: quelle, encoding: "utf8" }).split("\n").filter((p) => p.endsWith(".js"))) schreib(p, WEB + p);
   for (const p of javaListe(quelle, stand)) schreib(p, p);
-  for (const p of execFileSync("git", ["ls-tree", "-r", "--name-only", stand, "android/app/src/main/java/de/familyprojekt/hintergrund/"], { cwd: quelle, encoding: "utf8" }).split("\n").filter(Boolean)) schreib(p, p);
+  // Die Hintergrundaufgabe (de.familyprojekt.hintergrund) kommt seit 2.28.145 über tools/pro-hintergrund-nachziehen.mjs – die Akte nutzt sie selbst.
   // Gestaltung der Hauptseite von Private Brain Pro: ihre <style>-Blöcke wortgleich als eigene Datei (sonst steht das Postfach ungestaltet da).
   const seite = zeige("index.html").toString("utf8");
   const stil = Buffer.from([...seite.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n"), "utf8");

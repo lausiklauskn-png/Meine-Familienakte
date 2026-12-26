@@ -67,7 +67,7 @@ export async function bedeutungAufbauen(a: Auftrag): Promise<AufbauStand> {
   letzter = a; if (!a.leise) pauseSetzen(false); const controller = new AbortController(); lauf = controller; const signal = controller.signal;
   // Von selbst gestartet zeigt sich der Lauf erst, wenn wirklich etwas zu tun ist.
   let sichtbar = false, dienst: typeof import("./arbeit-dienst")["arbeitDienst"] | null = null; const zeiten: number[] = [];
-  const zeigen = async () => { if (sichtbar) return; sichtbar = true; setzen({ laeuft: true, angehalten: false, done: 0, total: 0, dok: 0, doks: 0, meldung: "", fehler: null, restMs: null, liest: null, ergebnis: null }); dienst = (await import("./arbeit-dienst")).arbeitDienst; await dienst.start(NAME, "Familienakte bereitet die Suche auf").catch(() => undefined); };
+  const zeigen = async () => { if (sichtbar) return; sichtbar = true; setzen({ laeuft: true, angehalten: false, done: 0, total: 0, dok: 0, doks: 0, meldung: "", fehler: null, restMs: null, liest: null, ergebnis: null }); dienst = (await import("./arbeit-dienst")).arbeitDienst; await dienst.start(NAME, "Familienakte bereitet die Suche auf", () => { if (lauf) bedeutungAnhalten(); }).catch(() => undefined); };
   try {
     if (!a.leise) await zeigen();
     const { getVaultSummary } = await import("./local-vault");

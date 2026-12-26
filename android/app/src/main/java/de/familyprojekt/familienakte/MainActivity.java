@@ -69,6 +69,8 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         registerPlugin(FamilienakteGlockePlugin.class);
         registerPlugin(FamilienakteOrdnerPlugin.class);
         registerPlugin(FamilienakteArbeitPlugin.class);
+        // 2.28.145: Sicherung, Übergabe und Lesen laufen bei dunklem Bildschirm weiter (gemeinsamer Baustein, Quelle Private Brain Pro)
+        registerPlugin(de.familyprojekt.hintergrund.ProHintergrundPlugin.class);
         registerPlugin(FamilienakteNetzPlugin.class);
         // Gemeinsame Ablage der Sprachmodelle (Nachtsitzung 01.12.2026), erzeugt aus der Vorlage im Mixarium.
         registerPlugin(ModellAblagePlugin.class);

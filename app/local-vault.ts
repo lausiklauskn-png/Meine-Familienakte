@@ -2978,7 +2978,7 @@ export type TresorUmzug = { kopiert: number; fehler: string[]; uebrig: number };
 /** „In den Tresor umziehen“: jedes Original kopieren, zurücklesen und prüfen; erst danach stellt EIN Register-Schreiben die
  *  geprüften Dokumente auf den Tresor um und neue Originale gehen künftig dorthin. Die Dateien im bisherigen Aktenordner bleiben
  *  liegen, bis der Nutzer sie selbst löscht. Was nicht geprüft kopiert werden konnte, bleibt unverändert am alten Ort. */
-export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandle, vaultId: string, fortschritt?: (n: number, gesamt: number) => void): Promise<TresorUmzug> {
+export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandle, vaultId: string, fortschritt?: (n: number, gesamt: number) => void, abbruch?: AbortSignal): Promise<TresorUmzug> {
   if (demoActive()) throw new Error("In der Demo wird nichts in den Tresor verschoben. Bitte zuerst die Demo verlassen.");
   const stand = await proTresor.zustand();
   if (stand.status !== "offen" || stand.id !== vaultId) throw new Error("Bitte zuerst den Pro-Tresor entsperren.");
@@ -2988,6 +2988,7 @@ export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandl
   const fehler: string[] = [];
   let n = 0;
   for (const d of offen) {
+    beiAnhalten(abbruch); // bis hier ist nichts umgestellt
     try { fortschritt?.(n, offen.length); } catch { /* Anzeige stört nie */ }
     try { fertig.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId, tresorOrdnerFuer(vorher, d, d.id)) }); }
     catch (error) { fehler.push(`„${d.titel || d.originalName}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); }
@@ -4010,7 +4011,10 @@ type FullBackupResult = {
 
 /** Schreibweg einer Backup: lesbar (Datei unter ihrem Pfad) oder verschlüsselt (Dateien/00001.fav …, Pfad nur im
  *  verschlüsselten Manifest). Jede geschriebene Datei wird zurückgelesen und per Prüfsumme bestätigt. */
-type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: (bytes: number) => void };
+type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: (bytes: number) => void; abbruch?: AbortSignal };
+/** 2.28.145: „Anhalten“ in der Mitteilung – zwischen zwei Dateien; eine angefangene Sicherung bleibt als unvollständig markiert und zählt nie. */
+export const ANGEHALTEN = "Von dir angehalten.";
+const beiAnhalten = (s?: AbortSignal) => { if (s?.aborted) throw new DOMException(ANGEHALTEN, "AbortError"); };
 /** Fortschritt einer Backup (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
 export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number };
 /** Nur die Zahl der Dateien, ohne eine zu öffnen. */
@@ -4026,6 +4030,7 @@ async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<{ n: n
   return { n, bytes };
 }
 async function sicherungsDateiSchreiben(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
+  beiAnhalten(w.abbruch);
   try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(sourceFile.size); }
 }
 async function sicherungsDateiSchreibenRoh(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
@@ -4155,6 +4160,7 @@ export async function writeFullFamilyBackup(input: {
   marke?: { name: string; anfang: string; fertig: string | ((fehlen: FehlendesOriginal[]) => string | Promise<string>) } | null;
   /** Plan 02.12.2026 P1: meldet Schlüssel, jede gesicherte Datei (n von gesamt) und das Register. */
   fortschritt?: (stand: SicherungsFortschritt) => void;
+  abbruch?: AbortSignal;
 }): Promise<FullBackupResult & { ausgelassen: number; fehlen: FehlendesOriginal[] }> {
   if (!(await requestVaultPermission(input.source)) || !(await requestVaultPermission(input.destination))) throw new Error("Quell- und Sicherungsordner müssen ausdrücklich freigegeben sein.");
   // Ein nativer Ordner (Android/Windows, P5) ist nie derselbe wie der Browser-Tresor; der Browser lehnt den Vergleich dann ab.
@@ -4190,7 +4196,7 @@ export async function writeFullFamilyBackup(input: {
   if (input.fortschritt) for (const f of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
     try { const u = await dateienZaehlen(await sourceRoot.getDirectoryHandle(f)); gesamt += u.n; bytesGesamt += u.bytes; } catch (error) { if (!isNotFoundError(error)) throw error; }
   }
-  const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen,
+  const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen, abbruch: input.abbruch,
     gemeldet: (groesse) => { bytes += groesse; melde({ phase: "dateien", n: ++geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) }); } };
   melde({ phase: "dateien", n: 0, gesamt, bytes: 0, bytesGesamt });
   const files = w.files;
@@ -4503,7 +4509,8 @@ async function sicherungOeffnen(fund: SicherungsFund, zugang: SicherungsZugang |
   } };
 }
 
-async function sicherungPruefen(fund: SicherungsFund, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang) {
+type ProbenLauf = { abbruch?: AbortSignal; stand?: (n: number, gesamt: number) => void };
+async function sicherungPruefen(fund: SicherungsFund, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang, lauf: ProbenLauf = {}) {
   const fehler: string[] = [], warnungen: string[] = [];
   const quelle = await sicherungOeffnen(fund, zugang, fehler);
   const { manifest, registerText } = quelle;
@@ -4511,7 +4518,8 @@ async function sicherungPruefen(fund: SicherungsFund, aktiv: FileSystemDirectory
   let index: VaultIndex | null = null;
   try { index = parseIndex(registerText); } catch { fehler.push("Das Register der Sicherung ist nicht lesbar."); }
   let bytes = 0;
-  for (const eintrag of manifest.files) {
+  for (const [nr, eintrag] of manifest.files.entries()) {
+    beiAnhalten(lauf.abbruch); lauf.stand?.(nr + 1, manifest.files.length);
     if (!quelle.dateienOrdner) break;
     if (eintrag.path.split("/").some((teil) => !teil || teil === "." || teil === "..")) { fehler.push(`Ungültiger Pfad: ${eintrag.path}`); continue; }
     try {
@@ -4560,12 +4568,12 @@ async function dateiInAkte(ziel: FileSystemDirectoryHandle, eintrag: FamilyBacku
 
 /** Probe ohne Schreiben: liest Manifest, Register und jede Datei (bei Verschlüsselung entschlüsselt) und vergleicht die Prüfsummen.
  *  Verschlüsselt ohne passenden Zugang → Error("PASSWORT_FALSCH") bzw. ("PASSWORT_FEHLT"). */
-export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang): Promise<EinleseProbe> {
+export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang, lauf: ProbenLauf = {}): Promise<EinleseProbe> {
   const funde = await sicherungenFinden(gewaehlt); let erste: EinleseProbe | null = null; const kaputt: string[] = [];
   // Ist die jüngste beschädigt, nimmt die Probe die nächstältere heile – und sagt es.
   for (const fund of funde) {
     let probe: EinleseProbe;
-    try { probe = (await sicherungPruefen(fund, aktiv, zugang)).probe; }
+    try { probe = (await sicherungPruefen(fund, aktiv, zugang, lauf)).probe; }
     catch (error) { if (!erste) throw error; if (/^PASSWORT_/.test(error instanceof Error ? error.message : "")) continue; throw error; }
     if (probe.ok) return kaputt.length ? { ...probe, hinweis: `Jünger, aber beschädigt und übergangen: ${kaputt.join(", ")}.`, juengereBeschaedigt: kaputt } : probe;
     erste ??= probe; kaputt.push(`${datumKurz(probe.erstellt)} (${probe.fehler[0]})`);
@@ -4575,13 +4583,13 @@ export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv
 
 /** Liest ein geprüftes Backup in die laufende Akte. Leere Akte: alles kopieren. Volle Akte: zusammenführen (Stufe A,
  *  Plan 08.11.) mit der Wahl je Konflikt. Überschreibt nie eine vorhandene Datei; bricht vor dem ersten Schreiben ab. */
-export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang, fortschritt?: (n: number, gesamt: number) => void): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; schonHier?: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number; geheilt: number } }> {
+export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang, fortschritt?: (n: number, gesamt: number) => void, abbruch?: AbortSignal): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; schonHier?: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number; geheilt: number } }> {
   if (demoActive()) throw new Error("In der Demo wird keine Sicherung eingelesen. Bitte zuerst die Demo verlassen.");
   if (!(await requestVaultPermission(aktiv))) throw new Error("Der Tresor wurde nicht freigegeben.");
-  const { probe, manifest, index, quelle } = await sicherungPruefen(await sicherungFinden(gewaehlt), aktiv, zugang);
+  const { probe, manifest, index, quelle } = await sicherungPruefen(await sicherungFinden(gewaehlt), aktiv, zugang, { abbruch });
   if (!probe.ok || !index) throw new Error(`Die Sicherung hat die Probe nicht bestanden: ${probe.fehler.slice(0, 3).join(" · ")}`);
   fortschritt?.(0, manifest.files.length);
-  if (!probe.akteLeer) return sicherungZusammenfuehren(aktiv, probe, manifest, index, quelle, wahl, erwarteteRevision, fortschritt);
+  if (!probe.akteLeer) return sicherungZusammenfuehren(aktiv, probe, manifest, index, quelle, wahl, erwarteteRevision, fortschritt, abbruch);
   const ziel = await root(aktiv);
   // Erst prüfen, dass keine fremde Zieldatei da ist; dann erst schreiben. Gleiche oder leere Dateien sind der Rest eines abgebrochenen Einlesens – damit geht es weiter.
   const schonDa = new Set<string>();
@@ -4595,7 +4603,7 @@ export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, akt
   }
   const kopiert: FamilyBackupFile[] = [];
   for (const eintrag of manifest.files) {
-    fortschritt?.(kopiert.length + 1, manifest.files.length);
+    beiAnhalten(abbruch); fortschritt?.(kopiert.length + 1, manifest.files.length);
     if (schonDa.has(eintrag.path)) { kopiert.push({ path: eintrag.path, sizeBytes: eintrag.sizeBytes, checksum: eintrag.checksum }); continue; }
     const datei = await quelle.datei(eintrag);
     const { o, name } = await zielOrdner(eintrag.path, true);
@@ -4619,7 +4627,7 @@ export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, akt
 
 /** Stufe A: Backup in eine volle Akte zusammenführen. Dateien, die schon da sind, bleiben unberührt; neue werden kopiert
  *  und per Prüfsumme bestätigt. Das bisherige Register sichert writeIndex vorher (00_Register/Sicherungen). */
-async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe: EinleseProbe, manifest: FamilyBackupManifest, index: VaultIndex, quelle: SicherungsQuelle, wahl: Record<string, AbgleichSeite>, erwarteteRevision?: number, fortschritt?: (n: number, gesamt: number) => void) {
+async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe: EinleseProbe, manifest: FamilyBackupManifest, index: VaultIndex, quelle: SicherungsQuelle, wahl: Record<string, AbgleichSeite>, erwarteteRevision?: number, fortschritt?: (n: number, gesamt: number) => void, abbruch?: AbortSignal) {
   const vorher = await readIndex(aktiv);
   if (erwarteteRevision !== undefined && (vorher.revision ?? 0) !== erwarteteRevision) throw new Error("Die Akte wurde seit der Probe geändert. Bitte die Probe neu starten; es wurde nichts geschrieben.");
   const ziel = await root(aktiv);
@@ -4627,7 +4635,7 @@ async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe:
   const kennt = dateienImRegister(vorher);
   const warnungen = [...probe.warnungen];
   for (const [nr, eintrag] of manifest.files.entries()) {
-    fortschritt?.(nr + 1, manifest.files.length);
+    beiAnhalten(abbruch); fortschritt?.(nr + 1, manifest.files.length);
     const teile = eintrag.path.split("/"); const name = teile.pop()!;
     const { stand, da } = await dateiInAkte(ziel, eintrag, kennt);
     if (stand === "gleich" || stand === "anders") { dateienVorhanden++; if (stand === "anders") warnungen.push(`„${eintrag.path}“ liegt in der Akte schon in anderer Fassung und wurde nicht ersetzt.`); continue; }

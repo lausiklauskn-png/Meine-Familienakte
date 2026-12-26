@@ -11,15 +11,35 @@ import android.content.pm.ServiceInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.PowerManager;
 import androidx.core.app.NotificationCompat;
 import java.util.Locale;
 
 /** Vordergrund-Dienst der gemeinsamen Hintergrundaufgabe (Quelle Private Brain Pro, byte-gleich kopiert).
- * Er rechnet nichts; er zeigt „läuft“, den Stand und „Abbrechen“ und hält damit den Prozess am Leben. */
+ * Er rechnet nichts; er zeigt „läuft“, den Stand und „Anhalten“ und hält damit den Prozess am Leben. Solange eine Aufgabe läuft, hält er
+ * auch den Prozessor wach (Fassung 9): mit Vordergrund-Dienst allein schläft das Gerät bei dunklem Bildschirm trotzdem ein.
+ * Jede App braucht dafür im Manifest das Recht WAKE_LOCK; fehlt es, läuft alles wie bisher. */
 public class ProHintergrundDienst extends Service {
     static final String KANAL = "pro-hintergrund", ABBRUCH = "pro.hintergrund.ABBRUCH";
     static final int NUMMER = 9417;
     static ProHintergrundDienst laufend;
+    /** Läuft von selbst ab, wenn so lange keine Aufgabe einen Stand meldet: ein vergessenes Ende leert nie den Akku. */
+    static final long WACH_MS = 30 * 60 * 1000L;
+    private static PowerManager.WakeLock wach;
+
+    /** Prozessor wach halten; bei jedem Stand verlängert. false: das Recht fehlt oder das Gerät erlaubt es nicht. */
+    static synchronized boolean wachHalten(Context ctx) {
+        try {
+            if (wach == null) {
+                PowerManager pm = (PowerManager) ctx.getApplicationContext().getSystemService(Context.POWER_SERVICE); if (pm == null) return false;
+                wach = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pro-hintergrund:aufgabe"); wach.setReferenceCounted(false);
+            }
+            wach.acquire(WACH_MS); return true;
+        } catch (RuntimeException ohneRecht) { wach = null; return false; }
+    }
+    static synchronized void schlafenLassen() {
+        try { if (wach != null && wach.isHeld()) wach.release(); } catch (RuntimeException schonFrei) { /* abgelaufen */ }
+    }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ABBRUCH.equals(intent.getAction())) { ProHintergrundPlugin.abbruchAlle("mitteilung"); return START_NOT_STICKY; }
@@ -38,6 +58,7 @@ public class ProHintergrundDienst extends Service {
     }
 
     static void anhalten() {
+        schlafenLassen();
         ProHintergrundDienst d = laufend; if (d == null) return;
         d.stopForeground(Service.STOP_FOREGROUND_REMOVE); d.stopSelf();
     }
@@ -69,7 +90,7 @@ public class ProHintergrundDienst extends Service {
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .addAction(0, deutsch() ? "Abbrechen" : "Cancel", abbrechen);
+            .addAction(0, deutsch() ? "Anhalten" : "Stop", abbrechen);
         if (n > 0) b.setProgress(n, Math.min(i, n), false); else b.setProgress(0, 0, true);
         if (zurApp != null) b.setContentIntent(zurApp);
         return b.build();

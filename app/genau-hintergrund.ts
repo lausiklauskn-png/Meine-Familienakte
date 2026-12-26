@@ -94,7 +94,7 @@ export async function genauLauf(d: Dienste): Promise<number> {
   const s0 = lesen(); if (laeuft || s0.angehalten || !s0.liste.length) { if (s0.angehalten && s0.liste.length) melden({ text: `Angehalten – ${s0.liste.length} ${s0.liste.length === 1 ? "Unterlage wartet" : "Unterlagen warten"}`, steuern: "weiter" }); return 0; }
   laeuft = true; haltWunsch = false; let n = 0;
   const { arbeitDienst } = await import("./arbeit-dienst");
-  await arbeitDienst.start("Genau lesen", "Familienakte liest genau").catch(() => undefined);
+  await arbeitDienst.start("Genau lesen", "Familienakte liest genau", () => { haltWunsch = true; }).catch(() => undefined);
   try {
     while (true) {
       const s = lesen(); const ein = s.liste[0]; if (!ein) break;

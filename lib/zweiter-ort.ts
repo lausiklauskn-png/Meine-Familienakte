@@ -126,6 +126,9 @@ export const seitSicherungSatz = (s: SeitSicherung, wann: string): string => !s.
 /** 2.28.145: auch „… fehlen oder sind beschädigt …“, wenn leere oder veränderte Dateien dabei sind (die stehen vorn, `fehlendeOriginale`). */
 const BESCHAEDIGT = /\((leere Datei|Datei verändert)\)$/;
 export const fehlenSatz = (namen: readonly string[], n: number) => `${n} ${!namen.some((x) => BESCHAEDIGT.test(x)) ? n === 1 ? "Original fehlt" : "Originale fehlen" : n === 1 ? "Original ist beschädigt" : "Originale fehlen oder sind beschädigt"} in deiner Akte: ${namen.slice(0, 3).map((x) => `„${x}“`).join(", ")}${n > 3 ? ` und ${n - 3} weitere` : ""}.`;
+/** 2.28.145: „Anhalten“ in der Mitteilung ist kein Fehler des Speichers. */
+export const angehalten = (grund?: string) => /^Von dir angehalten/.test(grund || "");
+export const ANGEHALTEN_SATZ = "Sicherung von dir angehalten – sie ist unvollständig und zählt nicht · Jetzt sichern";
 export const ZURUECK_SATZ = "Dateien, die in der letzten Sicherung fehlten, sind wieder in der Akte · Jetzt sichern";
 export const nichtGeprueftSatz = (wann: string) => `Zuletzt gesichert ${wann}. Ob seitdem etwas neu ist, konnte nicht geprüft werden.`;
 export const ausgefallenSatz = (name?: string) => `„${(name || "Der Speicher").split(" › ")[0]}“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern.`;
@@ -161,6 +164,7 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
       if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${(a.name || "").split(" › ")[0]}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
       return { stufe: "rot", ziel: "jetzt", satz: `Sicherung auf „${a.name}“ ist seit ${tage} Tagen nicht gelungen.` };
     }
+    if (angehalten(a.letzte.grund)) return { stufe: alt ? "rot" : "hinweis", ziel: "jetzt", satz: ANGEHALTEN_SATZ };
     if (zugriffFehlt(a.letzte.grund)) return { stufe: "rot", ziel: "jetzt", satz: zugriffSatz(a.name) };
     return { stufe: "rot", ziel: "anderer", satz: `Sicherung auf „${a.name}“ nicht gelungen: ${a.letzte.grund || "unbekannter Grund"}` };
   }

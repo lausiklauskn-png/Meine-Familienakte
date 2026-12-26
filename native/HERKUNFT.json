@@ -315,6 +315,27 @@
       "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
       "sha256": "5a9ed4a438bffb84cf29b72f1e9464f1d6041c07a89da43297965440afb2489c",
       "zweck": "Rechenprobe zu TastenStreifen"
+    },
+    "public/native/pro-hintergrund.js": {
+      "repo": "lausiklauskn-png/Privat-Brain-Pro",
+      "pfad": "native/pro-hintergrund.js",
+      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
+      "sha256": "4bf1893211d3942845654bf419163be0c33dc18f027db3b4229ba8ac019d5589",
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
+    },
+    "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java": {
+      "repo": "lausiklauskn-png/Privat-Brain-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java",
+      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
+      "sha256": "2eef3e4eff52ae7ca6e22d078a15e48a60f90f344c63f6ccf987fe311ca7326f",
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
+    },
+    "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java": {
+      "repo": "lausiklauskn-png/Privat-Brain-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java",
+      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
+      "sha256": "2b5e0a898a54821523f2557823c42c3111b253284a581e5e2ed6f84e0df9d629",
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
     }
   }
 }
