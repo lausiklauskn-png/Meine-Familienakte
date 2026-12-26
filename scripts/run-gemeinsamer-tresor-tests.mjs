@@ -26,15 +26,21 @@ probe("Gemerkte Antwort gilt je App und nur für diesen Tresor", () => {
   for (const roh of [JSON.stringify({ ...m, tresor: "tresor-c" }), "kaputt", "[]"]) assert.deepEqual(merkerLesen(roh, "tresor-a"), ohne);
 });
 probe("Nach der Übergabe: Ort und nächster Schritt stehen im Satz", () => assert.match(wohinText("SD/USB (1234-5678)/Family_Projekt_de", "Private Akte"), /Family_Projekt_de.*Private Akte öffnen.*Eingang/));
-// Unabhängige Prüfung 25.12.2026: der Umzug der ganzen Akte konnte Originale kosten – in 2.28.144 führt kein Weg dorthin.
-const VERBOTEN = [/akteInTresorUmziehen\s*\(/, /\bwirdArbeitsplatz\s*\(/, /uebergabeOrtWirdArbeitsplatz\s*\(/, /data-tresor-umziehen-gemeinsam/, /Akte dorthin umziehen/, /löschen kannst du ihn selbst/];
-const DEFINITION = [/export async function akteInTresorUmziehen\s*\(/, /uebergabeOrtWirdArbeitsplatz\s*\?\s*\(/];
-const wege = (quelle) => quelle.split("\n").filter((z) => !/^\s*(\/\/|\*|\/\*)/.test(z) && !DEFINITION.some((d) => d.test(z)) && VERBOTEN.some((v) => v.test(z)));
-probe("Kein Weg zum Umzug der ganzen Akte in den gemeinsamen Tresor (app, lib, public/native, Hilfe, Neuigkeiten); Gegenprobe: der alte Aufruf und der alte Knopf fallen auf", () => {
+// Unabhängige Prüfung 25.12.2026: der Umzug der ganzen Akte konnte Originale kosten. In 2.28.145 neu gebaut (app/akten-umzug.ts), aber ausgeblendet, bis eine unabhängige Prüfung
+// ihn freigibt: der Schalter steht auf aus, nichts in der App setzt ihn, und jeder Weg führt an ihm vorbei nicht weiter. Nie rät etwas zum Löschen des alten Tresors.
+const zeilen = (quelle) => quelle.split("\n").filter((z) => !/^\s*(\/\/|\*|\/\*)/.test(z));
+const verboten = (datei, quelle) => zeilen(quelle).filter((z) => /löschen kannst du ihn selbst/.test(z)
+  || (/akteInTresorUmziehen\s*\(/.test(z) && datei !== "app/akten-umzug.ts" && !/export async function akteInTresorUmziehen/.test(z))
+  || (/\bwirdArbeitsplatz\s*\(|uebergabeOrtWirdArbeitsplatz\s*!?\(/.test(z) && !["app/akten-umzug.ts", "app/pro-tresor.ts"].includes(datei))
+  || /__umzugProbe/.test(z) && datei !== "app/akten-umzug.ts" || /UMZUG_FREI\b/.test(z) && datei !== "app/akten-umzug.ts");
+const gesperrt = (umzug, karte) => /export const UMZUG_FREI: boolean = false;/.test(umzug) && /export async function akteUmziehenStarten[^\n]*\n {2}if \(!umzugSichtbar\(\)\) throw/.test(umzug)
+  && zeilen(karte).filter((z) => /akteUmziehenStarten\(/.test(z)).length === 1 && zeilen(karte).filter((z) => /data-akten-umzug-start/.test(z)).every((z) => /umzugSichtbar\(\) &&/.test(z));
+probe("Umzug der ganzen Akte bleibt ausgeblendet (Schalter aus, kein anderer Weg, kein Rat zum Löschen); Gegenproben: Schalter an, zweiter Aufruf, Knopf ohne Schalter fallen auf", () => {
   const dateien = ["app", "lib", "public/native"].flatMap((d) => readdirSync(d, { recursive: true }).map((x) => `${d}/${x}`)).filter((x) => /\.(tsx?|mjs|js)$/.test(x));
-  const funde = dateien.flatMap((d) => wege(readFileSync(d, "utf8")).map((z) => `${d}: ${z.trim().slice(0, 160)}`)).filter((z) => !/^app\/pro-tresor\.ts: /.test(z));
-  assert.ok(dateien.length > 200, "zu wenige Dateien gelesen"); assert.deepEqual(funde, []);
-  assert.ok(!/umziehen|zieht die ganze Akte/i.test(readFileSync("lib/fassungen.ts", "utf8").split("\n").find((z) => z.includes('fassung: "2.28.144"'))));
-  assert.equal(wege('  const r = await akteInTresorUmziehen(handle, vonId, nachId);\n<button data-tresor-umziehen-gemeinsam>Umziehen …</button>').length, 2);
+  assert.ok(dateien.length > 200, "zu wenige Dateien gelesen"); assert.deepEqual(dateien.flatMap((d) => verboten(d, readFileSync(d, "utf8")).map((z) => `${d}: ${z.trim().slice(0, 160)}`)), []);
+  const umzug = readFileSync("app/akten-umzug.ts", "utf8"), karte = readFileSync("app/pro-tresor-anschluss.tsx", "utf8"); assert.ok(gesperrt(umzug, karte)); assert.ok(!/lösch/i.test(zeilen(umzug).join("\n")));
+  assert.ok(!gesperrt(umzug.replace("boolean = false", "boolean = true"), karte)); assert.ok(!gesperrt(umzug.replace("if (!umzugSichtbar()) throw", "if (false) throw"), karte)); assert.ok(!gesperrt(umzug, karte.replace(": umzugSichtbar() && nichtGemeinsam", ": nichtGemeinsam")));
+  assert.equal(verboten("app/x.tsx", "  const r = await akteInTresorUmziehen(handle, vonId, nachId);\n  await proUebergabeOrt.wirdArbeitsplatz(id);\n").length, 2);
+  for (const f of ["2.28.144", "2.28.145"]) assert.ok(!/umziehen|zieht die ganze Akte/i.test(readFileSync("lib/fassungen.ts", "utf8").split("\n").find((z) => z.includes(`fassung: "${f}"`)) || ""));
 });
 console.log(`Gemeinsamer Tresor: ${n} Proben grün`);

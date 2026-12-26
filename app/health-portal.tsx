@@ -58,6 +58,7 @@ import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { ausgangZurDatei, gesendeteUebergaben, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { uebergabeOrtKlaeren } from "./uebergabe-ort";
 import { angehalten, fehlenSatz } from "../lib/zweiter-ort";
+import { umzugNachholen } from "./akten-umzug";
 import { zurueckgelegtMerken } from "./zweiter-ort";
 import { wohinText } from "../lib/gemeinsamer-tresor";
 import { inMailAppOeffnen, proEingangAbholen } from "./mail-wege";
@@ -1775,6 +1776,12 @@ function HealthPortalContent() {
       setNotice({ kind: "success", issue: "pro-tresor-anschluss", text: "Das ausgewählte Original liegt geprüft im Pro-Tresor. Der bisherige Bestand wurde beibehalten." });
     } catch (e) { setNotice({ kind: "error", text: e instanceof Error ? e.message : "Das Original wurde nicht übernommen; die Quelle bleibt erhalten." }); }
   };
+  // 2.28.145: ein begonnener Umzug der Akte in den gemeinsamen Tresor (app/akten-umzug.ts, ausgeblendet) wird nach einem harten Ende der App still abgeschlossen. Ohne Umzug geschieht nichts.
+  useEffect(() => {
+    if (!vaultHandle || !proTresorVerfuegbar() || demoActive()) return; const h = vaultHandle; let gesagt = false;
+    const f = () => void umzugNachholen(h).then((text) => { if (text && !gesagt) { gesagt = true; setNotice({ kind: "info", issue: "pro-tresor-anschluss", text: `${text} Unter „Tresor & Backup“ auf „Umzug abschließen“ tippen.` }); } }, () => undefined);
+    f(); window.addEventListener("familienakte:pro-tresor", f); return () => window.removeEventListener("familienakte:pro-tresor", f);
+  }, [vaultHandle]); // eslint-disable-line react-hooks/exhaustive-deps
   const anProApp = async (id: string, ziel: ProZiel) => {
     if (!vaultHandle) return;
     try {

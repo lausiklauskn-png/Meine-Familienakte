@@ -3012,54 +3012,78 @@ export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandl
 
 /** Pro-Tresor-Dateien einer Unterlage: Original, Scan-Bilder, voller Text, unverändertes Original einer bearbeiteten PDF. */
 const proPfade = (d: LocalDocument) => [d.storedPath, ...(d.proScanOriginals || []), d.volltext?.pfad, d.original?.pfad].filter((p): p is string => !!p && istProOriginal(p));
-/** 2.28.144 „Akte dorthin umziehen“: alles, was die Akte im Tresor `vonId` hat, in den gemeinsamen Tresor `nachId` kopieren, zurücklesen (Größe und
- *  SHA-256 in proOriginalLesen) und erst danach in EINEM Register-Schreiben umstellen. Eine Unterlage zieht ganz um oder gar nicht; im alten Tresor
- *  wird nichts geändert und nichts gelöscht. Wiederholen ist gefahrlos: der Tresor erkennt dieselbe Datei an der Prüfsumme. */
-export async function akteInTresorUmziehen(handle: FileSystemDirectoryHandle, vonId: string, nachId: string, fortschritt?: (n: number, gesamt: number) => void): Promise<{ kopiert: number; fehler: string[] }> {
+/** Alle Verweise des Registers auf Dateien im Tresor `vaultId` – überall, wo einer stehen kann. Nicht gemeint: Speicherorte und Protokoll (Geschichte, nie zum Öffnen benutzt). */
+function tresorVerweise(index: VaultIndex, vaultId: string): Set<string> {
+  const aus = new Set<string>(), gehe = (x: unknown): void => {
+    if (typeof x === "string") { if (istProOriginal(x)) { let dort = ""; try { dort = proOriginalVaultId(x); } catch { /* beschädigter Verweis: gehört zu keinem Tresor */ } if (dort === vaultId) aus.add(x); } }
+    else if (Array.isArray(x)) x.forEach(gehe); else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) if (k !== "storageLocations" && k !== "auditLog") gehe(v);
+  };
+  gehe(index); return aus;
+}
+export type AktenUmzug = { von: string; nach: string; am: string };
+/** Der Umzug ist im Register umgestellt, aber noch nicht ganz abgeschlossen (die App arbeitet noch am alten Tresor, oder es kann noch ein Nachzügler kommen). */
+export const aktenUmzugOffen = async (handle: FileSystemDirectoryHandle): Promise<AktenUmzug | null> => { const u = (await readIndex(handle)).aktenUmzug as Partial<AktenUmzug> | null | undefined; return u && typeof u.von === "string" && typeof u.nach === "string" && typeof u.am === "string" ? u as AktenUmzug : null; };
+/** So viele Dateien hintereinander dürfen scheitern, dann ist der Datenträger weg oder voll – weitermachen hieße nur warten. */
+const UMZUG_FEHLER_REIHE = 3;
+/** Die Akte zieht in den gemeinsamen Tresor `nachId` (Bedingungen HS-NEU 26.12.2026):
+ *  • Erst wird JEDE Datei kopiert und aus dem neuen Tresor zurückgelesen (Größe und SHA-256). Fehlt am Ende auch nur eine, wird nichts umgestellt – die Akte arbeitet weiter am alten Ort.
+ *  • Umgestellt wird in EINEM Register-Schreiben, und nur, wenn darin kein Verweis mehr auf den alten Tresor zeigt, der nicht kopiert ist. Was während des Kopierens abgelegt wurde,
+ *    kommt vorher noch mit; schreibt jemand dazwischen, beginnt dieser Schritt neu.
+ *  • Im alten Tresor wird nie etwas geändert oder gelöscht. Ein zweiter Versuch ist gefahrlos: der Tresor erkennt dieselbe Datei an der Prüfsumme.
+ *  Danach steht `aktenUmzug` im Register, bis `aktenUmzugAbschliessen` alles nachgeholt hat – auch nach einem harten Ende der App. */
+export async function akteInTresorUmziehen(handle: FileSystemDirectoryHandle, vonId: string, nachId: string, o: { fortschritt?: (n: number, gesamt: number) => void; abbruch?: AbortSignal } = {}): Promise<{ dateien: number; unterlagen: number }> {
   if (demoActive()) throw new Error("In der Demo zieht nichts um. Bitte zuerst die Demo verlassen.");
   if (vonId === nachId) throw new Error("Die Akte liegt schon in diesem Tresor.");
-  const vorher = await readIndex(handle), alle = vorher.documents.filter((d) => proPfade(d).some((p) => proOriginalVaultId(p) === vonId));
-  const neu = new Map<string, Map<string, string>>(), nichtKopiert: string[] = [];
-  for (const [n, d] of alle.entries()) {
-    try { fortschritt?.(n, alle.length); } catch { /* Anzeige stört nie */ }
-    try {
-      const ordner = tresorOrdnerFuer(vorher, d, d.id), wege = new Map<string, string>();
-      for (const pfad of proPfade(d)) {
-        if (proOriginalVaultId(pfad) !== vonId) continue;
-        const m = proOriginalMerkmale(pfad), datei = await proOriginalLesen(pfad);
-        const kennung = pfad === d.volltext?.pfad && /^[a-z0-9-]{1,70}$/.test(d.id) ? `${d.id}-volltext` : undefined;
-        const ziel = await proOriginalSpeichern(nachId, datei, m.sha256, m.date, kennung, pfad === d.storedPath ? tresorKurzfassung(d) : "", ordner);
-        await proOriginalLesen(ziel); wege.set(pfad, ziel);
-      }
-      neu.set(d.id, wege);
-    } catch (error) { nichtKopiert.push(`„${d.titel || d.originalName}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); }
-  }
-  try { fortschritt?.(alle.length, alle.length); } catch { /* Anzeige stört nie */ }
-  // Nichts kopiert (z. B. Karte entnommen): die Akte bleibt, wo sie ist.
-  if (alle.length && !neu.size) throw new Error(`Der Umzug hat nicht geklappt, die Akte bleibt im bisherigen Tresor. ${nichtKopiert[0]}`);
-  return kurzErneut(async () => {
-    const index = await readIndex(handle), now = new Date().toISOString(), fehler = [...nichtKopiert]; let kopiert = 0;
-    for (const d of index.documents) {
-      const wege = neu.get(d.id), offen = wege && proPfade(d).filter((p) => proOriginalVaultId(p) === vonId);
-      if (!wege || !offen?.length) continue;
-      if (offen.some((p) => !wege.has(p))) { fehler.push(`„${d.titel || d.originalName}“: während des Umzugs geändert`); continue; }
-      const um = (p: string) => wege.get(p) || p;
-      if (wege.has(d.storedPath)) {
-        const m = proOriginalMerkmale(um(d.storedPath));
-        (d.storageLocations ||= []).push({ id: `LOC-${crypto.randomUUID()}`, storageType: "external", path: um(d.storedPath), source: "Gemeinsamer Pro-Tresor", checksum: m.sha256, fileSize: m.size, verifiedAt: now });
-        d.storedPath = um(d.storedPath); d.relativePath = d.storedPath;
-      }
-      if (d.proScanOriginals) d.proScanOriginals = d.proScanOriginals.map(um);
-      if (d.volltext) d.volltext = { ...d.volltext, pfad: um(d.volltext.pfad) };
-      if (d.original) d.original = { ...d.original, pfad: um(d.original.pfad) };
-      d.updatedAt = now; kopiert++;
+  const wege = new Map<string, string>();
+  const kopieren = async (index: VaultIndex) => {
+    const offen = [...tresorVerweise(index, vonId)].filter((p) => !wege.has(p)), gehoert = new Map(index.documents.flatMap((d) => proPfade(d).map((p) => [p, d] as const)));
+    const fehler: string[] = []; let reihe = 0;
+    for (const [n, pfad] of offen.entries()) {
+      beiAnhalten(o.abbruch); try { o.fortschritt?.(wege.size, wege.size + offen.length - n); } catch { /* Anzeige stört nie */ }
+      const d = gehoert.get(pfad);
+      try {
+        const m = proOriginalMerkmale(pfad), datei = await proOriginalLesen(pfad), kennung = d && pfad === d.volltext?.pfad && /^[a-z0-9-]{1,70}$/.test(d.id) ? `${d.id}-volltext` : undefined;
+        const ziel = await proOriginalSpeichern(nachId, datei, m.sha256, m.date, kennung, d && pfad === d.storedPath ? tresorKurzfassung(d) : "", d ? tresorOrdnerFuer(index, d, d.id) : "");
+        await proOriginalLesen(ziel); wege.set(pfad, ziel); reihe = 0;
+      } catch (error) { fehler.push(`„${d ? d.titel || d.originalName : "eine Datei"}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); if (++reihe >= UMZUG_FEHLER_REIHE) break; }
     }
-    if (index.proTresorId === vonId || index.proTresorId == null) index.proTresorId = nachId;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Akte in den gemeinsamen Tresor umgezogen",
-      details: `${kopiert} Unterlage${kopiert === 1 ? "" : "n"} kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt${fehler.length ? `; ${fehler.length} blieben im bisherigen Tresor` : ""}. Der bisherige Tresor-Ordner bleibt unverändert liegen.` });
-    await writeIndex(handle, index);
-    return { kopiert, fehler };
-  });
+    if (fehler.length) throw new Error(`Der Umzug ist nicht fertig: ${offen.filter((p) => !wege.has(p)).length} von ${wege.size + offen.filter((p) => !wege.has(p)).length} Dateien sind noch nicht im neuen Tresor. Es wurde nichts umgestellt, deine Akte arbeitet weiter wie bisher. Bitte noch einmal versuchen. ${fehler.slice(0, 2).join(" · ")}`);
+  };
+  for (let runde = 1; ; runde++) {
+    await kopieren(await readIndex(handle)); beiAnhalten(o.abbruch);
+    const index = await readIndex(handle); if ([...tresorVerweise(index, vonId)].some((p) => !wege.has(p))) { if (runde >= 50) throw new Error("Während des Umzugs wird laufend abgelegt. Es wurde nichts umgestellt – bitte noch einmal versuchen, wenn nichts anderes läuft."); continue; }
+    const unterlagen = verweiseUmstellen(index, wege, vonId, nachId);
+    index.aktenUmzug = { von: vonId, nach: nachId, am: new Date().toISOString() } satisfies AktenUmzug;
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Akte in den gemeinsamen Tresor umgezogen", details: `${unterlagen} ${unterlagen === 1 ? "Unterlage" : "Unterlagen"} (${wege.size} Dateien) kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt. Der bisherige Tresor bleibt unverändert liegen.` });
+    try { await writeIndex(handle, index); return { dateien: wege.size, unterlagen }; }
+    catch (error) { if (!(error instanceof VaultRegisterError && error.code === "REGISTER_CONFLICT") || runde >= 50) throw error; await new Promise((r) => setTimeout(r, Math.random() * 40 * Math.min(runde, 10))); }
+  }
+}
+/** Stellt alle kopierten Verweise um (`wege`: alt → neu); der bisherige Ort bleibt als früherer Speicherort stehen. Der Zeitpunkt „geändert“ bleibt: am Inhalt änderte sich nichts,
+ *  sonst hielte der Geräte-Abgleich jede Unterlage für neu bearbeitet. */
+function verweiseUmstellen(index: VaultIndex, wege: ReadonlyMap<string, string>, vonId: string, nachId: string): number {
+  let unterlagen = 0; const now = new Date().toISOString();
+  for (const d of index.documents) {
+    if (!proPfade(d).some((p) => wege.has(p))) continue; unterlagen++; const ziel = wege.get(d.storedPath); if (!ziel) continue; const m = proOriginalMerkmale(ziel);
+    (d.storageLocations ||= []).push({ id: `LOC-${crypto.randomUUID()}`, storageType: "external", path: ziel, source: "Gemeinsamer Pro-Tresor", checksum: m.sha256, fileSize: m.size, verifiedAt: now });
+  }
+  const um = (x: unknown): unknown => typeof x === "string" ? wege.get(x) ?? x : Array.isArray(x) ? x.map(um) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, k === "storageLocations" || k === "auditLog" ? v : um(v)])) : x;
+  const proTresorId = index.proTresorId === vonId ? nachId : index.proTresorId; Object.assign(index, um(index)); index.proTresorId = proTresorId; return unterlagen;
+}
+/** Nach dem Umstellen, sofort und bei jedem Öffnen des Tresors: Nachzügler holen (ein Ablegen, das vor dem Umstellen begann, schreibt danach noch einen Verweis auf den alten Tresor).
+ *  `arbeitsplatz` macht den neuen Tresor zum Arbeitsplatz der App. Erst wenn beides stimmt und der Umzug älter als `RUHE_MS` ist, gilt er als abgeschlossen. true = abgeschlossen. */
+export const UMZUG_RUHE_MS = 10 * 60_000;
+export async function aktenUmzugAbschliessen(handle: FileSystemDirectoryHandle, arbeitsplatz: (nachId: string) => Promise<void>): Promise<boolean> {
+  const u = await aktenUmzugOffen(handle); if (!u) return true;
+  await arbeitsplatz(u.nach);
+  for (let runde = 1; runde <= 50; runde++) {
+    const index = await readIndex(handle), rest = [...tresorVerweise(index, u.von)], wege = new Map<string, string>(), gehoert = new Map(index.documents.flatMap((d) => proPfade(d).map((p) => [p, d] as const)));
+    for (const pfad of rest) { const m = proOriginalMerkmale(pfad), d = gehoert.get(pfad), ziel = await proOriginalSpeichern(u.nach, await proOriginalLesen(pfad), m.sha256, m.date, d && pfad === d.volltext?.pfad && /^[a-z0-9-]{1,70}$/.test(d.id) ? `${d.id}-volltext` : undefined, "", d ? tresorOrdnerFuer(index, d, d.id) : ""); await proOriginalLesen(ziel); wege.set(pfad, ziel); }
+    const fertig = Date.now() - Date.parse(u.am) >= UMZUG_RUHE_MS; if (!rest.length && !fertig) return false;
+    if (rest.length) verweiseUmstellen(index, wege, u.von, u.nach); else index.aktenUmzug = null;
+    try { await writeIndex(handle, index, { preserveTimestamp: !rest.length }); if (!rest.length) return true; } catch (error) { if (!(error instanceof VaultRegisterError && error.code === "REGISTER_CONFLICT")) throw error; }
+  }
+  return false;
 }
 
 export async function readLocalSystemSnapshot(handle: FileSystemDirectoryHandle): Promise<LocalSystemSnapshot> {
@@ -4250,6 +4274,7 @@ export async function writeFullFamilyBackup(input: {
     } catch (error) { console.warn("Voller Text nicht gesichert – der Auszug im Register bleibt", error); document.volltext = null; }
   }
   if (index.proTresorId != null) index.proTresorId = null;
+  delete index.aktenUmzug;
   melde({ phase: "register", n: geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) });
   const registerText = JSON.stringify(index, null, 2);
   const registerChecksum = await fileChecksum(new Blob([registerText], { type: "application/json" }));
@@ -4616,7 +4641,7 @@ export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, akt
   }
   const aktuell = await readIndex(aktiv);
   if (!akteIstLeer(aktuell)) throw new Error("Die Akte wurde während des Einlesens verändert. Das Register wurde nicht ersetzt.");
-  index.proTresorId = null;
+  index.proTresorId = null; delete index.aktenUmzug;
   index.revision = aktuell.revision ?? 0;
   index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Backup eingelesen", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)} (Fassung ${probe.appVersion}${probe.verschluesselt ? ", verschlüsselt" : ""}) in die leere Akte eingelesen: ${kopiert.length} Dateien per Prüfsumme bestätigt.` });
   await writeIndex(aktiv, index, { preserveTimestamp: true });

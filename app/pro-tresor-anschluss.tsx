@@ -3,7 +3,8 @@ import { nichtGemeinsam } from "./uebergabe-ort";
 import { GEMEINSAMER_NAME } from "../lib/gemeinsamer-tresor";
 import { ProVerbundAnschluss } from "./pro-verbund-anschluss";
 import { Fortschritt } from "./fortschritt";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { akteUmziehenStarten, umzugNachholen, umzugSichtbar } from "./akten-umzug";
 import { Lock, LockOpen } from "lucide-react";
 import { proTresor, proTresorCode, proTresorEinrichtenVerfuegbar, proTresorMeldung, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 import { ProTresorWoLiegtWas, PRO_TRESOR_FACH } from "./pro-tresor-hilfe";
@@ -58,6 +59,22 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     <button className="button secondary" type="button" data-pro-tresor-neu-lesen onClick={() => { window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)); setNeuLesen((n) => n + 1); }}>Neu lesen</button>
     {lesefehler.voll && <>{" "}<button className="button secondary" type="button" data-organizer-leeren onClick={() => window.dispatchEvent(new Event(ORGANIZER_LEEREN))}>Organizer leeren</button></>}
   </p>;
+  // 2.28.145: Umzug der ganzen Akte (app/akten-umzug.ts), ausgeblendet. Ein begonnener wird bei jedem Öffnen des Tresors still abgeschlossen.
+  const [aktenUmzug, setAktenUmzug] = useState<{ laeuft: boolean; text: string; n?: number; gesamt?: number; fehler?: boolean; abschliessen?: boolean } | null>(null);
+  const nachholen = useRef(false);
+  useEffect(() => {
+    if (!aktenHandle || stand.status !== "offen" || nachholen.current) return; nachholen.current = true;
+    void umzugNachholen(aktenHandle).then((text) => { if (text) setAktenUmzug({ laeuft: false, fehler: true, abschliessen: true, text }); }, () => undefined).finally(() => { nachholen.current = false; });
+  }, [aktenHandle, stand.status, stand.id]);
+  async function aktenUmzugLos(abschliessen = false) {
+    if (!aktenHandle) return; const akte = aktenHandle; setBusy(true); nachholen.current = true; setAktenUmzug({ laeuft: true, text: "jede Datei wird kopiert und geprüft" });
+    try {
+      if (abschliessen) { const text = await umzugNachholen(akte, true); setAktenUmzug(text ? { laeuft: false, fehler: true, abschliessen: true, text } : { laeuft: false, text: "✓ Umzug abgeschlossen." }); }
+      else { const r = await akteUmziehenStarten(akte, (n, gesamt) => setAktenUmzug({ laeuft: true, text: "kopiert und geprüft", n, gesamt })); setAktenUmzug({ laeuft: false, text: r.text, ...(r.art === "rest" ? { fehler: true, abschliessen: true } : {}) }); }
+      setStand(await proTresor.zustand()); setZuordnung({ handle: akte, id: await readProDocumentVault(akte) });
+    } catch (e) { setAktenUmzug({ laeuft: false, fehler: true, text: e instanceof Error ? e.message : "Der Umzug hat nicht geklappt. Es wurde nichts umgestellt." }); }
+    finally { nachholen.current = false; setBusy(false); onChange?.(); window.dispatchEvent(new Event("familienakte:pro-tresor")); window.dispatchEvent(new Event("familienakte:dateien")); }
+  }
   useEffect(() => {
     if (!verfuegbar) return;
     let lebt = true;
@@ -168,6 +185,11 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
       {umzug?.laeuft ? <Fortschritt name="Umzug in den Tresor" n={umzug.n} gesamt={umzug.gesamt} text={umzug.text}/> : umzug ? umzug.text : <>{zahlen!.aussen} Original{zahlen!.aussen === 1 ? "" : "e"} {zahlen!.aussen === 1 ? "liegt" : "liegen"} noch außerhalb des Tresors.</>}
       {umzugMoeglich && !umzug?.laeuft && <button type="button" className="text-button" data-tresor-umziehen disabled={busy} onClick={() => void umziehen()}>In den Tresor umziehen</button>}
       <InfoPopover label="Umzug in den Tresor erklären" text={"Ein Gerät, ein Arbeitsplatz: die Akte arbeitet im Tresor (Ordner „Familienakte“).\n• Jedes Original wird kopiert, zurückgelesen und per Prüfsumme bestätigt.\n• Erst danach stellt die Akte um; was nicht geprüft kopiert werden konnte, bleibt am alten Ort.\n• Die alten Dateien bleiben im bisherigen Aktenordner, bis du sie selbst löschst.\n• Schutz vor Verlust gibt das Backup auf einem anderen Datenträger."}/>
+    </p>}
+    {(aktenUmzug || (umzugSichtbar() && aktenHandle && stand.status === "offen" && nichtGemeinsam(stand.ort) && ziel === stand.id)) && <p className="fine-print ui-heading-help" data-akten-umzug={aktenUmzug ? aktenUmzug.laeuft ? "laeuft" : aktenUmzug.fehler ? "fehler" : "ergebnis" : "offen"} role="status">
+      {aktenUmzug?.laeuft ? <Fortschritt name="Akte zieht um" n={aktenUmzug.n} gesamt={aktenUmzug.gesamt} text={aktenUmzug.text}/> : <span>{aktenUmzug ? aktenUmzug.text : `Deine anderen Pro-Apps benutzen „${GEMEINSAMER_NAME}“.`}</span>}
+      {!aktenUmzug?.laeuft && (aktenUmzug?.abschliessen ? <button type="button" className="text-button" disabled={busy} onClick={() => void aktenUmzugLos(true)} data-akten-umzug-abschliessen>Umzug abschließen</button>
+        : umzugSichtbar() && nichtGemeinsam(stand.ort) && <button type="button" className="text-button" disabled={busy} onClick={() => void aktenUmzugLos()} data-akten-umzug-start>Akte dorthin umziehen …</button>)}
     </p>}
     {/* Klaus 10.11.: Technisches und Seltenes hinter „Mehr“ – die Kennung ist kein Schlüssel, gehört aber nicht in jeden Bildschirmfoto. */}
     {!kurz && (stand.id || (aktenHandle && ziel)) && <details className="pro-tresor-mehr" data-pro-tresor-mehr>
