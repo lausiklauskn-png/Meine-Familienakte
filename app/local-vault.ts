@@ -40,7 +40,7 @@ import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type Vol
 import { MARKE_DATEI, markeLesen } from "../lib/zweiter-ort.ts";
 import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
-import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
+import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorCode, proTresorMeldung, proTresorVerfuegbar } from "./pro-tresor.ts";
 import { pruefePdfQuelle, type PdfQuelle, type PdfRueckgabe } from "../lib/pdf-bearbeitung.ts";
 import type { AusfuellInfo } from "../lib/ausfuellen";
 import {
@@ -3045,9 +3045,9 @@ export async function akteInTresorUmziehen(handle: FileSystemDirectoryHandle, vo
         const m = proOriginalMerkmale(pfad), datei = await proOriginalLesen(pfad), kennung = d && pfad === d.volltext?.pfad && /^[a-z0-9-]{1,70}$/.test(d.id) ? `${d.id}-volltext` : undefined;
         const ziel = await proOriginalSpeichern(nachId, datei, m.sha256, m.date, kennung, d && pfad === d.storedPath ? tresorKurzfassung(d) : "", d ? tresorOrdnerFuer(index, d, d.id) : "");
         await proOriginalLesen(ziel); wege.set(pfad, ziel); reihe = 0;
-      } catch (error) { fehler.push(`„${d ? d.titel || d.originalName : "eine Datei"}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); if (++reihe >= UMZUG_FEHLER_REIHE) break; }
+      } catch (error) { fehler.push(`${proTresorMeldung(proTresorCode(error)) || `„${d ? d.titel || d.originalName : "eine Datei"}“: ${error instanceof Error ? error.message : "nicht kopiert"}`}`); if (++reihe >= UMZUG_FEHLER_REIHE) break; }
     }
-    if (fehler.length) throw new Error(`Der Umzug ist nicht fertig: ${offen.filter((p) => !wege.has(p)).length} von ${wege.size + offen.filter((p) => !wege.has(p)).length} Dateien sind noch nicht im neuen Tresor. Es wurde nichts umgestellt, deine Akte arbeitet weiter wie bisher. Bitte noch einmal versuchen. ${fehler.slice(0, 2).join(" · ")}`);
+    if (fehler.length) throw new Error(`Der Umzug ist nicht fertig: ${offen.filter((p) => !wege.has(p)).length} von ${wege.size + offen.filter((p) => !wege.has(p)).length} Dateien sind noch nicht im neuen Tresor. Es wurde nichts umgestellt, deine Akte arbeitet weiter wie bisher. Bitte noch einmal versuchen. ${[...new Set(fehler)].slice(0, 2).join(" · ")}`);
   };
   for (let runde = 1; ; runde++) {
     await kopieren(await readIndex(handle)); beiAnhalten(o.abbruch);

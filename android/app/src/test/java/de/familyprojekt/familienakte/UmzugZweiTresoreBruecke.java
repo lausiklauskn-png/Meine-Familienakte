@@ -45,8 +45,9 @@ public final class UmzugZweiTresoreBruecke {
     static ProTresorAdapter oeffnen(String wer) throws Exception {
         Ablage a = new Abbruch(new DateiAblage(orte.get(wer).toFile()), wer.equals(zaehlt)); // ohne Passwort-Rechnung (je Öffnen rund eine Sekunde): derselbe Adapter über seinen eigenen Konstruktor
         var c = ProTresorAdapter.class.getDeclaredConstructor(Ablage.class, TresorOrdner.class); c.setAccessible(true);
-        return c.newInstance(a, TresorOrdner.mitHauptschluessel(a, Fach.FAMILIENAKTE_APP, haupt.get(wer)));
+        return c.newInstance(a, TresorOrdner.mitHauptschluessel(a, Fach.FAMILIENAKTE_APP, schluessel(wer)));
     }
+    static boolean alt144; static byte[] schluessel(String wer) { return haupt.get(alt144 && wer.equals("a") ? "144" : wer); }
     static ProTresorAdapter an(Map<String, Object> m) throws IOException { for (ProTresorAdapter p : offen.values()) if (p.kennung().equals(m.get("vaultId"))) return p; throw new IOException("FA_TRESOR_FREMDE_KENNUNG"); }
     static void neustart() throws Exception { tot = false; totBei = ""; bis = -1; for (ProTresorAdapter p : offen.values()) p.close(); offen.clear(); for (String w : orte.keySet()) offen.put(w, oeffnen(w)); }
     static String sha(byte[] b) throws Exception { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b)); }
@@ -60,6 +61,11 @@ public final class UmzugZweiTresoreBruecke {
                     haupt.put(w, t.hauptschluesselKopie()); if (w.equals("b")) t.ablegen(Fach.WORKFLOW_PDF.slug, "", "Fremd.txt", "text/plain", 1, new ByteArrayInputStream("Erfunden, andere App".getBytes(StandardCharsets.UTF_8)), "");
                 }
                 if (lauf > 1) weg(wurzel.resolve("lauf-" + (lauf - 1))); kopieren(vorlage, hier);
+                if (m.get("bestand") instanceof Map<?, ?> alt) { // der bisherige Tresor ist einer aus der veröffentlichten Fassung, geöffnet mit seinem Passwort
+                    weg(hier.resolve("a")); for (var e : alt.entrySet()) { Path z = hier.resolve("a").resolve((String) e.getKey()); Files.createDirectories(z.getParent()); Files.write(z, Base64.getDecoder().decode((String) e.getValue())); }
+                    if (!haupt.containsKey("144")) try (TresorOrdner t = TresorOrdner.oeffnen(new DateiAblage(hier.resolve("a").toFile()), Fach.FAMILIENAKTE_APP, "Erfundenes Kennwort 1")) { haupt.put("144", t.hauptschluesselKopie()); }
+                    alt144 = true;
+                } else alt144 = false;
                 for (String w : List.of("a", "b")) { orte.put(w, hier.resolve(w)); offen.put(w, oeffnen(w)); aus.put(w, offen.get(w).kennung()); }
                 offen.get("b").uebergabeSenden(Fach.PRIVATE_AKTE_APP, "brief-1", "dok-1", "", "Brief.txt", "text/plain", new ByteArrayInputStream("Erfundener Brief".getBytes(StandardCharsets.UTF_8)));
                 return aus;
@@ -81,10 +87,13 @@ public final class UmzugZweiTresoreBruecke {
                 List<Object> namen = new ArrayList<>(); if (!Boolean.TRUE.equals(m.get("nurDateien"))) { for (Eintrag e : offen.get(w).dokumente()) namen.add(e.name); aus.put("hinweise", new ArrayList<Object>(offen.get(w).hinweise())); }
                 aus.put("dateien", d); aus.put("liste", namen); return aus;
             }
-            case "fremdeSicht": { // die Private Akte und Workflow PDF Pro öffnen den neuen Tresor selbst
-                DateiAblage a = new DateiAblage(orte.get("b").toFile());
-                try (TresorOrdner pa = TresorOrdner.mitHauptschluessel(a, Fach.PRIVATE_AKTE_APP, haupt.get("b")); TresorOrdner wp = TresorOrdner.mitHauptschluessel(a, Fach.WORKFLOW_PDF_APP, haupt.get("b"))) {
-                    aus.put("briefe", (long) new Uebergaben(pa).offen().size()); aus.put("eigene", (long) wp.verzeichnis(Fach.WORKFLOW_PDF.slug).size()); aus.put("akte", (long) wp.verzeichnis(Fach.FAMILIENAKTE.slug).size()); return aus;
+            case "brief": aus.put("id", an(m).uebergabeSenden(Fach.PRIVATE_AKTE_APP, "brief-" + m.get("n"), "dok-" + m.get("n"), "", "Brief " + m.get("n") + ".pdf", "application/pdf", new ByteArrayInputStream(("Erfundener Brief " + m.get("n")).getBytes(StandardCharsets.UTF_8))).id); return aus;
+            case "passwort": try (ProTresorAdapter p = ProTresorAdapter.oeffnen(new DateiAblage(orte.get("a").toFile()), offen.get("a").kennung(), "Erfundenes Kennwort 1")) { aus.put("dateien", (long) p.dokumente().size()); aus.put("eingang", (long) p.uebergabeEingang().size()); aus.put("profile", (long) p.profilLesen().size()); return aus; }
+            case "datei": { Path p = orte.get(m.get("wer")).resolve((String) m.get("pfad")); Files.createDirectories(p.getParent()); Files.writeString(p, (String) m.get("inhalt")); neustart(); return aus; }
+            case "fremdeSicht": { // die Private Akte und Workflow PDF Pro öffnen den Tresor selbst (ab Werk den neuen)
+                String wer = Json.textOder(m, "wer", "b"); DateiAblage a = new DateiAblage(orte.get(wer).toFile());
+                try (TresorOrdner pa = TresorOrdner.mitHauptschluessel(a, Fach.PRIVATE_AKTE_APP, schluessel(wer)); TresorOrdner wp = TresorOrdner.mitHauptschluessel(a, Fach.WORKFLOW_PDF_APP, schluessel(wer))) {
+                    aus.put("briefe", (long) new Uebergaben(pa).offen().size()); aus.put("eigene", wp.fachBekannt(Fach.WORKFLOW_PDF.slug) ? (long) wp.verzeichnis(Fach.WORKFLOW_PDF.slug).size() : 0L); aus.put("akte", (long) wp.verzeichnis(Fach.FAMILIENAKTE.slug).size()); return aus;
                 }
             }
             case "speichern": {

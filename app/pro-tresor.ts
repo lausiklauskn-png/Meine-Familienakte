@@ -101,6 +101,8 @@ export function proTresorMeldung(code: string): string {
     case "FA_TRESOR_ORT_NICHT_GESPEICHERT": return "Der gewählte Ort konnte nicht dauerhaft gemerkt werden. Bitte erneut versuchen.";
     case "FA_TRESOR_ZUSTAND_BESCHAEDIGT": return "Die gemerkte Verbindung ist beschädigt. Bitte den vorhandenen Pro-Tresor neu wählen. Die Tresordateien wurden nicht verändert.";
     case "TRESOR_BESCHAEDIGT": return "Eine Datei im Tresor ist beschädigt oder nicht lesbar. Es wurde nichts verändert.";
+    case "TRESOR_FACH_SCHLUESSEL_FEHLT": return "Im Tresor fehlt die Schlüsseldatei eines Ordners, in dem schon etwas liegt. Es wurde nichts geschrieben. Bitte die Datei „fach-….json“ im Ordner „Tresorordner“ aus einer Kopie des Tresors zurückholen.";
+    case "TRESOR_FACH_SCHLUESSEL_ANDERS": return "Die Schlüsseldatei eines Ordners im Tresor wurde ausgetauscht. Es wurde nichts geschrieben. Bitte den Tresor sperren und neu öffnen.";
     case "FA_TRESOR_NICHT_ERREICHBAR": case "TRESOR_ORDNER_NICHT_ERREICHBAR": case "TRESOR_DATEI_FEHLT":
       return "Der gemerkte Speicher ist gerade nicht erreichbar (z. B. SD-Karte entnommen oder Freigabe entzogen). Der Ort bleibt gemerkt; es wird kein anderer Speicher verwendet.";
     default: return "";

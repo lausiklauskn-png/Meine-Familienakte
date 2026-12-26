@@ -1,7 +1,7 @@
 import { ortKlar } from "../lib/datentraeger.ts";
 import { stapelDatenbank } from "./stapel-ablage";
 import { proUebergabeAnnehmen, proUebergabeBauen, type ProApp, type ProQuittung, type ProUebergabe } from "./pro-uebergabe";
-import { proTresor, proTresorUebergaben, tresorOffen } from "./pro-tresor";
+import { proTresor, proTresorCode, proTresorMeldung, proTresorUebergaben, tresorOffen } from "./pro-tresor";
 import { merkerLesen } from "../lib/gemeinsamer-tresor";
 import { istProBegleitdatei, type BegleitStand } from "../lib/pro-begleitdatei";
 import { proBegleitAbgleichen, proBegleitAnnehmen, proBegleitStand } from "./pro-begleit";
@@ -13,6 +13,7 @@ export type ProZiel = Exclude<ProApp, "familienakte" | "datei-organizer">;
 export const PRO_ZIELE: Record<ProZiel,string> = { "workflow-pdf-pro": "Workflow PDF Pro", "private-brain": "Private Brain Pro", bookledgerpro: "BookLedgerPro", "private-akte": "Private Akte" };
 export function proVerbundFehler(error: unknown): string {
   const wert = typeof error === "string" ? error : error && typeof error === "object" ? String((error as { code?: string; message?: string }).code || (error as { message?: string }).message || "") : "";
+  if (/FACH_SCHLUESSEL/.test(wert)) return proTresorMeldung(proTresorCode(error));
   if (/BESCHAEDIGT/.test(wert)) return "Die Liste in diesem Fach des Tresors ist nicht lesbar. Die Briefe wurden nicht verändert und nicht gelöscht. Bitte im Tresor nichts löschen.";
   if (/ZU_GROSS/.test(wert)) return "Die Übergabe überschreitet 20 MiB. Bitte eine kleinere Datei auswählen.";
   if (/PRUEFSUMME|KONFLIKT/.test(wert)) return "Inhalt und Übergabekennung stimmen nicht überein. Bitte die Quelldatei prüfen und eine geänderte Fassung neu weitergeben.";

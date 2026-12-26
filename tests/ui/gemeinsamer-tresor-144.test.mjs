@@ -4,7 +4,9 @@
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, soll, summary, fail, collectErrors } from "./_harness.mjs";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
+// Ist der Umzug freigegeben (app/akten-umzug.ts), steht an der Karte ein Knopf, sonst keiner. Die Übergabe selbst zieht nie etwas um.
+const UMZUG_FREI = /export const UMZUG_FREI: boolean = true;/.test(readFileSync("app/akten-umzug.ts", "utf8"));
 
 const app = await startApp(), browser = await launchBrowser();
 const stub = (o) => `(() => { if (location.origin !== ${JSON.stringify(new URL(app.base).origin)}) return;` + capacitorStub + `
@@ -95,11 +97,11 @@ try {
     return soll(k.length === 2 && k.some((x) => x === "Ja, trotzdem geben") && k.includes("Abbrechen") && !s.a.length, { k, s });
   });
   // Unabhängige Prüfung 25.12.2026: der Umzug der ganzen Akte konnte Originale im alten Tresor zurücklassen – er ist in 2.28.144 nicht dabei (Wächter über den Quelltext: run-gemeinsamer-tresor-tests).
-  await step("Kein Umzug der Akte: vor der Übergabe nur „Ja, dorthin“, „Nein, hier lassen“ und Abbrechen; an der Tresor-Karte kein Knopf; nach „Ja, dorthin“ liegt jede Unterlage der Akte unverändert in ihrem Tresor", async () => {
+  await step(`${UMZUG_FREI ? "Umzug freigegeben" : "Kein Umzug der Akte"}: vor der Übergabe nur „Ja, dorthin“, „Nein, hier lassen“ und Abbrechen; an der Tresor-Karte ${UMZUG_FREI ? "der" : "kein"} Knopf; nach „Ja, dorthin“ liegt jede Unterlage der Akte unverändert in ihrem Tresor`, async () => {
     const { ctx, p } = await seite({ name: "Meine Familienakte" }), lage = () => p.evaluate(async () => { const v = window.__vaultFixture, h = await v.browserVault(), l = (await v.readLocalVaultData(h)).documents.filter((x) => /^Erfund/.test(x.originalName)), lesbar = []; for (const x of l) lesbar.push((await (await v.readLocalDocumentFile(h, x.id)).text()).startsWith(x.originalName)); return { wo: l.map((x) => x.storedPath.slice(13, 21)).join(), lesbar, ziel: await v.readProDocumentVault(h), a: [...window.__t.a.dateien.keys()].sort().join() }; });
     const vor = await lage(); await anProApp(p, "private-akte"); await fenster(p).waitFor(); const k = await fenster(p).getByRole("button").allInnerTexts(), t = await fenster(p).innerText(); await fenster(p).getByRole("button", { name: "Ja, dorthin" }).click(); await p.waitForFunction(() => window.__t.b.sends.length === 1); const nach = await lage(), s = await stand(p);
     await footer(p, "Tresor & Backup"); await p.locator("[data-pro-tresor]").waitFor(); await p.waitForTimeout(400); const karte = (await p.locator("[data-pro-tresor]").first().innerText()) + (await p.locator("[data-pro-tresor] button").allInnerTexts()).join(" "); await ctx.close();
-    return soll(k.join("|") === "Abbrechen|Nein, hier lassen|Ja, dorthin" && !/umzieh/i.test(t) && !/umziehen …/i.test(karte) && /Family_Projekt_de/.test(karte) && vor.wo === nach.wo && vor.a.split(",").every((x) => nach.a.split(",").includes(x)) && nach.wo === "tresor-a,tresor-a,tresor-a" && nach.lesbar.every(Boolean) && nach.ziel === "tresor-a" && s.haupt === "a" && !s.a.length, { k, wo: nach.wo, lesbar: nach.lesbar, ziel: nach.ziel, haupt: s.haupt, a: s.a.length, umz: karte.match(/.{0,30}umziehen.{0,20}/gi), fam: /Family_Projekt_de/.test(karte) });
+    return soll(k.join("|") === "Abbrechen|Nein, hier lassen|Ja, dorthin" && !/umzieh/i.test(t) && /umziehen …/i.test(karte) === UMZUG_FREI && /Family_Projekt_de/.test(karte) && vor.wo === nach.wo && vor.a.split(",").every((x) => nach.a.split(",").includes(x)) && nach.wo === "tresor-a,tresor-a,tresor-a" && nach.lesbar.every(Boolean) && nach.ziel === "tresor-a" && s.haupt === "a" && !s.a.length, { k, wo: nach.wo, lesbar: nach.lesbar, ziel: nach.ziel, haupt: s.haupt, a: s.a.length, umz: karte.match(/.{0,30}umziehen.{0,20}/gi), fam: /Family_Projekt_de/.test(karte) });
   });
   // 2.28.145 Punkt 4: der neu gebaute Umzug, hier nur mit dem Proben-Schalter sichtbar (Kern und hartes Ende an jeder Stelle: scripts/run-akten-umzug-tests.mjs).
   await step("2.28.145 Umzug (nur mit Proben-Schalter): Abbrechen meldet keinen Erfolg und ändert nichts; scheitert eine Datei, wird nichts umgestellt; zweiter Versuch; scheitert der letzte Schritt, schließt „Umzug abschließen“ ab; nirgends der Rat zu löschen", async () => {

@@ -33,14 +33,16 @@ const verboten = (datei, quelle) => zeilen(quelle).filter((z) => /löschen kanns
   || (/akteInTresorUmziehen\s*\(/.test(z) && datei !== "app/akten-umzug.ts" && !/export async function akteInTresorUmziehen/.test(z))
   || (/\bwirdArbeitsplatz\s*\(|uebergabeOrtWirdArbeitsplatz\s*!?\(/.test(z) && !["app/akten-umzug.ts", "app/pro-tresor.ts"].includes(datei))
   || /__umzugProbe/.test(z) && datei !== "app/akten-umzug.ts" || /UMZUG_FREI\b/.test(z) && datei !== "app/akten-umzug.ts");
-const gesperrt = (umzug, karte) => /export const UMZUG_FREI: boolean = false;/.test(umzug) && /export async function akteUmziehenStarten[^\n]*\n {2}if \(!umzugSichtbar\(\)\) throw/.test(umzug)
+// Freigeben = dieser Wert und UMZUG_FREI in app/akten-umzug.ts auf true, dazu die Texte (lib/fassungen.ts); sonst ist nichts zu ändern.
+const FREI = false;
+const gesperrt = (umzug, karte, frei = FREI) => umzug.includes(`export const UMZUG_FREI: boolean = ${frei};`) && /export async function akteUmziehenStarten[^\n]*\n {2}if \(!umzugSichtbar\(\)\) throw/.test(umzug)
   && zeilen(karte).filter((z) => /akteUmziehenStarten\(/.test(z)).length === 1 && zeilen(karte).filter((z) => /data-akten-umzug-start/.test(z)).every((z) => /umzugSichtbar\(\) &&/.test(z));
 probe("Umzug der ganzen Akte bleibt ausgeblendet (Schalter aus, kein anderer Weg, kein Rat zum Löschen); Gegenproben: Schalter an, zweiter Aufruf, Knopf ohne Schalter fallen auf", () => {
   const dateien = ["app", "lib", "public/native"].flatMap((d) => readdirSync(d, { recursive: true }).map((x) => `${d}/${x}`)).filter((x) => /\.(tsx?|mjs|js)$/.test(x));
   assert.ok(dateien.length > 200, "zu wenige Dateien gelesen"); assert.deepEqual(dateien.flatMap((d) => verboten(d, readFileSync(d, "utf8")).map((z) => `${d}: ${z.trim().slice(0, 160)}`)), []);
   const umzug = readFileSync("app/akten-umzug.ts", "utf8"), karte = readFileSync("app/pro-tresor-anschluss.tsx", "utf8"); assert.ok(gesperrt(umzug, karte)); assert.ok(!/lösch/i.test(zeilen(umzug).join("\n")));
-  assert.ok(!gesperrt(umzug.replace("boolean = false", "boolean = true"), karte)); assert.ok(!gesperrt(umzug.replace("if (!umzugSichtbar()) throw", "if (false) throw"), karte)); assert.ok(!gesperrt(umzug, karte.replace(": umzugSichtbar() && nichtGemeinsam", ": nichtGemeinsam")));
+  assert.ok(!gesperrt(umzug, karte, !FREI)); assert.ok(!gesperrt(umzug.replace("if (!umzugSichtbar()) throw", "if (false) throw"), karte)); assert.ok(!gesperrt(umzug, karte.replace(": umzugSichtbar() && nichtGemeinsam", ": nichtGemeinsam")));
   assert.equal(verboten("app/x.tsx", "  const r = await akteInTresorUmziehen(handle, vonId, nachId);\n  await proUebergabeOrt.wirdArbeitsplatz(id);\n").length, 2);
-  for (const f of ["2.28.144", "2.28.145"]) assert.ok(!/umziehen|zieht die ganze Akte/i.test(readFileSync("lib/fassungen.ts", "utf8").split("\n").find((z) => z.includes(`fassung: "${f}"`)) || ""));
+  for (const f of FREI ? ["2.28.144"] : ["2.28.144", "2.28.145"]) assert.ok(!/umziehen|zieht die ganze Akte/i.test(readFileSync("lib/fassungen.ts", "utf8").split("\n").find((z) => z.includes(`fassung: "${f}"`)) || ""));
 });
 console.log(`Gemeinsamer Tresor: ${n} Proben grün`);
