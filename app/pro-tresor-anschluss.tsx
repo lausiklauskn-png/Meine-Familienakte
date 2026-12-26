@@ -14,6 +14,7 @@ import { istProOriginal } from "./pro-tresor";
 import { useResolveActivity } from "./ui-activity";
 import { InfoPopover } from "./ui-controls";
 import { askConfirm } from "./page-dialogs";
+import { sperrKnopf } from "./gesperrt";
 import { AKTE_NEU_OEFFNEN, ORGANIZER_LEEREN, speicherFehler, type SpeicherFehler } from "../lib/speicher-fehler";
 
 const ERKLAERUNG = "Verbindet einen vorhandenen Tresor von Workflow PDF Pro, Private Brain Pro oder BookLedgerPro. Der Ordner kann im Gerät, auf SD-Karte, USB oder in einem freigegebenen Laufwerk liegen, soweit das Betriebssystem ihn freigibt. Aktenregister und kleine Arbeitsstände bleiben im bisherigen Aktenordner. Vorhandene Dateien werden nicht automatisch verschoben. Backup und Export enthalten lesbare Originale im ausdrücklich gewählten Sicherungsordner.";
@@ -191,8 +192,8 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     </p>}
     {(aktenUmzug || (umzugSichtbar() && aktenHandle && stand.status === "offen" && nichtGemeinsam(stand.ort) && ziel === stand.id)) && <p className="fine-print ui-heading-help" data-akten-umzug={aktenUmzug ? aktenUmzug.laeuft ? "laeuft" : aktenUmzug.fehler ? "fehler" : "ergebnis" : "offen"} role="status">
       {aktenUmzug?.laeuft ? <Fortschritt name="Akte zieht um" n={aktenUmzug.n} gesamt={aktenUmzug.gesamt} text={aktenUmzug.text}/> : <span>{aktenUmzug ? aktenUmzug.text : `Deine anderen Pro-Apps benutzen „${GEMEINSAMER_NAME}“.`}</span>}
-      {!aktenUmzug?.laeuft && (aktenUmzug?.abschliessen ? <button type="button" className="text-button" disabled={busy} onClick={() => void aktenUmzugLos(true)} data-akten-umzug-abschliessen>Umzug abschließen</button>
-        : umzugSichtbar() && nichtGemeinsam(stand.ort) && <button type="button" className="text-button" disabled={busy} onClick={() => void aktenUmzugLos()} data-akten-umzug-start>Akte dorthin umziehen …</button>)}
+      {!aktenUmzug?.laeuft && (aktenUmzug?.abschliessen ? <button type="button" className="text-button" {...sperrKnopf(busy ? { grund: "Es läuft noch etwas – einen Moment." } : null, () => void aktenUmzugLos(true))} data-akten-umzug-abschliessen>Umzug abschließen</button>
+        : umzugSichtbar() && nichtGemeinsam(stand.ort) && <button type="button" className="text-button" {...sperrKnopf(busy ? { grund: "Es läuft noch etwas – einen Moment." } : null, () => void aktenUmzugLos())} data-akten-umzug-start>Akte dorthin umziehen …</button>)}
     </p>}
     {/* Klaus 10.11.: Technisches und Seltenes hinter „Mehr“ – die Kennung ist kein Schlüssel, gehört aber nicht in jeden Bildschirmfoto. */}
     {!kurz && (stand.id || (aktenHandle && ziel)) && <details className="pro-tresor-mehr" data-pro-tresor-mehr>
