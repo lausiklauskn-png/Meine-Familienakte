@@ -123,7 +123,10 @@ export function seitSicherung(gelungen: Letzte, jetzt: { fingerabdruck: string; 
 }
 export const seitSicherungSatz = (s: SeitSicherung, wann: string): string => !s.geaendert ? "" : s.neu ? `${s.neu} ${s.neu === 1 ? "Unterlage" : "Unterlagen"} seit der letzten Sicherung (${wann}) neu · Jetzt sichern` : `Seit der letzten Sicherung (${wann}) hat sich etwas geändert · Jetzt sichern`;
 /** „2 Originale fehlen in deiner Akte: „A“, „B“.“ */
-export const fehlenSatz = (namen: readonly string[], n: number) => `${n} ${n === 1 ? "Original fehlt" : "Originale fehlen"} in deiner Akte: ${namen.slice(0, 3).map((x) => `„${x}“`).join(", ")}${n > 3 ? ` und ${n - 3} weitere` : ""}.`;
+/** 2.28.145: auch „… fehlen oder sind beschädigt …“, wenn leere oder veränderte Dateien dabei sind (die stehen vorn, `fehlendeOriginale`). */
+const BESCHAEDIGT = /\((leere Datei|Datei verändert)\)$/;
+export const fehlenSatz = (namen: readonly string[], n: number) => `${n} ${!namen.some((x) => BESCHAEDIGT.test(x)) ? n === 1 ? "Original fehlt" : "Originale fehlen" : n === 1 ? "Original ist beschädigt" : "Originale fehlen oder sind beschädigt"} in deiner Akte: ${namen.slice(0, 3).map((x) => `„${x}“`).join(", ")}${n > 3 ? ` und ${n - 3} weitere` : ""}.`;
+export const ZURUECK_SATZ = "Dateien, die in der letzten Sicherung fehlten, sind wieder in der Akte · Jetzt sichern";
 export const nichtGeprueftSatz = (wann: string) => `Zuletzt gesichert ${wann}. Ob seitdem etwas neu ist, konnte nicht geprüft werden.`;
 export const ausgefallenSatz = (name?: string) => `„${(name || "Der Speicher").split(" › ")[0]}“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern.`;
 export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" | "fehlen" };
@@ -146,7 +149,7 @@ export const BACKUP_NAME = /^((familienakte|private-akte)_vollsicherung_.+|priva
 export const istBackupName = (name: string) => BACKUP_NAME.test(name);
 export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein Backup. Bitte den Speicher wählen, auf dem es liegt (z. B. den USB-Stick oder die Festplatte selbst) – kein Backup im Backup.`;
 /** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */
-export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
+export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.145: wann fehlende oder beschädigte Dateien zuletzt aus einer Sicherung zurückkamen */ zurueckgelegt?: string | null; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
   if (!a.eingerichtet) return { stufe: "leer", satz: "Noch kein Speicher für die Sicherung gewählt.", ziel: "waehlen" };
   a = { ...a, letzte: letzteLesen(a.letzte) };
   const seit = Date.parse(a.letzteGelungen?.zeit || a.angelegt || "");
@@ -162,6 +165,7 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
     return { stufe: "rot", ziel: "anderer", satz: `Sicherung auf „${a.name}“ nicht gelungen: ${a.letzte.grund || "unbekannter Grund"}` };
   }
   if (!a.letzteGelungen) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – noch keine Sicherung dort.` };
+  if (a.letzteGelungen.fehlen && a.zurueckgelegt && a.zurueckgelegt > a.letzteGelungen.zeit) return { stufe: "hinweis", ziel: "jetzt", satz: ZURUECK_SATZ };
   if (a.letzteGelungen.fehlen) return { stufe: "rot", ziel: "fehlen", satz: `Gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}, aber ${fehlenSatz(a.letzteGelungen.fehlenNamen || [], a.letzteGelungen.fehlen)} Ältere Sicherungen bleiben darum liegen.` };
   const offen = a.stand && seitSicherungSatz(a.stand, wannText(a.letzteGelungen.zeit, a.jetzt)); if (offen) return { stufe: "hinweis", ziel: "jetzt", satz: offen };
   if (a.stand === null) return { stufe: "hinweis", ziel: "jetzt", satz: nichtGeprueftSatz(wannText(a.letzteGelungen.zeit, a.jetzt)) };

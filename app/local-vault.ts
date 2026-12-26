@@ -37,6 +37,7 @@ import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../l
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
+import { MARKE_DATEI, markeLesen } from "../lib/zweiter-ort.ts";
 import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
 import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorVerfuegbar } from "./pro-tresor.ts";
@@ -4012,6 +4013,10 @@ type FullBackupResult = {
 type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: (bytes: number) => void };
 /** Fortschritt einer Backup (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
 export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number };
+/** Nur die Zahl der Dateien, ohne eine zu öffnen. */
+async function dateienAnzahl(ordner: FileSystemDirectoryHandle): Promise<number> {
+  let n = 0; for await (const e of (ordner as DirectoryWithEntries).values()) n += e.kind === "directory" ? await dateienAnzahl(e as FileSystemDirectoryHandle) : 1; return n;
+}
 async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<{ n: number; bytes: number }> {
   let n = 0, bytes = 0;
   for await (const e of (ordner as DirectoryWithEntries).values()) {
@@ -4114,14 +4119,26 @@ export function backupLaeuftMerken(an: { ordner: string; seit: string } | null) 
 export function backupAbgebrochen(): { ordner: string; seit: string } | null {
   try { const r = JSON.parse(localStorage.getItem(BACKUP_LAEUFT) || "null"); return r && typeof r.seit === "string" ? r : null; } catch { return null; }
 }
-/** Eine Unterlage des Registers, deren Datei nicht in der Sicherung liegt, weil sie im Aktenordner fehlt (`original`: das Original einer bearbeiteten Fassung). */
-export type FehlendesOriginal = { id: string; titel: string; original?: true };
-/** 2.28.144 (unabhängige Prüfung): das Register nennt 2 Unterlagen, im Ordner lag nur noch 1 Datei – die Sicherung meldete „1 geprüft“ und war grün. */
-function fehlendeOriginale(index: VaultIndex, files: readonly { path: string }[]): FehlendesOriginal[] {
-  const da = new Set<string>(); for (const f of files) { const pfad = f.path.normalize("NFC"); da.add(pfad); da.add(`#${pfad.split("/").pop()}`); }
-  const liegt = (pfad: string, id: string) => { const teile = pfad.normalize("NFC").split("/").filter(Boolean); if (teile[0] === ROOT) teile.shift(); const name = teile.at(-1) || ""; return da.has(teile.join("/")) || (name.includes(id.slice(0, 8)) && da.has(`#${name}`)); };
-  return index.documents.flatMap((d) => { const titel = d.titel || d.originalName || d.id;
-    return [...(liegt(d.storedPath || "", d.id) ? [] : [{ id: d.id, titel }]), ...(d.original && !liegt(d.original.pfad, d.id) ? [{ id: d.id, titel: `${titel} (Original)`, original: true as const }] : [])]; });
+/** Eine Datei des Registers, die nicht heil in der Sicherung liegt (`original`: das Original einer bearbeiteten Fassung). Ohne `grund`: sie fehlt; „leer“: 0 Byte; „anders“: nicht
+ *  mehr die Datei, die das Register kennt (Größe oder Prüfsumme). */
+export type FehlendesOriginal = { id: string; titel: string; original?: true; grund?: "leer" | "anders" };
+const medienImRegister = (index: VaultIndex) => [...index.records.filter(isMemoryRecord).flatMap((x) => memoryData(x)?.media || []), ...index.memoryDrafts.flatMap((x) => x.media || [])];
+/** 2.28.144 (unabhängige Prüfung): das Register nennt 2 Unterlagen, im Ordner lag nur noch 1 Datei – die Sicherung meldete „1 geprüft“ und war grün.
+ *  2.28.145: eine leere oder veränderte Datei gilt nicht als vorhanden – sonst dürfte die ältere, heile Sicherung weg. Fotos und Videos des Tagebuchs zählen mit. */
+function fehlendeOriginale(index: VaultIndex, files: readonly FamilyBackupFile[]): FehlendesOriginal[] {
+  const da = new Map<string, FamilyBackupFile>(); for (const f of files) { const pfad = f.path.normalize("NFC"); da.set(pfad, f); da.set(`#${pfad.split("/").pop()}`, f); }
+  const nurPfad = (globalThis as { __fehlendeNurPfadAlt?: boolean }).__fehlendeNurPfadAlt; // Schalter nur für die Gegenprobe
+  const pruefen = (pfad: string, id: string, groesse?: number | null, summe?: string | null): { grund?: "leer" | "anders" } | null => {
+    const teile = pfad.normalize("NFC").split("/").filter(Boolean); if (teile[0] === ROOT) teile.shift(); const name = teile.at(-1) || "";
+    const f = da.get(teile.join("/")) || (name.includes(id.slice(0, 8)) ? da.get(`#${name}`) : undefined); if (!f) return {}; if (nurPfad) return null;
+    if (!f.sizeBytes) return groesse === 0 ? null : { grund: "leer" };
+    return (summe ? f.checksum !== summe : Boolean(groesse) && f.sizeBytes !== groesse) ? { grund: "anders" } : null;
+  };
+  const eintrag = (id: string, titel: string, b: { grund?: "leer" | "anders" } | null, original = false): FehlendesOriginal[] => b ? [{ id, titel: `${titel}${b.grund === "leer" ? " (leere Datei)" : b.grund === "anders" ? " (Datei verändert)" : ""}`, ...(original ? { original: true as const } : {}), ...b }] : [];
+  const alle = [...index.documents.flatMap((d) => { const titel = d.titel || d.originalName || d.id;
+    return [...eintrag(d.id, titel, pruefen(d.storedPath || "", d.id, d.sizeBytes, d.checksum)), ...(d.original ? eintrag(d.id, `${titel} (Original)`, pruefen(d.original.pfad, d.id, d.original.sizeBytes, d.original.checksum), true) : [])]; }),
+  ...(nurPfad ? [] : medienImRegister(index)).flatMap((m) => eintrag(m.id, `${m.kind === "video" ? "Video" : "Foto"} ${m.name}`, pruefen(m.storedPath || "", m.id, m.sizeBytes)))];
+  return [...alle.filter((x) => x.grund), ...alle.filter((x) => !x.grund)]; // Beschädigtes zuerst, die Meldung nennt drei
 }
 export async function writeFullFamilyBackup(input: {
   destination: FileSystemDirectoryHandle;
@@ -4340,6 +4357,10 @@ export async function restoreFullFamilyBackup(input: {
 /** P6 (Plan 07.11., Punkt 2b): Sicherung einlesen. Erst eine Probe ohne Schreiben, dann nur in eine leere Akte (Frage d).
  *  Gewählt werden darf der Sicherungsordner selbst oder der Ordner darüber (dann das jüngste Backup darin). */
 export type EinleseProbe = {
+  /** Genau diese Sicherung wird danach eingelesen – auch wenn inzwischen eine jüngere dazukommt. */
+  handle: FileSystemDirectoryHandle;
+  /** Jüngere Sicherungen daneben, die beschädigt sind (Datum und erster Fehler). */
+  juengereBeschaedigt?: string[];
   ordner: string; hinweis: string; erstellt: string; appVersion: string;
   dateien: number; bytes: number; zaehlung: FamilyBackupManifest["counts"];
   /** Personen im Register der Sicherung (für die Meldung „… Unterlagen, … Personen“). */
@@ -4348,7 +4369,7 @@ export type EinleseProbe = {
   /** Stufe B: die Sicherung war verschlüsselt und wurde mit Passwort oder Notfallschlüssel geöffnet. */
   verschluesselt?: boolean;
   /** Stufe A (Plan 08.11.): ist die Akte nicht leer, wird zusammengeführt. Plan ohne Schreiben. */
-  zusammen?: { liste: AbgleichZeile[]; konflikte: AbgleichKonflikt[]; zaehlung: { neu: number; uebernommen: number; konflikte: number; gleich: number; nurHier: number; hierGeaendert: number }; revision: number };
+  zusammen?: { liste: AbgleichZeile[]; konflikte: AbgleichKonflikt[]; zaehlung: { neu: number; uebernommen: number; konflikte: number; gleich: number; nurHier: number; hierGeaendert: number }; revision: number; /** Dateien, die der Akte fehlen oder dort beschädigt sind und zurückkommen */ zurueck: number };
 };
 /** Verzeichnis eines Backups – unter dem Namen dieser App oder einem der anderen bekannten (2.28.144). */
 async function backupRegister(ordner: FileSystemDirectoryHandle, endung: "json" | "fav") {
@@ -4359,11 +4380,31 @@ async function dateiVorhanden(ordner: FileSystemDirectoryHandle, name: string) {
   try { await ordner.getFileHandle(name); return true; }
   catch (error) { if (!isNotFoundError(error) && (error as DOMException)?.name !== "TypeMismatchError") throw error; return false; }
 }
-async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ handle: FileSystemDirectoryHandle; name: string; hinweis: string; verschluesselt: boolean }> {
-  if (await dateiVorhanden(gewaehlt, "Vollsicherung_Manifest.json")) return { handle: gewaehlt, name: gewaehlt.name, hinweis: "", verschluesselt: false };
-  if (await dateiVorhanden(gewaehlt, KOPF_DATEI)) return { handle: gewaehlt, name: gewaehlt.name, hinweis: "", verschluesselt: true };
-  // Ein Arbeitsplatz (Klaus 03.12.2026): man wählt nur den Speicher – gesucht wird dort und im festen Ordner „Familienakte_Backup“;
-  // genommen wird das jüngste Backup (der Name trägt die Zeit). Backups anderer Apps tragen einen anderen Namen und bleiben unberührt.
+/** Eine vollständige Sicherung am gewählten Speicher; `erstellt` und `dateien` stehen in ihr selbst (Kopfdatei bzw. Manifest). */
+type SicherungsFund = { handle: FileSystemDirectoryHandle; name: string; hinweis: string; verschluesselt: boolean; erstellt: string | null; dateien: number | null; unterlagen: number | null };
+const datumKurz = (iso: string | null) => { const d = new Date(iso || ""); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" }); };
+/** Kopf einer Sicherung lesen. `null`: halbfertig – Manifest bzw. Kopfdatei fehlt oder ist angefangen, das Verzeichnis fehlt, oder es liegen weniger Dateien da als verzeichnet.
+ *  `direkt`: der Nutzer hat genau diesen Ordner gewählt – dann nennt die Probe jede fehlende Datei beim Namen. */
+async function sicherungLesen(handle: FileSystemDirectoryHandle, name: string, direkt = false): Promise<SicherungsFund | null> {
+  const lesbar = await dateiVorhanden(handle, "Vollsicherung_Manifest.json"); if (!lesbar && !await dateiVorhanden(handle, KOPF_DATEI)) return null;
+  const fund: SicherungsFund = { handle, name, hinweis: "", verschluesselt: !lesbar, erstellt: null, dateien: null, unterlagen: null };
+  try {
+    if (lesbar) { const m = await readJsonFile<FamilyBackupManifest>(handle, "Vollsicherung_Manifest.json"); fund.erstellt = m.createdAt; fund.dateien = m.files.length; fund.unterlagen = m.counts?.documents ?? null; }
+    else { const k = await readJsonFile<SicherungsKopf>(handle, KOPF_DATEI); fund.erstellt = k.createdAt; fund.dateien = k.dateien ?? null; }
+  } catch (error) { if (!(error instanceof SyntaxError) && !(error instanceof TypeError)) throw error; return direkt || (globalThis as { __sicherungWahlAlt?: boolean }).__sicherungWahlAlt ? fund : null; } // angefangen geschrieben
+  if (direkt || (globalThis as { __sicherungWahlAlt?: boolean }).__sicherungWahlAlt) return fund; // Schalter nur für die Gegenprobe
+  if (await dateiVorhanden(handle, MARKE_DATEI) && markeLesen(await (await (await handle.getFileHandle(MARKE_DATEI)).getFile()).text())?.fertig === false) return null;
+  try {
+    if (!lesbar) await handle.getFileHandle("Vollsicherung_Manifest.fav"); await backupRegister(handle, lesbar ? "json" : "fav");
+    if (fund.dateien && await dateienAnzahl(await handle.getDirectoryHandle("Dateien")) < fund.dateien) return null;
+  } catch (error) { if (!isNotFoundError(error)) throw error; return null; }
+  return fund;
+}
+/** Alle vollständigen Sicherungen, die jüngste zuerst – selbsttätig oder von Hand, verschlüsselt oder lesbar. Halbfertige zählen nie. */
+async function sicherungenFinden(gewaehlt: FileSystemDirectoryHandle): Promise<SicherungsFund[]> {
+  const selbst = await sicherungLesen(gewaehlt, gewaehlt.name, true); if (selbst) return [selbst];
+  // Ein Arbeitsplatz (Klaus 03.12.2026): man wählt nur den Speicher – gesucht wird dort und im festen Ordner „Familienakte_Backup“.
+  // Backups anderer Apps tragen einen anderen Namen und bleiben unberührt.
   const kandidaten: { name: string; eltern: FileSystemDirectoryHandle }[] = [];
   const sammeln = async (ordner: FileSystemDirectoryHandle) => {
     for await (const entry of (ordner as DirectoryWithEntries).values()) if (entry.kind === "directory" && eigenesBackup(entry.name)) kandidaten.push({ name: entry.name, eltern: ordner });
@@ -4377,15 +4418,16 @@ async function sicherungFinden(gewaehlt: FileSystemDirectoryHandle): Promise<{ h
   if (!kandidaten.length) throw new Error(`Auf diesem Speicher liegt kein Backup ${BACKUP_NAMEN.derApp} (weder hier noch im Ordner „${BACKUP_ORDNER}“). Bitte den Speicher mit dem Backup wählen.`);
   // Unter dem früheren gemeinsamen Namen lose auf dem Speicher kann auch das Backup der anderen App liegen: solche nur, wenn es sonst keins gibt.
   const fremdMoeglich = (k: { name: string; eltern: FileSystemDirectoryHandle }) => Number(!k.name.startsWith(BACKUP_NAMEN.sicherung) && k.eltern.name !== BACKUP_ORDNER);
-  kandidaten.sort((a, b) => fremdMoeglich(a) - fremdMoeglich(b) || backupZeit(b.name).localeCompare(backupZeit(a.name)));
-  // 2.28.144: eine mittendrin abgebrochene Sicherung (kein Manifest, keine Kopfdatei) zählt nie – die jüngste VOLLSTÄNDIGE wird genommen.
-  for (const [i, { name, eltern }] of kandidaten.entries()) {
-    const handle = await eltern.getDirectoryHandle(name), lesbar = await dateiVorhanden(handle, "Vollsicherung_Manifest.json"); if (!lesbar && !await dateiVorhanden(handle, KOPF_DATEI)) continue;
-    return { handle, name, hinweis: [kandidaten.length > 1 ? `${kandidaten.length} Sicherungen gefunden, die jüngste ${i ? "vollständige " : ""}wird verwendet.` : "", i ? `${i} unvollständige übergangen.` : ""].filter(Boolean).join(" "), verschluesselt: !lesbar };
-  }
-  const name = kandidaten[0].name;
-  throw new Error(`Im Ordner „${name}“ fehlen Manifest und Kopfdatei. Die Sicherung ist unvollständig.`);
+  const funde: Array<SicherungsFund & { fremd: number }> = [];
+  for (const k of kandidaten) { const f = await sicherungLesen(await k.eltern.getDirectoryHandle(k.name), k.name); if (f) funde.push({ ...f, fremd: fremdMoeglich(k) }); }
+  if (!funde.length) throw new Error(kandidaten.length === 1 ? `Die Sicherung „${kandidaten[0].name}“ ist unvollständig – sie wurde nicht zu Ende geschrieben. Es wird nichts eingelesen.` : `Alle ${kandidaten.length} Sicherungen auf diesem Speicher sind unvollständig – sie wurden nicht zu Ende geschrieben. Es wird nichts eingelesen.`);
+  // Die Zeit steht in der Sicherung selbst; der Name trägt sie nur in Ortszeit.
+  funde.sort((a, b) => a.fremd - b.fremd || String(b.erstellt || "").localeCompare(String(a.erstellt || "")) || backupZeit(b.name).localeCompare(backupZeit(a.name)));
+  const halb = kandidaten.length - funde.length;
+  funde[0].hinweis = [kandidaten.length > 1 ? `${kandidaten.length} Sicherungen gefunden, die jüngste ${halb ? "vollständige " : ""}wird verwendet.` : "", halb ? `${halb} unvollständige übergangen.` : ""].filter(Boolean).join(" ");
+  return funde;
 }
+const sicherungFinden = async (gewaehlt: FileSystemDirectoryHandle) => (await sicherungenFinden(gewaehlt))[0];
 /** 2.28.65 (zweiter Ort): eine gerade geschriebene Sicherung zurücklesen, bevor eine ältere entfernt wird. Register per
  *  Prüfsumme, jede Datei des Manifests vorhanden und gleich groß (verschlüsselt: Geheimdatei da und nicht kleiner als der
  *  Klartext). Jede einzelne Datei wurde schon beim Schreiben per SHA-256 bestätigt. Wirft bei der ersten Abweichung. */
@@ -4424,19 +4466,17 @@ export async function sicherungEnthalten(ziel: FileSystemDirectoryHandle, alt: s
       && a.records.every((x) => { const y = eintrag.get(x.id); return Boolean(y) && (JSON.stringify(y) === JSON.stringify(x) || neuer(x, y!)); });
   } catch { return false; }
 }
-/** Stufe B: Art der gewählten Sicherung, damit die Oberfläche bei einer verschlüsselten erst nach dem Passwort fragt. */
-export async function sicherungArt(gewaehlt: FileSystemDirectoryHandle): Promise<{ name: string; verschluesselt: boolean; erstellt: string | null }> {
-  const fund = await sicherungFinden(gewaehlt);
-  let erstellt: string | null = null;
-  if (fund.verschluesselt) { try { erstellt = (await readJsonFile<SicherungsKopf>(fund.handle, KOPF_DATEI)).createdAt; } catch { /* Probe meldet es */ } }
-  return { name: fund.name, verschluesselt: fund.verschluesselt, erstellt };
+/** Stufe B: Art der gewählten Sicherung, damit die Oberfläche bei einer verschlüsselten erst nach dem Passwort fragt – mit Datum und Zahl, bevor etwas geschieht. */
+export async function sicherungArt(gewaehlt: FileSystemDirectoryHandle): Promise<{ name: string; verschluesselt: boolean; erstellt: string | null; stand: string; hinweis: string }> {
+  const { name, verschluesselt, erstellt, hinweis, dateien, unterlagen } = await sicherungFinden(gewaehlt);
+  const zahl = unterlagen !== null ? `${unterlagen} ${unterlagen === 1 ? "Unterlage" : "Unterlagen"}` : dateien !== null ? `${dateien} ${dateien === 1 ? "Datei" : "Dateien"}` : "";
+  return { name, verschluesselt, erstellt, hinweis, stand: [datumKurz(erstellt) && `Sicherung vom ${datumKurz(erstellt)}`, zahl].filter(Boolean).join(" · ") };
 }
 export type SicherungsZugang = { passwort?: string; notfall?: string };
 const akteIstLeer = (index: VaultIndex) => !index.documents.length && !index.records.length && !index.relations.length && !index.memoryDrafts.length && !index.inventoryItems.length;
 /** Lesender Zugriff auf eine Sicherung, lesbar oder verschlüsselt; liefert immer Klartext-Dateien. */
 type SicherungsQuelle = { name: string; hinweis: string; verschluesselt: boolean; manifest: FamilyBackupManifest; registerText: string; dateienOrdner: FileSystemDirectoryHandle | null; datei: (eintrag: FamilyBackupFile) => Promise<File> };
-async function sicherungOeffnen(gewaehlt: FileSystemDirectoryHandle, zugang: SicherungsZugang | undefined, fehler: string[]): Promise<SicherungsQuelle> {
-  const fund = await sicherungFinden(gewaehlt);
+async function sicherungOeffnen(fund: SicherungsFund, zugang: SicherungsZugang | undefined, fehler: string[]): Promise<SicherungsQuelle> {
   let dateienOrdner: FileSystemDirectoryHandle | null = null;
   try { dateienOrdner = await fund.handle.getDirectoryHandle("Dateien"); } catch (error) { if (!isNotFoundError(error)) throw error; }
   if (!fund.verschluesselt) {
@@ -4463,17 +4503,15 @@ async function sicherungOeffnen(gewaehlt: FileSystemDirectoryHandle, zugang: Sic
   } };
 }
 
-async function sicherungPruefen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang) {
+async function sicherungPruefen(fund: SicherungsFund, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang) {
   const fehler: string[] = [], warnungen: string[] = [];
-  const quelle = await sicherungOeffnen(gewaehlt, zugang, fehler);
+  const quelle = await sicherungOeffnen(fund, zugang, fehler);
   const { manifest, registerText } = quelle;
   if (await fileChecksum(new Blob([registerText], { type: "application/json" })) !== manifest.registerChecksum) fehler.push("Die Prüfsumme des Registers stimmt nicht.");
   let index: VaultIndex | null = null;
   try { index = parseIndex(registerText); } catch { fehler.push("Das Register der Sicherung ist nicht lesbar."); }
   let bytes = 0;
-  const bekannt = new Set<string>();
   for (const eintrag of manifest.files) {
-    bekannt.add(eintrag.path);
     if (!quelle.dateienOrdner) break;
     if (eintrag.path.split("/").some((teil) => !teil || teil === "." || teil === "..")) { fehler.push(`Ungültiger Pfad: ${eintrag.path}`); continue; }
     try {
@@ -4482,15 +4520,14 @@ async function sicherungPruefen(gewaehlt: FileSystemDirectoryHandle, aktiv: File
       else bytes += datei.size;
     } catch (error) { if (isNotFoundError(error)) fehler.push(`Datei fehlt: ${eintrag.path}`); else if (quelle.verschluesselt && error instanceof Error) fehler.push(`${eintrag.path}: ${error.message}`); else throw error; }
   }
-  if (index) for (const dokument of index.documents) {
-    const pfad = (dokument.storedPath || "").split("/").filter(Boolean);
-    if (pfad[0] === ROOT) pfad.shift();
-    if (istProOriginal(dokument.storedPath)) warnungen.push(`„${dokument.originalName}“ verweist auf den Pro-Tresor und ist nicht in der Sicherung.`);
-    else if (pfad.length && !bekannt.has(pfad.join("/"))) warnungen.push(`Original zu „${dokument.originalName}“ fehlt in der Sicherung.`);
+  if (index) {
+    const verweis = new Set(index.documents.filter((d) => istProOriginal(d.storedPath)).map((d) => d.id));
+    for (const d of index.documents) if (verweis.has(d.id)) warnungen.push(`„${d.originalName}“ verweist auf den Pro-Tresor und ist nicht in der Sicherung.`);
+    for (const f of fehlendeOriginale(index, manifest.files)) if (!verweis.has(f.id)) warnungen.push(f.grund ? `In der Sicherung beschädigt: ${f.titel}.` : `Original zu „${f.titel}“ fehlt in der Sicherung.`);
   }
   const aktuell = await readIndex(aktiv);
   const probe: EinleseProbe = {
-    ordner: quelle.name, hinweis: quelle.hinweis, erstellt: manifest.createdAt, appVersion: manifest.appVersion,
+    ordner: quelle.name, handle: fund.handle, hinweis: quelle.hinweis, erstellt: manifest.createdAt, appVersion: manifest.appVersion,
     dateien: manifest.files.length, bytes, zaehlung: manifest.counts, fehler, warnungen,
     akteLeer: akteIstLeer(aktuell), akteZaehlung: { dokumente: aktuell.documents.length, eintraege: aktuell.records.length },
     ok: !fehler.length, verschluesselt: quelle.verschluesselt,
@@ -4498,36 +4535,68 @@ async function sicherungPruefen(gewaehlt: FileSystemDirectoryHandle, aktiv: File
   };
   if (index && !probe.akteLeer) {
     const plan = abgleichPlanen(aktuell as unknown as AbgleichAkte, index as unknown as AbgleichAkte);
-    probe.zusammen = { liste: plan.liste, konflikte: plan.konflikte, zaehlung: plan.zaehlung, revision: aktuell.revision ?? 0 };
+    // Fehlende und beschädigte Dateien der Akte, die in dieser Sicherung heil liegen – ohne sie hieße es bei gleichem Register „nichts zu tun“.
+    let zurueck = 0; const kennt = dateienImRegister(aktuell), ziel = await root(aktiv);
+    for (const f of manifest.files) if (erwartet(kennt, f) && ["fehlt", "kaputt"].includes((await dateiInAkte(ziel, f, kennt)).stand)) zurueck++;
+    probe.zusammen = { liste: plan.liste, konflikte: plan.konflikte, zaehlung: plan.zaehlung, revision: aktuell.revision ?? 0, zurueck };
   }
   return { probe, quelle, manifest, index };
+}
+
+/** 2.28.145: was das Register dieser Akte über ihre Dateien weiß (Prüfsumme, sonst Größe). */
+type Bekannt = Map<string, { summe?: string | null; groesse?: number | null }>;
+const dateienImRegister = (index: VaultIndex): Bekannt => new Map([
+  ...index.documents.flatMap((d) => [[d.storedPath, { summe: d.checksum, groesse: d.sizeBytes }], ...(d.original ? [[d.original.pfad, { summe: d.original.checksum, groesse: d.original.sizeBytes }]] : [])] as [string, { summe?: string | null; groesse?: number | null }][]),
+  ...medienImRegister(index).map((m) => [m.storedPath, { groesse: m.sizeBytes }] as [string, { groesse?: number | null }])]);
+/** Hat die Sicherung genau die Datei, die das Register der Akte hier erwartet? */
+const erwartet = (kennt: Bekannt, f: FamilyBackupFile) => { const k = kennt.get(`${ROOT}/${f.path}`); return Boolean(k && (k.summe ? k.summe === f.checksum : k.groesse === f.sizeBytes)); };
+/** Wie steht eine Datei der Sicherung zu der in der Akte? „kaputt“: leer, oder nicht mehr die, die das Register kennt – die Sicherung hat die richtige. „anders“: eine andere Fassung, bleibt. */
+async function dateiInAkte(ziel: FileSystemDirectoryHandle, eintrag: FamilyBackupFile, kennt: Bekannt): Promise<{ stand: "fehlt" | "gleich" | "kaputt" | "anders"; da: File | null }> {
+  const teile = eintrag.path.split("/"), name = teile.pop()!; let o = ziel, da: File;
+  try { for (const t of teile) o = await o.getDirectoryHandle(t); da = await (await o.getFileHandle(name)).getFile(); } catch (error) { if (isNotFoundError(error)) return { stand: "fehlt", da: null }; throw error; }
+  if (da.size === eintrag.sizeBytes && await fileChecksum(da) === eintrag.checksum) return { stand: "gleich", da };
+  return { stand: !da.size || (erwartet(kennt, eintrag) && (kennt.get(`${ROOT}/${eintrag.path}`)!.summe || da.size !== eintrag.sizeBytes)) ? "kaputt" : "anders", da };
 }
 
 /** Probe ohne Schreiben: liest Manifest, Register und jede Datei (bei Verschlüsselung entschlüsselt) und vergleicht die Prüfsummen.
  *  Verschlüsselt ohne passenden Zugang → Error("PASSWORT_FALSCH") bzw. ("PASSWORT_FEHLT"). */
 export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang): Promise<EinleseProbe> {
-  return (await sicherungPruefen(gewaehlt, aktiv, zugang)).probe;
+  const funde = await sicherungenFinden(gewaehlt); let erste: EinleseProbe | null = null; const kaputt: string[] = [];
+  // Ist die jüngste beschädigt, nimmt die Probe die nächstältere heile – und sagt es.
+  for (const fund of funde) {
+    let probe: EinleseProbe;
+    try { probe = (await sicherungPruefen(fund, aktiv, zugang)).probe; }
+    catch (error) { if (!erste) throw error; if (/^PASSWORT_/.test(error instanceof Error ? error.message : "")) continue; throw error; }
+    if (probe.ok) return kaputt.length ? { ...probe, hinweis: `Jünger, aber beschädigt und übergangen: ${kaputt.join(", ")}.`, juengereBeschaedigt: kaputt } : probe;
+    erste ??= probe; kaputt.push(`${datumKurz(probe.erstellt)} (${probe.fehler[0]})`);
+  }
+  return erste!;
 }
 
 /** Liest ein geprüftes Backup in die laufende Akte. Leere Akte: alles kopieren. Volle Akte: zusammenführen (Stufe A,
  *  Plan 08.11.) mit der Wahl je Konflikt. Überschreibt nie eine vorhandene Datei; bricht vor dem ersten Schreiben ab. */
-export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang, fortschritt?: (n: number, gesamt: number) => void): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; schonHier?: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number } }> {
+export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang, fortschritt?: (n: number, gesamt: number) => void): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; schonHier?: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number; geheilt: number } }> {
   if (demoActive()) throw new Error("In der Demo wird keine Sicherung eingelesen. Bitte zuerst die Demo verlassen.");
   if (!(await requestVaultPermission(aktiv))) throw new Error("Der Tresor wurde nicht freigegeben.");
-  const { probe, manifest, index, quelle } = await sicherungPruefen(gewaehlt, aktiv, zugang);
+  const { probe, manifest, index, quelle } = await sicherungPruefen(await sicherungFinden(gewaehlt), aktiv, zugang);
   if (!probe.ok || !index) throw new Error(`Die Sicherung hat die Probe nicht bestanden: ${probe.fehler.slice(0, 3).join(" · ")}`);
   fortschritt?.(0, manifest.files.length);
   if (!probe.akteLeer) return sicherungZusammenfuehren(aktiv, probe, manifest, index, quelle, wahl, erwarteteRevision, fortschritt);
   const ziel = await root(aktiv);
-  // Erst prüfen, dass keine Zieldatei schon da ist; dann erst schreiben.
+  // Erst prüfen, dass keine fremde Zieldatei da ist; dann erst schreiben. Gleiche oder leere Dateien sind der Rest eines abgebrochenen Einlesens – damit geht es weiter.
+  const schonDa = new Set<string>();
   const zielOrdner = async (pfad: string, anlegen: boolean) => { const teile = pfad.split("/"); const name = teile.pop()!; let o = ziel; for (const t of teile) o = await o.getDirectoryHandle(t, { create: anlegen }); return { o, name }; };
   for (const eintrag of manifest.files) {
-    try { const { o, name } = await zielOrdner(eintrag.path, false); await o.getFileHandle(name); throw new Error(`In der Akte liegt schon „${eintrag.path}“. Es wird nichts überschrieben.`); }
-    catch (error) { if (!isNotFoundError(error)) throw error; }
+    try {
+      const { o, name } = await zielOrdner(eintrag.path, false); const da = await (await o.getFileHandle(name)).getFile();
+      if (da.size && (da.size !== eintrag.sizeBytes || await fileChecksum(da) !== eintrag.checksum)) throw new Error(`In der Akte liegt schon „${eintrag.path}“. Es wird nichts überschrieben.`);
+      if (da.size === eintrag.sizeBytes) schonDa.add(eintrag.path);
+    } catch (error) { if (!isNotFoundError(error)) throw error; }
   }
   const kopiert: FamilyBackupFile[] = [];
   for (const eintrag of manifest.files) {
     fortschritt?.(kopiert.length + 1, manifest.files.length);
+    if (schonDa.has(eintrag.path)) { kopiert.push({ path: eintrag.path, sizeBytes: eintrag.sizeBytes, checksum: eintrag.checksum }); continue; }
     const datei = await quelle.datei(eintrag);
     const { o, name } = await zielOrdner(eintrag.path, true);
     const handle = await o.getFileHandle(name, { create: true });
@@ -4554,21 +4623,25 @@ async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe:
   const vorher = await readIndex(aktiv);
   if (erwarteteRevision !== undefined && (vorher.revision ?? 0) !== erwarteteRevision) throw new Error("Die Akte wurde seit der Probe geändert. Bitte die Probe neu starten; es wurde nichts geschrieben.");
   const ziel = await root(aktiv);
-  let kopiert = 0, dateienVorhanden = 0;
+  let kopiert = 0, dateienVorhanden = 0, geheilt = 0;
+  const kennt = dateienImRegister(vorher);
   const warnungen = [...probe.warnungen];
   for (const [nr, eintrag] of manifest.files.entries()) {
     fortschritt?.(nr + 1, manifest.files.length);
     const teile = eintrag.path.split("/"); const name = teile.pop()!;
-    let o = ziel, da: File | null = null;
-    try { for (const t of teile) o = await o.getDirectoryHandle(t); da = await (await o.getFileHandle(name)).getFile(); }
-    catch (error) { if (!isNotFoundError(error)) throw error; }
-    if (da) { dateienVorhanden++; if (da.size !== eintrag.sizeBytes || await fileChecksum(da) !== eintrag.checksum) warnungen.push(`„${eintrag.path}“ liegt in der Akte schon in anderer Fassung und wurde nicht ersetzt.`); continue; }
+    const { stand, da } = await dateiInAkte(ziel, eintrag, kennt);
+    if (stand === "gleich" || stand === "anders") { dateienVorhanden++; if (stand === "anders") warnungen.push(`„${eintrag.path}“ liegt in der Akte schon in anderer Fassung und wurde nicht ersetzt.`); continue; }
+    let o = ziel; for (const t of teile) o = await o.getDirectoryHandle(t, { create: true });
+    if (da) { // beschädigt: aus der Sicherung ersetzen, eine veränderte Datei bleibt daneben liegen
+      if (da.size) { const punkt = name.lastIndexOf("."), summe = await fileChecksum(da), neben = `${punkt > 0 ? name.slice(0, punkt) : name}_veraendert-${summe.slice(0, 8)}${punkt > 0 ? name.slice(punkt) : ""}`;
+        const h = await o.getFileHandle(neben, { create: true }), w = await h.createWritable(); await w.write(da); await w.close(); if (await fileChecksum(await h.getFile()) !== summe) throw new Error(`Die veränderte Datei „${eintrag.path}“ ließ sich nicht zur Seite legen. Es wurde nichts ersetzt.`); }
+      geheilt++;
+    }
     const datei = await quelle.datei(eintrag);
-    o = ziel; for (const t of teile) o = await o.getDirectoryHandle(t, { create: true });
     const h = await o.getFileHandle(name, { create: true }); const w = await h.createWritable(); await w.write(datei); await w.close();
     const geschrieben = await h.getFile();
     if (geschrieben.size !== eintrag.sizeBytes || await fileChecksum(geschrieben) !== eintrag.checksum) throw new Error(`Die Kopie von „${eintrag.path}“ stimmt nicht mit der Sicherung überein. Das Register wurde nicht geändert.`);
-    kopiert++;
+    if (!da) kopiert++;
   }
   const aktuell = await readIndex(aktiv);
   if ((aktuell.revision ?? 0) !== (vorher.revision ?? 0)) throw new Error("Die Akte wurde während des Zusammenführens verändert. Das Register wurde nicht geändert; neu kopierte Dateien bleiben liegen.");
@@ -4582,9 +4655,9 @@ async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe:
   let farbenErgaenzt = 0;
   for (const r of neu.records) { const d = r.data as { farbe?: unknown }; const f = farbenDort.get(`${r.id}|${r.createdAt}`); if (f && !istFarbe(d.farbe) && (r.recordType === "deadline" || r.recordType === "task")) { (r.data as Record<string, unknown>).farbe = f; farbenErgaenzt++; } }
   const konflikteDort = plan.konflikte.filter((k) => wahl[k.schluessel] === "dort").length;
-  neu.auditLog = [{ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Backup zusammengeführt", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)}${probe.verschluesselt ? " (verschlüsselt)" : ""} zusammengeführt: ${plan.zaehlung.neu} neu, ${plan.zaehlung.konflikte} Unterschiede (${konflikteDort} aus der Sicherung übernommen), ${kopiert} Dateien kopiert${farbenErgaenzt ? `, ${farbenErgaenzt} Terminfarben ergänzt` : ""}${schonHier.size ? `, ${schonHier.size} Termine lagen schon hier und wurden nicht doppelt angelegt` : ""}. Nichts wurde gelöscht; das vorige Register liegt unter 00_Register/Sicherungen.` }, ...(neu.auditLog || [])];
+  neu.auditLog = [{ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Backup zusammengeführt", details: `Sicherung „${probe.ordner}“ vom ${probe.erstellt.slice(0, 10)}${probe.verschluesselt ? " (verschlüsselt)" : ""} zusammengeführt: ${plan.zaehlung.neu} neu, ${plan.zaehlung.konflikte} Unterschiede (${konflikteDort} aus der Sicherung übernommen), ${kopiert} Dateien kopiert${geheilt ? `, ${geheilt} beschädigte ersetzt` : ""}${farbenErgaenzt ? `, ${farbenErgaenzt} Terminfarben ergänzt` : ""}${schonHier.size ? `, ${schonHier.size} Termine lagen schon hier und wurden nicht doppelt angelegt` : ""}. Nichts wurde gelöscht; das vorige Register liegt unter 00_Register/Sicherungen.` }, ...(neu.auditLog || [])];
   await writeIndex(aktiv, neu);
-  return { ...probe, warnungen, kopiert, zusammengefuehrt: { neu: plan.zaehlung.neu - schonHier.size, schonHier: schonHier.size, uebernommen: plan.zaehlung.uebernommen, konflikteDort, dateienVorhanden } };
+  return { ...probe, warnungen, kopiert, zusammengefuehrt: { neu: plan.zaehlung.neu - schonHier.size, schonHier: schonHier.size, uebernommen: plan.zaehlung.uebernommen, konflikteDort, dateienVorhanden, geheilt } };
 }
 
 /** Stufe C (Plan 08.11.): Akte für den Abgleich mit der gemeinsamen Festplatte – nur die Bereiche, die zwischen Geräten wandern. */

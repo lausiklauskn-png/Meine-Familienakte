@@ -17,7 +17,7 @@ import { abgleichZeigenErzwungen } from "./laufwerk-karte";
 import { hierZumZiel } from "./sprung";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { SICHERUNG_FAELLIG, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { SICHERUNG_FAELLIG, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zurueckgelegtLesen, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { BACKUP_ORDNER } from "../lib/backup-ordner";
 import { datentraegerLaden, Ort, useDatentraeger } from "./datentraeger";
 import { demoActive } from "../lib/demo-workspace";
@@ -36,7 +36,7 @@ let behebenWartend = false;
 export function zweiterOrtNeuAnfordern() { behebenWartend = true; window.dispatchEvent(new Event(ORT_NEU_JETZT)); }
 export const WOHIN = "Neuer Ort: ein anderer Datenträger als der Pro-Tresor – USB-Stick oder Tabletspeicher, keine Cloud.";
 const BEHEBEN_SATZ: Record<Ampel["ziel"], string> = {
-  fehlen: "Diese Dateien liegen nicht mehr im Ordner der Akte, darum fehlen sie auch in der neuen Sicherung. Vielleicht stecken sie noch in einer älteren – bitte keine Sicherung von Hand löschen.",
+  fehlen: "Diese Dateien liegen nicht mehr heil im Ordner der Akte, darum fehlen sie auch in der neuen Sicherung. Vielleicht stecken sie noch in einer älteren: „Sicherung einlesen“ und genau diesen Ordner wählen – sie kommen zurück. Bitte keine Sicherung von Hand löschen.",
   jetzt: "Speicher einstecken und „Jetzt sichern“ tippen – oder einen anderen Speicher wählen (USB, Festplatte, Tabletspeicher – nicht die Karte der Akte, keine Cloud).",
   anderer: "„Anderen Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
   waehlen: "„Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
@@ -52,7 +52,7 @@ export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
 const ampelMeldung = (a: Ampel): Notice => ({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: a.satz });
 export async function sicherungAmpelLesen(z?: ZweiterOrt | null, akte?: FileSystemDirectoryHandle | null): Promise<Ampel> {
   const w = z === undefined ? await zweiterOrtLesen() : z; await datentraegerLaden();
-  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w ? zielName(w) : undefined, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok && !w.geraet.letzte.fehlen ? w.geraet.letzte.zeit : null, stand: w && akte ? await standSeitSicherung(w, akte) : null, jetzt: Date.now() });
+  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w ? zielName(w) : undefined, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok && !w.geraet.letzte.fehlen ? w.geraet.letzte.zeit : null, zurueckgelegt: zurueckgelegtLesen(), stand: w && akte ? await standSeitSicherung(w, akte) : null, jetzt: Date.now() });
 }
 
 export const ZWEITER_ORT_HILFE = {

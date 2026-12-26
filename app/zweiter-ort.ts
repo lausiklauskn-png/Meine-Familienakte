@@ -17,7 +17,7 @@ import { KOPF_DATEI } from "../lib/sicherung-krypto";
 import { laufwerkKopfLesen, laufwerkMerken, laufwerkOeffnen, laufwerkTx, laufwerkVergessen, laufwerkVorbereiten, ortMerken, type GemerktesLaufwerk } from "./laufwerk";
 import { programmBeilegen } from "./sicherung-programm";
 import { idbRootDirectory, idbStorageSupported } from "./idb-directory";
-import { demoActive, workspaceName } from "../lib/demo-workspace";
+import { demoActive, workspaceName, workspaceStorage } from "../lib/demo-workspace";
 import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
 
 /** Sicherung einfach (Klaus 04.12.2026): ein Backup gehört auf einen anderen Datenträger als die Akte. */
@@ -238,6 +238,10 @@ export async function geraeteKopienBytes(): Promise<number | null> {
   try { const go = await geraeteOrdner(); if (!go) return null; return istNativerOrdner(go) ? await (go as unknown as NativerOrdner).groesse() : await summe(go); } catch { return null; }
 }
 /** Was seit dem Beginn der letzten gelungenen Sicherung neu ist (für die Ampel); null = nicht lesbar. */
+/** 2.28.145: das Einlesen brachte fehlende oder beschädigte Dateien zurück – die Karte sagt dann „Jetzt sichern“ statt weiter rot „fehlt“. */
+const ZURUECK_MERKER = "familienakte-dateien-zurueck-v1";
+export const zurueckgelegtLesen = () => { try { return workspaceStorage.getItem(ZURUECK_MERKER); } catch { return null; } };
+export function zurueckgelegtMerken() { try { workspaceStorage.setItem(ZURUECK_MERKER, new Date().toISOString()); } catch { /* dann bleibt die Karte rot, bis wieder gesichert ist */ } window.dispatchEvent(new Event("familienakte:zweiter-ort")); }
 export async function standSeitSicherung(z: ZweiterOrt, akte: FileSystemDirectoryHandle): Promise<SeitSicherung | null> {
   try { const s = await getVaultSummary(akte), d = await readLocalVaultData(akte); return seitSicherung(z.letzteGelungen, { fingerabdruck: fingerabdruck({ ...s, recordCount: d.records.length }), hinzugefuegt: d.documents.filter((x) => !x.aussortiert).map((x) => x.addedAt) }); } catch { return null; }
 }
@@ -291,7 +295,7 @@ async function sicherungAn(ziel: Ziel, ordner: FileSystemDirectoryHandle, z: Zwe
   try {
     const r = await writeFullFamilyBackup({ destination: ordner, source: akte, appVersion, createdAt: erstellt, passwort: null, ohne, fortschritt: melden,
       tresorFest: daten && z.kopf ? { kopf: z.kopf, daten } : null,
-      marke: { name: MARKE_DATEI, anfang: JSON.stringify({ ...marke, fertig: false }, null, 2), fertig: async (l) => { fehlt = l.length ? await fileChecksum(new Blob([l.map((x) => `${x.id}${x.original ? "|o" : ""}`).sort().join("\n")])) : ""; return JSON.stringify({ ...marke, fertig: true, ...(fehlt ? { fehlt } : {}) }, null, 2); } } });
+      marke: { name: MARKE_DATEI, anfang: JSON.stringify({ ...marke, fertig: false }, null, 2), fertig: async (l) => { fehlt = l.length ? await fileChecksum(new Blob([l.map((x) => `${x.id}${x.original ? "|o" : ""}${x.grund ? `|${x.grund}` : ""}`).sort().join("\n")])) : ""; return JSON.stringify({ ...marke, fertig: true, ...(fehlt ? { fehlt } : {}) }, null, 2); } } });
     melden?.("pruefen"); const geprueft = await sicherungNachpruefen(ordner, r.folderName, daten);
     if (ziel === "zweit") { try { await programmBeilegen(ordner, r.folderName, appVersion); } catch { /* Programm ist Beigabe, die Sicherung ist fertig */ } }
     // Erst jetzt aufräumen – und nur eigene Sicherungen dieser Einrichtung.

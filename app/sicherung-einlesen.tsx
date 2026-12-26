@@ -15,16 +15,16 @@ export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe:
   const [wahl, setWahl] = useState<Record<string, Seite>>(() => Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, k.vorschlag])));
   const alle = (s: Seite) => setWahl(Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, s])));
   const darf = probe.ok && (probe.akteLeer || Boolean(z));
-  const nichtsZuTun = Boolean(z && !z.zaehlung.neu && !z.zaehlung.konflikte && !z.zaehlung.uebernommen);
+  const nichtsZuTun = Boolean(z && !z.zaehlung.neu && !z.zaehlung.konflikte && !z.zaehlung.uebernommen && !z.zurueck);
   // Laufanzeige (Klaus 03.12.2026): Punkte sofort nach dem Tipp, dann „Datei n von N“ mit Balken.
   const einlesen = async () => { setLaeuft(true); setLauf({ text: "Sicherung wird eingelesen" }); setFehler(""); try { await onEinlesen(wahl, (n, gesamt) => setLauf({ text: "Sicherung wird eingelesen: Datei", n, gesamt })); } catch (e) { setFehler(e instanceof Error ? e.message : "Einlesen nicht möglich."); setLaeuft(false); setLauf(null); } };
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !laeuft && onClose()}>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="einlesen-titel" data-sicherung-einlesen>
       <div className="modal-head"><div><span className={`badge ${!probe.ok ? "danger" : probe.warnungen.length ? "warning" : "success"}`}>Probe ohne Schreiben{probe.ok && probe.warnungen.length ? " · mit Warnung" : ""}</span><h2 id="einlesen-titel">Sicherung einlesen</h2></div><button className="icon-button" onClick={onClose} disabled={laeuft} aria-label="Fenster schließen"><X/></button></div>
       <ul className="einlesen-liste" data-einlesen-probe>
-        <li><strong>{probe.ordner}</strong>{probe.hinweis && <small> · {probe.hinweis}</small>}</li>
-        <li>Erstellt {new Date(probe.erstellt).toLocaleString("de-DE")}</li>
-        <li>{probe.zaehlung.documents} Dokumente · {probe.zaehlung.records} Einträge · {probe.zaehlung.relations} Verknüpfungen · {probe.zaehlung.memoryDrafts} Memory-Entwürfe</li>
+        <li data-sicherung-stand><strong>Sicherung vom {new Date(probe.erstellt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })} · {probe.zaehlung.documents} {probe.zaehlung.documents === 1 ? "Unterlage" : "Unterlagen"}</strong>{probe.hinweis && <small data-sicherung-hinweis> · {probe.hinweis}</small>}</li>
+        <li>{probe.ordner}</li>
+        <li>{probe.zaehlung.records} Einträge · {probe.zaehlung.relations} Verknüpfungen · {probe.zaehlung.memoryDrafts} Memory-Entwürfe</li>
         <li data-einlesen-dateien>{probe.ok ? <CheckCircle2 size={16}/> : <CircleAlert size={16}/>} {probe.dateien} Dateien ({mb(probe.bytes)}) per Prüfsumme geprüft{probe.fehler.length ? `, ${probe.fehler.length} Fehler` : ""}</li>
       </ul>
       {probe.fehler.length > 0 && <div className="form-error" data-einlesen-fehler><strong>Die Sicherung ist beschädigt und wird nicht eingelesen.</strong><ul>{probe.fehler.slice(0, 8).map((f) => <li key={f}>{f}</li>)}</ul></div>}
@@ -34,10 +34,11 @@ export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe:
         <ul data-einlesen-zaehlung>
           <li>{z.zaehlung.neu} kommen dazu</li>
           <li>{z.zaehlung.gleich} sind schon gleich da</li>
+          {z.zurueck > 0 && <li data-einlesen-zurueck><strong>{z.zurueck} {z.zurueck === 1 ? "Datei fehlt oder ist beschädigt und kommt" : "Dateien fehlen oder sind beschädigt und kommen"} zurück</strong></li>}
           <li>{z.zaehlung.nurHier} gibt es nur in deiner Akte – sie bleiben</li>
           {z.zaehlung.konflikte > 0 && <li><strong>{z.zaehlung.konflikte} unterscheiden sich</strong> – unten wählen, welche Fassung bleibt</li>}
         </ul>
-        <p className="fine-print">Gelöscht wird nichts. Vorhandene Dateien werden nicht ersetzt. Das bisherige Register wird vorher gesichert.</p>
+        <p className="fine-print">Gelöscht wird nichts. {z.zurueck > 0 ? "Ersetzt werden nur beschädigte Dateien." : "Vorhandene Dateien werden nicht ersetzt."} Das bisherige Register wird vorher gesichert.</p>
         {z.liste.length > 0 && <details data-einlesen-liste><summary>Was kommt dazu? ({z.liste.length})</summary><ul>{z.liste.slice(0, 60).map((x, i) => <li key={i}>{x.art === "neu" ? "neu" : x.art === "gleich-datei" ? "schon da (gleiche Datei)" : x.art === "neu-nummeriert" ? "neu, mit neuer Nummer" : "übernommen"} · {x.titel}</li>)}{z.liste.length > 60 && <li>… und {z.liste.length - 60} weitere</li>}</ul></details>}
       </div>}
       {z && z.konflikte.length > 0 && <div className="einlesen-konflikte" data-einlesen-konflikte>

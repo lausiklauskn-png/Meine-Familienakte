@@ -108,6 +108,18 @@ try {
     if (nachZ.dokumente !== vorZ.dokumente || nachZ.eintraege !== vorZ.eintraege) throw new Error(`${JSON.stringify(vorZ)} → ${JSON.stringify(nachZ)} (${JSON.stringify(info)})`);
     return `${zahl.replace(/\s+/g, " ").slice(0, 120)} · Zahlen gleich, nichts verloren`;
   });
+  await step("2.28.145: zwei Originale leer bzw. weg, Register gleich – das Fenster nennt Datum, Zahl und „2 … kommen zurück“; danach öffnen sie wieder, und es heißt „Jetzt sichern“", async () => {
+    const id = await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), d = (await f.readLocalVaultData(h)).documents.filter((x) => x.checksum).slice(0, 2);
+      for (const [i, x] of d.entries()) { const t = x.storedPath.split("/"), n = t.pop(); let o = h; for (const y of t) o = await o.getDirectoryHandle(y); if (i) await o.removeEntry(n); else { const w = await (await o.getFileHandle(n)).createWritable(); await w.close(); } } return d.map((x) => x.id); });
+    await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
+    const stand = await dialog.locator("[data-sicherung-stand]").innerText(), zurueck = await dialog.locator("[data-einlesen-zurueck]").innerText();
+    if (!/^Sicherung vom \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} · \d+ Unterlagen/.test(stand) || !/^2 Dateien fehlen oder sind beschädigt/.test(zurueck)) throw new Error(`${stand} | ${zurueck}`);
+    if (process.env.FOTOS) for (const [w, hh] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.FOTOS}/sicherung-einlesen-${w}.png` }); } await page.setViewportSize({ width: DESKTOP.viewport.width, height: DESKTOP.viewport.height });
+    await dialog.locator("[data-einlesen-start]").click(); await dialog.waitFor({ state: "detached", timeout: 120000 });
+    await page.locator(".activity-knoepfe button, [data-meldung-knopf]", { hasText: "Jetzt sichern" }).first().waitFor({ timeout: 30000 });
+    const heil = await page.evaluate(async (l) => { const f = window.__vaultFixture, h = await f.browserVault(), out = []; for (const i of l) out.push((await f.readLocalDocumentFile(h, i)).size); return out; }, id);
+    if (heil.some((n) => !n)) throw new Error(JSON.stringify(heil)); return `${stand} · ${heil.join(", ")} Bytes zurück`;
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); if (e.length) throw new Error(e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }
