@@ -41,6 +41,8 @@ async function heil(f, vorher, dateien) {
   assert.equal(b.liste.length, dateien, `Liste im neuen Tresor: ${b.liste}`); assert.equal(new Set(b.liste).size, dateien, `doppelt: ${b.liste}`); assert.deepEqual(await ruf("fremdeSicht"), { briefe: 1, eigene: 1, akte: dateien }); await lesbar(f); return { a, b };
 }
 const vorher = async () => ({ a: await ruf("bestand", { wer: "a", nurDateien: true }), b: await ruf("bestand", { wer: "b", nurDateien: true }) });
+/** Fach mit Dateien, Schlüsseldatei verschwunden: ehrlicher Fehler, nie ein neuer Schlüssel (sonst wären alle Dateien darin für immer verloren). */
+async function schluesselWeg(f, wer) { const vorher = await ruf("bestand", { wer, alles: true, nurDateien: true }), weg = await ruf("schluesselWeg", { wer }); return { vorher, zurueck: () => ruf("schluesselZurueck", { wer, daten: weg.daten }), pruefen: async () => { const j = (await ruf("bestand", { wer, alles: true, nurDateien: true })).dateien, v = { ...vorher.dateien }; delete v["Tresorordner/fach-familienakte.json"]; assert.deepEqual(j, v); } }; }
 let gruen = 0, rot = 0;
 async function probe(name, fn) { try { const x = await fn(); console.log(`🟢 ${name}${x ? ` – ${x}` : ""}`); gruen++; } catch (e) { console.log(`🔴 ${name}: ${String(e.stack).slice(0, 600)}`); rot++; } }
 
@@ -87,11 +89,19 @@ await probe("Bestand aus 2.28.144 im Alltag: öffnen, ablegen, sichern, senden, 
   const eins = (await ruf("brief", { vaultId: A, n: 1 })).id, noch = (await ruf("brief", { vaultId: A, n: 1 })).id; assert.equal(eins, noch); await ruf("brief", { vaultId: A, n: 4 });
   assert.deepEqual(await ruf("fremdeSicht", { wer: "a" }), { briefe: 3, eigene: 0, akte: 6 }); await umziehen(f); await heil(f, v, 6); assert.deepEqual(await ruf("fremdeSicht", { wer: "a" }), { briefe: 3, eigene: 0, akte: 6 });
 });
+await probe("Schlüsseldatei des Fachs „Familienakte“ fehlt, Dateien liegen darin (bisheriger Tresor und neuer nach einem Umzug): verständlicher Fehler, nie ein neuer Schlüssel; kommt die Datei zurück, ist alles wieder da", async () => {
+  const f = await frisch144(), w = await schluesselWeg(f, "a"); for (let i = 0; i < 2; i++) await assert.rejects(ablegen(f, 8), (e) => e.code === "TRESOR_FACH_SCHLUESSEL_FEHLT"); await assert.rejects(umziehen(f), /nichts umgestellt/); await w.pruefen(); await w.zurueck(); await lesbar(f);
+  await ruf("scharf", { wer: "b", bis: 30 }); await umziehen(f).catch(() => undefined); assert.ok((await ruf("stellen")).tot); await neustart(); const n = await schluesselWeg(f, "b"); // im neuen Tresor liegt schon ein Teil
+  for (let i = 0; i < 2; i++) await assert.rejects(umziehen(f), /fehlt die Schlüsseldatei eines Ordners.*/); await n.pruefen(); assert.equal((await wo(f)).neu, false); await lesbar(f); await n.zurueck(); await umziehen(f); await lesbar(f); assert.equal((await wo(f)).a, 0);
+});
 await probe("Bestand aus 2.28.144 mit halbem Inhaltsverzeichnis: öffnet, meldet es, zieht um", async () => {
   const f = await frisch144(), v = await vorher(); await ruf("speichern", { vaultId: A, documentId: "neu-9", name: "Neu-9.txt", mime: "text/plain", date: 1, data: "Qw==" }); await ruf("halbieren", { wer: "a" });
   assert.equal((await ruf("bestand", { wer: "a" })).hinweise.length, 1); await lesbar(f); await umziehen(f); await heil(f, v, 5);
 });
-for (const [was, pfad, inhalt, satz] of [["liegt schon etwas im Ordner „Familienakte“, aber keine Schlüsseldatei", "Familienakte/desktop.ini", "erfunden", /fehlt die Schlüsseldatei eines Ordners/], ["ist die Schlüsseldatei aus einer älteren Fassung halb", "Tresorordner/fach-familienakte.json", '{"format":"familyprojekt-treso', /beschädigt oder nicht lesbar/]])
+await probe("Im neuen Tresor liegt nur Fremdes im Ordner „Familienakte“ (desktop.ini, eine Rechnung): stört nicht und bleibt liegen; der Umzug läuft durch, auch nach einem Abbruch beim Anlegen", async () => {
+  for (const bis of [null, 0, 2, 4]) { const f = await frisch144(); for (const n of ["desktop.ini", "Rechnung.pdf", "Alt/notiz.txt"]) await ruf("datei", { wer: "b", pfad: `Familienakte/${n}`, inhalt: "fremd" }); const v = await vorher(); if (bis !== null) { await ruf("scharf", { wer: "b", bis }); await umziehen(f).catch(() => undefined); assert.ok((await ruf("stellen")).tot); await neustart(); } await umziehen(f); await heil(f, v, 5); }
+});
+for (const [was, pfad, inhalt, satz] of [["liegt im Ordner „Familienakte“ schon eine Datei des Tresors, aber die Schlüsseldatei fehlt", "Familienakte/Dokumente/x/0a4967d3-e565-4f29-89ad-1a3ba609ebe4.fpt", "erfunden", /fehlt die Schlüsseldatei eines Ordners/], ["liegt im Ordner „Familienakte“ eine verschlüsselte Datei im Format von Private Brain (.pbv), aber die Schlüsseldatei fehlt", "Familienakte/alt/erfunden.pbv", "erfunden", /fehlt die Schlüsseldatei eines Ordners/], ["ist die Schlüsseldatei aus einer älteren Fassung halb", "Tresorordner/fach-familienakte.json", '{"format":"familyprojekt-treso', /beschädigt oder nicht lesbar/]])
   await probe(`Im neuen Tresor ${was}: der Umzug bleibt aus, sagt es verständlich und ändert nichts – auch beim zweiten Versuch`, async () => {
     const f = await frisch144(); await ruf("datei", { wer: "b", pfad, inhalt }); const a = await ruf("bestand", { wer: "a", alles: true, nurDateien: true }), b = await ruf("bestand", { wer: "b", nurDateien: true });
     for (let i = 0; i < 2; i++) { const e = await umziehen(f).then(() => null, (x) => x); assert.ok(e && satz.test(e.message) && /nichts umgestellt/.test(e.message) && !/TRESOR_/.test(e.message), String(e?.message)); }

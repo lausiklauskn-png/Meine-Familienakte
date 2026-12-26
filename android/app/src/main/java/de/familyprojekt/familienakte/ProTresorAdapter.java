@@ -282,9 +282,20 @@ public final class ProTresorAdapter implements Closeable {
                 return e;
             }
         }
+        if (!tresor.fachBekannt(FACH) && hatVerschluesseltes(Fach.FAMILIENAKTE.ordner, 20)) throw new IOException("TRESOR_FACH_SCHLUESSEL_FEHLT");
         // Kanon schreibt verschlüsselt, liest zur Probe zurück und bestätigt erst sein Verzeichnis.
         return tresor.ablegen(FACH, pfad.substring(0, pfad.length() - 1), name, mime, datum,
             new ByteArrayInputStream(bytes), auszug == null ? "" : auszug);
+    }
+
+    /** Fehlt der Schlüssel des eigenen Fachs, legt der Kanon nur in ein leeres einen neuen. Er erkennt „.fpt“; „.pbv“ (Format von Private Brain) sieht er nicht –
+     * die Akte schreibt es nie, aber ein neuer Schlüssel daneben wäre auch dann falsch. Nur beim allerersten Ablegen in ein Fach gefragt. */
+    private boolean hatVerschluesseltes(String ordner, int tiefe) throws IOException {
+        for (String n : ablage.liste(ordner)) {
+            if (n.toLowerCase(java.util.Locale.ROOT).contains(".pbv")) return true;
+            if (tiefe > 0 && n.indexOf(':') < 0 && n.indexOf('\\') < 0 && ablage.istOrdner(ordner + "/" + n) && hatVerschluesseltes(ordner + "/" + n, tiefe - 1)) return true;
+        }
+        return false;
     }
 
     public synchronized byte[] lesen(String eintragId) throws IOException {

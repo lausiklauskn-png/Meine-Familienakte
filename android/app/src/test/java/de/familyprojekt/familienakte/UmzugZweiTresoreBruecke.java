@@ -89,6 +89,8 @@ public final class UmzugZweiTresoreBruecke {
             }
             case "brief": aus.put("id", an(m).uebergabeSenden(Fach.PRIVATE_AKTE_APP, "brief-" + m.get("n"), "dok-" + m.get("n"), "", "Brief " + m.get("n") + ".pdf", "application/pdf", new ByteArrayInputStream(("Erfundener Brief " + m.get("n")).getBytes(StandardCharsets.UTF_8))).id); return aus;
             case "passwort": try (ProTresorAdapter p = ProTresorAdapter.oeffnen(new DateiAblage(orte.get("a").toFile()), offen.get("a").kennung(), "Erfundenes Kennwort 1")) { aus.put("dateien", (long) p.dokumente().size()); aus.put("eingang", (long) p.uebergabeEingang().size()); aus.put("profile", (long) p.profilLesen().size()); return aus; }
+            case "schluesselWeg": { Path p = orte.get(m.get("wer")).resolve(TresorOrdner.VERWALTUNG + "/fach-familienakte.json"); aus.put("daten", Files.readString(p)); Files.delete(p); neustart(); return aus; }
+            case "schluesselZurueck": Files.writeString(orte.get(m.get("wer")).resolve(TresorOrdner.VERWALTUNG + "/fach-familienakte.json"), (String) m.get("daten")); neustart(); return aus;
             case "datei": { Path p = orte.get(m.get("wer")).resolve((String) m.get("pfad")); Files.createDirectories(p.getParent()); Files.writeString(p, (String) m.get("inhalt")); neustart(); return aus; }
             case "fremdeSicht": { // die Private Akte und Workflow PDF Pro öffnen den Tresor selbst (ab Werk den neuen)
                 String wer = Json.textOder(m, "wer", "b"); DateiAblage a = new DateiAblage(orte.get(wer).toFile());

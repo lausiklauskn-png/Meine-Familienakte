@@ -32,6 +32,10 @@ export function modelStage(model: MeaningModel): ModelStage {
   if (!stage) throw Error("MODEL_IDENTITY_CHANGED"); return stage;
 }
 
+/** Wächter (2.28.145): Verstummt das Modell (z. B. nach Standby), wird es beendet, EINMAL frisch geladen und dort weitergemacht – nichts wartet für immer. Je Antwort eine Frist, keine
+ *  Gesamtgrenze: ein langsames Tablet (rund 3 s je Abschnitt) ist nicht stumm, und wer langsamer misst, bekommt mehr Zeit (`gemessen`). */
+export const bedeutungFrist = (ms: number) => (globalThis as { __bedeutungFristMs?: number }).__bedeutungFristMs ?? ms;
+const LADEN_MS = 180_000, RECHNEN_MS = 20_000, WARM_MS = 60_000;
 export class MeaningRuntime {
   private worker: Worker | null = null;
   private model: MeaningModel | null = null;
@@ -39,15 +43,21 @@ export class MeaningRuntime {
   private sequence = 0;
   private generation = 0;
   private loading: Promise<void> | null = null;
-  stop() {
+  /** Das Modell wird gerade geladen (das dauert auf dem Tablet) – noch keine Antwort zu erwarten. */
+  get laedt() { return this.ladend; }
+  private ladend = false;
+  private warm = false;
+  private gemessen = 0;
+  stop(grund: Error = new DOMException("Modell angehalten", "AbortError")) {
     this.generation++;
     this.worker?.terminate(); this.worker = null; this.model = null; this.loading = null;
-    for (const request of this.pending.values()) request.reject(new DOMException("Modell angehalten", "AbortError")); this.pending.clear();
+    for (const request of this.pending.values()) request.reject(grund); this.pending.clear(); this.ladend = false; this.warm = false;
   }
-  private call(data: Record<string, unknown>) {
+  private call(data: Record<string, unknown>, ms: number) {
     const worker = this.worker; if (!worker) return Promise.reject(Error("MODEL_NOT_LOADED"));
     return new Promise<{ vector?: Float32Array; model: MeaningModel }>((resolve, reject) => {
-      const id = ++this.sequence; this.pending.set(id, { resolve, reject }); worker.postMessage({ ...data, id });
+      const id = ++this.sequence, uhr = setTimeout(() => { if (this.pending.has(id) && this.worker === worker) this.stop(Error("MODEL_TIMEOUT")); }, ms);
+      this.pending.set(id, { resolve: (v) => { clearTimeout(uhr); resolve(v); }, reject: (e) => { clearTimeout(uhr); reject(e); } }); worker.postMessage({ ...data, id });
     });
   }
   async load(model: MeaningModel) {
@@ -68,11 +78,15 @@ export class MeaningRuntime {
       if (message.error) request.reject(Error(message.error)); else request.resolve(message.ok);
     };
     worker.onerror = () => { if (this.worker !== worker) return; for (const request of this.pending.values()) request.reject(Error("MODEL_RUNTIME_FAILED")); this.stop(); };
-    this.loading = this.call({ kind: "init", stage, model, browser }).then(() => {});
+    this.ladend = true; this.loading = this.call({ kind: "init", stage, model, browser }, LADEN_MS).then(() => { this.ladend = false; });
     try { await this.loading; } catch (error) { if (this.worker === worker) this.stop(); throw error; }
   }
-  async embed(text: string, model: MeaningModel) {
-    await this.load(model); const response = await this.call({ kind: "embed", text });
+  async embed(text: string, model: MeaningModel, ms = RECHNEN_MS): Promise<Float32Array> {
+    try { return await this.einmal(text, model, ms); } catch (e) { if (!(e instanceof Error && e.message === "MODEL_TIMEOUT")) throw e; return await this.einmal(text, model, ms); }
+  }
+  private async einmal(text: string, model: MeaningModel, ms: number) {
+    await this.load(model); const t0 = performance.now(), response = await this.call({ kind: "embed", text }, bedeutungFrist(Math.max(ms, this.warm ? this.gemessen * 6 : WARM_MS)));
+    this.warm = true; this.gemessen = Math.max(performance.now() - t0, this.gemessen * .9);
     if (!response.vector || response.model.id !== model.id || response.model.revision !== model.revision || response.model.dim !== model.dim) throw Error("MODEL_IDENTITY_CHANGED");
     return response.vector;
   }
