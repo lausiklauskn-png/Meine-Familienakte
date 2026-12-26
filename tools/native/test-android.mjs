@@ -68,6 +68,19 @@ check("MainActivity registriert ProNetwork, ProSpeech, FamilienakteShare", ["Fam
   const ohneHinweis = (q) => [...q.matchAll(/call\.resolve\(([^;]*)\);/g)].map((m) => m[1]).filter((x) => x && !x.startsWith("mitHinweisen(") && x !== "antwort" && !/"status", "(getrennt|nicht_erreichbar)"|"orte"/.test(x));
   check("Tresor: jede Antwort trägt die Hinweise, Heilen ist eingeschaltet; Gegenprobe mit einer nackten Antwort erkannt",
     j("ProTresorAdapter").includes("tresor.heilenErlauben();") && /JSObject antwort = mitHinweisen\(/.test(t) && !ohneHinweis(t).length && ohneHinweis(t.replace("call.resolve(mitHinweisen(aktion.aus(offen(call),call)))", "call.resolve(aktion.aus(offen(call),call))")).length === 1, ohneHinweis(t).join(" | "));
+  // Der Tresor verträgt nur EINEN Arbeits-Thread: außerhalb von worker.execute und den nur dort benutzten Helfern berührt nichts den Tresor.
+  // Hintergrundaufgabe und Umzug laufen in der Oberfläche und rufen nur dieses Plugin; kein anderer Teil der App öffnet einen Tresor.
+  const block = (q, i) => { let n = 0; for (let j = q.indexOf("{", i); j < q.length; j++) { if (q[j] === "{") n++; else if (q[j] === "}" && !--n) return j + 1; } return q.length; };
+  const helfer = ["uebernehmen", "uebergabeOrt", "mitHinweisen", "offen", "alleSperren", "ablage"];
+  const draussen = (q) => {
+    for (const h of helfer) for (let m; (m = new RegExp(`private \\w+ ${h}\\([^)]*\\)[^{;]*\\{`).exec(q));) q = q.slice(0, m.index) + q.slice(block(q, m.index));
+    for (let i; (i = q.search(/worker\.execute\(\(\) -> \{/)) >= 0;) q = q.slice(0, i) + q.slice(block(q, i));
+    return [...q.replace(/worker\.execute\(this::alleSperren\)/g, "").matchAll(/\b(?:adapter|uebergabeAdapter)\s*(?:\.|=[^=])|ProTresorAdapter\.(?:oeffnen|einrichten\w*|tresorOrdnerPruefen)\(|TresorOrdner\.(?:kennung|vorhanden|oeffnen)\(|\b(?:offen|ablage|uebernehmen|uebergabeOrt|mitHinweisen|alleSperren)\(/g)].map((m) => m[0]);
+  };
+  check("Tresor: jeder Zugriff läuft im einen Arbeits-Thread des Plugins; Gegenprobe mit einem Zugriff daneben erkannt", /worker = Executors\.newSingleThreadExecutor\(\)/.test(t) && !draussen(t).length && draussen(t.replace("@PluginMethod public void sperren(PluginCall call) {", "@PluginMethod public void sperren(PluginCall call) { alleSperren();")).length === 1, draussen(t).join(" | "));
+  const andere = readdirSync("android/app/src/main/java/de/familyprojekt", { recursive: true }).map(String).filter((f) => f.endsWith(".java") && /^(?:familienakte|hintergrund)[\\/]/.test(f) && !/FamilienakteTresorPlugin|ProTresorAdapter/.test(f)).filter((f) => /ProTresorAdapter|TresorOrdner|new Uebergaben/.test(read(`android/app/src/main/java/de/familyprojekt/${f}`)));
+  check("Tresor: kein anderer Teil der Akte und die Hintergrundaufgabe nicht öffnen einen Tresor", !andere.length, andere.join(" "));
+  check("Tresor: jedes Passwort-Fenster fragt nach einem falschen Passwort noch einmal und sagt den halben Platz dazu", (t.match(/ProTresorAdapter\.nochmalText\(/g) || []).length === 3);
   check("Tresor: neuer Name fest „Family_Projekt_de“", /GEMEINSAM = "Family_Projekt_de"/.test(j("ProTresorAdapter")) && !/Hauptordner\.VORSCHLAG/.test(t));
   const ort = t.slice(t.indexOf("private void uebergabeOrtGewaehlt("), t.indexOf("private LinearLayout kasten()"));
   check("Übergabe-Ort: nur ein vorhandener Tresor, nie anlegen; seine Freigabe zählt als benutzt", /if \(!e\.gefunden\(\)\) throw new IOException\("FA_TRESOR_NICHT_VORHANDEN"\)/.test(ort) && !/ProTresorAdapter\.einrichten\(/.test(ort) && /"u_uri"/.test(j("Freigaben")) && /prefs\(\)\.getString\("u_uri", ""\)\) \|\| schonFreigegeben/.test(t));

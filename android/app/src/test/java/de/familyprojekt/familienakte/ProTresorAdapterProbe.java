@@ -67,6 +67,12 @@ public final class ProTresorAdapterProbe {
             dok3 = p.ablegen("dok-3", "Original 3.pdf", "application/pdf", 3, quelle(inhalt));
             pruefe(p.hinweise().isEmpty() && p.ohneEintrag().isEmpty(), "Hinweis ohne Anlass");
         }
+        // Falsches Passwort = neuer Versuch; liegt ein halber Passwort-Platz im Tresor, steht das dabei. Das richtige öffnet trotzdem.
+        String ohnePlatz = null, mitPlatz = null; try { ProTresorAdapter.oeffnen(a, id, "Falsches Kennwort 9"); } catch (IOException e) { ohnePlatz = ProTresorAdapter.nochmalText(e); }
+        Path platz; try (var l = Files.list(ort.resolve(TresorOrdner.VERWALTUNG))) { platz = l.filter(p -> p.getFileName().toString().startsWith("kennwort-")).findFirst().orElseThrow(); }
+        byte[] ganz = Files.readAllBytes(platz); Files.write(platz.resolveSibling("kennwort-" + UUID.randomUUID() + ".json"), Arrays.copyOf(ganz, ganz.length / 2));
+        try { ProTresorAdapter.oeffnen(a, id, "Falsches Kennwort 9"); } catch (IOException e) { mitPlatz = ProTresorAdapter.nochmalText(e); }
+        pruefe(ohnePlatz != null && !ohnePlatz.contains("unlesbar") && mitPlatz != null && mitPlatz.contains("unlesbar") && ProTresorAdapter.nochmalText(new IOException("TRESOR_BESCHAEDIGT")) == null, "Text nach falschem Passwort: " + ohnePlatz + " / " + mitPlatz);
         // Die Private Akte hat Brief 3 schon übernommen, bevor das Verzeichnis kaputtging.
         try (TresorOrdner pa = TresorOrdner.oeffnen(a, Fach.PRIVATE_AKTE_APP, zugang)) { new Uebergaben(pa).quittieren(drei.id, drei.sha256); }
         halbSchreiben(ort, eingang); halbSchreiben(ort, eigen);

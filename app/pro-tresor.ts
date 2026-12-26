@@ -100,7 +100,7 @@ export function proTresorMeldung(code: string): string {
     case "FA_TRESOR_UMGEZOGEN": return "Dieser Tresor wurde an einen neuen Ort umgezogen. Bitte den neuen Ort wählen.";
     case "FA_TRESOR_ORT_NICHT_GESPEICHERT": return "Der gewählte Ort konnte nicht dauerhaft gemerkt werden. Bitte erneut versuchen.";
     case "FA_TRESOR_ZUSTAND_BESCHAEDIGT": return "Die gemerkte Verbindung ist beschädigt. Bitte den vorhandenen Pro-Tresor neu wählen. Die Tresordateien wurden nicht verändert.";
-    case "TRESOR_BESCHAEDIGT": return "Die Datei tresorordner.json in diesem Ordner ist nicht lesbar oder beschädigt. Es wurde nichts verändert.";
+    case "TRESOR_BESCHAEDIGT": return "Eine Datei im Tresor ist beschädigt oder nicht lesbar. Es wurde nichts verändert.";
     case "FA_TRESOR_NICHT_ERREICHBAR": case "TRESOR_ORDNER_NICHT_ERREICHBAR": case "TRESOR_DATEI_FEHLT":
       return "Der gemerkte Speicher ist gerade nicht erreichbar (z. B. SD-Karte entnommen oder Freigabe entzogen). Der Ort bleibt gemerkt; es wird kein anderer Speicher verwendet.";
     default: return "";

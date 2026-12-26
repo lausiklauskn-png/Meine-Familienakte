@@ -101,6 +101,10 @@ jobs:
           assert len(fenster) == 2, sorted(fenster)
           pflicht = ['kopfBleibtFreiHochkantUndQuer'] + (['kopfBleibtFreiImFreienFenster'] if '${{ matrix.api }}' == '31' else [])
           assert not any(fenster[n].find(tag) is not None for n in pflicht for tag in ('failure', 'error', 'skipped'))
+          # 2.28.145: halbes Inhaltsverzeichnis über den echten Tresor-Anschluss
+          tresor = [c for p in Path('android/app/build/outputs/androidTest-results').rglob('*.xml') for c in ET.parse(p).iter('testcase') if c.get('classname') == 'de.familyprojekt.familienakte.TresorBefundProductTest']
+          assert len(tresor) == 1
+          assert not any(c.find(tag) is not None for c in tresor for tag in ('failure', 'error', 'skipped'))
           print('Actual model and native transport product tests executed and passed')
           PY
       - uses: actions/upload-artifact@v4

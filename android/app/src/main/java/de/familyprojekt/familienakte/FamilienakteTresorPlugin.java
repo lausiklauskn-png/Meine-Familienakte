@@ -135,7 +135,7 @@ public class FamilienakteTresorPlugin extends Plugin {
         worker.execute(() -> {
             try { ProTresorAdapter.tresorOrdnerPruefen(ablage(uri), ortName(uri), false); }
             catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); return; }
-            dialog(call, uri, "", null);
+            dialog(call, uri, "", null, null);
         });
     }
     /** Ordnerfreigaben, die die Akte hält (Vorbild Private Akte 0.9.37 PaTresorPlugin.orte): Pro-Tresor, Modellablage, jeder gemerkte
@@ -156,15 +156,16 @@ public class FamilienakteTresorPlugin extends Plugin {
     }
 
     @PluginMethod public void entsperren(PluginCall call) {
-        dialog(call, prefs().getString("uri", ""), pfad(), prefs().getString("id", ""));
+        dialog(call, prefs().getString("uri", ""), pfad(), prefs().getString("id", ""), null);
     }
-    private void dialog(PluginCall call, String uri, String pfad, String erwartet) {
+    /** nochmal: Text nach einem falschen Passwort – das Fenster kommt damit wieder, bis es passt oder der Nutzer abbricht. */
+    private void dialog(PluginCall call, String uri, String pfad, String erwartet, String nochmal) {
         getActivity().runOnUiThread(() -> {
             EditText feld = new EditText(getContext());
             feld.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             feld.setSaveEnabled(false);
             new AlertDialog.Builder(getActivity()).setTitle("Pro-Tresor entsperren").setView(feld)
-                .setMessage("Passwort des vorhandenen gemeinsamen Tresors. Es wird kein neuer Tresor angelegt.")
+                .setMessage(nochmal != null ? nochmal : "Passwort des vorhandenen gemeinsamen Tresors. Es wird kein neuer Tresor angelegt.")
                 .setNegativeButton("Abbrechen", (d, w) -> { feld.setText(""); ungenutztFreigeben(uri); call.reject("Abgebrochen", "FA_TRESOR_ABGEBROCHEN"); })
                 .setOnCancelListener(d -> { feld.setText(""); ungenutztFreigeben(uri); call.reject("Abgebrochen", "FA_TRESOR_ABGEBROCHEN"); })
                 .setPositiveButton("Entsperren", (d, w) -> {
@@ -176,7 +177,10 @@ public class FamilienakteTresorPlugin extends Plugin {
                             String id = erwartet == null ? TresorOrdner.kennung(a) : erwartet;
                             ProTresorAdapter neu = ProTresorAdapter.oeffnen(a, id, java.nio.CharBuffer.wrap(geheim));
                             call.resolve(mitHinweisen(uebernehmen(neu, uri, pfad).put("status", "offen").put("uebergaben",true)));
-                        } catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); }
+                        } catch (Exception e) {
+                            String wieder = ProTresorAdapter.nochmalText(e);
+                            if (wieder != null) dialog(call, uri, pfad, erwartet, wieder); else { ungenutztFreigeben(uri); fehler(call, e); }
+                        }
                         finally { java.util.Arrays.fill(geheim, '\0'); }
                     });
                 }).show();
@@ -309,12 +313,12 @@ public class FamilienakteTresorPlugin extends Plugin {
                 if (!e.gefunden()) throw new IOException("FA_TRESOR_NICHT_VORHANDEN");
                 String id = TresorOrdner.kennung(ablage(uri, e.pfad));
                 if (id.equals(prefs().getString("id", ""))) throw new IOException("FA_TRESOR_SCHON_ARBEITSPLATZ");
-                uebergabeDialog(call, uri, e.pfad, id);
+                uebergabeDialog(call, uri, e.pfad, id, null);
             } catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); }
         });
     }
     @PluginMethod public void uebergabeOrtEntsperren(PluginCall call) {
-        uebergabeDialog(call, prefs().getString("u_uri", ""), prefs().getString("u_pfad", ""), prefs().getString("u_id", ""));
+        uebergabeDialog(call, prefs().getString("u_uri", ""), prefs().getString("u_pfad", ""), prefs().getString("u_id", ""), null);
     }
     @PluginMethod public void uebergabeOrtVergessen(PluginCall call) {
         worker.execute(() -> {
@@ -340,13 +344,13 @@ public class FamilienakteTresorPlugin extends Plugin {
             } catch (Exception e) { fehler(call, e); }
         });
     }
-    private void uebergabeDialog(PluginCall call, String uri, String pfad, String id) {
+    private void uebergabeDialog(PluginCall call, String uri, String pfad, String id, String nochmal) {
         getActivity().runOnUiThread(() -> {
             EditText feld = new EditText(getContext());
             feld.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); feld.setSaveEnabled(false);
             Runnable zu = () -> { feld.setText(""); abbruch(call, uri); };
             new AlertDialog.Builder(getActivity()).setTitle("Gemeinsamen Tresor öffnen").setView(feld)
-                .setMessage(anzeige(uri, pfad) + "\n\nDas Passwort dieses Tresors (dasselbe wie in den anderen Pro-Apps). Deine Akte bleibt, wo sie ist.")
+                .setMessage(anzeige(uri, pfad) + "\n\n" + (nochmal != null ? nochmal : "Das Passwort dieses Tresors (dasselbe wie in den anderen Pro-Apps). Deine Akte bleibt, wo sie ist."))
                 .setNegativeButton("Abbrechen", (d, w) -> zu.run()).setOnCancelListener(d -> zu.run())
                 .setPositiveButton("Öffnen", (d, w) -> {
                     char[] geheim = new char[feld.length()]; feld.getText().getChars(0, feld.length(), geheim, 0); feld.setText("");
@@ -360,7 +364,10 @@ public class FamilienakteTresorPlugin extends Plugin {
                             if (uebergabeAdapter != null) uebergabeAdapter.close();
                             uebergabeAdapter = neu; ungenutztFreigeben(vorher);
                             call.resolve(mitHinweisen(new JSObject().put("status", "offen").put("id", id).put("ort", anzeige(uri, pfad))));
-                        } catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); }
+                        } catch (Exception e) {
+                            String wieder = ProTresorAdapter.nochmalText(e);
+                            if (wieder != null) uebergabeDialog(call, uri, pfad, id, wieder); else { ungenutztFreigeben(uri); fehler(call, e); }
+                        }
                         finally { java.util.Arrays.fill(geheim, '\0'); }
                     });
                 }).show();
@@ -418,7 +425,7 @@ public class FamilienakteTresorPlugin extends Plugin {
                 } catch (Exception f) {
                     String c = code(f);
                     if (!neu && "TRESOR_PASSWORT_FALSCH".equals(c)) getActivity().runOnUiThread(() -> {
-                        status.setText("Das Passwort passt nicht zu diesem Tresor. Es wurde nichts verändert. Bitte erneut eingeben.");
+                        status.setText(ProTresorAdapter.nochmalText(f));
                         d.setCancelable(true); d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true); d.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
                     });
                     else { ungenutztFreigeben(uri); getActivity().runOnUiThread(d::dismiss); fehler(call, f); }

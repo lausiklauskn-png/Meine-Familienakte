@@ -15,6 +15,8 @@ public final class ProTresorEngine implements Closeable {
     public interface Dialoge {
         Path ordner() throws IOException;
         char[] kennwort() throws IOException;
+        /** Nach einem falschen Passwort noch einmal fragen, mit dem Grund; null = abgebrochen. */
+        default char[] kennwortNochmal(String grund) throws IOException { return null; }
         default Path ausgabe(String name) throws IOException { throw new IOException("FA_AUSGABE_DIALOG"); }
         /** P5: frei gewählter Ordner für die Vollsicherung (getrennt vom Pro-Tresor). */
         default Path sicherungsordner(String titel) throws IOException { throw new IOException("FA_ORDNER_DIALOG"); }
@@ -90,9 +92,15 @@ public final class ProTresorEngine implements Closeable {
         String neuId = TresorOrdner.kennung(a);
         char[] geheim = dialoge.kennwort();
         if (geheim == null) throw new IOException("FA_TRESOR_ABGEBROCHEN");
-        ProTresorAdapter offen;
-        try { offen = ProTresorAdapter.oeffnen(a, neuId, java.nio.CharBuffer.wrap(geheim)); }
-        finally { Arrays.fill(geheim, '\0'); }
+        ProTresorAdapter offen = null;
+        while (offen == null) {
+            IOException falsch; String nochmal;
+            try { offen = ProTresorAdapter.oeffnen(a, neuId, java.nio.CharBuffer.wrap(geheim)); continue; }
+            catch (IOException e) { nochmal = ProTresorAdapter.nochmalText(e); if (nochmal == null) throw e; falsch = e; }
+            finally { Arrays.fill(geheim, '\0'); }
+            geheim = dialoge.kennwortNochmal(nochmal);
+            if (geheim == null) throw falsch;
+        }
         try {
             Files.createDirectories(einstellungen.getParent());
             Path vorlaeufig = Files.createTempFile(einstellungen.getParent(), "pro-tresor-", ".json");
@@ -227,11 +235,12 @@ public final class ProTresorEngine implements Closeable {
             });
             return chosen[0];
         }
-        public char[] kennwort() throws IOException {
+        public char[] kennwort() throws IOException { return kennwortNochmal(null); }
+        public char[] kennwortNochmal(String grund) throws IOException {
             char[][] geheim = new char[1][];
             fenster(() -> {
                 JPasswordField feld = new JPasswordField(24);
-                int wahl = JOptionPane.showConfirmDialog(null, feld, "Pro-Tresor entsperren", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                int wahl = JOptionPane.showConfirmDialog(null, grund == null ? feld : new Object[] { "<html><body style='width:300px'>" + grund + "</body></html>", feld }, "Pro-Tresor entsperren", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                 if (wahl == JOptionPane.OK_OPTION) geheim[0] = feld.getPassword();
                 feld.setText("");
             });

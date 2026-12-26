@@ -41,6 +41,14 @@ public final class ProTresorAdapter implements Closeable {
         tresor.heilenErlauben();
     }
 
+    /** Text für jeden Passwort-Dialog nach einem falschen Passwort (neuer Versuch), sonst null. Liegt zusätzlich ein halb geschriebener
+     * Passwort-Platz im Tresor, steht das dabei – sonst sähe ein beschädigter Tresor nur wie „falsches Passwort“ aus. */
+    public static String nochmalText(Throwable e) {
+        if (!(e instanceof IOException) || !"TRESOR_PASSWORT_FALSCH".equals(e.getMessage())) return null;
+        return "Das Passwort passt nicht zu diesem Tresor. Es wurde nichts verändert. Bitte noch einmal eingeben."
+            + (TresorOrdner.PasswortFalsch.mitHalbemPlatz(e) ? " Außerdem ist im Tresor ein Passwort-Eintrag unlesbar, weil das Speichern einmal unterbrochen wurde. Bist du sicher, dass das Passwort stimmt, versuche das vorherige oder den Ersatzschlüssel in Workflow PDF Pro." : "");
+    }
+
     /** Öffnet ausschließlich einen vorhandenen Tresor. Auch ein leeres Ziel wird nie angelegt. */
     public static ProTresorAdapter oeffnen(Ablage ablage, String erwartet, CharSequence passwort) throws IOException {
         pruefeOrt(ablage, erwartet);

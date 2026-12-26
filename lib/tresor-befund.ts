@@ -8,13 +8,22 @@ const APPS: Record<string, string> = { "workflow-pdf-pro": "Workflow PDF Pro", f
 export const appName = (app = "") => APPS[app] || app || "einer anderen App";
 export const hinweisSchluessel = (h: TresorHinweis) => `${h.tresor || ""}|${h.schluessel}`;
 
-/** Welche Hinweise sind jetzt zu zeigen? Beiseitegelegtes einmal je Gerät (`gesehen`), ein noch gültiger Rückfall je Öffnen einmal (`gezeigt`). */
+/** Welche Hinweise sind jetzt zu zeigen? Jeder unlesbare Stand einmal je Gerät (`gesehen`), ein neuer wieder. */
 export function neueHinweise(antwort: unknown, gezeigt: ReadonlySet<string>, gesehen: ReadonlySet<string>): TresorHinweis[] {
   const liste = (antwort as { tresorHinweise?: unknown } | null)?.tresorHinweise;
   if (!Array.isArray(liste)) return [];
   return liste.filter((h): h is TresorHinweis => !!h && typeof h === "object" && typeof h.schluessel === "string" && !!h.schluessel)
-    .filter((h) => !gezeigt.has(hinweisSchluessel(h)) && !(h.beiseite && gesehen.has(hinweisSchluessel(h))));
+    .filter((h) => !gezeigt.has(hinweisSchluessel(h)) && !gesehen.has(hinweisSchluessel(h)));
 }
+
+/** Was gerade noch gilt: die Liste einer ANDEREN App ist unlesbar, bis sie neu schreibt. Eigene schreibt die Akte beim nächsten Speichern selbst neu.
+ *  null = diese Antwort sagt darüber nichts (nur Antworten mit Hinweisen oder ein offener Tresor zählen). */
+export function nochGueltig(antwort: unknown): TresorHinweis[] | null {
+  const a = antwort as { status?: string; tresorHinweise?: unknown } | null;
+  if (!Array.isArray(a?.tresorHinweise)) return a?.status === "offen" || a?.status === "gesperrt" ? [] : null;
+  return (a.tresorHinweise as TresorHinweis[]).filter((h) => !!h?.schluessel && !h.beiseite && h.schreiber !== "familienakte");
+}
+export const zeileText = (h: TresorHinweis) => `„${h.ordner || h.fach || "Tresor"}“: Die Liste von ${appName(h.schreiber)} ist nicht lesbar, die Akte nimmt die davor. Bitte ${appName(h.schreiber)} aktualisieren, öffnen und dort einmal etwas weitergeben.`;
 
 export const BEFUND_SATZ = "Die Briefe sind noch da.";
 export const BEFUND_ZUSATZ = "Das Speichern im Tresor wurde einmal unterbrochen.";

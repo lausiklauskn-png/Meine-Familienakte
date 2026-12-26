@@ -6,7 +6,7 @@ import { istProBegleitdatei } from "../lib/pro-begleitdatei";
 import type { ProUebergabe } from "./pro-uebergabe";
 import type { ProTresorZustand } from "./pro-tresor";
 import { InfoPopover } from "./ui-controls";
-import { TresorBefundSuche } from "./tresor-befund";
+import { TresorBefundSuche, TresorBefundZeile } from "./tresor-befund";
 type Eingang = { entryId: string; vertrag?: ProUebergabe; fehler?: string };
 export function ProVerbundAnschluss({ stand, dateiLesen }: { stand: ProTresorZustand; dateiLesen?: (dokumentId: string) => Promise<File> }) {
   const [eingang,setEingang]=useState<{vaultId:string;items:Eingang[]}|null>(null),[ausgaenge,setAusgaenge]=useState<ProAusgang[]>([]),[busy,setBusy]=useState(false),[meldung,setMeldung]=useState("");
@@ -36,6 +36,7 @@ export function ProVerbundAnschluss({ stand, dateiLesen }: { stand: ProTresorZus
       <button type="button" className="button secondary compact-button" disabled={busy} data-ausgang-vergessen={a.id} title="Nur den Merker auf diesem Gerät entfernen; im Tresor und in der Ziel-App ändert sich nichts" onClick={()=>void tun(async()=>{await proAusgangVergessen(a.id);setAusgaenge(await lesen());setMeldung("Aus der Liste genommen. Im Tresor und in der Ziel-App ändert sich nichts.");})}>Aus der Liste nehmen</button></span>
       {a.entryId&&!offen&&<p className="fine-print" data-ausgang-gesperrt>„Zielbestätigung prüfen“ geht erst, wenn der Pro-Tresor entsperrt ist.</p>}
     </div>)}</div>}
+    <TresorBefundZeile/>
     <TresorBefundSuche stand={stand} dateiLesen={dateiLesen}/>
     {meldung&&<p role="status">{meldung}</p>}
   </div>;

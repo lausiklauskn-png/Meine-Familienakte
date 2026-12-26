@@ -68,6 +68,12 @@ try {
       await p.evaluate(() => { const P = window.Capacitor.Plugins.FamilienakteTresor, alt = P.zustand; P.zustand = async () => ({ ...await alt(), tresorHinweise: [{ schluessel: "familienakte|familienakte|v-9", art: "veraendert", ordner: "Familienakte", schreiber: "familienakte", tresor: "tresor-a" }] }); });
       await footer(p, "Tresor & Backup"); await leiste(p).waitFor({ timeout: 8000 }); return soll(!errors.length, errors);
     });
+    await step(`${bn}: Liste einer anderen App unlesbar → nach „Verstanden“ steht im Tresor-Kasten ruhig, welche App neu schreiben muss, und verschwindet, sobald sie es getan hat`, async () => {
+      await p.evaluate(() => { const P = window.Capacitor.Plugins.FamilienakteTresor, alt = P.zustand; window.__fremd = true; P.zustand = async () => { const r = await alt(); r.tresorHinweise = window.__fremd ? [{ schluessel: "eingang-familienakte|private-akte|v-7", art: "abgeschnitten", ordner: "Eingang-Familienakte", schreiber: "private-akte", tresor: "tresor-a" }] : undefined; if (!r.tresorHinweise) delete r.tresorHinweise; return r; }; });
+      await footer(p, "Einstellungen"); await footer(p, "Tresor & Backup"); const zeile = p.locator("[data-pro-tresor] [data-tresor-befund-zeile]"); await zeile.waitFor({ timeout: 8000 }); await p.locator("[data-tresor-befund-verstanden]").click(); await p.waitForTimeout(3000);
+      const t = await zeile.innerText(), bar = await leiste(p).count(); await p.evaluate(() => { window.__fremd = false; }); await footer(p, "Einstellungen"); await footer(p, "Tresor & Backup"); await p.locator("[data-pro-tresor]").waitFor(); await p.waitForFunction(() => !document.querySelector("[data-tresor-befund-zeile]"), null, { timeout: 8000 });
+      return soll(/Private Akte aktualisieren, öffnen/.test(t) && bar === 0 && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), { t, bar });
+    });
     await ctx.close();
   }
 } catch (e) { fail("Ablauf", String(e?.stack || e)); }
