@@ -15,6 +15,8 @@ public final class ProTresorEngine implements Closeable {
     public interface Dialoge {
         Path ordner() throws IOException;
         char[] kennwort() throws IOException;
+        /** Nach einem falschen Passwort noch einmal fragen, mit dem Grund; null = abgebrochen. */
+        default char[] kennwortNochmal(String grund) throws IOException { return null; }
         default Path ausgabe(String name) throws IOException { throw new IOException("FA_AUSGABE_DIALOG"); }
         /** P5: frei gewählter Ordner für die Vollsicherung (getrennt vom Pro-Tresor). */
         default Path sicherungsordner(String titel) throws IOException { throw new IOException("FA_ORDNER_DIALOG"); }
@@ -90,9 +92,15 @@ public final class ProTresorEngine implements Closeable {
         String neuId = TresorOrdner.kennung(a);
         char[] geheim = dialoge.kennwort();
         if (geheim == null) throw new IOException("FA_TRESOR_ABGEBROCHEN");
-        ProTresorAdapter offen;
-        try { offen = ProTresorAdapter.oeffnen(a, neuId, java.nio.CharBuffer.wrap(geheim)); }
-        finally { Arrays.fill(geheim, '\0'); }
+        ProTresorAdapter offen = null;
+        while (offen == null) {
+            IOException falsch; String nochmal;
+            try { offen = ProTresorAdapter.oeffnen(a, neuId, java.nio.CharBuffer.wrap(geheim)); continue; }
+            catch (IOException e) { nochmal = ProTresorAdapter.nochmalText(e); if (nochmal == null) throw e; falsch = e; }
+            finally { Arrays.fill(geheim, '\0'); }
+            geheim = dialoge.kennwortNochmal(nochmal);
+            if (geheim == null) throw falsch;
+        }
         try {
             Files.createDirectories(einstellungen.getParent());
             Path vorlaeufig = Files.createTempFile(einstellungen.getParent(), "pro-tresor-", ".json");
@@ -123,7 +131,17 @@ public final class ProTresorEngine implements Closeable {
         ablage(ort, id);
         return adapter;
     }
-    public synchronized Object aufruf(Map<String, Object> m) throws IOException {
+    /** 2.28.145: Hinweise auf unlesbare Inhaltsverzeichnisse gehen mit jeder Tresor-Antwort hinaus (app/tresor-befund.tsx zeigt sie). */
+    @SuppressWarnings("unchecked") public synchronized Object aufruf(Map<String, Object> m) throws IOException {
+        Object antwort = ausfuehren(m);
+        if (adapter == null || !(antwort instanceof Map) || !TRESOR_AKTIONEN.contains(Json.text(m, "aktion"))) return antwort;
+        List<Map<String, Object>> neu = adapter.hinweise();
+        if (neu.isEmpty()) return antwort;
+        Map<String, Object> aus = new LinkedHashMap<>((Map<String, Object>) antwort); aus.put("tresorHinweise", neu); return aus;
+    }
+    private static final Set<String> TRESOR_AKTIONEN = Set.of("zustand", "verbinden", "entsperren", "speichern", "lesen", "uebergabeEingang", "uebergabeLesen", "uebergabeQuittieren",
+        "uebergabeGesendetLesen", "uebergabeStand", "uebergabeSenden", "ohneEintrag", "profilLesen", "profilSchreiben");
+    private Object ausfuehren(Map<String, Object> m) throws IOException {
         String aktion = Json.text(m, "aktion");
         if (FamilyFolders.aktion(aktion)) return ordnerWege.aufruf(m, dialoge);
         if (FamilyNetz.aktion(aktion)) { if (netz == null) netz = new FamilyNetz(FamilyFolders.datenOrdner()); return netz.aufruf(m); }
@@ -157,6 +175,7 @@ public final class ProTresorEngine implements Closeable {
                 return Map.of("stand","im-eingang");
             }
             case "uebergabeGesendetLesen": return Map.of("data",Base64.getEncoder().encodeToString(offen(m).uebergabeGesendetLesen(Json.text(m,"ziel"),Json.text(m,"entryId"))));
+            case "ohneEintrag": return Map.of("items",offen(m).ohneEintrag());
             case "uebergabeStand": return Map.of("bestaetigt",offen(m).uebergabeStand(Json.text(m,"ziel"),Json.text(m,"entryId")));
             case "uebergabeSenden": {
                 ProTresorAdapter p=offen(m); String data=Json.text(m,"data");
@@ -216,11 +235,12 @@ public final class ProTresorEngine implements Closeable {
             });
             return chosen[0];
         }
-        public char[] kennwort() throws IOException {
+        public char[] kennwort() throws IOException { return kennwortNochmal(null); }
+        public char[] kennwortNochmal(String grund) throws IOException {
             char[][] geheim = new char[1][];
             fenster(() -> {
                 JPasswordField feld = new JPasswordField(24);
-                int wahl = JOptionPane.showConfirmDialog(null, feld, "Pro-Tresor entsperren", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+                int wahl = JOptionPane.showConfirmDialog(null, grund == null ? feld : new Object[] { "<html><body style='width:300px'>" + grund + "</body></html>", feld }, "Pro-Tresor entsperren", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
                 if (wahl == JOptionPane.OK_OPTION) geheim[0] = feld.getPassword();
                 feld.setText("");
             });

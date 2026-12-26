@@ -81,85 +81,85 @@
     "android/app/src/main/java/de/familyprojekt/tresor/Json.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Json.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
       "sha256": "478353b515e25550a3e3899943359d2074cf16a4e60a8eb6761f83a979598369",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Ersatzschluessel.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Ersatzschluessel.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
       "sha256": "552a39ca0e82a3690beb6ab53bc09528881a4a696964b7675fc9ddfda5bfbcff",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Eintrag.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Eintrag.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
       "sha256": "62cef80a1bfcf792e33f3de0a43e929b9010dc7314fc698e0e58f5dbf31be9a3",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Umzug.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Umzug.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "9150aea15a9313bd3e9462478f1146452d45de1d54ca296c0735cf9c8f425497",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "06bcae5fd76b5874e99cbb13e42da1608342397900b018936ced0360ec6aa276",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Fach.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Fach.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
       "sha256": "e3b2e3abead15503603a5e8951fa2aa1e5e921424167bb502a4d8e024731625c",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/TresorOrdner.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/TresorOrdner.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "bf5785b819194bd77c280e06379ea89c5bfde28c9fda1658d638ddec3cd97436",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "c6b785d8600083bc2069fbc26756c251f4058cbf3d9ef9a59bc77f72d776d9c9",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/DateiAblage.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/DateiAblage.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "12914d32621406d08f91c95417a5bedafbf261af71d95e61742f839441225593",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "5a1c3996f0e68e4c862685a28c5a58eacb7586fd54ad9e9426ad01f14af288bd",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/VaultCrypto.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/VaultCrypto.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
       "sha256": "ba8d5328acbedfe1780babcac45351c29664adf7430ba01ba646b21ba64962d2",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Ablage.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Ablage.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "dd9795665dfe8d2146ff189edd672ba7ec8932ceeebc4867d389aa43910a24cf",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "e09f920950e3b215071d7ecbab1b05e98cee62cf4fa47b5632fe268b2d203019",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/SafAblage.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/SafAblage.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "1d87189452772b9b66b368a40a633588b99735e8a500266511cc953759a5ba67",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "aeddc659c7f3e4fbcefe337d8bf04ecbcd8343b9e14d1942ebae118f6d1481b7",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/test/java/de/familyprojekt/tresor/TresorOrdnerTest.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/test/java/de/familyprojekt/tresor/TresorOrdnerTest.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "337563f4ac009a7c06ecc7f123eeab704937834d9991a75e1f306c46ee893969",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "08225cfd9181659ceba51c805b1849996a72dedc1ef59e8b00d49ed642862250",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Uebergaben.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Uebergaben.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "7f42f58d22b2c45df472575ea3c6cadedeab348978cec5f039d07bde58dd9edc",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "79f289b64a37561ef3f7b7173388d9cc1dce9788b52a0e55629ddeac5e1f2fa1",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "public/native/pro-bedienung.js": {
@@ -242,29 +242,29 @@
     "android/app/src/main/java/de/familyprojekt/tresor/Hauptordner.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Hauptordner.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
       "sha256": "33659f33e5f914ad6bf9ec033e2b811330dd81b69316ae0ac1abacfa3838afcb",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/UnterAblage.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/UnterAblage.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "f8d6142aee6e668d607a2852b333a8a7db6e1abaa62843d1e36725b8f221f5ab",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "82b4fc9680af4d3a2576fa21d83b2006251ba386fbf97b9083cfabc95b6c9cc5",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/test/java/de/familyprojekt/tresor/HauptordnerTest.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/test/java/de/familyprojekt/tresor/HauptordnerTest.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
       "sha256": "cab590eb8a067f1ed36162f42c4fb42371e9480d93858a863db0ce9ec057e2d2",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Profile.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/tresor/Profile.java",
-      "commit": "13911c8d5bc77b8a38a4752977d1650d8bf7c8db",
-      "sha256": "dd898cc87ef31ce19dd39c1e727451e7beb05bcfa8f7153d4ebf32fdf4e51fba",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "c11b39c8ba65792cdc41c4110ca3465e5401afac4f77497d805781ce6ac3c158",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     },
     "public/pseudo/pseudodoc.svg": {
@@ -315,6 +315,62 @@
       "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
       "sha256": "5a9ed4a438bffb84cf29b72f1e9464f1d6041c07a89da43297965440afb2489c",
       "zweck": "Rechenprobe zu TastenStreifen"
+    },
+    "public/native/pro-hintergrund.js": {
+      "repo": "lausiklauskn-png/Privat-Brain-Pro",
+      "pfad": "native/pro-hintergrund.js",
+      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
+      "sha256": "4bf1893211d3942845654bf419163be0c33dc18f027db3b4229ba8ac019d5589",
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
+    },
+    "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java": {
+      "repo": "lausiklauskn-png/Privat-Brain-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java",
+      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
+      "sha256": "2eef3e4eff52ae7ca6e22d078a15e48a60f90f344c63f6ccf987fe311ca7326f",
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
+    },
+    "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java": {
+      "repo": "lausiklauskn-png/Privat-Brain-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java",
+      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
+      "sha256": "2b5e0a898a54821523f2557823c42c3111b253284a581e5e2ed6f84e0df9d629",
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
+    },
+    "android/app/src/main/java/de/familyprojekt/tresor/AppAufruf.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/tresor/AppAufruf.java",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "8e54eb43e4b78c04b3defa2eafd5da51049abbfe77f0138e1f457b66ea2b8176",
+      "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
+    },
+    "android/app/src/main/java/de/familyprojekt/tresor/DokumentAblage.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/tresor/DokumentAblage.java",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "d21e5554e0bd61339979ee9a99ed114f647a72bbb2aef0cabea653012b225ddd",
+      "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
+    },
+    "android/app/src/main/java/de/familyprojekt/tresor/StandBefund.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/main/java/de/familyprojekt/tresor/StandBefund.java",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "dbda62dc8ad861fadcdc804d6512f547f1307b21252745db4044eff0300e6d4b",
+      "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
+    },
+    "android/app/src/test/java/de/familyprojekt/tresor/DokumentAblageTest.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/test/java/de/familyprojekt/tresor/DokumentAblageTest.java",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "d72ff0d849e14451763fd8802d2b0f13edb1a0140e47c414201bc85c5e0552bc",
+      "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
+    },
+    "android/app/src/test/java/de/familyprojekt/tresor/AppAufrufTest.java": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "android/app/src/test/java/de/familyprojekt/tresor/AppAufrufTest.java",
+      "commit": "bcecc1766c22a4eb13742bc87748ec7180e90db3",
+      "sha256": "08987dfa3896bb60420911e7dba2aec3534730f6e6070822b04f4b2848eabeea",
+      "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
     }
   }
 }

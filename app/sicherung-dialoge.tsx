@@ -75,12 +75,13 @@ export function NotfallblattDialog({ notfall, ordner, erstellt, appVersion, onDr
   </div>;
 }
 
-export function SicherungPasswortDialog({ ordner, fehler, laeuft, onZugang, onClose, extra }: { ordner: string; fehler: string; laeuft: boolean; onZugang: (zugang: { passwort?: string; notfall?: string }) => void; onClose: () => void; extra?: ReactNode }) {
+export function SicherungPasswortDialog({ ordner, stand, hinweis, fehler, laeuft, onZugang, onClose, extra }: { ordner: string; /** Datum und Zahl, z. B. „Sicherung vom … · 12 Dateien“ */ stand?: string; hinweis?: string; fehler: string; laeuft: boolean; onZugang: (zugang: { passwort?: string; notfall?: string }) => void; onClose: () => void; extra?: ReactNode }) {
   const [weg, setWeg] = useState<"passwort" | "notfall">("passwort"); const [wert, setWert] = useState(""); const [zeigen, setZeigen] = useState(false);
   const los = () => { if (!wert.trim()) return; onZugang(weg === "passwort" ? { passwort: wert } : { notfall: wert }); };
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !laeuft && onClose()}>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="sicherung-passwort-titel" data-sicherung-passwort-dialog>
       <div className="modal-head"><div><span className="badge">Verschlüsselte Sicherung</span><h2 id="sicherung-passwort-titel">{weg === "passwort" ? "Passwort eingeben" : "Notfallschlüssel eingeben"}</h2></div><button className="icon-button" onClick={onClose} disabled={laeuft} aria-label="Fenster schließen"><X/></button></div>
+      {stand && <p data-sicherung-stand><strong>{stand}</strong>{hinweis && <small> · {hinweis}</small>}</p>}
       <p><strong>{ordner}</strong> ist verschlüsselt. Es wird nichts geschrieben; danach kommt die Probe.</p>
       <form className="form-grid" onSubmit={(e) => { e.preventDefault(); los(); }}>
         <label>{weg === "passwort" ? "Passwort" : "Notfallschlüssel vom Notfallblatt (52 Zeichen, Bindestriche egal)"}<input type={zeigen || weg === "notfall" ? "text" : "password"} value={wert} autoComplete="off" autoFocus onChange={(e) => setWert(e.target.value)} data-zugang-wert/></label>

@@ -46,4 +46,11 @@ await probe("Leck-Prüfung vor dem Senden (auch für den Organizer, `DO_RAHMEN.l
   for (const t of ["Vertrag mit Mäxchen Beispielmann vom 3. Mai", "Beispielmann hat bezahlt"]) { assert.equal(leckVorDemSenden(t, akte(["Mäxchen Beispielmann"])).leck, true, t); assert.equal(leckVorDemSenden(t, akte(null)).leck, false, t); }
   assert.equal(leckVorDemSenden("Die Rechnung ist bezahlt", akte(["Mäxchen Beispielmann"])).leck, false);
 });
+await probe("Zusammenlegen und „Rückgängig“ an gemeinsamen Terminen (B1, 2.28.145): Bezug und Antwort der zweiten Person kommen zurück; was danach geändert wurde, bleibt", async () => {
+  const { personAmTermin, terminZurueck } = await import("../lib/person-namen.ts"), lauf = (vor, danach) => { const d = structuredClone(vor); personAmTermin(d, "B", "A"); const mitte = structuredClone(d); danach?.(d); terminZurueck(d, vor, "B", "A"); return { mitte, d }; };
+  for (const vor of [{ fuer: ["B", "A"], von: "B", antworten: { A: "ja", B: "nein" } }, { fuer: ["A", "B", "C"], von: "A", antworten: { B: "nein" } }, { fuer: ["B"], von: "C", antworten: { B: "ja" } }, { fuer: ["C", "B"] }]) { const { mitte, d } = lauf(vor); assert.ok(!JSON.stringify(mitte).includes('"B"'), JSON.stringify(mitte)); assert.deepEqual(d, vor); }
+  const { d } = lauf({ fuer: ["A", "B"], antworten: { A: "ja", B: "nein" } }, (x) => { x.antworten.A = "nein"; x.fuer.push("C"); }); assert.deepEqual(d, { fuer: ["A", "B", "C"], antworten: { A: "nein", B: "nein" } });
+  assert.deepEqual(lauf({ fuer: ["A", "B"] }, (x) => { x.fuer = ["C"]; }).d, { fuer: ["C"] }, "am Termin abgewählt bleibt abgewählt");
+  assert.equal(personAmTermin({ fuer: ["C"] }, "B", "A"), false);
+});
 console.log(`Personen-Schreibweisen: ${n} Proben grün`);

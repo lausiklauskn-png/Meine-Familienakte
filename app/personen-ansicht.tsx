@@ -11,7 +11,7 @@ import { stammLesen } from "../lib/familie-stamm";
 import { KONTAKT_BESCHRIFTUNG, KONTAKT_FELDER, kontaktPruefen, type PersonKontakt } from "../lib/person-kontakt";
 import { AUSWEIS_ARTEN, ausweisStand, steckbriefLesen, steckbriefPruefen, type Ausweis, type Steckbrief, type SteckbriefEintrag } from "../lib/person-steckbrief";
 import { dokumenteFelderSetzen, dokumenteFelderZurueck, papierkorbWiederherstellen, personenNichtGleich, personenZusammenlegen, personSchreibweisenSetzen, readLocalDocumentFile, saveLocalDocument, saveLocalStammRecord, updateLocalPersonSteckbrief } from "./local-vault";
-import { alleNamen, auchAls, doppeltePersonen, schreibweisenLesen, gemeinsameTermine } from "../lib/person-namen";
+import { alleNamen, auchAls, doppeltePersonen, schreibweisenLesen } from "../lib/person-namen";
 import { handyBesitzer, handyBesitzerSetzen } from "./handy-besitzer";
 import { personKandidaten } from "./person-kandidaten";
 import { VorbildZeile } from "./vorbild-zeile";
@@ -72,13 +72,11 @@ export function PersonenAnsicht({ records, relations, dokumente, vaultHandle, on
   /** 2.28.144: was `f` zurückgibt, läuft erst nach dem Neulesen – sonst stand „✓ Zusammengelegt“ da, während die Liste noch beide Personen zeigte. */
   const tun = async (f: (h: FileSystemDirectoryHandle) => Promise<void | (() => void)>) => { if (arbeit) return; if (!vaultHandle) { onNotice({ kind: "error", text: "Bitte zuerst einen Speicherort für die Akte verbinden." }); return; } setArbeit(true); try { const danach = await f(vaultHandle); await onRefresh(); danach?.(); } catch (e) { onNotice({ kind: "error", text: e instanceof Error ? e.message : "Das hat nicht geklappt." }); } finally { setArbeit(false); } };
   const paar = doppelte[0];
-  const zusammenAn = paar ? gemeinsameTermine(records, paar.a, paar.b) : 0;
 
   return <div className="personen-ansicht" data-personen-ansicht>
     {(paar || zusammen) && <div className="person-doppelt" data-person-doppelt={paar ? doppelte.length : 0}>
       {zusammen && <p role="status" data-person-zusammen-fertig>{zusammen.text} <button type="button" className="text-button" aria-busy={arbeit || undefined} data-person-zusammen-zurueck onClick={() => void tun(async (h) => { await papierkorbWiederherstellen(h, zusammen.rueck); if (zusammen.besitzer) handyBesitzerSetzen(zusammen.besitzer); return () => { setZusammen(null); onNotice({ kind: "success", text: "Rückgängig gemacht: Es sind wieder zwei Personen." }); }; })}>Rückgängig</button></p>}
       {paar && <><p><strong>Sind das dieselbe Person?</strong> {paar.nameA} / {paar.nameB}{doppelte.length > 1 && <span className="muted"> · noch {doppelte.length - 1}</span>}</p>
-        {zusammenAn > 0 && <p className="fine-print" data-person-gemeinsame-termine>Beide stehen zusammen an {zusammenAn} {zusammenAn === 1 ? "Termin" : "Terminen"}. Dort bleibt nur eine Person, und „Rückgängig“ holt die zweite dort nicht zurück.</p>}
         <div className="button-row">
           <button type="button" className="button primary" aria-busy={arbeit || undefined} data-person-zusammenlegen onClick={() => void tun(async (h) => { const besitzer = handyBesitzer(), r = await personenZusammenlegen(h, paar.a, paar.b); if (besitzer === paar.b) handyBesitzerSetzen(paar.a); if (gewaehlt === paar.b) setGewaehlt(paar.a); return () => setZusammen({ rueck: r.rueck, text: `✓ Zusammengelegt als „${r.name}“. ${r.verknuepfungen} ${r.verknuepfungen === 1 ? "Verknüpfung" : "Verknüpfungen"} übernommen.`, besitzer: besitzer === paar.b ? paar.b : null }); })}>Zusammenlegen</button>
           <button type="button" className="button secondary" aria-busy={arbeit || undefined} data-person-nicht-gleich onClick={() => void tun(async (h) => { await personenNichtGleich(h, paar.a, paar.b); })}>Nein, zwei Personen</button>

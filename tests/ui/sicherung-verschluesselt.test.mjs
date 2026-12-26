@@ -106,6 +106,7 @@ try {
     soll(/Diesen Ordner verwenden/.test(await frage.innerText()) && /nur gelesen/.test(await frage.innerText()), "Vorab-Satz zum Einlesen fehlt");
     await frage.locator('button[type="submit"]').click();
     const pw = page.locator("[data-sicherung-passwort-dialog]"); await pw.waitFor({ timeout: 30000 });
+    const stand = await pw.locator("[data-sicherung-stand]").innerText(); soll(/^Sicherung vom \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2} · \d+ Dateien/.test(stand), stand); // 2.28.145: Datum und Zahl, bevor etwas geschieht
     await pw.locator("[data-zugang-wert]").fill("Falsches-Passwort-1"); await pw.locator("[data-zugang-los]").click();
     await pw.locator("[data-zugang-fehler]").waitFor({ timeout: 30000 });
     const f = await pw.locator("[data-zugang-fehler]").innerText();

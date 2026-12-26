@@ -34,7 +34,7 @@ import { EmailWegeKarte, tresorGeholtText, useMailBrainAuto } from "./email-wege
 import { eingangPruefbar } from "../lib/pro-begleitdatei";
 import { ORGANIZER_ABLAGE_QUELLE, ORGANIZER_INDEX, ORGANIZER_INDEX_ALLEIN, ORGANIZER_INDEX_MAX, organizerIndexText, organizerSchluessel, organizerUebernahme, type OrganizerUebernahme } from "../lib/organizer-uebernahme";
 import { BLOCK, blockText, dateiSchluessel, gesehenMerken, inBloecke, mbText as mbBlock, neueImOrdner, speicherReicht } from "../lib/eingang-bloecke";
-import { arbeitDienst } from "./arbeit-dienst";
+import { arbeitDienst, mitDienst, type Arbeit } from "./arbeit-dienst";
 import { eingangOrdnerLeserSetzen } from "./eingang-ablage";
 import { dateiAusEingangsordner, dokumentVolltext, updateLocalScheduleFamilie } from "./local-vault";
 import { ordnerFehlerText } from "./nativer-ordner";
@@ -57,7 +57,9 @@ import { dokumentSuchtext, buildPortalSearchResults, groupSearchResults, orteSuc
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
 import { ausgangZurDatei, gesendeteUebergaben, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { uebergabeOrtKlaeren } from "./uebergabe-ort";
-import { fehlenSatz } from "../lib/zweiter-ort";
+import { angehalten, fehlenSatz } from "../lib/zweiter-ort";
+import { umzugNachholen } from "./akten-umzug";
+import { zurueckgelegtMerken } from "./zweiter-ort";
 import { wohinText } from "../lib/gemeinsamer-tresor";
 import { inMailAppOeffnen, proEingangAbholen } from "./mail-wege";
 import { mailNeuJetzt } from "./mail-neu";
@@ -93,6 +95,7 @@ import { OffenePunkte, zuOffenerGruppe } from "./vorgang-offen";
 import { passendeUnterlagen, ZuordnungFenster } from "./zuordnung-fenster";
 import { useProDestination, type ProDestination } from "./use-pro-destination";
 import { ProTresorAnschluss } from "./pro-tresor-anschluss";
+import { TresorBefundLeiste } from "./tresor-befund";
 import { ProTresorWoLiegtWas } from "./pro-tresor-hilfe";
 import { AktensicherungHilfe } from "./aktensicherung-hilfe";
 import { EmailHilfe } from "./email-hilfe";
@@ -801,7 +804,7 @@ function HealthPortalContent() {
   // Stufe B: Art der Sicherung wählen, Notfallblatt zeigen, Passwort für eine verschlüsselte Sicherung erfragen.
   const [sicherungWahl, setSicherungWahl] = useState(false);
   const [notfallblatt, setNotfallblatt] = useState<{ notfall: string; ordner: string; erstellt: string } | null>(null);
-  const [passwortDialog, setPasswortDialog] = useState<{ gewaehlt: FileSystemDirectoryHandle; name: string; fehler: string; laeuft: boolean; zweck?: "test" | "einlesen" } | null>(null);
+  const [passwortDialog, setPasswortDialog] = useState<{ gewaehlt: FileSystemDirectoryHandle; name: string; stand?: string; hinweis?: string; fehler: string; laeuft: boolean; zweck?: "test" | "einlesen" } | null>(null);
   // Gerätetest 02.12.2026: Testen, Prüfen und Einlesen melden ihr Ergebnis bleibend am Knopf (bis man es schließt),
   // dazu „Letzter Test/Letzte Prüfung: …“ und eine Ladeanzeige, solange es läuft.
   const [pruef, setPruef] = useState<PruefErgebnisse>(pruefLesen);
@@ -1167,7 +1170,7 @@ function HealthPortalContent() {
       const analyzedAll: CentralIntakeAnalysis[] = [];
       const checksumCounts = new Map<string, number>();
       let abbruch: string | null = null;
-      if (bloecke.length > 1) await arbeitDienst.start(`${placeholders.length} Dateien in ${bloecke.length} Blöcken`);
+      if (bloecke.length > 1) await arbeitDienst.start(`${placeholders.length} Dateien in ${bloecke.length} Blöcken`, "Familienakte liest den Eingang");
       try {
         for (const [bi, block] of bloecke.entries()) {
           const bytes = block.reduce((n, item) => n + (item.file.size || 0), 0);
@@ -1469,7 +1472,9 @@ function HealthPortalContent() {
     reportActivity({ kind: "info", text: `${ids.length} Eingang${ids.length === 1 ? " wurde" : "sfälle wurden"} als „${status}“ vorgemerkt. Es wurde keine Datei gespeichert oder gelöscht.` });
   };
   // Sammelbestätigung (2.28.39, Punkt 6): angehakte Eingänge nacheinander ablegen – dieselben Felder wie im Prüfdialog.
-  const sammelAblegen = async (ids: string[], fristIds: string[], fortschritt: (fertig: number) => void, ki?: Map<string, KiAblage>,
+  // 2.28.145: das Ablegen vieler Dateien läuft bei dunklem Bildschirm weiter
+  const sammelAblegen = (...a: Parameters<typeof sammelAblegenLauf> extends [Arbeit | null, ...infer R] ? R : never) => a[0].length < 2 ? sammelAblegenLauf(null, ...a) : mitDienst({ art: "ablegen", titel: "Familienakte legt ab" }, (dienst) => sammelAblegenLauf(dienst, ...a));
+  const sammelAblegenLauf = async (dienst: Arbeit | null, ids: string[], fristIds: string[], fortschritt: (fertig: number) => void, ki?: Map<string, KiAblage>,
     /** Stapel prüfen: je Brief bestätigte Angaben (Bereich, Titel, Datum, Absender) – gehen vor den Vorschlag des Kerns. */
     vorgaben?: Map<string, { bereich: string; titel: string; datum: string | null; absender: string }>,
     /** Je Datei, sobald sie in der Akte liegt und die Eingangsliste es weiß (Übergabe aus dem Organizer). */
@@ -1490,8 +1495,9 @@ function HealthPortalContent() {
     // Startseite und Bibliothek zählen unterwegs mit – ein Lesefehler hält das Ablegen nie an
     const mitzaehlen = async () => { if (!spaet && ids.length > 25 && abgelegt % 25 === 0) try { const { aktuell, wert } = await akteLesung.current(readLocalVaultData(vaultHandle)); if (aktuell) applyLocalData(wert); } catch { /* die letzte Lesung unten zählt */ } };
     let abgelegt = 0; let fristen = 0; let zuBestaetigen = 0; const aktualisiertIds: string[] = []; const zugeordnet = new Set<string>();
-    for (const id of ids) {
+    for (const [nr, id] of ids.entries()) {
       const queued = centralIntakeQueue.find((entry) => entry.id === id);
+      dienst?.stand(`${nr + 1} von ${ids.length}`, nr, ids.length); if (dienst?.signal.aborted) { fehler.push(`„${queued?.file.name || id}“: angehalten – noch nicht abgelegt.`); continue; }
       const name = queued?.analysis ? queued.analysis.title : queued?.file.name || id;
       // 2.28.125: eine mögliche Dublette aus dem Organizer wird nicht übersprungen – sie aktualisiert unten das vorhandene Dokument
       const organizerDublette = !organizerAktualisierenAlt() && ki?.get(id)?.quelle === "Datei-Organizer" && !!queued?.analysis?.plan.duplicateIds.length && !queued.error && queued.status !== "Übernommen" && queued.status !== "Nicht übernommen" && queued.file.size <= aktuelleGrenze().bytes;
@@ -1771,6 +1777,12 @@ function HealthPortalContent() {
       setNotice({ kind: "success", issue: "pro-tresor-anschluss", text: "Das ausgewählte Original liegt geprüft im Pro-Tresor. Der bisherige Bestand wurde beibehalten." });
     } catch (e) { setNotice({ kind: "error", text: e instanceof Error ? e.message : "Das Original wurde nicht übernommen; die Quelle bleibt erhalten." }); }
   };
+  // 2.28.145: ein begonnener Umzug der Akte in den gemeinsamen Tresor (app/akten-umzug.ts, ausgeblendet) wird nach einem harten Ende der App still abgeschlossen. Ohne Umzug geschieht nichts.
+  useEffect(() => {
+    if (!vaultHandle || !proTresorVerfuegbar() || demoActive()) return; const h = vaultHandle; let gesagt = false;
+    const f = () => void umzugNachholen(h).then((text) => { if (text && !gesagt) { gesagt = true; setNotice({ kind: "info", issue: "pro-tresor-anschluss", text: `${text} Unter „Tresor & Backup“ auf „Umzug abschließen“ tippen.` }); } }, () => undefined);
+    f(); window.addEventListener("familienakte:pro-tresor", f); return () => window.removeEventListener("familienakte:pro-tresor", f);
+  }, [vaultHandle]); // eslint-disable-line react-hooks/exhaustive-deps
   const anProApp = async (id: string, ziel: ProZiel) => {
     if (!vaultHandle) return;
     try {
@@ -1971,7 +1983,9 @@ function HealthPortalContent() {
           : f.phase === "register" ? "Register wird geschrieben – gleich fertig"
           : `${stand} · ${passwort ? "verschlüsselt und geprüft" : "kopiert und geprüft"} – bitte die App offen lassen` });
       };
-      const result = await writeFullFamilyBackup({ destination, source: vaultHandle, appVersion: APP_VERSION, passwort, ohne, fortschritt });
+      const quelle = vaultHandle;
+      const result = await mitDienst({ art: "sichern", titel: "Familienakte sichert" }, (dienst) => writeFullFamilyBackup({ destination, source: quelle, appVersion: APP_VERSION, passwort, ohne, abbruch: dienst.signal,
+        fortschritt: (f) => { fortschritt(f); if (f.phase === "dateien") dienst.stand(`Datei ${f.n} von ${f.gesamt}`, f.n, f.gesamt); } }));
       // Frage s: Programm dazu, getrennt von den Daten. Android legt die eigene APK bei, Windows einen Lies-mich mit Download und SHA-256.
       let programm = "";
       try { programm = await programmBeilegen(destination, result.folderName, APP_FASSUNG); }
@@ -1980,10 +1994,11 @@ function HealthPortalContent() {
       await refreshLocal();
       setNotice({ kind: result.fehlen.length ? "error" : "success", text: `${result.fehlen.length ? `${fehlenSatz(result.fehlen.map((x) => x.titel), result.fehlen.length)} ` : ""}Die ${result.fehlen.length ? "" : "vollständige "}Familienakten-Sicherung „${result.folderName}“ wurde ${passwort ? "verschlüsselt " : ""}mit Register, Verknüpfungen, Tagebuch-Einträge, Medien und Prüfsummen erstellt.${result.ausgelassen ? " Bsp.-Akten nicht mitgesichert." : ""}${programm}${passwort ? "" : " Für die endgültige Bestätigung folgt die Wiederherstellung in einem leeren Testordner."}` });
       if (result.notfall) { setNotfallblatt({ notfall: result.notfall, ordner: result.folderName, erstellt: result.manifest.createdAt }); notfallMerken({ ordner: result.folderName, erstellt: result.manifest.createdAt, bestaetigt: null }); }
-    } catch (error) { backupLaeuftMerken(null); if ((error as DOMException)?.name !== "AbortError") setNotice({ kind: "error", text: `Backup nicht erstellt: ${error instanceof Error ? ordnerFehlerText(error) : "unbekannter Fehler."}` }); else setNotice(null); }
+    } catch (error) { backupLaeuftMerken(null); if (error instanceof Error && angehalten(error.message)) setNotice({ kind: "info", text: "Sicherung von dir angehalten – sie ist unvollständig und zählt nicht." }); else if ((error as DOMException)?.name !== "AbortError") setNotice({ kind: "error", text: `Backup nicht erstellt: ${error instanceof Error ? ordnerFehlerText(error) : "unbekannter Fehler."}` }); else setNotice(null); }
     finally { setVaultBusy(false); vorgangEnde("sicherung"); }
   };
   // P6: Sicherung einlesen – Probe ohne Schreiben; leere Akte ganz, volle Akte zusammengeführt (Stufe A).
+  const probenMitDienst = (ordner: FileSystemDirectoryHandle, zugang?: SicherungsZugang) => mitDienst({ art: "sichern", titel: "Sicherung wird geprüft" }, (dienst) => sicherungProben(ordner, vaultHandle!, zugang, { abbruch: dienst.signal, stand: (n, gesamt) => dienst.stand(`Datei ${n} von ${gesamt}`, n, gesamt) }));
   const runEinlesenProbe = async () => {
     if (!vaultHandle) { zumTresor(); setNotice({ kind: "error", text: "Bitte zuerst den führenden lokalen Familienakten-Tresor verbinden." }); return; }
     // Androids Ordnerwahl sagt „Diesen Ordner verwenden“ – vorher steht hier, dass nur gelesen wird.
@@ -1993,8 +2008,9 @@ function HealthPortalContent() {
       const gewaehlt = await chooseExportDestination("Speicher mit dem Backup wählen – es wird nur gelesen");
       vorgangMelden({ id: "backup-pruefen", name: "Backup prüfen", text: "jede Datei per Prüfsumme" });
       const art = await sicherungArt(gewaehlt);
-      if (art.verschluesselt) { setPasswortDialog({ gewaehlt, name: art.name, fehler: "", laeuft: false, zweck: "einlesen" }); return; }
-      setEinlesen({ gewaehlt, probe: await sicherungProben(gewaehlt, vaultHandle) }); setNotice(null);
+      vorgangMelden({ id: "backup-pruefen", name: "Backup prüfen", text: `${art.stand} · jede Datei per Prüfsumme` });
+      if (art.verschluesselt) { setPasswortDialog({ gewaehlt, name: art.name, stand: art.stand, hinweis: art.hinweis, fehler: "", laeuft: false, zweck: "einlesen" }); return; }
+      const probe = await probenMitDienst(gewaehlt); setEinlesen({ gewaehlt: probe.handle, probe }); setNotice(null);
     } catch (error) { pruefMerken("einlesen", false, (error as DOMException)?.name === "AbortError" ? "Einlesen abgebrochen – kein Ordner gewählt. Es wurde nichts verändert." : `Einlesen fehlgeschlagen: ${error instanceof Error ? error.message : "Die Sicherung konnte nicht geprüft werden."}`); }
     finally { setVaultBusy(false); setPruefLaeuft(null); vorgangEnde("backup-pruefen"); }
   };
@@ -2002,7 +2018,8 @@ function HealthPortalContent() {
   // per Prüfsumme –, ohne Testordner und ohne etwas zu schreiben. Das Ergebnis bleibt am Knopf stehen.
   const testErgebnis = (probe: EinleseProbe) => {
     const wann = new Date(probe.erstellt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-    if (probe.ok) pruefMerken("test", true, `Sicherung vom ${wann} ist lesbar – ${probe.zaehlung.documents} Unterlage${probe.zaehlung.documents === 1 ? "" : "n"}, ${probe.personen ?? 0} Person${probe.personen === 1 ? "" : "en"}${probe.dateien ? `, ${probe.dateien} Datei${probe.dateien === 1 ? "" : "en"} per Prüfsumme bestätigt` : ""}.${probe.warnungen.length ? ` ${probe.warnungen.length} Hinweis${probe.warnungen.length === 1 ? "" : "e"}: ${probe.warnungen.slice(0, 2).join(" · ")}` : ""}`);
+    if (probe.ok && probe.juengereBeschaedigt) pruefMerken("test", false, `Die jüngste Sicherung ist beschädigt: ${probe.juengereBeschaedigt.join(" · ")}. Die Sicherung vom ${wann} ist heil. Bitte „Jetzt sichern“.`);
+    else if (probe.ok) pruefMerken("test", true, `Sicherung vom ${wann} ist lesbar – ${probe.zaehlung.documents} Unterlage${probe.zaehlung.documents === 1 ? "" : "n"}, ${probe.personen ?? 0} Person${probe.personen === 1 ? "" : "en"}${probe.dateien ? `, ${probe.dateien} Datei${probe.dateien === 1 ? "" : "en"} per Prüfsumme bestätigt` : ""}.${probe.warnungen.length ? ` ${probe.warnungen.length} Hinweis${probe.warnungen.length === 1 ? "" : "e"}: ${probe.warnungen.slice(0, 2).join(" · ")}` : ""}`);
     else pruefMerken("test", false, `Test fehlgeschlagen: Datei beschädigt – ${probe.fehler.slice(0, 3).join(" · ")}${probe.fehler.length > 3 ? ` und ${probe.fehler.length - 3} weitere` : ""}.`);
   };
   // Stufe B: verschlüsselte Sicherung – Passwort oder Notfallschlüssel, dann die Probe wie sonst.
@@ -2010,9 +2027,9 @@ function HealthPortalContent() {
     if (!vaultHandle || !passwortDialog) return;
     setPasswortDialog({ ...passwortDialog, laeuft: true, fehler: "" });
     try {
-      const probe = await sicherungProben(passwortDialog.gewaehlt, vaultHandle, zugang);
+      const probe = await probenMitDienst(passwortDialog.gewaehlt, zugang);
       if (passwortDialog.zweck === "test") { setPasswortDialog(null); testErgebnis(probe); return; }
-      setEinlesen({ gewaehlt: passwortDialog.gewaehlt, probe, zugang }); setPasswortDialog(null);
+      setEinlesen({ gewaehlt: probe.handle, probe, zugang }); setPasswortDialog(null);
     } catch (error) {
       const text = error instanceof Error ? error.message : "";
       setPasswortDialog({ ...passwortDialog, laeuft: false, fehler: text === "PASSWORT_FALSCH" ? (zugang.notfall ? "Der Notfallschlüssel passt nicht zu dieser Sicherung." : "Das Passwort ist falsch.") : text || "Die Sicherung konnte nicht geöffnet werden." });
@@ -2020,12 +2037,13 @@ function HealthPortalContent() {
   };
   const runEinlesen = async (wahl: Record<string, "hier" | "dort">, fortschritt?: (n: number, gesamt: number) => void) => {
     if (!vaultHandle || !einlesen) return;
-    const r = await sicherungEinlesen(einlesen.gewaehlt, vaultHandle, wahl, einlesen.probe.zusammen?.revision, einlesen.zugang, fortschritt);
+    const akte = vaultHandle;
+    const r = await mitDienst({ art: "sichern", titel: "Sicherung wird eingelesen" }, (dienst) => sicherungEinlesen(einlesen.gewaehlt, akte, wahl, einlesen.probe.zusammen?.revision, einlesen.zugang, (n, gesamt) => { fortschritt?.(n, gesamt); dienst.stand(`Datei ${n} von ${gesamt}`, n, gesamt); }, dienst.signal));
     setEinlesen(null); await refreshLocal();
-    const z = r.zusammengefuehrt;
+    const z = r.zusammengefuehrt, zurueck = einlesen.probe.zusammen?.zurueck || 0; if (zurueck) zurueckgelegtMerken();
     pruefMerken("einlesen", true, z ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu, ${r.kopiert} Dateien kopiert. Nichts wurde gelöscht.` : `Sicherung „${r.ordner}“ eingelesen: ${r.zaehlung.documents} Unterlagen und ${r.zaehlung.records} Einträge.`);
-    setNotice({ kind: "success", text: z
-      ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu${z.schonHier ? `, ${z.schonHier} Termine lagen schon hier (nicht doppelt angelegt)` : ""}${z.uebernommen ? `, ${z.uebernommen} übernommen` : ""}${z.konflikteDort ? `, ${z.konflikteDort} Fassungen aus der Sicherung gewählt` : ""}; ${r.kopiert} Dateien kopiert und per Prüfsumme bestätigt. Nichts wurde gelöscht.${r.warnungen.length ? ` ${r.warnungen.length} Hinweise: ${r.warnungen.slice(0, 2).join(" · ")}` : ""}`
+    setNotice({ kind: "success", ...(zurueck ? { knopf: { text: "Jetzt sichern", ereignis: SICHERUNG_BEHEBEN } } : {}), text: z
+      ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu${z.schonHier ? `, ${z.schonHier} Termine lagen schon hier (nicht doppelt angelegt)` : ""}${z.uebernommen ? `, ${z.uebernommen} übernommen` : ""}${z.konflikteDort ? `, ${z.konflikteDort} Fassungen aus der Sicherung gewählt` : ""}; ${r.kopiert} Dateien kopiert${z.geheilt ? `, ${z.geheilt} beschädigte ersetzt` : ""} und per Prüfsumme bestätigt. Nichts wurde gelöscht.${r.warnungen.length ? ` ${r.warnungen.length} Hinweise: ${r.warnungen.slice(0, 2).join(" · ")}` : ""}`
       : `Sicherung „${r.ordner}“ eingelesen: ${r.kopiert} Dateien per Prüfsumme bestätigt, ${r.zaehlung.documents} Dokumente und ${r.zaehlung.records} Einträge übernommen.` });
   };
   // P7: Übernehmen der Demo-Kopie – in der eigenen Akte, mit der Liste „Was ändert sich?“ vorher (Frage g).
@@ -2048,8 +2066,8 @@ function HealthPortalContent() {
       // Ohne Ordnerwahl: die jüngste Sicherung im gemerkten Sicherungsordner (sonst einmal wählen).
       const backup = (await sicherungszielOeffnen()) || await chooseExportDestination("Speicher mit dem Backup wählen – es wird nur gelesen");
       const art = await sicherungArt(backup);
-      if (art.verschluesselt) { setPasswortDialog({ gewaehlt: backup, name: art.name, fehler: "", laeuft: false, zweck: "test" }); return; }
-      testErgebnis(await sicherungProben(backup, vaultHandle));
+      if (art.verschluesselt) { setPasswortDialog({ gewaehlt: backup, name: art.name, stand: art.stand, hinweis: art.hinweis, fehler: "", laeuft: false, zweck: "test" }); return; }
+      testErgebnis(await probenMitDienst(backup));
     } catch (error) { pruefMerken("test", false, (error as DOMException)?.name === "AbortError" ? "Test abgebrochen – keine Sicherung gewählt." : `Test fehlgeschlagen: ${error instanceof Error ? error.message : "Die Sicherung konnte nicht gelesen werden."}`); }
     finally { setVaultBusy(false); setPruefLaeuft(null); }
   };
@@ -2716,6 +2734,7 @@ function HealthPortalContent() {
         {/* 2.28.121 C Punkt 13: die Hintergrund-Zeilen stehen in der festen Kopfleiste – sie bleiben beim Rollen sichtbar */}
         <HintergrundZeilen/>
       </header>
+      <TresorBefundLeiste onAnsehen={() => go("einstellungen", undefined, { ziel: "[data-tresor-befund-suche]" })}/>
       {stapelBereit !== null && !stapelPruefenAuf && <div className="stapel-bereit-leiste" role="status" data-stapel-bereit-leiste><strong>✓ {stapelBereit} {stapelBereit === 1 ? "Brief" : "Briefe"} bereit zum Prüfen</strong>
         <button type="button" className="button primary" onClick={() => window.dispatchEvent(new Event(STAPEL_PRUEFEN_OEFFNEN))} data-stapel-bereit-pruefen>Jetzt prüfen</button></div>}
       <main className="site-main">
@@ -3132,7 +3151,7 @@ function HealthPortalContent() {
         <div className="modal-actions"><button type="button" className="button secondary" onClick={() => { backupHeuteNichtSetzen(); setSchliessenFrage(false); if (istWindowsHuelle()) fensterSchliessen(); }} data-schliessen-nein>Nein, heute nicht</button><button type="button" className="button primary" onClick={() => { setSchliessenFrage(false); runFullBackup(); }} data-schliessen-backup>Backup</button></div>
       </section></div>}
       {notfallblatt && <NotfallblattDialog notfall={notfallblatt.notfall} ordner={notfallblatt.ordner} erstellt={notfallblatt.erstellt} appVersion={APP_FASSUNG} onDrucken={seiteDrucken} onClose={() => { notfallMerken({ ordner: notfallblatt.ordner, erstellt: notfallblatt.erstellt, bestaetigt: new Date().toISOString() }); setNotfallblatt(null); }}/>}
-      {passwortDialog && <SicherungPasswortDialog ordner={passwortDialog.name} fehler={passwortDialog.fehler} laeuft={passwortDialog.laeuft} onZugang={(z) => void runEinlesenZugang(z)} onClose={() => { pruefMerken(passwortDialog.zweck === "test" ? "test" : "einlesen", false, passwortDialog.zweck === "test" ? "Test abgebrochen – Passwort nicht eingegeben." : "Einlesen abgebrochen – Passwort nicht eingegeben. Es wurde nichts verändert."); setPasswortDialog(null); }}/>}
+      {passwortDialog && <SicherungPasswortDialog ordner={passwortDialog.name} stand={passwortDialog.stand} hinweis={passwortDialog.hinweis} fehler={passwortDialog.fehler} laeuft={passwortDialog.laeuft} onZugang={(z) => void runEinlesenZugang(z)} onClose={() => { pruefMerken(passwortDialog.zweck === "test" ? "test" : "einlesen", false, passwortDialog.zweck === "test" ? "Test abgebrochen – Passwort nicht eingegeben." : "Einlesen abgebrochen – Passwort nicht eingegeben. Es wurde nichts verändert."); setPasswortDialog(null); }}/>}
       {titelFrage && <div className="modal-backdrop" role="presentation"><div className="modal" role="dialog" aria-modal="true" aria-labelledby="titel-frage-h" data-titel-frage>
           <div className="modal-head"><h2 id="titel-frage-h">Aus Workflow PDF zurück</h2></div>
           <label className="check-row" data-titel-frage-haken><input type="checkbox" checked={titelFrage.an} onChange={(e) => setTitelFrage({ ...titelFrage, an: e.target.checked })}/> Titel auch ändern: „{titelFrage.alt}“ → „{titelFrage.neu}“</label>

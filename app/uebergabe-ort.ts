@@ -44,4 +44,4 @@ async function klaeren(ziel: ProZiel): Promise<boolean> {
 /** 2.28.144: liegt die Akte in einem eigenen Tresor statt im gemeinsamen der Pro-Apps? (Ort unbekannt = nichts behaupten) */
 export const nichtGemeinsam = (ort: string | undefined | null) => !!tresorOrdnerName(ort) && !istGemeinsamerName(ort);
 /* Der Umzug der ganzen Akte in den gemeinsamen Tresor ist bewusst nicht dabei (Entscheidung HS-NEU 25.12.2026 nach unabhängiger Prüfung: eine nicht kopierte oder währenddessen
- * abgelegte Datei konnte im alten Tresor zurückbleiben). Der Kern `akteInTresorUmziehen` (app/local-vault.ts) wird von nirgends aufgerufen – Wächter: scripts/run-gemeinsamer-tresor-tests.mjs. */
+ * abgelegte Datei konnte im alten Tresor zurückbleiben). Neu gebaut in app/akten-umzug.ts, ausgeblendet bis zur nächsten unabhängigen Prüfung – Wächter: scripts/run-gemeinsamer-tresor-tests.mjs. */

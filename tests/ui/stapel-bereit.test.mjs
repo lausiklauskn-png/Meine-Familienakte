@@ -78,7 +78,7 @@ try {
   const ctx = await browser.newContext(DESKTOP);
   await ctx.addInitScript(capacitorStub + "\n" + ordnerStub("android") + `
     window.__arbeit = { fertig: [] };
-    window.Capacitor.Plugins.FamilienakteArbeit = { start: async () => ({}), update: async () => ({}), stop: async () => ({}), fertig: async (a) => { window.__arbeit.fertig.push(a); return {}; } };`);
+    window.Capacitor.Plugins.FamilienakteArbeit = { fertig: async (a) => { window.__arbeit.fertig.push(a); return {}; } };`);
   const p2 = await ctx.newPage(); p2.setDefaultTimeout(120000); const err2 = collectErrors(p2);
   await p2.goto(app.base, { waitUntil: "networkidle" }); await ready(p2);
   let dateiwahl = 0; p2.on("filechooser", () => { dateiwahl++; });

@@ -33,6 +33,13 @@ const WECHSEL = ["orientation", "screenSize", "smallestScreenSize", "screenLayou
 const wechselFehlt = (m) => { const da = (/android:configChanges="([^"]+)"/.exec(m)?.[1] || "").split("|"); return WECHSEL.filter((w) => !da.includes(w)); };
 check("Manifest: kein Neuaufbau bei Drehen, Falten, DeX, Tastatur, Schriftgröße, Farbmodus, Sprache; Textzoom bleibt fest 100 %", !wechselFehlt(manifest).length && main.includes("setTextZoom(100)"), wechselFehlt(manifest).join(", "));
 check("Manifest: Gegenprobe – Stand 2.28.135 (ohne fontScale …) erkannt", wechselFehlt(manifest.replace("|fontScale|fontWeightAdjustment|layoutDirection|colorMode|touchscreen|grammaticalGender|mcc|mnc", "")).length === 8);
+// 2.28.145: Sicherung und Übergabe laufen bei dunklem Bildschirm weiter – gemeinsamer Dienst der Pro-Apps, unverändert (Pin in native/HERKUNFT.json), Recht zum Wachhalten, angemeldet
+const HINTERGRUND = "android/app/src/main/java/de/familyprojekt/hintergrund/", dienstQ = read(`${HINTERGRUND}ProHintergrundDienst.java`), dienstP = read(`${HINTERGRUND}ProHintergrundPlugin.java`);
+const dienstDa = (m, akt, d) => m.includes('<service android:name="de.familyprojekt.hintergrund.ProHintergrundDienst" android:exported="false" android:foregroundServiceType="dataSync"') && ["WAKE_LOCK", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC"].every((r) => m.includes(`"android.permission.${r}"`))
+  && akt.includes("registerPlugin(de.familyprojekt.hintergrund.ProHintergrundPlugin.class)") && /onTimeout[\s\S]*anhalten\(\)/.test(d) && /onTaskRemoved[^\n]*anhalten\(\)/.test(d) && /wach\.acquire\(WACH_MS\)/.test(d);
+check("Hintergrundaufgabe: Dienst im Manifest, Rechte, angemeldet; endet bei Zeitgrenze und beim Wegwischen, Wake Lock läuft ab", dienstDa(manifest, main, dienstQ) && dienstP.includes("dispatchWindowVisibilityChanged"));
+check("Hintergrundaufgabe: Gegenproben – ohne Dienst, ohne Recht, nicht angemeldet erkannt", !dienstDa(manifest.replace("hintergrund.ProHintergrundDienst", "x"), main, dienstQ) && !dienstDa(manifest.replace("permission.WAKE_LOCK", "x"), main, dienstQ) && !dienstDa(manifest, main.replace("hintergrund.ProHintergrundPlugin.class", "x"), dienstQ));
+check("Hintergrundaufgabe: nur EIN Dauer-Dienst, die Seite lädt den Baustein", !existsSync(path.join(root, "android/app/src/main/java/de/familyprojekt/familienakte/ArbeitDienst.java")) && read("index.html").includes("./native/pro-hintergrund.js"));
 check("MainActivity: sichtbare Navigationsleiste → CSS --unten-frei (WindowInsets, nach jedem Seitenladen)", untenFrei(main));
 check("MainActivity: Gegenprobe – ohne Weitergabe an die Seite erkannt", !untenFrei(main.replace("untenFreiMessen(insets, inhalt.getPaddingBottom());", "")));
 // 2.28.138 Fensterränder: genau EINE Stelle hält Abstand (FensterRaender am Inhalt, byte-gleich mit Pin); Capacitors eigener Weg am ganzen Fenster ist aus, sonst
@@ -57,6 +64,23 @@ check("MainActivity registriert ProNetwork, ProSpeech, FamilienakteShare", ["Fam
   const j = (n) => read(`android/app/src/main/java/de/familyprojekt/familienakte/${n}.java`), t = j("FamilienakteTresorPlugin");
   const fragt = (q) => /if \(e\.gefunden\(\)\) getActivity\(\)\.runOnUiThread\(\(\) -> einrichtenPasswort\(call, uri, s, e, n\)\);\s*else getActivity\(\)\.runOnUiThread\(\(\) -> neuOderVorhanden\(/.test(q) && /setPositiveButton\("Diesen wählen"/.test(q);
   check("Tresor: vor dem Anlegen kommt die Frage nach dem gemeinsamen; Gegenprobe ohne Frage erkannt", fragt(t) && !fragt(t.replace("neuOderVorhanden(call, uri, s, e, n)", "einrichtenPasswort(call, uri, s, e, n)")));
+  // 2.28.145: Heilen nur, wenn JEDE Tresor-Antwort die Hinweise trägt – sonst fiele der Tresor still auf ein altes Verzeichnis zurück.
+  const ohneHinweis = (q) => [...q.matchAll(/call\.resolve\(([^;]*)\);/g)].map((m) => m[1]).filter((x) => x && !x.startsWith("mitHinweisen(") && x !== "antwort" && !/"status", "(getrennt|nicht_erreichbar)"|"orte"/.test(x));
+  check("Tresor: jede Antwort trägt die Hinweise, Heilen ist eingeschaltet; Gegenprobe mit einer nackten Antwort erkannt",
+    j("ProTresorAdapter").includes("tresor.heilenErlauben();") && /JSObject antwort = mitHinweisen\(/.test(t) && !ohneHinweis(t).length && ohneHinweis(t.replace("call.resolve(mitHinweisen(aktion.aus(offen(call),call)))", "call.resolve(aktion.aus(offen(call),call))")).length === 1, ohneHinweis(t).join(" | "));
+  // Der Tresor verträgt nur EINEN Arbeits-Thread: außerhalb von worker.execute und den nur dort benutzten Helfern berührt nichts den Tresor.
+  // Hintergrundaufgabe und Umzug laufen in der Oberfläche und rufen nur dieses Plugin; kein anderer Teil der App öffnet einen Tresor.
+  const block = (q, i) => { let n = 0; for (let j = q.indexOf("{", i); j < q.length; j++) { if (q[j] === "{") n++; else if (q[j] === "}" && !--n) return j + 1; } return q.length; };
+  const helfer = ["uebernehmen", "uebergabeOrt", "mitHinweisen", "offen", "alleSperren", "ablage"];
+  const draussen = (q) => {
+    for (const h of helfer) for (let m; (m = new RegExp(`private \\w+ ${h}\\([^)]*\\)[^{;]*\\{`).exec(q));) q = q.slice(0, m.index) + q.slice(block(q, m.index));
+    for (let i; (i = q.search(/worker\.execute\(\(\) -> \{/)) >= 0;) q = q.slice(0, i) + q.slice(block(q, i));
+    return [...q.replace(/worker\.execute\(this::alleSperren\)/g, "").matchAll(/\b(?:adapter|uebergabeAdapter)\s*(?:\.|=[^=])|ProTresorAdapter\.(?:oeffnen|einrichten\w*|tresorOrdnerPruefen)\(|TresorOrdner\.(?:kennung|vorhanden|oeffnen)\(|\b(?:offen|ablage|uebernehmen|uebergabeOrt|mitHinweisen|alleSperren)\(/g)].map((m) => m[0]);
+  };
+  check("Tresor: jeder Zugriff läuft im einen Arbeits-Thread des Plugins; Gegenprobe mit einem Zugriff daneben erkannt", /worker = Executors\.newSingleThreadExecutor\(\)/.test(t) && !draussen(t).length && draussen(t.replace("@PluginMethod public void sperren(PluginCall call) {", "@PluginMethod public void sperren(PluginCall call) { alleSperren();")).length === 1, draussen(t).join(" | "));
+  const andere = readdirSync("android/app/src/main/java/de/familyprojekt", { recursive: true }).map(String).filter((f) => f.endsWith(".java") && /^(?:familienakte|hintergrund)[\\/]/.test(f) && !/FamilienakteTresorPlugin|ProTresorAdapter/.test(f)).filter((f) => /ProTresorAdapter|TresorOrdner|new Uebergaben/.test(read(`android/app/src/main/java/de/familyprojekt/${f}`)));
+  check("Tresor: kein anderer Teil der Akte und die Hintergrundaufgabe nicht öffnen einen Tresor", !andere.length, andere.join(" "));
+  check("Tresor: jedes Passwort-Fenster fragt nach einem falschen Passwort noch einmal und sagt den halben Platz dazu", (t.match(/ProTresorAdapter\.nochmalText\(/g) || []).length === 3);
   check("Tresor: neuer Name fest „Family_Projekt_de“", /GEMEINSAM = "Family_Projekt_de"/.test(j("ProTresorAdapter")) && !/Hauptordner\.VORSCHLAG/.test(t));
   const ort = t.slice(t.indexOf("private void uebergabeOrtGewaehlt("), t.indexOf("private LinearLayout kasten()"));
   check("Übergabe-Ort: nur ein vorhandener Tresor, nie anlegen; seine Freigabe zählt als benutzt", /if \(!e\.gefunden\(\)\) throw new IOException\("FA_TRESOR_NICHT_VORHANDEN"\)/.test(ort) && !/ProTresorAdapter\.einrichten\(/.test(ort) && /"u_uri"/.test(j("Freigaben")) && /prefs\(\)\.getString\("u_uri", ""\)\) \|\| schonFreigegeben/.test(t));
