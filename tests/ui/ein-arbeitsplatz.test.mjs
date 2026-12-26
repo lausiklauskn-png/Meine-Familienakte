@@ -85,12 +85,18 @@ try {
     const ablage = await panel.locator("[data-pro-ablage]").innerText();
     // Die Akte legt nebenbei auch ihre Fingerabdruck-Liste in den Tresor (ohne Rücklesen); gezählt wird je umgezogenem Original.
     const kopiert = Number((/(\d+) Originale? im Tresor/.exec(t) || [])[1] || 0);
-    return soll(kopiert > 0 && neu >= kopiert && zurueck >= kopiert && /im Tresor/.test(t) && /Neue Originale: verschlüsselt im Tresor/.test(ablage) && (/bleiben im bisherigen Aktenordner/.test(t) || /am alten Ort geblieben/.test(t)), { t, neu, zurueck, kopiert, ablage }) && `${kopiert} umgezogen, ${zurueck} zurückgelesen · ${t.split("\n")[0].slice(0, 80)}`;
+    return soll(kopiert > 0 && neu >= kopiert && zurueck >= kopiert && /im Tresor/.test(t) && /Neue Originale: verschlüsselt im Tresor/.test(ablage) && !/lösch/i.test(t) && (/bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen/.test(t) || /* GEÄNDERT mit 2.28.145 (N1): vorher „bis du sie löschst“ – im Ordner liegen auch Verzeichnis und Fotos */ /am alten Ort geblieben/.test(t)), { t, neu, zurueck, kopiert, ablage }) && `${kopiert} umgezogen, ${zurueck} zurückgelesen · ${t.split("\n")[0].slice(0, 80)}`;
   });
   await step("Wo arbeitest du: Erklärung der Ablage hinter ⓘ", async () => {
     const knopf = panel.getByRole("button", { name: "Umzug in den Tresor erklären", exact: true });
     await knopf.click(); const t = await page.locator(".start-info-panel").innerText(); await page.keyboard.press("Escape");
-    return soll(/Ein Gerät, ein Arbeitsplatz/.test(t) && /zurückgelesen/.test(t) && /bis du sie selbst löschst/.test(t), t.slice(0, 100)) && "ⓘ";
+    return soll(/Ein Gerät, ein Arbeitsplatz/.test(t) && /zurückgelesen/.test(t) && /bitte so liegen lassen: dort stehen auch das Verzeichnis/.test(t) && !/löschst/.test(t), t.slice(0, 100)) && "ⓘ";
+  });
+  await step("2.28.145 N3: „Anderen Speicher wählen …“ sagt vorher, dass sich die Originale im bisherigen Tresor dann nicht öffnen lassen; Abbrechen öffnet keine Wahl", async () => {
+    await page.evaluate(() => { const P = window.Capacitor.Plugins.FamilienakteTresor; window.__wahl = 0; for (const n of ["einrichten", "verbinden"]) { const echt = P[n]; P[n] = async (...a) => { window.__wahl++; return echt?.apply(P, a); }; } });
+    const knopf = page.getByRole("button", { name: /^Anderen (Speicher|Pro-Tresor) wählen …$/ }).and(page.locator("[data-pro-tresor-arbeitsplatz] button, [data-pro-tresor] button")).first(); await knopf.scrollIntoViewIfNeeded(); await knopf.click();
+    const frage = page.locator(".page-dialog"); await frage.waitFor(); const t = await frage.innerText(); await frage.getByRole("button", { name: "Abbrechen" }).click(); await page.waitForTimeout(300); const n = await page.evaluate(() => window.__wahl);
+    return soll(/\d+ Originale deiner Akte liegen in diesem Tresor.*lassen sie sich dort nicht öffnen, bis du diesen wieder wählst\. Gelöscht wird nichts/s.test(t) && n === 0, { t, n }) && t.split("\n")[1];
   });
   await step("Browser: keine Seitenfehler", async () => soll(!errors.filter((e) => !/Failed to load resource|cdnjs|ERR_TUNNEL/.test(e)).length, errors));
 } finally { await browser.close(); await app.stop(); }

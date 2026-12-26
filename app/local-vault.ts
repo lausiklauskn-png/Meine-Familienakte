@@ -1,5 +1,5 @@
 import { gleichePerson } from "../lib/ich-abgleich.ts";
-import { alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
+import { personAmTermin, terminZurueck, alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
 import { luft, mitArbeit } from "../lib/arbeit.ts";
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
 import { FASSUNG_VERKNUEPFT, NUR_TEXT, nurUeberText, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, ueberschrieben, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
@@ -6320,15 +6320,14 @@ export async function personSchreibweisenSetzen(handle: FileSystemDirectoryHandl
   });
 }
 /** Ersetzt eine Person dort, wo sie direkt am Eintrag steht: Termin (fuer, von, antworten) und „Für die Steuer“. Gibt die geänderten Kennungen zurück. */
-function personUmhaengen(index: VaultIndex, von: string, nach: string, now: string, nur?: Set<string>): string[] {
+/** Für wen, von wem und die Antworten an einem Termin, wie sie vor dem Zusammenlegen standen. */
+type TerminVorher = { fuer?: unknown; von?: unknown; antworten?: Record<string, unknown> };
+function personUmhaengen(index: VaultIndex, von: string, nach: string, now: string, nur?: Set<string>, merken?: Record<string, TerminVorher>): string[] {
   const ids: string[] = [];
   for (const r of index.records) {
     if (nur && !nur.has(r.id)) continue;
-    const d = r.data as { fuer?: unknown; von?: unknown; antworten?: Record<string, unknown> }; let neu = false;
-    if (Array.isArray(d.fuer) && d.fuer.includes(von)) { d.fuer = [...new Set(d.fuer.map((x) => (x === von ? nach : x)))]; neu = true; }
-    if (d.von === von) { d.von = nach; neu = true; }
-    if (d.antworten && von in d.antworten) { const { [von]: a, ...rest } = d.antworten; d.antworten = nach in rest ? rest : { ...rest, [nach]: a }; neu = true; }
-    if (neu) { r.updatedAt = now; ids.push(r.id); }
+    const d = r.data as { fuer?: unknown; von?: unknown; antworten?: Record<string, unknown> }, alt = { fuer: d.fuer, von: d.von, antworten: d.antworten };
+    if (personAmTermin(d, von, nach)) { r.updatedAt = now; ids.push(r.id); if (merken) merken[r.id] = structuredClone(alt); }
   }
   for (const x of index.documents) if ((!nur || nur.has(x.id)) && x.steuer?.person === von) { x.steuer = { ...x.steuer, person: nach }; x.updatedAt = now; ids.push(x.id); }
   return ids;
@@ -6343,7 +6342,7 @@ export async function personenZusammenlegen(handle: FileSystemDirectoryHandle, b
     const now = new Date().toISOString(), id = crypto.randomUUID(), plan = zusammenfuehrenPlan(a.id, [b.id], index.relations), weg = new Set(plan.alt.map((r) => r.id));
     const neu = plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: r.source })), vorher = structuredClone(a.data) as Record<string, unknown>;
     index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...neu];
-    const statusVorher = { [b.id]: b.status }, notes = a.notes ?? null, umgehaengt = { ids: personUmhaengen(index, b.id, a.id, now), von: b.id, nach: a.id };
+    const statusVorher = { [b.id]: b.status }, notes = a.notes ?? null, termine: Record<string, TerminVorher> = {}, umgehaengt = { ids: personUmhaengen(index, b.id, a.id, now, undefined, termine), von: b.id, nach: a.id, termine };
     a.data = personenDatenZusammen(vorher, b.data as Record<string, unknown>) as typeof a.data; a.updatedAt = now;
     if (!a.notes && b.notes) a.notes = b.notes;
     b.status = "archiviert"; b.updatedAt = now; Object.assign(b.data as Record<string, unknown>, { geloeschtAm: now, zusammengefuehrtIn: a.id });
@@ -6370,7 +6369,7 @@ export type PapierkorbEintrag = {
   id: string; art: "termin" | "notiz" | "vorgang" | "person"; titel: string; recordType: string; geloeschtAm: string;
   recordIds: string[]; statusVorher: Record<string, string>; records: FamilyRecordUnion[]; relations: FamilyRelation[]; linkDecisions: ContextLinkDecision[]; medienId?: string;
   /** 2.28.144: Angaben der bleibenden Person vor dem Zusammenlegen; Zurückholen setzt sie wieder ein und löst die übernommenen Verknüpfungen */
-  vorher?: { id: string; data: Record<string, unknown>; verknuepfungen: string[]; notes: string | null; /** Termine und Unterlagen, an denen die Person selbst steht (für wen, von wem, Steuer) */ umgehaengt?: { ids: string[]; von: string; nach: string } };
+  vorher?: { id: string; data: Record<string, unknown>; verknuepfungen: string[]; notes: string | null; /** Termine und Unterlagen, an denen die Person selbst steht (für wen, von wem, Steuer) */ umgehaengt?: { ids: string[]; von: string; nach: string; /** seit 2.28.145; ältere Einträge hängen nur um */ termine?: Record<string, TerminVorher> } };
 };
 export const PAPIERKORB_MAX = 200;
 function papierkorbListe(index: VaultIndex): PapierkorbEintrag[] { return Array.isArray(index.papierkorb) ? index.papierkorb as PapierkorbEintrag[] : []; }
@@ -6401,7 +6400,11 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
   if (e.vorher) {
     const r = index.records.find((x) => x.id === e.vorher!.id), weg = new Set(e.vorher.verknuepfungen);
     if (r) { r.data = e.vorher.data as typeof r.data; r.notes = e.vorher.notes; r.updatedAt = now; }
-    if (e.vorher.umgehaengt) personUmhaengen(index, e.vorher.umgehaengt.nach, e.vorher.umgehaengt.von, now, new Set(e.vorher.umgehaengt.ids));
+    if (e.vorher.umgehaengt) {
+      const { ids, von, nach, termine = {} } = e.vorher.umgehaengt;
+      for (const x of index.records) if (ids.includes(x.id) && termine[x.id]) { terminZurueck(x.data as TerminVorher, termine[x.id], von, nach); x.updatedAt = now; }
+      personUmhaengen(index, nach, von, now, new Set(ids.filter((id) => !termine[id])));
+    }
     index.relations = index.relations.filter((v) => !weg.has(v.id));
   }
   // 2.28.143: auch Unterlagen zählen als Endpunkt – vorher kam ein Termin oder Vorgang ohne seine Verknüpfung zum Brief zurück

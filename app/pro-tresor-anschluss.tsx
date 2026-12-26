@@ -13,6 +13,7 @@ import { ausserhalbDesTresors, originaleInTresorUmziehen, readLocalVaultData, re
 import { istProOriginal } from "./pro-tresor";
 import { useResolveActivity } from "./ui-activity";
 import { InfoPopover } from "./ui-controls";
+import { askConfirm } from "./page-dialogs";
 import { AKTE_NEU_OEFFNEN, ORGANIZER_LEEREN, speicherFehler, type SpeicherFehler } from "../lib/speicher-fehler";
 
 const ERKLAERUNG = "Verbindet einen vorhandenen Tresor von Workflow PDF Pro, Private Brain Pro oder BookLedgerPro. Der Ordner kann im Gerät, auf SD-Karte, USB oder in einem freigegebenen Laufwerk liegen, soweit das Betriebssystem ihn freigibt. Aktenregister und kleine Arbeitsstände bleiben im bisherigen Aktenordner. Vorhandene Dateien werden nicht automatisch verschoben. Backup und Export enthalten lesbare Originale im ausdrücklich gewählten Sicherungsordner.";
@@ -94,6 +95,8 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     finally { setBusy(false); onChange?.(); }
   }
   async function ausfuehren(aktion: "verbinden" | "einrichten" | "entsperren" | "sperren") {
+    // 2.28.145: mit einem anderen Tresor sind die Originale im bisherigen nicht mehr zu öffnen – das steht vorher da, nicht erst danach als Fehler
+    if ((aktion === "verbinden" || aktion === "einrichten") && stand.id && zahlen?.imTresor && !await askConfirm(`Anderen Speicher wählen?\n${zahlen.imTresor === 1 ? "1 Original deiner Akte liegt" : `${zahlen.imTresor} Originale deiner Akte liegen`} in diesem Tresor. Verbindest du einen anderen, ${zahlen.imTresor === 1 ? "lässt es" : "lassen sie"} sich dort nicht öffnen, bis du diesen wieder wählst. Gelöscht wird nichts.`)) return;
     setBusy(true); setMeldung(""); setBestaetigung(""); setAbgebrochen(false);
     try {
       const antwort = await proTresor[aktion]() as ProTresorZustand | void;
@@ -125,7 +128,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
       setZuordnung({ handle: aktenHandle, id: await readProDocumentVault(aktenHandle) });
       setUmzug({ laeuft: false, fehler: r.fehler.length > 0, text: r.fehler.length
         ? `${r.kopiert} Original${r.kopiert === 1 ? "" : "e"} im Tresor, ${r.fehler.length} am alten Ort geblieben: ${r.fehler.slice(0, 2).join(" · ")}`
-        : `✓ ${r.kopiert} Original${r.kopiert === 1 ? "" : "e"} im Tresor, geprüft. Die alten Dateien bleiben im bisherigen Aktenordner, bis du sie löschst.` });
+        : `✓ ${r.kopiert} Original${r.kopiert === 1 ? "" : "e"} im Tresor, geprüft. Der bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen.` });
     } catch (e) { setUmzug({ laeuft: false, fehler: true, text: e instanceof Error ? e.name === "AbortError" ? `${e.message} Es wurde nichts umgestellt.` : e.message : "Der Umzug hat nicht geklappt. Es wurde nichts umgestellt." }); }
     finally { setBusy(false); onChange?.(); window.dispatchEvent(new Event("familienakte:dateien")); }
   }
@@ -184,7 +187,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     {(umzugMoeglich || umzug) && <p className="fine-print ui-heading-help" data-tresor-umzug data-umzug-stand={umzug ? (umzug.laeuft ? "laeuft" : umzug.fehler ? "fehler" : "fertig") : "offen"} role="status">
       {umzug?.laeuft ? <Fortschritt name="Umzug in den Tresor" n={umzug.n} gesamt={umzug.gesamt} text={umzug.text}/> : umzug ? umzug.text : <>{zahlen!.aussen} Original{zahlen!.aussen === 1 ? "" : "e"} {zahlen!.aussen === 1 ? "liegt" : "liegen"} noch außerhalb des Tresors.</>}
       {umzugMoeglich && !umzug?.laeuft && <button type="button" className="text-button" data-tresor-umziehen disabled={busy} onClick={() => void umziehen()}>In den Tresor umziehen</button>}
-      <InfoPopover label="Umzug in den Tresor erklären" text={"Ein Gerät, ein Arbeitsplatz: die Akte arbeitet im Tresor (Ordner „Familienakte“).\n• Jedes Original wird kopiert, zurückgelesen und per Prüfsumme bestätigt.\n• Erst danach stellt die Akte um; was nicht geprüft kopiert werden konnte, bleibt am alten Ort.\n• Die alten Dateien bleiben im bisherigen Aktenordner, bis du sie selbst löschst.\n• Schutz vor Verlust gibt das Backup auf einem anderen Datenträger."}/>
+      <InfoPopover label="Umzug in den Tresor erklären" text={"Ein Gerät, ein Arbeitsplatz: die Akte arbeitet im Tresor (Ordner „Familienakte“).\n• Jedes Original wird kopiert, zurückgelesen und per Prüfsumme bestätigt.\n• Erst danach stellt die Akte um; was nicht geprüft kopiert werden konnte, bleibt am alten Ort.\n• Der bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen: dort stehen auch das Verzeichnis der Akte und die Fotos aus dem Tagebuch.\n• Schutz vor Verlust gibt das Backup auf einem anderen Datenträger."}/>
     </p>}
     {(aktenUmzug || (umzugSichtbar() && aktenHandle && stand.status === "offen" && nichtGemeinsam(stand.ort) && ziel === stand.id)) && <p className="fine-print ui-heading-help" data-akten-umzug={aktenUmzug ? aktenUmzug.laeuft ? "laeuft" : aktenUmzug.fehler ? "fehler" : "ergebnis" : "offen"} role="status">
       {aktenUmzug?.laeuft ? <Fortschritt name="Akte zieht um" n={aktenUmzug.n} gesamt={aktenUmzug.gesamt} text={aktenUmzug.text}/> : <span>{aktenUmzug ? aktenUmzug.text : `Deine anderen Pro-Apps benutzen „${GEMEINSAMER_NAME}“.`}</span>}
