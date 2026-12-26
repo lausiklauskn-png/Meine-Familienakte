@@ -49,6 +49,13 @@ await probe("Jüngste vollständige, egal welcher Art: von Hand lesbar, verschl�
   art = await vault.sicherungArt(ssd.root); assert.equal(art.name, c.folderName); assert.match(art.stand, /^Sicherung vom 23\.12\.2026.* · 2 Unterlagen$/); assert.match(art.hinweis, /3 Sicherungen gefunden/);
   assert.notEqual(a.folderName, c.folderName);
 });
+await probe("Selbsttätige, verschlüsselte Sicherungen (Fund der Privaten Akte 26.12.2026): im Kopf steht der Tag der Einrichtung – es zählt der Tag der Sicherung", async () => {
+  const { tresorAnlegen } = await import("../lib/sicherung-krypto.ts"), fest = await tresorAnlegen(PW, { appVersion: "2.28.145", createdAt: "2026-11-11T10:00:00.000Z" });
+  const f = await akteMit(2), ssd = fs("SSD"), auto = (am) => sichern(f, ssd, am, null, { tresorFest: { kopf: fest.kopf, daten: fest.daten }, ...selbsttaetig(am) });
+  await auto("2026-12-19T10:00:00.000Z"); const hand = await sichern(f, ssd, "2026-12-20T10:00:00.000Z", PW), neu = await auto("2026-12-22T10:00:00.000Z");
+  const art = await vault.sicherungArt(ssd.root); assert.equal(art.name, neu.folderName); assert.notEqual(art.name, hand.folderName); assert.equal(art.erstellt, "2026-12-22T10:00:00.000Z"); assert.equal(art.dateien, 2); assert.match(art.stand, /^Sicherung vom 22\.12\.2026/);
+  assert.match((await vault.sicherungArt(neu && ssd.root.inhalt.get(neu.folderName))).stand, /^Sicherung vom 22\.12\.2026/, "auch wenn genau dieser Ordner gewählt ist");
+});
 for (const [wie, kaputt] of [
   ["Manifest leer (App endete beim Schreiben)", (o) => { o.inhalt.get("Vollsicherung_Manifest.json").bytes = new Uint8Array(); }],
   ["Manifest angefangen", (o) => { const m = o.inhalt.get("Vollsicherung_Manifest.json"); m.bytes = m.bytes.slice(0, m.bytes.length >> 1); }],

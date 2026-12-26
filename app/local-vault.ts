@@ -4423,8 +4423,11 @@ async function sicherungLesen(handle: FileSystemDirectoryHandle, name: string, d
     if (lesbar) { const m = await readJsonFile<FamilyBackupManifest>(handle, "Vollsicherung_Manifest.json"); fund.erstellt = m.createdAt; fund.dateien = m.files.length; fund.unterlagen = m.counts?.documents ?? null; }
     else { const k = await readJsonFile<SicherungsKopf>(handle, KOPF_DATEI); fund.erstellt = k.createdAt; fund.dateien = k.dateien ?? null; }
   } catch (error) { if (!(error instanceof SyntaxError) && !(error instanceof TypeError)) throw error; return direkt || (globalThis as { __sicherungWahlAlt?: boolean }).__sicherungWahlAlt ? fund : null; } // angefangen geschrieben
-  if (direkt || (globalThis as { __sicherungWahlAlt?: boolean }).__sicherungWahlAlt) return fund; // Schalter nur für die Gegenprobe
-  if (await dateiVorhanden(handle, MARKE_DATEI) && markeLesen(await (await (await handle.getFileHandle(MARKE_DATEI)).getFile()).text())?.fertig === false) return null;
+  if ((globalThis as { __sicherungWahlAlt?: boolean }).__sicherungWahlAlt) return fund; // Schalter nur für die Gegenprobe
+  // Selbsttätige Sicherungen teilen sich einen Kopf, dort steht der Tag der Einrichtung (Fund der Privaten Akte 26.12.2026). Wann gesichert wurde, steht in der Kennungsdatei.
+  const marke = await dateiVorhanden(handle, MARKE_DATEI) ? markeLesen(await (await (await handle.getFileHandle(MARKE_DATEI)).getFile()).text()) : null;
+  if (!lesbar && marke && !Number.isNaN(Date.parse(marke.erstellt))) fund.erstellt = marke.erstellt;
+  if (direkt) return fund; if (marke?.fertig === false) return null;
   try {
     if (!lesbar) await handle.getFileHandle("Vollsicherung_Manifest.fav"); await backupRegister(handle, lesbar ? "json" : "fav");
     if (fund.dateien && await dateienAnzahl(await handle.getDirectoryHandle("Dateien")) < fund.dateien) return null;
@@ -4498,10 +4501,10 @@ export async function sicherungEnthalten(ziel: FileSystemDirectoryHandle, alt: s
   } catch { return false; }
 }
 /** Stufe B: Art der gewählten Sicherung, damit die Oberfläche bei einer verschlüsselten erst nach dem Passwort fragt – mit Datum und Zahl, bevor etwas geschieht. */
-export async function sicherungArt(gewaehlt: FileSystemDirectoryHandle): Promise<{ name: string; verschluesselt: boolean; erstellt: string | null; stand: string; hinweis: string }> {
+export async function sicherungArt(gewaehlt: FileSystemDirectoryHandle): Promise<{ name: string; verschluesselt: boolean; erstellt: string | null; dateien: number | null; stand: string; hinweis: string }> {
   const { name, verschluesselt, erstellt, hinweis, dateien, unterlagen } = await sicherungFinden(gewaehlt);
   const zahl = unterlagen !== null ? `${unterlagen} ${unterlagen === 1 ? "Unterlage" : "Unterlagen"}` : dateien !== null ? `${dateien} ${dateien === 1 ? "Datei" : "Dateien"}` : "";
-  return { name, verschluesselt, erstellt, hinweis, stand: [datumKurz(erstellt) && `Sicherung vom ${datumKurz(erstellt)}`, zahl].filter(Boolean).join(" · ") };
+  return { name, verschluesselt, erstellt, dateien, hinweis, stand: [datumKurz(erstellt) && `Sicherung vom ${datumKurz(erstellt)}`, zahl].filter(Boolean).join(" · ") };
 }
 export type SicherungsZugang = { passwort?: string; notfall?: string };
 const akteIstLeer = (index: VaultIndex) => !index.documents.length && !index.records.length && !index.relations.length && !index.memoryDrafts.length && !index.inventoryItems.length;
