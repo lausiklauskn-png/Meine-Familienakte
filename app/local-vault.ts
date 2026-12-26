@@ -4399,6 +4399,8 @@ export type EinleseProbe = {
   fehler: string[]; warnungen: string[]; akteLeer: boolean; akteZaehlung: { dokumente: number; eintraege: number }; ok: boolean;
   /** Stufe B: die Sicherung war verschlüsselt und wurde mit Passwort oder Notfallschlüssel geöffnet. */
   verschluesselt?: boolean;
+  /** 2.28.145: Einlesen geht in dieser Akte nicht – der Grund für den Nutzer (sonst fehlt das Feld). */
+  gesperrt?: string;
   /** Stufe A (Plan 08.11.): ist die Akte nicht leer, wird zusammengeführt. Plan ohne Schreiben. */
   zusammen?: { liste: AbgleichZeile[]; konflikte: AbgleichKonflikt[]; zaehlung: { neu: number; uebernommen: number; konflikte: number; gleich: number; nurHier: number; hierGeaendert: number }; revision: number; /** Dateien, die der Akte fehlen oder dort beschädigt sind und zurückkommen */ zurueck: number };
 };
@@ -4507,6 +4509,11 @@ export async function sicherungArt(gewaehlt: FileSystemDirectoryHandle): Promise
   return { name, verschluesselt, erstellt, dateien, hinweis, stand: [datumKurz(erstellt) && `Sicherung vom ${datumKurz(erstellt)}`, zahl].filter(Boolean).join(" · ") };
 }
 export type SicherungsZugang = { passwort?: string; notfall?: string };
+/** 2.28.145 (unabhängige Prüfung 26.12.2026): liegen die Originale der Akte im Tresor, legte das Zusammenführen alle noch einmal in den Aktenordner, und danach
+ *  brach jede lesbare Sicherung ab. Bis das behoben ist, gesperrt; in die leere Akte geht es wie bisher. */
+const EINLESEN_GESPERRT = "In dieser Akte sind schon Unterlagen. Das Einlesen würde alle Briefe noch einmal kopieren. Das geht erst mit der nächsten Fassung.";
+const einlesenGesperrt = (index: VaultIndex) => !(globalThis as { __einlesenSperreAus?: boolean }).__einlesenSperreAus // Schalter nur für die Gegenprobe
+  && index.documents.some((d) => [d.storedPath, d.original?.pfad, d.volltext?.pfad, ...(d.proScanOriginals || [])].some((p) => p && istProOriginal(p)));
 const akteIstLeer = (index: VaultIndex) => !index.documents.length && !index.records.length && !index.relations.length && !index.memoryDrafts.length && !index.inventoryItems.length;
 /** Lesender Zugriff auf eine Sicherung, lesbar oder verschlüsselt; liefert immer Klartext-Dateien. */
 type SicherungsQuelle = { name: string; hinweis: string; verschluesselt: boolean; manifest: FamilyBackupManifest; registerText: string; dateienOrdner: FileSystemDirectoryHandle | null; datei: (eintrag: FamilyBackupFile) => Promise<File> };
@@ -4565,6 +4572,7 @@ async function sicherungPruefen(fund: SicherungsFund, aktiv: FileSystemDirectory
   const probe: EinleseProbe = {
     ordner: quelle.name, handle: fund.handle, hinweis: quelle.hinweis, erstellt: manifest.createdAt, appVersion: manifest.appVersion,
     dateien: manifest.files.length, bytes, zaehlung: manifest.counts, fehler, warnungen,
+    ...(einlesenGesperrt(aktuell) ? { gesperrt: EINLESEN_GESPERRT } : {}),
     akteLeer: akteIstLeer(aktuell), akteZaehlung: { dokumente: aktuell.documents.length, eintraege: aktuell.records.length },
     ok: !fehler.length, verschluesselt: quelle.verschluesselt,
     personen: index ? index.records.filter((r) => r.recordType === "person").length : 0,
@@ -4614,6 +4622,7 @@ export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv
 export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang, fortschritt?: (n: number, gesamt: number) => void, abbruch?: AbortSignal): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; schonHier?: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number; geheilt: number } }> {
   if (demoActive()) throw new Error("In der Demo wird keine Sicherung eingelesen. Bitte zuerst die Demo verlassen.");
   if (!(await requestVaultPermission(aktiv))) throw new Error("Der Tresor wurde nicht freigegeben.");
+  if (einlesenGesperrt(await readIndex(aktiv))) throw new Error(EINLESEN_GESPERRT);
   const { probe, manifest, index, quelle } = await sicherungPruefen(await sicherungFinden(gewaehlt), aktiv, zugang, { abbruch });
   if (!probe.ok || !index) throw new Error(`Die Sicherung hat die Probe nicht bestanden: ${probe.fehler.slice(0, 3).join(" · ")}`);
   fortschritt?.(0, manifest.files.length);

@@ -11,10 +11,10 @@ const mb = (b: number) => `${(b / 1048576).toLocaleString("de-DE", { maximumFrac
 
 export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe: EinleseProbe; onEinlesen: (wahl: Record<string, Seite>, fortschritt: (n: number, gesamt: number) => void) => Promise<void>; onClose: () => void; onEingang?: () => void }) {
   const [laeuft, setLaeuft] = useState(false); const [lauf, setLauf] = useState<Lauf | null>(null); const [fehler, setFehler] = useState("");
-  const z = probe.ok && !probe.akteLeer ? probe.zusammen : undefined;
+  const z = probe.ok && !probe.gesperrt && !probe.akteLeer ? probe.zusammen : undefined;
   const [wahl, setWahl] = useState<Record<string, Seite>>(() => Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, k.vorschlag])));
   const alle = (s: Seite) => setWahl(Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, s])));
-  const darf = probe.ok && (probe.akteLeer || Boolean(z));
+  const darf = probe.ok && !probe.gesperrt && (probe.akteLeer || Boolean(z));
   const nichtsZuTun = Boolean(z && !z.zaehlung.neu && !z.zaehlung.konflikte && !z.zaehlung.uebernommen && !z.zurueck);
   // Laufanzeige (Klaus 03.12.2026): Punkte sofort nach dem Tipp, dann „Datei n von N“ mit Balken.
   const einlesen = async () => { setLaeuft(true); setLauf({ text: "Sicherung wird eingelesen" }); setFehler(""); try { await onEinlesen(wahl, (n, gesamt) => setLauf({ text: "Sicherung wird eingelesen: Datei", n, gesamt })); } catch (e) { setFehler(e instanceof Error ? e.message : "Einlesen nicht möglich."); setLaeuft(false); setLauf(null); } };
@@ -29,6 +29,7 @@ export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe:
       </ul>
       {probe.fehler.length > 0 && <div className="form-error" data-einlesen-fehler><strong>Die Sicherung ist beschädigt und wird nicht eingelesen.</strong><ul>{probe.fehler.slice(0, 8).map((f) => <li key={f}>{f}</li>)}</ul></div>}
       {probe.warnungen.length > 0 && <div className="sync-message warning" data-einlesen-warnungen><strong>{probe.warnungen.length} Warnung{probe.warnungen.length === 1 ? "" : "en"}: Was hier fehlt, kommt beim Einlesen nicht zurück.</strong><ul>{probe.warnungen.slice(0, 6).map((f) => <li key={f}>{f}</li>)}</ul></div>}
+      {probe.ok && probe.gesperrt && <div className="sync-message warning" data-einlesen-gesperrt><strong>{probe.gesperrt}</strong></div>}
       {z && <div className="sync-message" data-einlesen-zusammen>
         <strong>Deine Akte ist nicht leer ({probe.akteZaehlung.dokumente} Dokumente, {probe.akteZaehlung.eintraege} Einträge). Die Sicherung wird zusammengeführt:</strong>
         <ul data-einlesen-zaehlung>
@@ -52,7 +53,7 @@ export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe:
       {darf && <p data-einlesen-bereit>{probe.warnungen.length ? `Die Probe ist ohne Fehler durchgelaufen, aber mit ${probe.warnungen.length} Warnung${probe.warnungen.length === 1 ? "" : "en"} (siehe oben).` : "Die Probe ist bestanden."} {z ? (nichtsZuTun ? "Es gibt nichts zusammenzuführen – alles ist schon da." : "„Zusammenführen“ kopiert neue Dateien, prüft jede Kopie und übernimmt danach die Einträge.") : "„Jetzt einlesen“ kopiert alle Dateien in die leere Akte, prüft jede Kopie und übernimmt danach das Register."}</p>}
       {fehler && <p className="form-error">{fehler}</p>}
       {laeuft && <LaufAnzeige lauf={lauf}/>}
-      <div className="modal-actions"><button className="button secondary" onClick={onClose} disabled={laeuft}>{nichtsZuTun ? "Schließen" : "Abbrechen"}</button>{darf && !nichtsZuTun && <button className="button primary" data-einlesen-start disabled={laeuft} onClick={() => void einlesen()}>{laeuft ? (z ? "Wird zusammengeführt …" : "Wird eingelesen …") : (z ? "Zusammenführen" : "Jetzt einlesen")}</button>}</div>
+      <div className="modal-actions"><button className="button secondary" onClick={onClose} disabled={laeuft}>{nichtsZuTun || (probe.ok && probe.gesperrt) ? "Schließen" : "Abbrechen"}</button>{darf && !nichtsZuTun && <button className="button primary" data-einlesen-start disabled={laeuft} onClick={() => void einlesen()}>{laeuft ? (z ? "Wird zusammengeführt …" : "Wird eingelesen …") : (z ? "Zusammenführen" : "Jetzt einlesen")}</button>}</div>
     </div>
   </div>;
 }
