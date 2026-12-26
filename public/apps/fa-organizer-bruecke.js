@@ -129,7 +129,8 @@
       if (d.typ !== "fa-organizer-angenommen" || !p) return;
       offen.delete(d.id); clearTimeout(p.timer); p.fertig({ ok: d.ok === true, text: typeof d.text === "string" ? d.text : undefined,
         // R5 (14.12.2026): Antwort je Datei { pfad, name, stand, text } – stand: angenommen · unbestaetigt · fehlt · fehler; später je Datei
-        // noch „fa-organizer-brief“ (abgelegt · fehler), das reicht die Brücke als Ereignis „do-rahmen-brief“ weiter.
+        // noch „fa-organizer-brief“ (abgelegt · fehler; schonDa = lag schon in der Akte, nicht neu abgelegt – der Organizer behält den Brief,
+        // bis du ihn bestätigst), das reicht die Brücke als Ereignis „do-rahmen-brief“ weiter.
         je: Array.isArray(d.je) ? d.je : [] });
     });
     W.addEventListener("message", function (e) {
@@ -138,7 +139,7 @@
       // 2.28.121 A2: Knopf „Organizer leeren“ in der Akte → Ereignis „do-rahmen-leeren“ im Organizer (er zeigt seinen eigenen Leeren-Weg).
       if (d.typ === "fa-organizer-leeren") { try { W.dispatchEvent(new CustomEvent("do-rahmen-leeren")); } catch { /* alter Browser */ } return; }
       if (d.typ !== "fa-organizer-brief") return;
-      try { W.dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { uebergabe: d.id, pfad: d.pfad, name: d.name, stand: d.stand, text: d.text, ziel: d.ziel === "private-akte" || d.ziel === "private-brain" ? d.ziel : "familienakte" } })); } catch { /* alter Browser: die Leiste der Akte zeigt es */ }
+      try { W.dispatchEvent(new CustomEvent("do-rahmen-brief", { detail: { uebergabe: d.id, pfad: d.pfad, name: d.name, stand: d.stand, text: d.text, schonDa: d.schonDa === true || undefined, ziel: d.ziel === "private-akte" || d.ziel === "private-brain" ? d.ziel : "familienakte" } })); } catch { /* alter Browser: die Leiste der Akte zeigt es */ }
     });
     W.DO_RAHMEN = {
       name: "Familienakte",

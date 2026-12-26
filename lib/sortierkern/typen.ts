@@ -75,7 +75,10 @@ export type Datei = {
    *  sonst entscheiden die Felder. Nur Oberfläche und Index, der Kern sortiert nicht danach. */
   haken?: boolean;
   /** 0.4.60: Übergabe an mehrere Ziele – wer sie hat, wer fehlt, warum (src/zustellung.ts). Nur Oberfläche, nie im Index. */
-  zustellung?: { stand: string; da: string[]; offen: string[]; fehler?: Record<string, string> };
+  zustellung?: { stand: string; da: string[]; offen: string[]; fehler?: Record<string, string>; /** 0.4.62: Ziele, die „lag schon da“ gemeldet haben */ schon?: string[] };
+  /** 0.4.62 (HS-WPP 25.12.2026): alle Ziele haben sie, aber diese (Kennung, leer = das eine Ziel der Hülle) meldeten „lag schon da“ – bleibt samt Brief im
+   *  Arbeitsordner, bis du bestätigst (src/schon-da.tsx). Nur Oberfläche, nie im Index. */
+  schonDa?: string[];
   /** 0.4.44 (HS3/Klaus 16.12.): Stand der sieben Felder, als der Haken gesetzt wurde – ändert sich danach ein Feld (Siebe, KI, Stift), verfällt der Haken. */
   hakenFp?: string;
   /** Pfad im Ordner, z. B. „Eingang/scan_0412.pdf“. Eindeutig. */

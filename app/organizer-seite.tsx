@@ -272,7 +272,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   }, []);
   // 2.28.125 (3): Briefe und Schlussmeldung des Ziels „Private Akte“ – direkt an den Rahmen bzw. in die Leiste der Hülle
   useEffect(() => {
-    const brief = (e: Event) => { const a = (e as CustomEvent<BriefAntwort & { ziel?: TresorOrganizerZiel }>).detail; if (a) rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: a.ziel === "private-brain" ? "private-brain" : "private-akte" }, location.origin); };
+    const brief = (e: Event) => { const a = (e as CustomEvent<BriefAntwort & { ziel?: TresorOrganizerZiel }>).detail; if (a) rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ...(a.text === SCHON_IN_AKTE ? { schonDa: true } : {}), ziel: a.ziel === "private-brain" ? "private-brain" : "private-akte" }, location.origin); };
     const meldung = (e: Event) => { const m = (e as CustomEvent<{ ok: boolean; text: string }>).detail; if (m) setMeldung({ ok: m.ok, text: m.text }); };
     window.addEventListener(ORGANIZER_BRIEF_PA, brief); window.addEventListener(ORGANIZER_MELDUNG_PA, meldung);
     return () => { window.removeEventListener(ORGANIZER_BRIEF_PA, brief); window.removeEventListener(ORGANIZER_MELDUNG_PA, meldung); };
@@ -281,7 +281,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   useEffect(() => {
     const brief = (e: Event) => {
       const a = (e as CustomEvent<BriefAntwort>).detail; if (!a) return;
-      rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: "familienakte" }, location.origin); // 2.28.142: der Organizer zählt je Ziel
+      rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ...(a.text === SCHON_IN_AKTE ? { schonDa: true } : {}), ziel: "familienakte" }, location.origin); // 2.28.142: der Organizer zählt je Ziel
       const l = lauf.current.get(a.uebergabe); if (!l) return;
       if (a.stand === "abgelegt") { l.abgelegt++; if (a.bereich) l.bereiche[a.bereich] = (l.bereiche[a.bereich] || 0) + 1; if (a.text === SCHON_IN_AKTE) l.aktualisiert = (l.aktualisiert || 0) + 1; } else l.zurueck.push(`„${a.name}“ – ${a.text}`);
       const fertig = l.abgelegt + l.zurueck.length >= l.gesamt;

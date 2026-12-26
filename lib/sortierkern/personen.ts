@@ -5,12 +5,38 @@
  */
 import type { Wert } from "./typen.ts";
 
-export type HaushaltPerson = { vorname: string; name: string; anrede: "Herr" | "Frau" | "Kind" | string; titel?: string };
+export type HaushaltPerson = { vorname: string; name: string; anrede: "Herr" | "Frau" | "Kind" | string; titel?: string; id?: string; /** 0.4.62 (FA 2.28.144): weitere Schreibweisen aus Briefen; gezeigt und benannt wird immer vorname + name */ auchAls?: string[] };
 export type Haushalt = { name: string; personen: HaushaltPerson[]; fahrzeuge?: Array<string | { kennzeichen: string; halter?: string }>; nummern?: Array<{ wert: string; person: string }> };
 
 const voll = (p: HaushaltPerson) => `${p.vorname} ${p.name}`;
 const kurz = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]/g, "");
 const w = (wert: string, sicher: boolean, grund: string): Wert => ({ wert, sicher, grund, quelle: "regel" });
+
+// ---------- Schreibweisen (0.4.62): eine Person, ein Name ----------
+type Person = { name: string; auchAls: string[] };
+let AKTE_NAMEN: Person[] = [], EIGENE_NAMEN: Person[] = [];
+const faltName = (s: string) => s.toLowerCase().replace(/ß/g, "ss").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const lesbar = (l: unknown): string[] => (Array.isArray(l) ? l.filter((x): x is string => typeof x === "string").map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => x.length >= 3 && x.length <= 80).slice(0, 40) : []);
+/** Personen der Akte mit ihren Schreibweisen (aus `haushaltSetzen`). */
+export function schreibweisenAkte(h: Haushalt | null | undefined) { AKTE_NAMEN = (h?.personen || []).map((p) => ({ name: `${p?.vorname || ""} ${p?.name || ""}`.replace(/\s+/g, " ").trim(), auchAls: lesbar(p?.auchAls) })).filter((p) => p.name); }
+/** Eigenständig (ohne Akte) von dir eingetragen („Mara Testfeld / Mara Testfeldt“). */
+export function schreibweisenEigene(l: unknown) { EIGENE_NAMEN = (Array.isArray(l) ? l : []).flatMap((p) => (p && typeof p.name === "string" && p.name.trim() ? [{ name: p.name.trim(), auchAls: lesbar(p.auchAls) }] : [])).slice(0, 300); }
+export const schreibweisen = (): readonly Person[] => [...AKTE_NAMEN, ...EIGENE_NAMEN];
+/** Der Anzeigename zu einer Schreibweise („Frau Testfeldt, Mara“ → „Mara Testfeld“). Passt keine oder mehr als eine Person, bleibt der Wert. */
+export function anzeigeName(wert: string): string {
+  const roh = (wert || "").replace(/\s+/g, " ").trim(), alle = schreibweisen(); if (!roh || !alle.length) return wert;
+  const ohne = roh.replace(/^(?:Herrn?|Frau)\s+/i, ""), m = /^([^,]+),\s*([^,]+)$/.exec(ohne), formen = new Set([roh, ohne, m ? `${m[2]} ${m[1]}` : ""].map(faltName).filter(Boolean));
+  const treffer = new Set(alle.filter((p) => formen.has(faltName(p.name)) && p.name.includes(" ") || p.auchAls.some((a) => formen.has(faltName(a)))).map((p) => p.name));
+  return treffer.size === 1 ? [...treffer][0] : wert;
+}
+/** Text für den Abgleich: jede eingetragene Schreibweise wird zum Anzeigenamen. Ein einzelnes Wort zählt nur, wenn es kein Teil eines Anzeigenamens ist. */
+function mitAnzeigenamen(text: string): string {
+  const alle = schreibweisen(), teile = new Set(alle.flatMap((p) => p.name.split(" ")).map(faltName)), zu = new Map<string, Set<string>>();
+  for (const p of alle) for (const a of p.auchAls) if (a.includes(" ") || !teile.has(faltName(a))) zu.set(a.toLowerCase(), (zu.get(a.toLowerCase()) || new Set()).add(p.name));
+  const l = [...zu.entries()].filter(([, s]) => s.size === 1).sort((a, b) => b[0].length - a[0].length); if (!l.length) return text;
+  const namen = new Map(l.map(([a, s]) => [a, [...s][0]]));
+  return text.replace(new RegExp(`(?<![\\p{L}\\d])(?:${[...namen.values(), ...namen.keys()].map((a) => a.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[ \\t]+")).join("|")})(?![\\p{L}\\d])`, "giu"), (t) => namen.get(t.toLowerCase().replace(/[ \t]+/g, " ")) || t);
+}
 
 const B = "A-Za-zÄÖÜäöüß";
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -38,6 +64,7 @@ export const umlauteZusammen = (t: string) => t.replace(/([A-Za-zäöüß])\s([�
 
 export function personZuordnen(text: string, betrifft: string | undefined, h: Haushalt | null | undefined): Wert | undefined {
   if (!h?.personen?.length) return undefined;
+  if (h.personen.some((p) => p.auchAls?.length)) { text = mitAnzeigenamen(text || ""); if (betrifft) betrifft = anzeigeName(betrifft); }
   const alt = !!(globalThis as { __personAlt?: boolean }).__personAlt;
   const t = alt ? text || "" : umlauteZusammen(text || "");
   const initialEinmal = (p: HaushaltPerson) => h.personen.filter((x) => x.name === p.name && x.vorname[0] === p.vorname[0]).length === 1;

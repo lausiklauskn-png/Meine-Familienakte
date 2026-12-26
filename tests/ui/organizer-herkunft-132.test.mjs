@@ -67,9 +67,10 @@ try {
   });
   await step("Nächste Übergabe: über die gespeicherte Herkunft direkt erkannt (andere Bytes, anderer Name) – keine Dublette", async () => {
     await geben(fr, [B("Scan_007 – Brief 3 von 4.txt", 1, { herkunft: { datei: "Scan_007.pdf", groesse: 900000, seiten: [3] } })], "dritter");
-    await briefe(fr, 6); await page.waitForTimeout(500);
+    const b = await briefe(fr, 6); await page.waitForTimeout(500);
     const d = await dokumente(page), m = await meldung(page);
-    return soll(d.length === 5 && /1 schon in der Akte/.test(m), { d, m }) && `${d.length} Unterlagen · „${m}“`;
+    // 2.28.145: der Brief kommt mit `schonDa` zurück (der Organizer behält ihn, bis du bestätigst); neu Abgelegtes trägt das Kennzeichen nie
+    return soll(d.length === 5 && /1 schon in der Akte/.test(m) && b[5]?.schonDa === true && b.slice(0, 5).every((x) => !x.schonDa), { d, m, b }) && `${d.length} Unterlagen · „${m}“`;
   });
   await step("Zwei verschiedene Briefe mit ähnlichem Text (Lohn April gegen März) fallen NICHT zusammen – April wird neu angelegt", async () => {
     MONAT.push("April");
