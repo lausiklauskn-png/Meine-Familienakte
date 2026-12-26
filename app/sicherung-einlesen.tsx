@@ -13,9 +13,9 @@ export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe:
   const [laeuft, setLaeuft] = useState(false); const [lauf, setLauf] = useState<Lauf | null>(null); const [fehler, setFehler] = useState("");
   const z = probe.ok && !probe.akteLeer ? probe.zusammen : undefined;
   const [wahl, setWahl] = useState<Record<string, Seite>>(() => Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, k.vorschlag])));
-  const alle = (s: Seite) => setWahl(Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, s])));
+  const alle = (s: Seite) => setWahl({ ...wahl, ...Object.fromEntries((z?.konflikte || []).map((k) => [k.schluessel, s])) });
   const darf = probe.ok && (probe.akteLeer || Boolean(z));
-  const nichtsZuTun = Boolean(z && !z.zaehlung.neu && !z.zaehlung.konflikte && !z.zaehlung.uebernommen && !z.zurueck);
+  const nichtsZuTun = Boolean(z && !z.zaehlung.neu && !z.zaehlung.konflikte && !z.zaehlung.uebernommen && !z.zurueck && !(z.veraendert || []).some((v) => wahl[v.schluessel] === "dort"));
   // Laufanzeige (Klaus 03.12.2026): Punkte sofort nach dem Tipp, dann „Datei n von N“ mit Balken.
   const einlesen = async () => { setLaeuft(true); setLauf({ text: "Sicherung wird eingelesen" }); setFehler(""); try { await onEinlesen(wahl, (n, gesamt) => setLauf({ text: "Sicherung wird eingelesen: Datei", n, gesamt })); } catch (e) { setFehler(e instanceof Error ? e.message : "Einlesen nicht möglich."); setLaeuft(false); setLauf(null); } };
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !laeuft && onClose()}>
@@ -40,6 +40,11 @@ export function SicherungEinlesenDialog({ probe, onEinlesen, onClose }: { probe:
         </ul>
         <p className="fine-print">Gelöscht wird nichts. {z.zurueck > 0 ? "Ersetzt werden nur beschädigte Dateien." : "Vorhandene Dateien werden nicht ersetzt."} Das bisherige Register wird vorher gesichert.</p>
         {z.liste.length > 0 && <details data-einlesen-liste><summary>Was kommt dazu? ({z.liste.length})</summary><ul>{z.liste.slice(0, 60).map((x, i) => <li key={i}>{x.art === "neu" ? "neu" : x.art === "gleich-datei" ? "schon da (gleiche Datei)" : x.art === "neu-nummeriert" ? "neu, mit neuer Nummer" : "übernommen"} · {x.titel}</li>)}{z.liste.length > 60 && <li>… und {z.liste.length - 60} weitere</li>}</ul></details>}
+      </div>}
+      {z && (z.veraendert || []).length > 0 && <div className="einlesen-konflikte" data-einlesen-veraendert>
+        <strong>{z.veraendert!.length === 1 ? "1 Datei ist" : `${z.veraendert!.length} Dateien sind`} nicht mehr so, wie die Akte sie abgelegt hat</strong>
+        <p className="fine-print">Von dir geändert? Dann nichts anhaken. Lässt sie sich nicht mehr öffnen? Dann anhaken – die jetzige Datei bleibt daneben liegen.</p>
+        <ul>{z.veraendert!.map((v) => <li key={v.schluessel}><label><input type="checkbox" data-einlesen-veraendert-holen={v.schluessel} checked={wahl[v.schluessel] === "dort"} onChange={(e) => setWahl({ ...wahl, [v.schluessel]: e.target.checked ? "dort" : "hier" })}/> „{v.titel}“ aus der Sicherung holen</label></li>)}</ul>
       </div>}
       {z && z.konflikte.length > 0 && <div className="einlesen-konflikte" data-einlesen-konflikte>
         <div className="button-row"><strong>Welche Fassung behalten?</strong><button type="button" className="button secondary" data-einlesen-alle-hier onClick={() => alle("hier")}>Alle: meine behalten</button><button type="button" className="button secondary" data-einlesen-alle-dort onClick={() => alle("dort")}>Alle: aus der Sicherung</button></div>

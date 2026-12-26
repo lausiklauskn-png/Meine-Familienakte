@@ -88,10 +88,12 @@ await probe("Sichern: heile Akte meldet nichts; leere Datei, veränderte Datei u
   const f = await akteMitFoto(), ssd = fs("SSD"); assert.deepEqual((await sichern(f, ssd, "2026-12-20T10:00:00.000Z")).fehlen, []);
   await verletzen(f); const r = await sichern(f, ssd, "2026-12-21T10:00:00.000Z"); assert.deepEqual(r.fehlen.map((x) => x.grund).sort(), ["anders", "leer", "leer"]); assert.ok(r.fehlen.some((x) => x.titel === "Foto Foto.jpg (leere Datei)"), JSON.stringify(r.fehlen));
 });
-await probe("Einlesen bei gleichem Register: leere, veränderte und fehlende Dateien kommen zurück; die veränderte bleibt daneben liegen", async () => {
+await probe("Einlesen bei gleichem Register: leere und fehlende Dateien kommen zurück; eine veränderte bleibt und wird genannt (2.28.146, B2), auf Wunsch kommt sie zurück und die veränderte bleibt daneben liegen", async () => {
   const f = await akteMitFoto(), ssd = fs("SSD"); await sichern(f, ssd, "2026-12-20T10:00:00.000Z"); const d = await verletzen(f);
   const teile = d[2].storedPath.split("/"), name = teile.pop(); f.root.find(teile.join("/")).inhalt.delete(name);
-  const p = await vault.sicherungProben(ssd.root, f.root); assert.equal(p.zusammen.zurueck, 4); const r = await vault.sicherungEinlesen(p.handle, f.root); assert.equal(r.zusammengefuehrt.geheilt, 3); assert.equal(r.kopiert, 1);
+  const p = await vault.sicherungProben(ssd.root, f.root); assert.equal(p.zusammen.zurueck, 3); assert.equal(p.zusammen.veraendert.length, 1); assert.equal(p.zusammen.veraendert[0].titel, d[1].titel || d[1].originalName);
+  const r = await vault.sicherungEinlesen(p.handle, f.root); assert.equal(r.zusammengefuehrt.geheilt, 2); assert.equal(r.kopiert, 1); assert.equal(f.root.find(d[1].storedPath).bytes.toString(), "Etwas ganz anderes", "die veränderte Datei wurde ersetzt"); assert.ok(r.warnungen.some((w) => w.includes("Brief") && /blieb, wie es ist/.test(w)), r.warnungen.join());
+  const z = await vault.sicherungEinlesen(p.handle, f.root, { [p.zusammen.veraendert[0].schluessel]: "dort" }); assert.equal(z.zusammengefuehrt.geheilt, 1); assert.ok(z.warnungen.some((w) => /liegt daneben als „.*_veraendert-/.test(w)), z.warnungen.join());
   for (const x of d) assert.match(await (await vault.readLocalDocumentFile(f.root, x.id)).text(), /^Erfundener Brief/); assert.equal(f.root.find(`${W}/03_Erinnerungsmedien/00_Unbehandelt/01_abcd1234_Foto.jpg`).bytes.toString(), "Erfundenes Foto");
   assert.ok(dateien(f.root).some((x) => /_veraendert-/.test(x.name) && x.bytes.toString() === "Etwas ganz anderes"), "veränderte Datei weg"); assert.deepEqual((await sichern(f, ssd, "2026-12-22T10:00:00.000Z")).fehlen, []);
 });
