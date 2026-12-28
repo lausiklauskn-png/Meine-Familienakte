@@ -2,6 +2,7 @@
  *  Rechnung = Zu zahlen, Bescheid = Erstattung bzw. Nachzahlung, Mahnung = Offener Betrag; Nebenbeträge Brutto, Netto, Verpflegung, MwSt, Retoure …
  *  Das alte Feld `betrag` bleibt der Hauptbetrag (Rückwärtsverträglichkeit). Ohne Oberfläche, ohne Netz. */
 import { vorzeichen, sollHabenSpalten, spalte } from "./vorzeichen.ts";
+import { betraegeImText, findeBrutto } from "./blp-betrag.ts";
 /** Feste Kennwörter (Schnittstelle mit dem FA-Strang, HS5 18.12. 08:15) – Anzeige-Wörter macht jede App selbst (`ROLLE_ANZEIGE`). */
 // 2.28.131 (HS5/Klaus 20.12.): Kontoauszug – nur die Kopfzahlen (alter/neuer Saldo, Summe Gutschriften/Belastungen), keine Einzelbuchungen
 export const BETRAG_ROLLEN = ["auszahlung", "zu-zahlen", "erstattung", "nachzahlung", "offen", "brutto", "netto", "verpflegung", "retoure", "mwst", "gebuehr", "beitrag", "sonstiges", "saldo-alt", "saldo-neu", "gutschriften", "belastungen", "lohnsteuer", "soli", "kirchensteuer", "sv-an"] as const;
@@ -21,7 +22,7 @@ export function rolleAus(v: string): BetragRolle | null {
 export type Betrag = { rolle: BetragRolle; cent: number; quelle: "regel" | "ki" | "du"; sicher: boolean; grund?: string };
 
 /** 0.4.64: Endsumme ist Endsumme – alle Wörter, die sagen, was am Ende zu zahlen ist. */
-export const ENDSUMME = /(?:noch |insgesamt )?zu (?:be)?zahlen(?:der betrag)?|zahlbetrag|(?<!netto[- ]?)(?:(?:rechnungs)?end-?(?:betrag|summe)|(?:ab)?schluss-?(?:betrag|summe)|rechnungs-?(?:betrag|summe)|gesamt-?(?:betrag|summe))|(?<!\p{L})m(?:ü|ue)ssen sie|sie m(?:ü|ue)ssen|(?:ü|ue)berweisen sie|zahlen sie|begleichen sie/iu;
+export const ENDSUMME = /(?:noch |insgesamt )?zu (?:be)?zahlen(?:der betrag)?|zahlbetrag|(?<!netto[- ]?)(?:(?:rechnungs)?end-?(?:betrag|summe)|(?:ab)?schluss-?(?:betrag|summe)|rechnungs-?(?:betrag|summe)|gesamt-?(?:betrag|summe)(?! der eink))|(?<!\p{L})m(?:ü|ue)ssen sie|sie m(?:ü|ue)ssen|(?:ü|ue)berweisen sie|zahlen sie|begleichen sie/iu;
 /** Hinter dem Betrag: „1.318,75 € ist zu zahlen“, „… sind bis zum 03.12. zu überweisen“. */
 export const ZAHLEN_DANACH = /^\s*(?:€|eur(?:o)?)?[\s,]*(?:(?:ist|sind|bleiben|bleibt)\s)(?:(?!nicht)[^\d\n.!?]|\d{1,2}\.\s?|\d{4}(?!\d)){0,40}?zu (?:(?:be)?zahlen|(?:ü|ue)berweisen|begleichen|entrichten)(?!\p{L})/iu;
 export const BEITRAG = /(?<!\p{L})(?:(?:gesamt|jahres|halbjahres|vierteljahres|quartals|monats|versicherungs|mitglieds|folge|erst)-?)?(?:beitrag|pr(?:ä|ae)mie)(?!\p{L})/iu;
@@ -67,6 +68,23 @@ const OHNE_CENT = new RegExp(`(?<![\\d.,])(?:${GRUPPEN}|\\d{1,7})(?![\\d]|[.,'�
 /** Ein Wort für einen Betrag und direkt dahinter eine Zahl ganz ohne Trennzeichen. */
 const KOMMA_FEHLT = /(?:summe|betrag|gesamt|zahlen|leistung|erstattung|zahlung|guthaben|beitrag|kosten)[ \t:]*(?:€|eur)?[ \t:]*(\d{4,9})(?![\d.,'’]|\s\d|\s?%)/giu, KOMMA_GRUND = "das Komma fehlt";
 const WAEHRUNG_NACH = /^\s?(?:€|eur(?:o)?(?!\p{L}))/iu, WAEHRUNG_VOR = /(?:€|(?<!\p{L})eur(?:o)?)\s?[-−–]?\s?$/iu;
+/** 0.4.65: Eine Zahl mit Einheit dahinter ist eine Menge, kein Betrag („Verbrauch gesamt 1.318,75 kWh“, „1.409,46 m³“, „19 %“, „32,50 ct/kWh“). Einzelne
+ *  Buchstaben nur klein (g, h, m, t): „H“ und „S“ sind Haben und Soll. */
+const EINHEIT_NACH = /^\s?(?:[%‰]|(?:prozent|[km]?wh|kwp?|kva|km(?:\/h)?|[cm]m|[km]?m[²³23®]|[cd]?m\^[23]|qm|cbm|ml|cl|hl|liter|ltr|kg|mg|gramm|tonnen?|zentner|ztr|st(?:ü|ue)cke?|stck|stk|std|stunden?|min(?:uten?)?|sek(?:unden?)?|tagen?|wochen|monaten?|jahren?|uhr|personen|punkten?|seiten?|kb|mb|gb|tb|mbit\/s|kcal|kj|volt|watt|amp(?:ere)?|ps|grad|°\s?c?|ct|cent)(?![\p{L}\d]))/iu, EINHEIT_BUCHSTABE = /^\s?[ghmt](?=\s|$|[.;)])/, LITER = /^\s?l(?=\s|$|[.,;)])/;
+/** Einheit VOR der Zahl („Gesamtverbrauch kWh 1.318,75“) – nicht, wenn sie zu einer eigenen Zahl gehört („1.200 kWh 384,00“, „3 Stück 249,99“) oder zu einem Preis („je kg“). */
+const EINHEIT_VOR = /(?<![\p{L}/])([km]?wh|m[²³23]|cbm|qm|kg|km|liter|ltr|st(?:ü|ue)ck|stk)\.?[\s:.)\]]*$/iu, STROM = /wh|m[³3]|cbm/i;
+/** Hinter diesen Wörtern stehen Ablesewerte. */
+const ZAEHLER = /(?:z(?:ä|ae)hler-?(?:st(?:a|ä|ae)nd|wert|nummer|nr)\p{L}*|ablese(?:wert|stand)|(?:anfangs|end|alter|neuer)[- ]?(?:z(?:ä|ae)hler)?stand(?= z(?:ä|ae)hler)|zustandszahl|brennwert)/giu, KEIN_ZAEHLER = /kosten|preis|betrag|summe|entgelt|geb(?:ü|ue)hr|gutschrift|€|(?<!\p{L})eur/iu;
+const VERBRAUCH = /(?:verbrauch|gewicht|menge|fl(?:ä|ae)che)[\s:.]*(?:(?:gesamt|insgesamt|(?:19|20)\d\d)[\s:.]*)*$/iu;
+/** Menge statt Betrag? `null` = Betrag, "" = Menge (zählt nirgends), sonst der Grund, warum es unklar ist. */
+function menge(vor: string, nach: string): string | null {
+  if (EINHEIT_NACH.test(nach) || EINHEIT_BUCHSTABE.test(nach) && !(/^\s?h/.test(nach) && /saldo|kontostand|(?<!\d)\d{1,2}\.\d{1,2}\./i.test(vor))) return ""; // „Kontostand 318,75 h“ = Haben
+  if (WAEHRUNG_NACH.test(nach) || WAEHRUNG_VOR.test(vor)) return null;
+  if (LITER.test(nach)) return /^\s?l\s*[\d€]/.test(nach) || /summe|betrag|zahlen/i.test(vor) ? "dahinter steht „l“ – Liter oder ein Trennstrich?" : ""; // „45,20 l 318,75“, „Summe 318,75 l“
+  const z = [...vor.matchAll(ZAEHLER)].pop(); if (z && !KEIN_ZAEHLER.test(vor.slice((z.index || 0) + z[0].length))) return "";
+  const e = EINHEIT_VOR.exec(vor); if (e) { const davor = vor.slice(0, e.index); if (!/(?:(?<!\p{L})(?:je|pro|per|à)|\/)\s*$/iu.test(davor) && (!/\d[\s.]*$/.test(davor) || /(?<!\d)(?:19|20)\d\d\s*$/.test(davor))) return STROM.test(e[1]) || VERBRAUCH.test(davor) ? "" : `davor steht „${e[1]}“ – vielleicht eine Menge`; }
+  return VERBRAUCH.test(vor) ? "ohne Euro-Zeichen – vielleicht ein Verbrauch, kein Betrag" : null;
+}
 /** Zeichen, als die eine Eins gelesen wird. */
 const STRICH = "[lIi|!/\\\\¦]";
 const nurZiffern = (s: string) => s.replace(/\D/g, "");
@@ -81,23 +99,26 @@ export function betragFunde(zeile: string, tabelle = false): BetragFund[] {
   const dazu = (index: number, roh: string, ganz: string, cent2: string, ohneCent = false, zweifel = "") => {
     let start = index, sicher = !zweifel, grund: string | undefined = zweifel || undefined, vielleicht: number | undefined, ziffern = nurZiffern(ganz);
     const ende = index + roh.length, vor = z.slice(0, index), nach = z.slice(ende);
-    if (/^\s?%/.test(nach) || ziffern.length > 9) return;
+    if (ziffern.length > 9) return; const mg = menge(vor, nach); if (mg === "") return; // eine Menge ist nie ein Betrag
     const mehr = (davor: string) => Number(davor + ziffern) * 100 + Number(cent2);
     const drei = /^\d{3}(?!\d)/.test(ganz); // nur vor genau drei Ziffern kann ein Tausender fehlen
     const strich = "davor steht ein Strich, vielleicht eine gelesene 1";
     let m: RegExpExecArray | null;
     if (drei && !ohneCent && (m = new RegExp(`(?<![\\p{L}\\d.,])(?:(\\d{1,3})\\s|${STRICH})\\.\\s?$`, "u").exec(vor))) { ziffern = (m[1] || "1") + ziffern; start = index - m[0].length; } // „l.318,75“, „1 .318,75“, „1 . 318,75“
+    else if (drei && !ohneCent && (m = /(?<![\d,]|(?<!\.)\.)(\d{1,3})(?:\.\.|[·•])$/.exec(vor))) { sicher = false; grund = "der Tausenderpunkt ist nicht sauber zu lesen"; vielleicht = mehr(""); ziffern = m[1] + ziffern; start = index - m[0].length; } // „6..351,31“, „6·351,31“ (0.4.65)
     else if (/[.,]$/.test(vor) && !/(?:\.\s?){2,}$/.test(vor)) { sicher = false; grund = "der Anfang des Betrags ist nicht lesbar"; if (drei) vielleicht = mehr("1"); }
-    else if (drei && (m = /(?<![\d.,])(\d{1,3})\.\s$/.exec(vor))) { // „Summe 1. 318,75“: Leerzeichen am Trennpunkt; am Zeilenanfang oder hinter „am“, „Nr.“ kann es eine Aufzählung oder ein Tag sein
+    else if (drei && (m = /(?<![\d,]|(?<!\.)\.)(\d{1,3})\.\s$/.exec(vor))) { // „Summe 1. 318,75“: Leerzeichen am Trennpunkt; am Zeilenanfang oder hinter „am“, „Nr.“ kann es eine Aufzählung oder ein Tag sein
       const davor = vor.slice(0, m.index).trim();
       if (!davor || /(?<!\p{L})(?:am|vom|zum|bis|nr\.?|pos\.?|position|den|der|dem|punkt)$/iu.test(davor)) { sicher = false; grund = "Lücke nach dem Punkt – gehört die Zahl davor zum Betrag?"; vielleicht = mehr(m[1]); } else { ziffern = m[1] + ziffern; start = m.index; }
     } else if ((m = /(?<![\d.,])\d{1,3}\.(\d{1,2})\s$/.exec(vor)) && m[1].length + ganz.search(/\D|$/) === 3) { sicher = false; grund = "Lücke mitten in der Zahl"; } // „1.31 8,75“
     else if (drei && (m = new RegExp(`(?<![\\p{L}\\d])(${STRICH})\\s?$`, "u").exec(vor)) && !(m[1] === "|" && trenner) && !(m[1] === "l" && /\d\s?l\s$/.test(vor))) { sicher = false; grund = strich; vielleicht = mehr("1"); }
     else if (/\p{L}$/u.test(vor) && !/(?:(?<!\p{L})(?:eur|euro|dm|chf|x|à)|\d\s?x)$/iu.test(vor)) { sicher = false; grund = "klebt an einem Buchstaben – vielleicht unvollständig gelesen"; }
     else if (!ohneCent && (m = /^(\d{1,3}) (\d{3})/.exec(ganz)) && !/^0/.test(ganz)) { sicher = false; grund = `„${m[1]}“ davor kann ein Tausender oder die Menge sein`; vielleicht = Number(ziffern.slice(m[1].length)) * 100 + Number(cent2); } // „2 318,75“: erst mit Gegenprobe sicher
+    if (ohneCent && /^[.,][OoQIl\d]/.test(nach)) { sicher = false; grund = "ein Buchstabe steht in der Zahl"; } // „2.375,O6“
+    if (mg && sicher) { sicher = false; grund = mg; }
     if (ohneCent && /^\d{4,}$/.test(ganz) && (grund === KOMMA_GRUND || ganz.length > 4)) { sicher = false; grund = KOMMA_GRUND; vielleicht = Number(ganz); } // „131875 €“
     const cent = Number(ziffern) * 100 + Number(cent2), glatt = start === index && /^\d[\d.\s'’‘´]*,\d{2}$/.test(roh);
-    aus.push({ cent, index: start, ende, text: glatt ? roh.replace(/[\s'’‘´]/g, ".") : ganzText(cent), vz: vorzeichen(z, start, ende), sicher, ...(grund ? { grund } : {}), ...(vielleicht !== undefined ? { vielleicht } : {}), ...(ohneCent ? { ohneCent: true as const } : {}) });
+    aus.push({ cent, index: start, ende, text: glatt ? roh.replace(/\s+(?=,)/g, "").replace(/[\s'’‘´]/g, ".") : ganzText(cent), vz: vorzeichen(z, start, ende), sicher, ...(grund ? { grund } : {}), ...(vielleicht !== undefined ? { vielleicht } : {}), ...(ohneCent ? { ohneCent: true as const } : {}) });
   };
   for (const m of z.matchAll(MIT_CENT)) {
     const g = m.groups!, i = m.index || 0;
@@ -109,6 +130,7 @@ export function betragFunde(zeile: string, tabelle = false): BetragFund[] {
   for (const m of z.matchAll(KOMMA_FEHLT)) { const i = (m.index || 0) + m[0].length - m[1].length; if (!/^(?:19|20)\d\d$/.test(m[1]) && !aus.some((f) => i < f.ende && i + m[1].length > f.index)) dazu(i, m[1], m[1], "00", true, KOMMA_GRUND); }
   if (/€|eur/i.test(z)) for (const m of z.matchAll(OHNE_CENT)) {
     const i = m.index || 0, ende = i + m[0].length, nach = z.slice(ende); if (aus.some((f) => i < f.ende && ende > f.index)) continue;
+    if (/^(?:\s?(?:€|eur(?:o)?))?\s?\d/i.test(nach) && aus.some((f) => f.index >= ende && /^[\s€eurEURO]*$/.test(z.slice(ende, f.index)) && !WAEHRUNG_NACH.test(z.slice(f.ende)))) continue; // „Betrag 8 €12.289,94“, „EUR 1 1.801,43“: die Zahl davor ist kein eigener Betrag (0.4.65)
     if (WAEHRUNG_NACH.test(nach) && !/^\s?(?:€|euro?)\s?\//i.test(nach) || WAEHRUNG_VOR.test(z.slice(0, i))) dazu(i, m[0], m[0], "00", true);
   }
   aus.sort((a, b) => a.index - b.index);
@@ -182,6 +204,43 @@ export function rechenprobe(text: string, art?: string): Map<number, string> {
   }
   return aus;
 }
+// ---------- Zweite Meinung (0.4.65) ----------
+// Der Leser von BookLedgerPro (lib/blp-betrag.ts, byte-gleich) liest denselben Text unabhängig davon. Sind sich beide einig, ist der Betrag sicher; sonst
+// „zwei Lesarten: a oder b“ und nicht sicher, nie still. Er kennt weder „noch zu zahlen“ noch Netto: er nimmt den größten Betrag der Summenzeilen. Erklärt der
+// Brief den Unterschied selbst (Abschlag abgezogen, Nachlass, Steuer), ist das keine zweite Lesart (gemessen an 760 Belegen: sonst verlören 40 von 668 richtigen ihr „sicher“, so sind es 3).
+type ZweitFund = { cent: number | null; andere?: number; moeglich?: number; kurz?: boolean; schwach?: boolean; sicher: boolean; grund: string; start: number; ende: number; zeile: number; zeilentext: string };
+let zweitText: string | null = null, zweitFunde: ZweitFund[] = [];
+const zweiter = (t: string): ZweitFund[] => { if (zweitText !== t) { zweitFunde = betraegeImText(t) as ZweitFund[]; zweitText = t; } return zweitFunde; };
+export const ZWEI_LESARTEN = "zwei Lesarten:";
+const lesarten = (a: number, b: number) => `${ZWEI_LESARTEN} ${ganzText(a)} oder ${ganzText(b)}`;
+/** Liest der zweite Leser an DIESER Stelle eine andere Zahl? („Gesamt 1 1.853,65“ → 1.853,65 oder 11.853,65). "" = nein. */
+export function zweiteLesart(text: string, f: TextFund): string {
+  if (!f.sicher || f.grund) return ""; // schon unsicher, oder mit einer Gegenprobe belegt
+  const x = zweiter(text).find((y) => y.zeile === f.zeile && y.start < f.ende && y.ende > f.index); if (!x || x.sicher) return "";
+  const anders = [x.cent, x.andere, x.moeglich].find((c): c is number => typeof c === "number" && c !== f.cent);
+  return x.kurz && x.andere === undefined || anders === undefined ? "" : x.kurz || x.cent === null || x.cent !== f.cent ? lesarten(f.cent, anders) : "";
+}
+const ABGEZOGEN = /abz(?:ü|ue)gl|abzgl|minus|abschl(?:a|ä)g|(?:an|voraus|teil)-?zahlung|(?:be|ge)zahlt|geleistet|erhalten|nachlass|rabatt|skonto|gutschrift|eigenanteil|selbst(?:behalt|beteiligung)/i, REST = /noch|rest|verbleib/i;
+/** Wählt der zweite Leser für den ganzen Text eine ANDERE Endsumme? `wort` = Beschriftung des gewählten Betrags. "" = einig, keine Meinung oder vom Brief erklärt. */
+export function zweiteEndsumme(text: string, cent: number, wort = ""): string {
+  const t = (text || "").replace(/\r/g, ""), b = findeBrutto(t) as { cents: number | null; viaKeyword: boolean; hinweis: string | null };
+  let c = b.cents;
+  if (c === null) { const x = b.hinweis ? zweiter(t).find((y) => y.grund === b.hinweis && !y.schwach) : undefined; if (!x || x.cent === cent || x.andere === cent || textFunde(t).some((f) => f.cent === cent && !!f.grund && f.sicher && f.zeile === x.zeile && f.index < x.ende && f.ende > x.start)) return ""; // keine Meinung, oder dieselbe Zahl, hier mit einer Gegenprobe belegt
+    c = x.moeglich ?? x.cent; }
+  else if (!b.viaKeyword) return ""; // nur der größte Betrag im Text, keine Summenzeile
+  if (c === cent || !c) return "";
+  const zeilen = t.split("\n"), funde = textFunde(t).filter((f) => f.cent > 0), je = (f: TextFund) => beschriftung(zeilen, funde.filter((x) => x.zeile === f.zeile), f, f.zeile).text;
+  // Netto oder Zwischensumme ist keine Endsumme; Netto + Steuer = gewählter Betrag
+  const dort = funde.filter((f) => f.cent === c); if (dort.length && dort.every((f) => /(?<!\p{L})netto|zwischen-?summe/iu.test(je(f)) && !/brutto/i.test(je(f)))) return "";
+  const bei = zweiter(t).filter((y) => y.cent === c); if (bei.length && bei.every((y) => menge(y.zeilentext.slice(0, y.start), y.zeilentext.slice(y.ende)) === "")) return ""; // ein Zählerstand („Zählerstand gesamt 48.025,88“)
+  if ([0.19, 0.07].some((q) => Math.abs(c! * (1 + q) - cent) <= 2)) return "";
+  // „Gesamt 8.942,85 − Abschlag 3.000,00 = noch zu zahlen 5.942,85“
+  if (c > cent) { const rest = c - cent, ab = funde.filter((f) => f.cent !== c && f.cent !== cent && (ABGEZOGEN.test(je(f)) || REST.test(wort))).map((f) => f.cent), eins = [...new Set(ab)]; if (eins.includes(rest) || ab.length > 1 && [ab, eins].some((l) => l.reduce((x, y) => x + y, 0) === rest)) return ""; }
+  // der gewählte Betrag steht unter der Summe, und die Beträge dazwischen sind genau der Unterschied („Rente 1.465,47 − 119,40 − 52,75 = Zahlbetrag 1.293,32“)
+  const unten = funde.map((f) => f.cent).lastIndexOf(cent); let oben = unten; while (oben >= 0 && funde[oben].cent !== c) oben--;
+  if (oben >= 0) { let s = 0; for (let i = unten - 1; i > oben; i--) if ((s += funde[i].cent) === Math.abs(c - cent)) return ""; }
+  return lesarten(cent, c);
+}
 const WORT = /\p{L}{2,}/u, ohneWaehrung = (t: string) => t.replace(/(?<!\p{L})(?:eur(?:o)?|dm|chf)(?!\p{L})/giu, " ");
 /** Was zu einem Betrag gehört: der Text zwischen dem vorigen Betrag der Zeile und diesem (lange Lücken und Führungspunkte zählen als ein Abstand) – oder,
  *  wenn die Zeile nur aus Zahlen besteht, die Beschriftung in der Zeile darüber (gleiche Spalte). */
@@ -232,7 +291,7 @@ export function hauptRolle(art: string | undefined, betraege: Betrag[], gehalt =
  *  Vorzeichen (2.28.131): vor- oder nachgestelltes Minus, „S/H“, „Soll/Haben“, „DR/CR“ am Betrag oder die Spalte unter „Soll | Haben“.
  *  `art` = Feld `schriftstueck`: beim Kontoauszug nur die Kopf- und Summenzahlen (KONTO_ROLLEN), sonst die Rollen des Briefs. */
 export function betraegeLesen(text: string, art?: string): Betrag[] {
-  const funde = new Map<BetragRolle, { cent: number; zeile: string; idx: number; sicher: boolean; nah?: boolean; grund?: string }>(), jeZeile = new Map<number, TextFund[]>();
+  const funde = new Map<BetragRolle, { cent: number; zeile: string; idx: number; sicher: boolean; nah?: boolean; grund?: string; fund?: TextFund }>(), jeZeile = new Map<number, TextFund[]>();
   for (const f of textFunde(text)) jeZeile.set(f.zeile, [...(jeZeile.get(f.zeile) || []), f]);
   const konto = /kontoauszug/i.test(art || "") && !(globalThis as { __kontoauszugAlt?: boolean }).__kontoauszugAlt;
   const rollen = konto ? KONTO_ROLLEN : ROLLEN, zeichen = !(globalThis as { __vorzeichenAlt?: boolean }).__vorzeichenAlt;
@@ -266,7 +325,7 @@ export function betraegeLesen(text: string, art?: string): Betrag[] {
       // ein sicher gelesener Betrag geht vor einem unsicheren, dann der direkt hinter dem Wort, sonst gilt die erste bzw. letzte Fundstelle
       // „Nachzahlung   212,48“ geht vor „Wenn eine Nachzahlung entsteht: ab August monatlich 195,00“
       const rest = vor.slice(best.pos).replace(new RegExp(best.r.muster.source, best.r.muster.flags), "").replace(/(?<!\p{L})(?:von|in h(?:ö|oe)he|inkl|einschl\p{L}*|mwst|ust|brutto|betrag|insgesamt|zu (?:ihren|meinen) gunsten)(?!\p{L})/giu, " "), nah = NAH_VOR.has(best.r.rolle) && !WORT.test(ohneWaehrung(rest));
-      if (!alt || (alt.sicher !== m.sicher ? m.sicher : alt.nah !== nah ? nah : !best.r.erste)) funde.set(best.r.rolle, { cent: c, zeile: z.trim().slice(0, 80), idx, sicher: m.sicher, grund: m.grund, nah });
+      if (!alt || (alt.sicher !== m.sicher ? m.sicher : alt.nah !== nah ? nah : !best.r.erste)) funde.set(best.r.rolle, { cent: c, zeile: z.trim().slice(0, 80), idx, sicher: m.sicher, grund: m.grund, nah, fund: m });
     }
   });
   // mehrere verschiedene Beiträge (je Monat, je Person, alt und neu): keiner ist sicher der Betrag, außer er steht als Summe da
@@ -274,7 +333,8 @@ export function betraegeLesen(text: string, art?: string): Betrag[] {
   if (bei && /rechnung/i.test(art || "") && !ganz.test(bei.zeile) && !/(?:jahres|versicherungs)-?(?:beitrag|pr(?:ä|ae)mie)/i.test(bei.zeile)) { bei.sicher = false; bei.grund ||= "einzelner Beitrag in einer Rechnung"; }
   if (bei && (wechsel || new Set(beitraege).size > 1 && !ganz.test(bei.zeile))) { bei.sicher = false; bei.grund ||= "mehrere Beiträge im Text"; }
   const probe = konto ? new Map<number, string>() : rechenprobe(text, art);
-  return [...funde.entries()].map(([rolle, f]) => { const zweifel = (f.sicher ? "" : f.grund) || probe.get(Math.abs(f.cent)) || "";
+  const t = (text || "").replace(/\r/g, ""), zweit = (rolle: string, f: { cent: number; zeile: string; fund?: TextFund }) => konto ? "" : f.fund && zweiteLesart(t, f.fund) || (rolle === "zu-zahlen" ? zweiteEndsumme(t, Math.abs(f.cent), f.zeile) : "");
+  return [...funde.entries()].map(([rolle, f]) => { const zweifel = (f.sicher ? "" : f.grund) || probe.get(Math.abs(f.cent)) || zweit(rolle, f) || "";
     return { rolle, cent: f.cent, quelle: "regel" as const, sicher: f.sicher && !zweifel, grund: `„${f.zeile}“${zweifel ? ` – ${zweifel}, bitte prüfen` : ""}` }; });
 }
 
@@ -327,6 +387,8 @@ export function betraegePruefen(text: string, art: string | undefined, gespeiche
     if (g && Math.abs(g.cent) >= 100_000 && Math.abs(g.cent) > a && Math.abs(g.cent) % 100_000 === a) return fertig(Math.abs(g.cent), `im Text steht ${g.grund}, gespeichert war nur das Ende der Zahl`, g.sicher && gelesen.some((b) => b.rolle !== rolle && Math.abs(b.cent) === a));
     // Endsumme ist Endsumme: nennt die KI einen anderen Betrag des Briefs, wird gefragt (nie vorab angehakt)
     if (g && g.sicher && rolle === "zu-zahlen" && Math.abs(g.cent) !== a) return fertig(Math.abs(g.cent), `gelesen: ${g.grund}`, false);
+    // 0.4.65: die beiden Leser sind sich nicht einig – nie still, aber auch nie vorab angehakt (was die KI genauso las, bleibt)
+    if (g && !g.sicher && g.grund?.includes(ZWEI_LESARTEN) && quelle !== "ki" && (Math.abs(g.cent) === a || quelle === "regel")) return Math.abs(g.cent) === a ? { rolle, alt, neu: null, grund: g.grund, sicher: false } : fertig(Math.abs(g.cent), g.grund, false);
     const p = probe.get(a); return p ? { rolle, alt, neu: null, grund: `${p} – bitte prüfen`, sicher: false } : null;
   };
   const vorschlaege = liste.flatMap((b) => { if (vonHand(b.quelle) || !b.cent) return []; const v = pruefen(b.rolle, b.cent, b.quelle); return v ? [v] : []; });

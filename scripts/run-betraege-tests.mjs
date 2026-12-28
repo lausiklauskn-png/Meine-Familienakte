@@ -53,6 +53,8 @@ const eintrag = (mehr) => ({ format: "datei-organizer-index", fassung: 1, dateie
 { // 2.28.146 (Klaus): „1 624,38“ nie als sichere 624,38; eine Zahl mit Einheit ist kein Betrag
   const { betragBrutto } = await import("../lib/betrag-brutto.ts"), b = (t) => { const x = betragBrutto(t); return x && [x.cent, x.sicher]; };
   assert.deepEqual(b("Summe EUR 1 624,38"), [162438, false]); assert.equal(b("Verbrauch gesamt 1.318,75 kWh"), null); assert.equal(b("Gesamt 27,50 m³"), null); assert.deepEqual(b("Verbrauch gesamt 1.318,75 kWh\nRechnungsbetrag 512,30 EUR"), [51230, true]); assert.deepEqual(b("Gesamtbetrag 12,00 € kWh-Preis"), [1200, true]); assert.deepEqual(b("Summe 512,30"), [51230, true]);
-  globalThis.__einheitAlt = true; assert.deepEqual(b("Verbrauch gesamt 1.318,75 kWh"), [131875, true], "Gegenprobe: ohne die Regel gälte der Verbrauch als Betrag"); delete globalThis.__einheitAlt;
-  gruen("„1 624,38“ ist nie sicher 624,38; „Verbrauch gesamt 1.318,75 kWh“ ist kein Betrag (Gegenprobe ohne die Regel)"); }
+  // 2.28.147: das erkennt jetzt der Kern (Datei-Organizer 0.4.65); eine Zahl ohne Einheit bleibt ein Betrag, sonst mäße die Probe nichts
+  const { textFunde, betraegeLesen: kernLesen } = await import("../lib/sortierkern/betraege.ts"); assert.deepEqual(textFunde("Verbrauch gesamt 1.318,75 kWh").map((f) => f.cent), []); assert.deepEqual(textFunde("Betrag gesamt 1.318,75 €").map((f) => f.cent), [131875]);
+  const zwei = kernLesen("Rechnung\nSumme 237,55\nGesamtbetrag brutto 250,00 EUR\nRechnungsbetrag 1 1.853,65 EUR", "Rechnung"); assert.ok(zwei.some((x) => !x.sicher && /zwei Lesarten/.test(x.grund || "")), JSON.stringify(zwei));
+  gruen("„1 624,38“ ist nie sicher 624,38; „Verbrauch gesamt 1.318,75 kWh“ ist kein Betrag; zwei Lesarten sind nie sicher (beides im Kern)"); }
 console.log(`Beträge mit Rolle: ${n} grün`);
