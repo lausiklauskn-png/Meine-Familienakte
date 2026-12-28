@@ -1,5 +1,6 @@
 /** 2.28.125 (HS5/Klaus 18.12.): der eigene Name ist nie der Absender. Quellen: „du“ aus der Akte (`DO_RAHMEN.ich()` → `ichSetzen`) und das
  *  Empfängerfeld des Briefs („Herrn⏎Name“, „Frau Name“). Ohne Oberfläche, ohne Netz; die Anschrift kommt nie hierher. */
+import { anzeigeName } from "./personen.ts";
 export type Ich = { name: string; imText: (text: string) => { name: boolean; anschrift: boolean } };
 let ICH: Ich | null = null;
 export function ichSetzen(i: Ich | null | undefined) { ICH = i && i.name && typeof i.imText === "function" ? i : null; }
@@ -42,6 +43,7 @@ export function ausgehend(text: string): boolean {
  *  (nicht ausgehend). Firmen mit Rechtsform sind nie „eigen“. */
 export function istEigenerName(wert: string | undefined, text = ""): boolean {
   if (!wert || FIRMA.test(wert) || !teile(wert).length) return false;
+  wert = anzeigeName(wert); // 0.4.62: auch in einer anderen Schreibweise
   if (empfaengerImText(text).some((e) => passtZu(wert, e))) return true;
   return !!ICH && passtZu(wert, ICH.name) && !ausgehend(text);
 }

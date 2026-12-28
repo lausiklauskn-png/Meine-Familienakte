@@ -51,6 +51,13 @@ public class ContentResolver {
         for (String k : new ArrayList<>(d.kinder)) entfernen(k);
         if (d.datei != null) d.datei.delete();
     }
+    public List<String> weg(String id) throws FileNotFoundException {
+        LinkedList<String> l = new LinkedList<>(); for (String k = id; k != null; k = doks.get(k).eltern) { if (!doks.containsKey(k)) throw new FileNotFoundException(k); l.addFirst(k); } return l;
+    }
+    public void umbenennen(String id, String name) throws FileNotFoundException {
+        Dok d = doks.get(id); if (d == null) throw new FileNotFoundException(id);
+        for (String k : doks.get(d.eltern).kinder) if (doks.get(k).name.equals(name)) throw new FileNotFoundException("gibt es schon"); d.name = name;
+    }
     private File datei(Uri u) throws FileNotFoundException { Dok d = doks.get(u.id); if (d == null || d.ordner) throw new FileNotFoundException(u.id); return d.datei; }
     public InputStream openInputStream(Uri u) throws IOException { geoeffnet++; return new FileInputStream(datei(u)); }
     public OutputStream openOutputStream(Uri u, String m) throws IOException { geschrieben++; return new FileOutputStream(datei(u)); }

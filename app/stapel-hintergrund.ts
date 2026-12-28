@@ -35,7 +35,7 @@ export function hintergrundStarten(quellen: StapelQuelle[]) {
     // 2.28.122 (Nachttest): EIN Wachdienst über alle Stapel – sonst ist er zwischen zwei Stapeln kurz aus (das Lesen je Stapel
     // startet und beendet ihn selbst), und bei ausgeschaltetem Bildschirm schläft die App genau dort ein.
     const { arbeitDienst } = await import("./arbeit-dienst");
-    await arbeitDienst.start(`Stapel 1 von ${quellen.length}`, "Familienakte liest Stapel");
+    await arbeitDienst.start(`Stapel 1 von ${quellen.length}`, "Familienakte liest Stapel", hintergrundAnhalten);
     const fehler: string[] = [];
     try {
     for (const [i, q] of quellen.entries()) {

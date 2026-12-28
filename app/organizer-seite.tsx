@@ -15,7 +15,7 @@ import { FAWOGA_LIFE_AREAS } from "../lib/document-intake";
 import { ORGANIZER_BRIEF, dateiKopieren, type BriefAntwort } from "./organizer-annahme";
 import { istAbbruch, ordnerHolen, ordnerNativDa } from "./ordner-quelle";
 import { lernFremdZaehlen } from "./lern-zaehler";
-import { arbeitDienst } from "./arbeit-dienst";
+import { arbeitDienst, dienstOffen, mitDienst } from "./arbeit-dienst";
 import { VORGANG_ZIEL, vorgangEnde, vorgangMelden, vorgangStumm } from "../lib/hintergrund";
 import { leserWaehlen, leserWahl } from "./lesekern";
 import { AKTE_NEU_OEFFNEN, AKTE_NICHT_LESBAR, ORGANIZER_LEEREN } from "../lib/speicher-fehler";
@@ -97,9 +97,11 @@ export type FamilienakteRahmen = {
 export const ANNAHME_ID = "organizer-annahme", ANNAHME_NAME = "Aus dem Organizer übernehmen";
 const annahmeAlt = () => !!(window as unknown as { __annahmeZeileAlt?: boolean }).__annahmeZeileAlt;
 const annahme = {
-  start(gesamt: number) { if (annahmeAlt()) return; vorgangStumm("eingang-lesen", true); vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n: 0, gesamt, text: "liest die Dateien ein" }); },
-  stand(n: number, gesamt: number, text: string) { if (!annahmeAlt()) vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n, gesamt, text }); },
+  dienst: dienstOffen({ art: "uebergabe", titel: "Aus dem Organizer übernehmen" }),
+  start(gesamt: number) { annahme.dienst.start(`0 von ${gesamt}`); if (annahmeAlt()) return; vorgangStumm("eingang-lesen", true); vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n: 0, gesamt, text: "liest die Dateien ein" }); },
+  stand(n: number, gesamt: number, text: string) { annahme.dienst.stand(`${n} von ${gesamt} · ${text}`, n, gesamt); if (!annahmeAlt()) vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, n, gesamt, text }); },
   ende(abgelegt?: number, zurueck = 0, wo = "") {
+    annahme.dienst.ende();
     if (annahmeAlt()) return; vorgangStumm("eingang-lesen", false);
     if (abgelegt === undefined) { vorgangEnde(ANNAHME_ID); return; }
     vorgangMelden({ id: ANNAHME_ID, name: ANNAHME_NAME, fertig: true, text: `✓ ${abgelegt} in der Familienakte abgelegt${zurueck ? ` · ${zurueck} zurück im Organizer` : ""}${wo ? ` · ${wo}` : ""}`, ...(abgelegt ? { link: { text: "Ansehen", ziel: "bibliothek-neu" } } : {}) });
@@ -172,8 +174,8 @@ async function anDiePrivateAkte(uid: string, fertig: Array<{ pfad: string; datei
   vorgangMelden({ id: PA_ID, name: PA_NAME, n: 0, gesamt: fertig.length });
   const { anPrivateAkte } = await import("./organizer-private-akte");
   // 2.28.142: jede Datei meldet sich sofort (vorher alle erst nach der letzten)
-  const { ergebnis, ohneSortierung } = await anPrivateAkte(uid, fertig, index, (k) => vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }), ziel,
-    (r) => window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ziel, ...r } })));
+  const { ergebnis, ohneSortierung } = await mitDienst({ art: "uebergabe", titel: PA_NAME }, (dienst) => anPrivateAkte(uid, fertig, index, (k) => { vorgangMelden({ id: PA_ID, name: PA_NAME, n: k, gesamt: fertig.length }); dienst.stand(`${k} von ${fertig.length}`, k, fertig.length); }, ziel,
+    (r) => window.dispatchEvent(new CustomEvent(ORGANIZER_BRIEF_PA, { detail: { uebergabe: uid, ziel, ...r } })), dienst.signal)).finally(() => vorgangEnde(PA_ID));
   const gesendet = ergebnis.filter((r) => r.stand === "abgelegt").length;
   const ort = gesendet ? (await (await import("./pro-verbund")).uebergabeTresor(ziel).catch(() => null))?.ort : undefined;
   const text = privateAkteAntwort({ gesendet, gesamt: fertig.length, fehler: fertig.length - gesendet, unbestaetigt, ohneSortierung, ort }, ziel);
@@ -272,7 +274,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   }, []);
   // 2.28.125 (3): Briefe und Schlussmeldung des Ziels „Private Akte“ – direkt an den Rahmen bzw. in die Leiste der Hülle
   useEffect(() => {
-    const brief = (e: Event) => { const a = (e as CustomEvent<BriefAntwort & { ziel?: TresorOrganizerZiel }>).detail; if (a) rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: a.ziel === "private-brain" ? "private-brain" : "private-akte" }, location.origin); };
+    const brief = (e: Event) => { const a = (e as CustomEvent<BriefAntwort & { ziel?: TresorOrganizerZiel }>).detail; if (a) rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ...(a.text === SCHON_IN_AKTE ? { schonDa: true } : {}), ziel: a.ziel === "private-brain" ? "private-brain" : "private-akte" }, location.origin); };
     const meldung = (e: Event) => { const m = (e as CustomEvent<{ ok: boolean; text: string }>).detail; if (m) setMeldung({ ok: m.ok, text: m.text }); };
     window.addEventListener(ORGANIZER_BRIEF_PA, brief); window.addEventListener(ORGANIZER_MELDUNG_PA, meldung);
     return () => { window.removeEventListener(ORGANIZER_BRIEF_PA, brief); window.removeEventListener(ORGANIZER_MELDUNG_PA, meldung); };
@@ -281,7 +283,7 @@ export function OrganizerSeite({ sichtbar, onZurueck, onUebergabe, akteBereit, d
   useEffect(() => {
     const brief = (e: Event) => {
       const a = (e as CustomEvent<BriefAntwort>).detail; if (!a) return;
-      rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ziel: "familienakte" }, location.origin); // 2.28.142: der Organizer zählt je Ziel
+      rahmen.current?.contentWindow?.postMessage({ typ: "fa-organizer-brief", id: a.uebergabe, pfad: a.pfad, name: a.name, stand: a.stand, text: a.text, ...(a.text === SCHON_IN_AKTE ? { schonDa: true } : {}), ziel: "familienakte" }, location.origin); // 2.28.142: der Organizer zählt je Ziel
       const l = lauf.current.get(a.uebergabe); if (!l) return;
       if (a.stand === "abgelegt") { l.abgelegt++; if (a.bereich) l.bereiche[a.bereich] = (l.bereiche[a.bereich] || 0) + 1; if (a.text === SCHON_IN_AKTE) l.aktualisiert = (l.aktualisiert || 0) + 1; } else l.zurueck.push(`„${a.name}“ – ${a.text}`);
       const fertig = l.abgelegt + l.zurueck.length >= l.gesamt;

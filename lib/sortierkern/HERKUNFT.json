@@ -1,11 +1,11 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "207ffbd5b31956d6ddbb4f26b417211e3ffce290",
- "stand": "2026-12-24",
+ "commit": "2aafdb5936cfa8fe9ec6e4b6a8eaa8f6700cf5cf",
+ "stand": "2026-12-26",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
-  "typen.ts": "0f82d21ccc1f5c035fc4851563bb4d68c84d002a2f45c73bd3768eab45604ee0",
+  "typen.ts": "bd49bffe1875d6120163899a6e38f2d735d1e29049100c9db0cf2a6fc1d01836",
   "kategorien.ts": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
   "erkennen.ts": "c3f29b4508292a007e8514f88ef356f1342a69b2ddc9bd99fe7fb8ee1793ebd7",
   "gehalt.ts": "cd74da1cfe1dbb437623d4c3e4fb4eba0df208af8ab20126d9d984fdf68d1c5f",
@@ -13,7 +13,7 @@
   "lernen.ts": "716c09cbd28444f60abed35a9241e5de0260292748c46873d4df7dfc3d745d7b",
   "wortmodell.ts": "2bead2913ccb979644d7294461f409e499651d91d9b325bd79f47bd9dfe0cf67",
   "wortmodell-daten.ts": "20a0b3842d00a4c13048d88ae63778310dd9e97cfdb8e41bb49cc686d5d85463",
-  "siebe.ts": "ee3facd4abf70f0e9d9b7c05471655f9cf346829ed30e8f7dce519c7f87b4564",
+  "siebe.ts": "c91c10b08f81ca24546781d2490576cfdc2547da86484078ca85981b27a41b7b",
   "artmodell.ts": "c2c663ee4ee9185f325b297e374c0802c025022dfa392880ca94cecbda248c99",
   "artmodell-daten.ts": "f0e44c43ea3beb0942509d857e6b5957972eb62d0c3898547dfdc92a197f1f2c",
   "absenderwahl.ts": "656d873e47838e3086f404e78fb80044e9d250daf734aa0cddfdd5e6687e9846",
@@ -23,8 +23,8 @@
   "htmltext.ts": "d56cde6580d29e10a03839fc99cda7b19460e04d518f9bbc1fc830c7fbb49822",
   "ki-sortieren.ts": "af3a50a1b55de906874c9bfbc2ae04a8f54790986e784f7fef55767e91ba0999",
   "lehrmodell.ts": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c",
-  "personen.ts": "b87bde2c368a1b8bce11ce395c984fa13bf8d08415ec1eb88b3ac8ea6e6291d6",
-  "ich.ts": "e2f1aa853c47881f5d78a917b841d7eaf5c8de77f5daf6d156c0b66edc55a438",
+  "personen.ts": "44c87bdda3107b2b8173ae3a19c61f1330d6b230f95be0400349c78965918204",
+  "ich.ts": "84bdab3f15713c39cfbb98c6f1568f118f61bbc940cbae557abe725b0581f4d4",
   "betraege.ts": "141ba75556b5ac7dcbb1c2810cf5e4b4a16438f4c9be74b8b814fb098e699063",
   "vorbild.ts": "f4c304cb51e709d2e04181376d74251542bcdba7831d37ff7e134d44fed3caf2",
   "blz.ts": "45d5034bb6f43523caaa92dee5bcfbce25d92f3d7e3a3bb986746e0710b60bfc",
@@ -34,6 +34,6 @@
   "konto.ts": "f05dfaebbba77d040a8806e42449e72f06a0b7858980cee090138679450fcf25",
   "lohnreihe.ts": "5f2fcb49751f7a9a193b900b8ff79eb3e5fd2f0f54ec72746834261ed92e2d05",
   "neu-auswerten.ts": "82303bdfeb7b6ada89b25de5ee2fee5f9fa92ff982875388bd6289d04636d0f3",
-  "namen.ts": "5ce22ee7c6e3f2a86af2b70356420830aeee8d139722b1019d5960cc4643aba6"
+  "namen.ts": "5b09ea876cfb45a66403daca12c2213a1f00aff539ab7dcd98a0ff599668ecac"
  }
 }

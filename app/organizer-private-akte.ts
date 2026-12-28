@@ -34,13 +34,14 @@ const INDEX_GRENZE = 19 * 1024 * 1024;
 /** Datei für Datei, danach der Index mit genau den übergebenen Dateien (gleicher Bezug). Eine misslungene Datei hält die übrigen nicht auf.
  *  `jeDatei` meldet jede Datei sofort; `ohneSortierung` = der Index ließ sich nicht senden (steht in der Schlussmeldung, wird nachgereicht). */
 export async function anPrivateAkte(uebergabe: string, dateien: Array<{ pfad: string; datei: File }>, indexText: string | null, stand: (k: number) => void, ziel: TresorOrganizerZiel = "private-akte",
-  jeDatei: (r: PrivateAkteErgebnis) => void = () => undefined): Promise<{ ergebnis: PrivateAkteErgebnis[]; ohneSortierung: boolean }> {
+  jeDatei: (r: PrivateAkteErgebnis) => void = () => undefined, /** „Anhalten“ in der Mitteilung: der Rest bleibt liegen, die Sortierung des Übergebenen geht noch hinaus */ abbruch?: AbortSignal): Promise<{ ergebnis: PrivateAkteErgebnis[]; ohneSortierung: boolean }> {
   const aus: PrivateAkteErgebnis[] = [], ok = ziel === "private-brain" ? PRIVATE_BRAIN_OK : PRIVATE_AKTE_OK;
   const melden = (r: PrivateAkteErgebnis) => { aus.push(r); jeDatei(r); };
   const vaultId = (await uebergabeTresor(ziel).catch(() => null))?.id || "", offen = await offeneLesen(vaultId, ziel).catch(() => [] as OffenerEintrag[]);
   const bezug = offen[0]?.bezug || bezugFuer(uebergabe);
   for (const [i, { pfad, datei }] of dateien.entries()) {
     stand(i);
+    if (abbruch?.aborted) { melden({ pfad, name: datei.name, stand: "fehler", text: "Angehalten – noch nicht übergeben." }); continue; }
     if (ziel === "private-brain" && !datei.size) { melden({ pfad, name: datei.name, stand: "fehler", text: `Eine leere Datei geht nicht ${zielAn(ziel)}.` }); continue; }
     try {
       const { vertrag } = await proDateiWeitergeben(datei, dokumentIdFuer(await hex(datei)), ziel, bezug);

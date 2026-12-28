@@ -169,6 +169,8 @@ gruen("Zustand in einer Zeile");
   const J = Date.parse("2026-12-25T12:00:00"), gut = { zeit: "2026-12-25T10:00:00", ordner: "x", ok: true, fingerabdruck: "f", dateien: 1 }, e = { eingerichtet: true, name: "SSD", letzte: gut, letzteGelungen: gut, stand: { geaendert: false, neu: 0 }, jetzt: J };
   const l2 = { ...gut, fehlen: 2, fehlenNamen: ["Brief A", "Brief B"] }, a2 = z.sicherungsAmpel({ ...e, letzte: l2, letzteGelungen: l2 });
   assert.equal(a2.stufe, "rot"); assert.equal(a2.ziel, "fehlen"); assert.match(a2.satz, /2 Originale fehlen in deiner Akte: „Brief A“, „Brief B“\. Ältere Sicherungen bleiben darum liegen\.$/); assert.ok(!/✓/.test(a2.satz));
+  { const g = { ...gut, fehlen: 1, fehlenNamen: ["Brief A"] }, m = (zurueckgelegt) => z.sicherungsAmpel({ ...e, letzte: g, letzteGelungen: g, zurueckgelegt }), t = Date.parse(g.zeit); assert.equal(m(null).stufe, "rot"); assert.equal(m(new Date(t - 1000).toISOString()).stufe, "rot"); const b = m(new Date(t + 1000).toISOString()); assert.equal(b.stufe, "hinweis"); assert.match(b.satz, /Jetzt sichern$/); } // 2.28.145 N4
+  assert.equal(z.fehlenSatz(["A (leere Datei)"], 1), "1 Original ist beschädigt in deiner Akte: „A (leere Datei)“."); assert.match(z.fehlenSatz(["A (Datei verändert)", "B"], 2), /^2 Originale fehlen oder sind beschädigt in deiner Akte/); // 2.28.145
   assert.match(z.fehlenSatz(["A", "B", "C"], 5), /^5 Originale fehlen in deiner Akte: „A“, „B“, „C“ und 2 weitere\.$/); assert.match(z.fehlenSatz(["A"], 1), /^1 Original fehlt/);
   assert.equal(z.sicherungsAmpel(e).stufe, "gut", "Gegenprobe: fehlt nichts, bleibt es grün");
   gruen("Fehlende Originale: nie grün, Zahl und Namen stehen da");

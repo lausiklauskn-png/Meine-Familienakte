@@ -76,6 +76,15 @@ public class FamilienakteTresorPlugin extends Plugin {
         if (!erlaubt) throw new IOException("FA_TRESOR_FREIGABE_FEHLT");
         return new SafAblage(getContext().getContentResolver(), baum);
     }
+    /** 2.28.145: Hinweise auf unlesbare Inhaltsverzeichnisse gehen mit jeder Antwort hinaus; gezeigt werden sie in app/tresor-befund.tsx.
+     *  Arbeits-Thread. Beide Plätze, damit auch der gemeinsame Tresor für Übergaben nie still zurückfällt. */
+    private JSObject mitHinweisen(JSObject z) {
+        java.util.List<java.util.Map<String, Object>> neu = new java.util.ArrayList<>();
+        if (adapter != null) neu.addAll(adapter.hinweise());
+        if (uebergabeAdapter != null) neu.addAll(uebergabeAdapter.hinweise());
+        if (!neu.isEmpty()) try { z.put("tresorHinweise", new JSArray(Json.schreiben(neu))); } catch (Exception e) { /* bei der nächsten Antwort wieder */ }
+        return z;
+    }
     private static String code(Exception e) {
         String code = e.getMessage();
         return code != null && code.matches("[A-Z0-9_]+") ? code : "FA_TRESOR_NICHT_ERREICHBAR";
@@ -94,7 +103,7 @@ public class FamilienakteTresorPlugin extends Plugin {
                 String ort = prefs().getString("name", ortName(uri));
                 JSObject z = new JSObject().put("status", adapter == null ? "gesperrt" : "offen").put("uebergaben",true).put("id", id).put("ort", ort);
                 JSObject u = uebergabeOrt(); if (u != null) z.put("uebergabeOrt", u);
-                call.resolve(z);
+                call.resolve(mitHinweisen(z));
             } catch (Exception e) {
                 if (adapter != null) { adapter.close(); adapter = null; }
                 // Grund mitgeben (z. B. anderer Tresor am gemerkten Ort); der gemerkte Ort bleibt, kein Ersatzspeicher.
@@ -126,7 +135,7 @@ public class FamilienakteTresorPlugin extends Plugin {
         worker.execute(() -> {
             try { ProTresorAdapter.tresorOrdnerPruefen(ablage(uri), ortName(uri), false); }
             catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); return; }
-            dialog(call, uri, "", null);
+            dialog(call, uri, "", null, null);
         });
     }
     /** Ordnerfreigaben, die die Akte hält (Vorbild Private Akte 0.9.37 PaTresorPlugin.orte): Pro-Tresor, Modellablage, jeder gemerkte
@@ -147,15 +156,16 @@ public class FamilienakteTresorPlugin extends Plugin {
     }
 
     @PluginMethod public void entsperren(PluginCall call) {
-        dialog(call, prefs().getString("uri", ""), pfad(), prefs().getString("id", ""));
+        dialog(call, prefs().getString("uri", ""), pfad(), prefs().getString("id", ""), null);
     }
-    private void dialog(PluginCall call, String uri, String pfad, String erwartet) {
+    /** nochmal: Text nach einem falschen Passwort – das Fenster kommt damit wieder, bis es passt oder der Nutzer abbricht. */
+    private void dialog(PluginCall call, String uri, String pfad, String erwartet, String nochmal) {
         getActivity().runOnUiThread(() -> {
             EditText feld = new EditText(getContext());
             feld.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             feld.setSaveEnabled(false);
             new AlertDialog.Builder(getActivity()).setTitle("Pro-Tresor entsperren").setView(feld)
-                .setMessage("Passwort des vorhandenen gemeinsamen Tresors. Es wird kein neuer Tresor angelegt.")
+                .setMessage(nochmal != null ? nochmal : "Passwort des vorhandenen gemeinsamen Tresors. Es wird kein neuer Tresor angelegt.")
                 .setNegativeButton("Abbrechen", (d, w) -> { feld.setText(""); ungenutztFreigeben(uri); call.reject("Abgebrochen", "FA_TRESOR_ABGEBROCHEN"); })
                 .setOnCancelListener(d -> { feld.setText(""); ungenutztFreigeben(uri); call.reject("Abgebrochen", "FA_TRESOR_ABGEBROCHEN"); })
                 .setPositiveButton("Entsperren", (d, w) -> {
@@ -166,8 +176,11 @@ public class FamilienakteTresorPlugin extends Plugin {
                             Ablage a = ablage(uri, pfad);
                             String id = erwartet == null ? TresorOrdner.kennung(a) : erwartet;
                             ProTresorAdapter neu = ProTresorAdapter.oeffnen(a, id, java.nio.CharBuffer.wrap(geheim));
-                            call.resolve(uebernehmen(neu, uri, pfad).put("status", "offen").put("uebergaben",true));
-                        } catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); }
+                            call.resolve(mitHinweisen(uebernehmen(neu, uri, pfad).put("status", "offen").put("uebergaben",true)));
+                        } catch (Exception e) {
+                            String wieder = ProTresorAdapter.nochmalText(e);
+                            if (wieder != null) dialog(call, uri, pfad, erwartet, wieder); else { ungenutztFreigeben(uri); fehler(call, e); }
+                        }
                         finally { java.util.Arrays.fill(geheim, '\0'); }
                     });
                 }).show();
@@ -300,12 +313,12 @@ public class FamilienakteTresorPlugin extends Plugin {
                 if (!e.gefunden()) throw new IOException("FA_TRESOR_NICHT_VORHANDEN");
                 String id = TresorOrdner.kennung(ablage(uri, e.pfad));
                 if (id.equals(prefs().getString("id", ""))) throw new IOException("FA_TRESOR_SCHON_ARBEITSPLATZ");
-                uebergabeDialog(call, uri, e.pfad, id);
+                uebergabeDialog(call, uri, e.pfad, id, null);
             } catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); }
         });
     }
     @PluginMethod public void uebergabeOrtEntsperren(PluginCall call) {
-        uebergabeDialog(call, prefs().getString("u_uri", ""), prefs().getString("u_pfad", ""), prefs().getString("u_id", ""));
+        uebergabeDialog(call, prefs().getString("u_uri", ""), prefs().getString("u_pfad", ""), prefs().getString("u_id", ""), null);
     }
     @PluginMethod public void uebergabeOrtVergessen(PluginCall call) {
         worker.execute(() -> {
@@ -327,17 +340,17 @@ public class FamilienakteTresorPlugin extends Plugin {
                     .putString("u_uri", p.getString("uri", "")).putString("u_pfad", p.getString("pfad", "")).putString("u_id", p.getString("id", "")).putString("u_name", p.getString("name", "")).commit())
                     throw new IOException("FA_TRESOR_ORT_NICHT_GESPEICHERT");
                 uebergabeAdapter = adapter; adapter = neu;
-                call.resolve(new JSObject().put("status", "offen").put("id", neu.kennung()).put("ort", prefs().getString("name", "")));
+                call.resolve(mitHinweisen(new JSObject().put("status", "offen").put("id", neu.kennung()).put("ort", prefs().getString("name", ""))));
             } catch (Exception e) { fehler(call, e); }
         });
     }
-    private void uebergabeDialog(PluginCall call, String uri, String pfad, String id) {
+    private void uebergabeDialog(PluginCall call, String uri, String pfad, String id, String nochmal) {
         getActivity().runOnUiThread(() -> {
             EditText feld = new EditText(getContext());
             feld.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); feld.setSaveEnabled(false);
             Runnable zu = () -> { feld.setText(""); abbruch(call, uri); };
             new AlertDialog.Builder(getActivity()).setTitle("Gemeinsamen Tresor öffnen").setView(feld)
-                .setMessage(anzeige(uri, pfad) + "\n\nDas Passwort dieses Tresors (dasselbe wie in den anderen Pro-Apps). Deine Akte bleibt, wo sie ist.")
+                .setMessage(anzeige(uri, pfad) + "\n\n" + (nochmal != null ? nochmal : "Das Passwort dieses Tresors (dasselbe wie in den anderen Pro-Apps). Deine Akte bleibt, wo sie ist."))
                 .setNegativeButton("Abbrechen", (d, w) -> zu.run()).setOnCancelListener(d -> zu.run())
                 .setPositiveButton("Öffnen", (d, w) -> {
                     char[] geheim = new char[feld.length()]; feld.getText().getChars(0, feld.length(), geheim, 0); feld.setText("");
@@ -350,8 +363,11 @@ public class FamilienakteTresorPlugin extends Plugin {
                             }
                             if (uebergabeAdapter != null) uebergabeAdapter.close();
                             uebergabeAdapter = neu; ungenutztFreigeben(vorher);
-                            call.resolve(new JSObject().put("status", "offen").put("id", id).put("ort", anzeige(uri, pfad)));
-                        } catch (Exception e) { ungenutztFreigeben(uri); fehler(call, e); }
+                            call.resolve(mitHinweisen(new JSObject().put("status", "offen").put("id", id).put("ort", anzeige(uri, pfad))));
+                        } catch (Exception e) {
+                            String wieder = ProTresorAdapter.nochmalText(e);
+                            if (wieder != null) uebergabeDialog(call, uri, pfad, id, wieder); else { ungenutztFreigeben(uri); fehler(call, e); }
+                        }
                         finally { java.util.Arrays.fill(geheim, '\0'); }
                     });
                 }).show();
@@ -404,12 +420,12 @@ public class FamilienakteTresorPlugin extends Plugin {
             worker.execute(() -> {
                 try {
                     ProTresorAdapter.Einrichtung r = ProTresorAdapter.einrichten(s, e, name, java.nio.CharBuffer.wrap(geheim));
-                    JSObject antwort = uebernehmen(r.adapter, uri, r.pfad).put("status", "offen").put("uebergaben", true).put("angelegt", r.angelegt);
+                    JSObject antwort = mitHinweisen(uebernehmen(r.adapter, uri, r.pfad).put("status", "offen").put("uebergaben", true).put("angelegt", r.angelegt));
                     getActivity().runOnUiThread(() -> { d.dismiss(); call.resolve(antwort); });
                 } catch (Exception f) {
                     String c = code(f);
                     if (!neu && "TRESOR_PASSWORT_FALSCH".equals(c)) getActivity().runOnUiThread(() -> {
-                        status.setText("Das Passwort passt nicht zu diesem Tresor. Es wurde nichts verändert. Bitte erneut eingeben.");
+                        status.setText(ProTresorAdapter.nochmalText(f));
                         d.setCancelable(true); d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true); d.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(true);
                     });
                     else { ungenutztFreigeben(uri); getActivity().runOnUiThread(d::dismiss); fehler(call, f); }
@@ -435,20 +451,20 @@ public class FamilienakteTresorPlugin extends Plugin {
                 byte[] bytes = Base64.decode(data, Base64.NO_WRAP);
                 Eintrag e = p.ablegen(call.getString("documentId", ""), call.getString("name", ""), call.getString("mime", ""),
                     call.getData().optLong("date", 0), new ByteArrayInputStream(bytes), call.getString("auszug", ""), call.getString("ordner", ""));
-                call.resolve(new JSObject().put("entryId", e.id).put("vaultId", p.kennung()).put("sha256", e.sha256).put("size", e.groesse));
+                call.resolve(mitHinweisen(new JSObject().put("entryId", e.id).put("vaultId", p.kennung()).put("sha256", e.sha256).put("size", e.groesse)));
             } catch (Exception e) { fehler(call, e); }
         });
     }
     @PluginMethod public void lesen(PluginCall call) {
         worker.execute(() -> {
             try { byte[] bytes = offen(call).lesen(call.getString("entryId", ""));
-                call.resolve(new JSObject().put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)));
+                call.resolve(mitHinweisen(new JSObject().put("data", Base64.encodeToString(bytes, Base64.NO_WRAP))));
             } catch (Exception e) { fehler(call, e); }
         });
     }
     private interface UebergabeAktion { JSObject aus(ProTresorAdapter p, PluginCall call) throws Exception; }
     private void uebergabe(PluginCall call,UebergabeAktion aktion) {
-        worker.execute(() -> { try { call.resolve(aktion.aus(offen(call),call)); } catch(Exception e) { fehler(call,e); } });
+        worker.execute(() -> { try { call.resolve(mitHinweisen(aktion.aus(offen(call),call))); } catch(Exception e) { fehler(call,e); } });
     }
     @PluginMethod public void uebergabeEingang(PluginCall call) {
         uebergabe(call,(p,c) -> new JSObject().put("items",new JSArray(Json.schreiben(p.uebergabeEingang()))));
@@ -477,6 +493,10 @@ public class FamilienakteTresorPlugin extends Plugin {
             Eintrag e=p.uebergabeSenden(c.getString("ziel",""),c.getString("transferId",""),c.getString("documentId",""),c.getString("bezug",""),c.getString("name",""),c.getString("mime",""),new ByteArrayInputStream(bytes));
             return new JSObject().put("vaultId",p.kennung()).put("entryId",e.id).put("sha256",e.sha256).put("size",e.groesse).put("stand","weitergegeben");
         });
+    }
+    /** 2.28.145: Dateien, die im Übergabefach liegen, aber in keinem Inhaltsverzeichnis stehen. Nur auf Tipp, nur nennen. */
+    @PluginMethod public void ohneEintrag(PluginCall call) {
+        uebergabe(call,(p,c) -> new JSObject().put("items",new JSArray(Json.schreiben(p.ohneEintrag()))));
     }
     // Stufe C (Plan Pseudonymisieren): Profile für die Maske im gemeinsamen Fach „profile“.
     @PluginMethod public void profilLesen(PluginCall call) {

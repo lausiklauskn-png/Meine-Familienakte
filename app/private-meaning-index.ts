@@ -103,30 +103,36 @@ async function alleZeilen(scope: string): Promise<VectorRow[]> {
 /** Schlüssel der brauchbaren Vektoren einer Akte (beschädigte zählen nicht, sie werden neu gerechnet). */
 const schluesselDa = async (scope: string) => new Set((await alleZeilen(scope)).filter((r) => r.model && r.textHash && vectorValid(r.vector, r.model.dim)).map((r) => r.key));
 /** Nach einem fertigen Lauf: überholte Vektoren desselben Modells (alter Text, gelöschte Unterlage) entfernen. */
-async function altesWeg(g: Generation) {
-  const gueltig = new Set(g.rows.map((r) => r.key)), db = await database(), weg = (await alleZeilen(g.scope)).filter((r) => sameModel(r.model, g.model) && !gueltig.has(r.key)); if (!weg.length) return;
+async function altesWeg(g: Generation, gebraucht: ReadonlyArray<{ key: string }>) {
+  const gueltig = new Set(gebraucht.map((r) => r.key)), db = await database(), weg = (await alleZeilen(g.scope)).filter((r) => sameModel(r.model, g.model) && !gueltig.has(r.key)); if (!weg.length) return;
   await new Promise<void>((resolve, reject) => { const tx = db.transaction("vectors", "readwrite"); for (const r of weg) tx.objectStore("vectors").delete(r.key); tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error); }); ram = null;
 }
 /** 2.28.144: Vektoren der offenen Akte im Arbeitsspeicher – die zweite Frage liest nichts mehr von der Platte. */
-type Ram = { scope: string; model: MeaningModel; zeilen: Map<string, { id: string; v: Float32Array }> };
+type Ram = { scope: string; model: MeaningModel; zeilen: Map<string, { id: string; v: Float32Array; h: string }> };
 let ram: Ram | null = null;
-function ramDazu(row: VectorRow) { if (ram && ram.scope === row.scope && sameModel(ram.model, row.model)) ram.zeilen.set(row.key, { id: row.id, v: row.vector }); }
+function ramDazu(row: VectorRow) { if (ram && ram.scope === row.scope && sameModel(ram.model, row.model)) ram.zeilen.set(row.key, { id: row.id, v: row.vector, h: row.textHash }); }
 async function ramLaden(scope: string, model: MeaningModel | null): Promise<Ram | null> {
   if (ram && ram.scope === scope && (!model || sameModel(ram.model, model))) return ram;
   const zeilen = (await alleZeilen(scope)).filter((r) => r.model && vectorValid(r.vector, r.model.dim)); if (!zeilen.length) return null;
   const aktiv = model || (await get<Generation>("active", scope))?.model || null, je = new Map<string, number>(); for (const r of zeilen) je.set(JSON.stringify(modelKey(r.model)), (je.get(JSON.stringify(modelKey(r.model))) || 0) + 1);
   const meist = [...je].sort((a, b) => b[1] - a[1])[0][0], m = aktiv && zeilen.some((r) => sameModel(r.model, aktiv)) ? aktiv : zeilen.find((r) => JSON.stringify(modelKey(r.model)) === meist)!.model;
-  ram = { scope, model: m, zeilen: new Map(zeilen.filter((r) => sameModel(r.model, m)).map((r) => [r.key, { id: r.id, v: r.vector }])) }; return ram;
+  ram = { scope, model: m, zeilen: new Map(zeilen.filter((r) => sameModel(r.model, m)).map((r) => [r.key, { id: r.id, v: r.vector, h: r.textHash }])) }; return ram;
 }
 export type SchnellTreffer = { id: string; naehe: number };
 let frageMerk: { schluessel: string; v: Float32Array } | null = null;
-/** 2.28.144: Suche nur über schon gerechnete Vektoren, auch mitten im Aufbau. Kein Text, keine Datei – die Wörter sucht die Wortsuche. null = noch nichts gerechnet. */
-export async function schnellSuchen(o: { scope: string; frage: string; model?: MeaningModel | null; gueltig: (id: string) => boolean; embed: (text: string, model: MeaningModel) => Promise<Float32Array>; max?: number }): Promise<{ treffer: SchnellTreffer[]; unterlagen: number; abschnitte: number; model: MeaningModel } | null> {
-  checkScope(o.scope); const r = await ramLaden(o.scope, o.model || null); if (!r || !o.frage.trim()) return null;
+/** 2.28.144: Suche nur über schon gerechnete Vektoren, auch mitten im Aufbau. Kein Text, keine Datei – die Wörter sucht die Wortsuche. null = noch nichts gerechnet.
+ *  2.28.145: `unterlagen` von `soll` sind mit ihrem heutigen Text ganz gerechnet – fehlt etwas, sagt die Oberfläche „n von m“ und nie „fertig“. */
+export async function schnellSuchen(o: { scope: string; frage: string; model?: MeaningModel | null; gueltig: (id: string) => boolean; embed: (text: string, model: MeaningModel) => Promise<Float32Array>; max?: number }): Promise<{ treffer: SchnellTreffer[]; unterlagen: number; soll: number; abschnitte: number } | null> {
+  checkScope(o.scope); const r = await ramLaden(o.scope, o.model || null); if (!o.frage.trim()) return null;
+  const merk = Object.entries(await merkLesen(o.scope)).filter(([id, m]) => m.n > 0 && o.gueltig(id)), je = new Map<string, number>(); for (const z of r?.zeilen.values() || []) je.set(`${z.id}|${z.h}`, (je.get(`${z.id}|${z.h}`) || 0) + 1);
+  const ganz = merk.filter(([id, m]) => (je.get(`${id}|${m.textHash}`) || 0) >= m.n).length;
+  if (!r) return merk.length ? { treffer: [], unterlagen: 0, soll: merk.length, abschnitte: 0 } : null;
   const schluessel = JSON.stringify([modelKey(r.model), o.frage.trim()]);
   if (frageMerk?.schluessel !== schluessel) { const v = await o.embed("query: " + o.frage.trim(), r.model); if (!vectorValid(v, r.model.dim)) throw Error("INDEX_QUERY_INVALID"); frageMerk = { schluessel, v }; }
-  const zeilen = [...r.zeilen.values()].filter((z) => o.gueltig(z.id)); return { treffer: naechste(frageMerk.v, zeilen, o.max), unterlagen: new Set(zeilen.map((z) => z.id)).size, abschnitte: zeilen.length, model: r.model };
+  const zeilen = [...r.zeilen.values()].filter((z) => o.gueltig(z.id)); return { treffer: naechste(frageMerk.v, zeilen, o.max), ...(merk.length ? { unterlagen: ganz, soll: merk.length } : { unterlagen: new Set(zeilen.map((z) => z.id)).size, soll: new Set(zeilen.map((z) => z.id)).size }), abschnitte: zeilen.length };
 }
+/** So viele Unterlagen hintereinander dürfen scheitern, dann liegt es am Modell: der Rest wird nicht erst versucht. */
+const AUSFALL_REIHE = 5;
 let tail: Promise<unknown> = Promise.resolve();
 function exclusive<T>(work: () => Promise<T>) {
   const locked = async (): Promise<T> => navigator.locks ? await navigator.locks.request("familienakte-private-meaning", { mode: "exclusive" }, work) : await work();
@@ -150,7 +156,7 @@ export async function buildMeaningIndex(options: {
   const build = async () => {
     const check = () => { options.signal?.throwIfAborted(); if (options.currentScope() !== options.scope) throw Error("INDEX_SCOPE_CHANGED"); };
     check(); const plan = await corpus(options.scope, options.model, await options.read(), options.gelesen, check); check();
-    let done = 0, nr = 0;
+    let done = 0, nr = 0, reihe = 0; const ausgefallen = new Set<string>();
     // Erst nachsehen, was fehlt; dann die fehlenden rechnen – naheliegende Bereiche zuerst, innerhalb Unterlage für Unterlage.
     const vorhanden = await schluesselDa(plan.scope), fehlt = plan.sections.filter((x) => !vorhanden.has(x.key)), dokNr = new Set<string>(plan.sections.filter((x) => vorhanden.has(x.key)).map((x) => x.id));
     const doks = new Set(plan.sections.map((x) => x.id)).size; for (const x of fehlt) dokNr.delete(x.id);
@@ -161,8 +167,11 @@ export async function buildMeaningIndex(options: {
       nr++; const teile = jeDok.get(id)!; jeDok.delete(id);
       for (const section of teile) {
         check(); await options.vorher?.(); check(); const text = (await plan.text(id))[section.nr]; check();
-        const t0 = performance.now(); const vector = await options.embed("passage: " + text, plan.model); options.gemessen?.(performance.now() - t0); check();
-        if (!vectorValid(vector, plan.model.dim)) throw Error("INDEX_VECTOR_INVALID");
+        const t0 = performance.now(); let vector: Float32Array;
+        // 2.28.145: scheitert eine Unterlage, geht es mit der nächsten weiter; sie bleibt offen und zählt nie als gelesen.
+        try { vector = await options.embed("passage: " + text, plan.model); if (!vectorValid(vector, plan.model.dim)) throw Error("INDEX_VECTOR_INVALID"); }
+        catch (e) { check(); if ((e instanceof DOMException && e.name === "AbortError") || /INDEX_VECTOR_INVALID|MODEL_(?:IDENTITY|NOT_INSTALLED|NATIVE)/.test(String(e))) throw e; /* falsches oder fehlendes Modell: nicht die Unterlage */ ausgefallen.add(id); if (++reihe >= AUSFALL_REIHE) { for (const x of jeDok.keys()) ausgefallen.add(x); jeDok.clear(); } break; }
+        reihe = 0; options.gemessen?.(performance.now() - t0); check();
         const row = { key: section.key, scope: plan.scope, id: section.id, textHash: section.textHash, model: plan.model, vector };
         await put("vectors", row); check();
         if (!rowValid(await get<VectorRow>("vectors", section.key), section, plan)) throw Error("INDEX_VERIFY_FAILED");
@@ -173,8 +182,11 @@ export async function buildMeaningIndex(options: {
     // disk and a changed corpus. Only this final committed pointer switches it.
     const latest = await corpus(options.scope, options.model, await options.read(), undefined, check); check();
     if (latest.signature !== plan.signature) throw Error("INDEX_TEXT_CHANGED");
+    const gelesen = { documents: plan.documents, sections: plan.sections.filter((x) => !ausgefallen.has(x.id)).length, limited: plan.limited, fehlend: ausgefallen.size };
+    // Mit Lücken löst ein Lauf nie einen Index eines anderen Modells ab, und ein leerer gilt nie als Index.
+    if (ausgefallen.size) { const vorher = await get<Generation>("active", options.scope); if (!gelesen.sections || (vorher && !sameModel(vorher.model, plan.model))) return gelesen; }
     const generation: Generation = { scope: plan.scope, model: plan.model, signature: plan.signature,
-      rows: plan.sections.map(({ id, key, textHash }) => ({ id, key, textHash })), documents: plan.documents, limited: plan.limited };
+      rows: plan.sections.filter((x) => !ausgefallen.has(x.id)).map(({ id, key, textHash }) => ({ id, key, textHash })), documents: plan.documents, limited: plan.limited };
     const db = await database(); check();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(["vectors", "active"], "readwrite"), rows = tx.objectStore("vectors");
@@ -190,8 +202,8 @@ export async function buildMeaningIndex(options: {
     });
     // Once committed, a later cancellation must not report that the old index
     // survived. The new generation is already valid and durably active.
-    await altesWeg(generation).catch(() => undefined);
-    return { documents: generation.documents, sections: generation.rows.length, limited: generation.limited };
+    await altesWeg(generation, plan.sections).catch(() => undefined);
+    return gelesen;
   };
   return exclusive(build);
 }

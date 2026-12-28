@@ -117,6 +117,15 @@ await probe("Backup meldet Fortschritt (Plan 02.12.2026 P1): Schlüssel, jede Da
   const still = await vault.writeFullFamilyBackup({ source: f.root, destination: fs("Ohne-Fortschritt").root, appVersion: "2.28.94", fortschritt: () => { throw new Error("Anzeige kaputt"); } });
   assert.equal(still.manifest.files.length, backup.manifest.files.length, "eine kaputte Anzeige stört die Sicherung nicht");
 });
+await probe("2.28.145: „Sicherung einlesen“ in eine gefüllte Akte mit Originalen im Tresor ist gesperrt und sagt warum – nichts kopiert, Register unverändert; leere Akte und Akte ohne Tresor wie bisher. Gegenprobe: ohne Sperre lägen alle Briefe doppelt da", async () => {
+  const f = await vorbereitet(), ziel = fs("Sicherungen"), W = "Me_Myself_and_I_Familienakte/01_Dokumente"; await vault.saveLocalDocument(f.root, datei(), eingabe);
+  await vault.writeFullFamilyBackup({ source: f.root, destination: ziel.root, appVersion: "2.28.145" });
+  const stand = (await readIndex(f.root)).revision, p = await vault.sicherungProben(ziel.root, f.root); assert.ok(p.ok, "die Probe selbst läuft"); assert.match(p.gesperrt, /^In dieser Akte sind schon Unterlagen\. .*nächsten Fassung\.$/);
+  await assert.rejects(() => vault.sicherungEinlesen(ziel.root, f.root), /noch einmal kopieren/); assert.equal((await readIndex(f.root)).revision, stand); assert.equal(f.root.find(W), null);
+  const leer = fs("Leer"), q = await vault.sicherungProben(ziel.root, leer.root); assert.equal(q.gesperrt, undefined); assert.equal((await vault.sicherungEinlesen(ziel.root, leer.root)).kopiert, 1);
+  const lokal = fs("Ohne Tresor"); await vault.saveLocalDocument(lokal.root, new File(["Anderer erfundener Brief"], "Anders.txt"), eingabe); assert.equal((await vault.sicherungProben(ziel.root, lokal.root)).gesperrt, undefined); assert.equal((await vault.sicherungEinlesen(ziel.root, lokal.root)).kopiert, 1);
+  globalThis.__einlesenSperreAus = true; try { await vault.sicherungEinlesen(ziel.root, f.root); assert.equal(f.root.find(`${W}/Pro-Tresor`)?.inhalt.size, 1, "Gegenprobe: ohne Sperre keine Kopie"); } finally { delete globalThis.__einlesenSperreAus; }
+});
 await probe("Pro-Ablage: Entfernen löscht nur Aktenverweis, keine kanonischen Originale", async () => {
   const f = await vorbereitet(); const saved = await vault.saveLocalDocument(f.root, datei(), eingabe);
   const r = await vault.removeVaultEntries(f.root, new Set([saved.id]));

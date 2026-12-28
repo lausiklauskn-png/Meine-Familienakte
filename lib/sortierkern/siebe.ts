@@ -1,5 +1,5 @@
 import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
-import { personZuordnen, type Haushalt } from "./personen.ts";
+import { anzeigeName, personZuordnen, schreibweisenAkte, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
 import { istArbeitsagentur, absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istRolle, nieAbsender, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
 import { FOTOS, UNKLAR } from "./kategorien.ts";
@@ -187,6 +187,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       if (/kontoauszug/i.test(d.felder.schriftstueck?.wert || "") && !kontoauszugAlt() && (!bz.sicher || bz.wert === "unbekannt" || /^(?:herrn?|frau|familie)\s/i.test(bz.wert))) {
         const ki = kontoinhaber(voll); if (ki) bz = { wert: ki, sicher: true, grund: "Kontoinhaber im Kopf des Kontoauszugs", quelle: "regel" };
       }
+      { const an = anzeigeName(bz.wert); if (an !== bz.wert) bz = { ...bz, wert: an, grund: `${bz.grund} („${bz.wert}“)` }; } // 0.4.62: immer der Anzeigename der Person
       setze(d, "betrifft", bz);
       if (!kontoauszugAlt()) { const k = kontoErgaenzen(d); for (const f of ["konto", "zeitraum"] as const) { if (k[f]) (d as Record<string, unknown>)[f] = k[f]; else delete d[f]; } } // 0.4.59: Konto und Zeitraum; von dir Gesetztes bleibt
       const kz = kennzeichenImText(voll, { streng: true })[0]; if (kz) d.fahrzeug = kz;
@@ -253,7 +254,7 @@ export function werkstattBereich(text: string, kz?: string): { wert: "Auto & Mob
   const was = kz ? `Kfz-Kennzeichen ${kz}` : "Fahrgestellnummer";
   return { wert: MOTORRAD_WORT.test(text) && !AUTO_WORT.test(text) ? "Motorrad" : "Auto & Mobilität", grund: `${was} im Text und ${eigenes ? "eigenes Fahrzeug" : `„${w}“`} – Fahrzeugunterlage` };
 }
-export function haushaltSetzen(h: Haushalt | null | undefined) { HAUSHALT = h && Array.isArray(h.personen) ? h : null; }
+export function haushaltSetzen(h: Haushalt | null | undefined) { HAUSHALT = h && Array.isArray(h.personen) ? h : null; schreibweisenAkte(HAUSHALT); }
 /** 0.4.45 (FA #412): „du“ = Handy-Besitzer aus der Akte – seit 2.28.125 in `lib/ich.ts` (auch das Lernen braucht ihn). */
 export { ichSetzen, type Ich } from "./ich.ts";
 

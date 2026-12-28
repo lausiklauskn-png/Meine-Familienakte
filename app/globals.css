@@ -4179,6 +4179,10 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .stapel-bereit strong { font-size: 1.15rem; }
 .stapel-bereit-leiste { position: sticky; top: 0; z-index: 85; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; padding: 8px 16px; background: #e8f5ec; border-bottom: 1px solid #9fd0ad; color: #14532d; }
 .stapel-bereit-leiste strong { font-weight: 800; }
+/* 2.28.145: unlesbares Inhaltsverzeichnis im Tresor – ruhiger Hinweis, bleibt bis „Verstanden“ (app/tresor-befund.tsx) */
+.tresor-befund-leiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; padding: 6px 16px; background: #fff7e0; border-bottom: 1px solid #e3c878; color: #4a3a07; font-size: .8125rem; }
+.tresor-befund-liste { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.tresor-befund-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: .8125rem; overflow-wrap: anywhere; }
 .stapel-art { margin: 8px 0 4px; font-size: .9rem; font-weight: 700; }
 .stapel-art.sicher { color: var(--green); }
 .stapel-art.vorschlag { color: var(--amber); }
