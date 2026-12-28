@@ -30,6 +30,10 @@ try {
   });
   await step("Relais im SBKIM-Netz: Speicherdauer, Ausschnitt und „gesperrt antwortet sie nicht“ stehen da", async () => { const t = await page.locator("main").innerText();
     return /Löschung nach höchstens 7 Tagen vorgesehen/.test(t) && /Mit Ausschnitt/.test(t) && /Ist die Akte gesperrt, antwortet sie nicht/.test(t); });
+  await step("2.28.145: Der Haftungsausschluss sagt zuerst, dass die App für die private Nutzung gedacht ist, nicht für Kunden- oder Personaldaten", async () => {
+    const t = await page.locator("h1#haftung + ul > li").first().innerText();
+    return soll(/^Für die private Nutzung gedacht: für deine eigenen Unterlagen und die deiner Familie\./.test(t) && /Für Kunden- oder Personaldaten ist diese App nicht gemacht\.$/.test(t), t) && t;
+  });
   // Klaus 23.12.2026: Rechtstexte in den Einstellungen, höchstens zwei Tipps – auch in der Android- und Windows-App mit gesperrtem Pro-Tresor
   for (const [art, breite, hoehe] of [["web", 360, 740], ["android", 360, 740], ["android", 1280, 800], ["windows", 1280, 800]]) {
     const c = await browser.newContext({ viewport: { width: breite, height: hoehe }, serviceWorkers: "block" });

@@ -25,6 +25,11 @@ check("Gradle: androidx.webkit (Schreibkanal der Ablage)", /implementation\s+"an
 check("ModellAblage: Plugin da, angemeldet, Erlaubnis „mikrofon“, Schreibkanal MxAblageSchreiben", ablage.includes('name = "ModellAblage"') && ablage.includes('alias = "mikrofon"') && ablage.includes('"MxAblageSchreiben"') && main.includes("registerPlugin(ModellAblagePlugin.class)"));
 check("ModellAblage: Lesen /_modellablage/ im WebViewClient UND im ServiceWorkerClient der Akte (kein zweiter WebViewClient)", (main.match(/ModellAblagePlugin\.abfangen\(/g) || []).length === 2 && !ablage.includes("setWebViewClient") && main.includes("FamilyMailLinks.istMailLink"));
 check("Manifest: Kamera nur optional (Dokument fotografieren)", manifest.includes("android.permission.CAMERA") && manifest.includes('android:required="false"'));
+// 2.28.145: der CI-Lauf brach bei lintDebug ab (NewApi) – DocumentsContract.Path gibt es erst ab Android 8, die App läuft ab Android 7
+const fixture = read("android/app/src/debug/java/de/familyprojekt/familienakte/FixtureDocuments.java");
+const pfadGeschuetzt = (q) => /findDocumentPath\([^{]*\{[^}]*?if\(Build\.VERSION\.SDK_INT<Build\.VERSION_CODES\.O\)throw [^;]+;[\s\S]*?new android\.provider\.DocumentsContract\.Path\(/.test(q);
+check("Prüf-Speicher: DocumentsContract.Path nur ab Android 8", pfadGeschuetzt(fixture));
+check("Prüf-Speicher: Gegenprobe – ohne die Abfrage erkannt", !pfadGeschuetzt(fixture.replace(/if\(Build\.VERSION\.SDK_INT<Build\.VERSION_CODES\.O\)throw [^;]+;/, "")));
 // 2.28.133 Unten frei: eine sichtbare Navigationsleiste, die über der Seite liegt, kommt als --unten-frei an die Seite (auch nach jedem Seitenladen)
 const untenFrei = (q) => /isVisible\(WindowInsetsCompat\.Type\.navigationBars\(\)\)/.test(q) && q.includes("getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())")
   && q.includes("'--unten-frei'") && /onPageFinished[^\n]*untenFreiSenden\(\)/.test(q) && /untenFreiMessen\(insets, inhalt\.getPaddingBottom\(\)\)/.test(q);

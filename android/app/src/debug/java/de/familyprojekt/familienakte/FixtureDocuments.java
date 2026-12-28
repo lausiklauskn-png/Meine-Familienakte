@@ -26,6 +26,8 @@ public class FixtureDocuments extends DocumentsProvider {
     }
     @Override public void deleteDocument(String id)throws FileNotFoundException{if(!file(id).delete())throw new FileNotFoundException();}
     @Override public android.provider.DocumentsContract.Path findDocumentPath(String parent,String child)throws FileNotFoundException{
+        // DocumentsContract.Path gibt es erst ab Android 8; davor ruft das System diese Methode nie (wie SafAblage im Tresor-Paket)
+        if(Build.VERSION.SDK_INT<Build.VERSION_CODES.O)throw new UnsupportedOperationException();
         if(!file(child).exists()||parent!=null&&!child.equals(parent)&&!child.startsWith(parent+"/"))throw new FileNotFoundException();
         java.util.LinkedList<String> weg=new java.util.LinkedList<>();for(String id=child;id!=null;id=id.equals(parent)||id.lastIndexOf('/')<0?null:id.substring(0,id.lastIndexOf('/')))weg.addFirst(id);
         return new android.provider.DocumentsContract.Path(parent==null?"root":null,weg);
