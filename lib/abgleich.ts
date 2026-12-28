@@ -18,7 +18,7 @@ import { termineEntdoppeln } from "./kalender-doppelte.ts";
 import { doppelteKennungenTrennen, zaehlerNachziehen } from "./kennungen.ts";
 import { aktenBereicheZusammenfuehren, type AktenBereiche } from "./akten-bereiche.ts";
 
-export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe"] as const;
+export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe", "gegengelesen"] as const;
 export function ohneLokaleFelder(bereich: Bereich, x: Item): Item {
   if (bereich !== "documents") return x;
   const o: Item = { ...x }; for (const f of LOKALE_DOKUMENTFELDER) delete o[f]; if (o.original) o.original = originalOhneOrt(o.original); return o;

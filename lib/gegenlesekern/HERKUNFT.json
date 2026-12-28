@@ -1,0 +1,11 @@
+{
+ "quelle": "lausiklauskn-png/meine-familienakte",
+ "pfad": "lib/gegenlesekern/",
+ "fassung": 1,
+ "hinweis": "byte-gleich übernehmen, nie von Hand ändern; ändern nur in der Familienakte, danach tools/gegenlesekern-pins.mjs --schreiben",
+ "dateien": {
+  "kern.ts": "ed971609b7b149016d8a6fb977ab26fc955a96bc97e10df36f67397ddc882e0d",
+  "lauf.ts": "b17eed5a1ba6bbc48f8ac51bb2d7d0228bb6e9d866818f7dbe479b2da5d6835c",
+  "anfrage.ts": "f849b290b152508a673dc9cab66167a9dc0728e63e61c5d2b3a4846be5a5fc8e"
+ }
+}

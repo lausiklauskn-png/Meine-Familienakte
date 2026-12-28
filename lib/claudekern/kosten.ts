@@ -8,7 +8,7 @@
 // Benannte Abweichung vom Plan („Token-Rechner aus KimHub mit Pin“): die Tabelle dort kennt die Modelle 5.5 nicht und
 // rechnet das Lesen aus dem Zwischenspeicher für alle Modelle gleich. Darum hier eine eigene, kleine Tabelle mit Stand.
 
-export const PREISE_STAND = "2026-11-03";
+export const PREISE_STAND = "2026-12-28";
 export const PREISE_QUELLE = "Preisliste von Anthropic (eigene API), Dollar je Million Token";
 
 export type Preis = {
@@ -22,10 +22,14 @@ export type Preis = {
 };
 
 /** Modelle, die die App anbietet (waehlbar: true), und die, auf die Anthropic bei einer Ablehnung ausweichen darf. */
-export const PREISE: Record<string, Preis & { waehlbar?: boolean; fallback?: boolean }> = {
+export const PREISE: Record<string, Preis & { waehlbar?: boolean; fallback?: boolean; gegenlesen?: boolean }> = {
   "claude-opus-5-5": { name: "Opus 5.5", ein: 4, aus: 20, cacheLesen: 0.05, cacheSchreiben: 1.25, waehlbar: true, fallback: true },
   "claude-sonnet-5-5": { name: "Sonnet 5.5", ein: 2, aus: 10, cacheLesen: 0.05, cacheSchreiben: 1.25, waehlbar: true, fallback: true },
   "claude-haiku-5-5": { name: "Haiku 5.5", ein: 0.1, aus: 0.5, cacheLesen: 0.1, cacheSchreiben: 1.25, langAb: 100_000, einLang: 0.5, ausLang: 2.5, waehlbar: true },
+  // 2.28.147: nur für „Gegenlesen mit KI“ (je Unterlage eine eigene Anfrage). Das Gespräch (✦) bleibt bei 5.5: es verdeckt Namen nachträglich im Verlauf, und diese
+  // Modelle weisen einen geänderten Verlauf ab.
+  "claude-opus-5-6": { name: "Opus 5.6", ein: 4, aus: 20, cacheLesen: 0.05, cacheSchreiben: 1.25, gegenlesen: true },
+  "claude-sonnet-5-6": { name: "Sonnet 5.6", ein: 2, aus: 10, cacheLesen: 0.05, cacheSchreiben: 1.25, gegenlesen: true },
   "claude-opus-5": { name: "Opus 5", ein: 5, aus: 25, cacheLesen: 0.1, cacheSchreiben: 1.25 },
   "claude-opus-4-8": { name: "Opus 4.8", ein: 5, aus: 25, cacheLesen: 0.1, cacheSchreiben: 1.25 },
   "claude-sonnet-5": { name: "Sonnet 5", ein: 2, aus: 10, cacheLesen: 0.1, cacheSchreiben: 1.25 },

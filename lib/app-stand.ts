@@ -9,6 +9,7 @@ import type { KartenStand } from "../app/landkarte";
 export type StandEintrag = { stand: KartenStand; seit?: string; selbst?: "datentresor" | "fristen-kalender" | "app-glocke" };
 
 export const APP_STAND: Readonly<Record<string, StandEintrag>> = {
+  // 2.28.147: Gegenlesen mit KI (lib/gegenlesekern/ gemeinsam mit der Privaten Akte, lib/gegenlesen-akte.ts, app/gegenlesen.tsx, app/gegenlesen-dienst.ts), zweiter Betragsleser (Datei-Organizer d357abee), vier Befunde aus der Prüfung von 2.28.146 (scripts/run-befunde-147-tests.mjs)
   // 2.28.146: Akten Person › Bereich › Art (lib/akten-ordnung.ts, app/akten-ansicht.tsx), markieren, ziehen, Menü (app/unterlagen-ordnen.tsx), Seiten ordnen (app/seiten-ordnen.tsx, lib/pdf-seiten.ts), falsch herum liegende finden (lib/seitenfolge.ts), Einlesen in eine Akte mit Tresor-Originalen, Doppelte suchen
   // 2.28.145: jüngste vollständige Sicherung jeder Art, Datum und Zahl vorher, fehlende und beschädigte Dateien zurückholen (app/local-vault.ts), Hintergrundaufgabe der Pro-Apps für Sichern und Übergeben (app/arbeit-dienst.ts, public/native/pro-hintergrund.js), Organizer 0.4.62 mit schonDa
   // 2.28.145: Tresor-Paket mit Heilen halber Inhaltsverzeichnisse, Hinweis und „Briefe ohne Eintrag suchen“ (app/tresor-befund.tsx, lib/tresor-befund.ts)

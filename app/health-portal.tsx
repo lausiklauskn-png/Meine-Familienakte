@@ -7,6 +7,8 @@ import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
 import { betraegeGleich, betragText, euro, hauptBetrag, type Betrag } from "../lib/betraege";
 import { BetraegeFeld, betraegeAusZeilen, betraegeGeaendert, betraegeVon, betragZeilen, type BetragZeile } from "./betraege-feld";
 import { BetraegeNachrechnen } from "./betraege-nachrechnen";
+import { GegenlesenFenster, GegenlesenZeile } from "./gegenlesen";
+import { gegenlesenAnbinden, gegenlesenSteuern, gegenZustand } from "./gegenlesen-dienst";
 import { titelReparieren } from "../lib/titel-reparatur";
 import { neuesteGewinnt } from "../lib/neueste-gewinnt";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht, restUngelesen, textLesbar } from "./genau-hintergrund";
@@ -1154,7 +1156,7 @@ function HealthPortalContent() {
   // „Stapel scannen“ gibt es nicht mehr: ein alter Link (Lesezeichen, Hilfe) landet im Datei-Organizer.
   useEffect(() => { if (active === "stapel") go("organizer"); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   // Paket 119 Punkt 9: Link einer fertigen Hintergrund-Zeile (B7), z. B. „Im Organizer ansehen“ – nur bekannte Ziele
-  useEffect(() => { const z = (e: Event) => { if ((e as CustomEvent<{ ziel?: string }>).detail?.ziel === "organizer") go("organizer"); else if ((e as CustomEvent<{ ziel?: string }>).detail?.ziel === "bibliothek-neu") { bibliothekNeu.offen = true; goRef.current("documents"); window.setTimeout(() => window.dispatchEvent(new Event(BIBLIOTHEK_NEU)), 0); } }; window.addEventListener(VORGANG_ZIEL, z); return () => window.removeEventListener(VORGANG_ZIEL, z); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const z = (e: Event) => { if ((e as CustomEvent<{ ziel?: string }>).detail?.ziel === "organizer") go("organizer"); else if ((e as CustomEvent<{ ziel?: string }>).detail?.ziel === "gegenlesen") { goRef.current("documents"); setGegenAuf((n) => n + 1); } else if ((e as CustomEvent<{ ziel?: string }>).detail?.ziel === "bibliothek-neu") { bibliothekNeu.offen = true; goRef.current("documents"); window.setTimeout(() => window.dispatchEvent(new Event(BIBLIOTHEK_NEU)), 0); } }; window.addEventListener(VORGANG_ZIEL, z); return () => window.removeEventListener(VORGANG_ZIEL, z); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // P0 (Gerätetest 2.28.118): einmal geöffnet, bleibt der Organizer geladen – „‹ Akte“ versteckt ihn nur.
   const [organizerGeladen, setOrganizerGeladen] = useState(false);
   useEffect(() => { if (active === "organizer") setOrganizerGeladen(true); }, [active]);
@@ -2446,6 +2448,12 @@ function HealthPortalContent() {
   // 2.28.145: einmal nach dem Update still prüfen, danach nur auf Tipp (Bibliothek › Filter)
   const [betraegeLauf, setBetraegeLauf] = useState(0);
   const betraegeZeile = vaultHandle && localDocuments.length > 0 && !demoActive() ? <BetraegeNachrechnen key="betraege" handle={vaultHandle} lauf={betraegeLauf} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)} onOeffnen={(id) => void openDocument(id)} onSteuer={() => go("steuer")} onZu={() => setBetraegeLauf(0)}/> : null;
+  // 2.28.147 „Gegenlesen mit KI“: Einstellen im Fenster, Stand und Liste über der Bibliothek; ein laufender Lauf geht nach einem Neustart weiter
+  const [gegenAuf, setGegenAuf] = useState(0), [gegenFenster, setGegenFenster] = useState(false);
+  useEffect(() => { if (!vaultHandle || !akteGeladen || demoActive()) return; void gegenlesenAnbinden(vaultHandle).catch(() => undefined); }, [vaultHandle, akteGeladen]);
+  useEffect(() => gegenlesenSteuern(), []);
+  const gegenlesenOeffnen = vaultHandle && localDocuments.length > 0 && !demoActive() ? () => { const z = gegenZustand(); if (z.aktiv || (z.lauf && z.lauf.stand !== "fertig")) setGegenAuf((n) => n + 1); else setGegenFenster(true); } : undefined;
+  const gegenZeile = vaultHandle && localDocuments.length > 0 && !demoActive() ? <GegenlesenZeile key="gegenlesen" handle={vaultHandle} auf={gegenAuf} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)} onOeffnen={(id) => void openDocument(id)} onSeiten={(id) => { const liste = seitenListe([id]); if (liste.length) setSeitenFenster({ art: "eins", liste }); }}/> : null;
   // 2.28.143 (Gerätetest: 28 → 175 Vorgänge): offene Vorgänge, die nur aus einer Übergabe alter oder einzelner Briefe stammen
   const vorgangAufraeumen = vaultHandle && !demoActive() ? <SammelZeile marke="vorgaenge" key="vorgaenge" stand={`${localDocuments.length}|${familyRelations.length}|${familyRecords.length}`} satz={(l) => l.length === 1 ? "1 Vorgang aus einer Übergabe hat nur einen oder nur alte Briefe" : `${l.length} Vorgänge aus einer Übergabe haben nur einen oder nur alte Briefe`} knopf="Archivieren" wort={["Vorgang", "Vorgänge"]} fertig="archiviert"
     hilfe="Diese Vorgänge hat die Akte beim Übernehmen aus dem Datei-Organizer angelegt, meist aus der Überschrift eines Briefs. „Archivieren“ nimmt sie aus der Liste; die Briefe bleiben, wie und wo sie sind. Zurückholen geht mit „Rückgängig“ und später im Papierkorb unter „Vorgänge“. Woran du selbst etwas geändert hast, ist nicht angehakt."
@@ -2853,9 +2861,10 @@ function HealthPortalContent() {
           onOpenDocument={openDocument} onBibliothek={() => go("documents")}
           ausgabe={vaultHandle ? { zip: (jahr, sit, ich) => mappeAlsZip(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich),
             ...(proTresorVerfuegbar() ? { bookledger: async (jahr: number, sit: Parameters<typeof mappeBauen>[2], ich: string | null) => { const t = await mappeAnBookLedger(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich); await refreshLocal(vaultHandle); return t; } } : {}) } : undefined}/>}
+        {gegenFenster && vaultHandle && <GegenlesenFenster handle={vaultHandle} onZu={() => setGegenFenster(false)} onNachrechnen={() => setBetraegeLauf((n) => n + 1)} onListe={() => setGegenAuf((n) => n + 1)} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)}/>}
         {seitenFenster && seitenAnschluss && (seitenFenster.art === "eins" ? <SeitenOrdnenFenster unterlage={seitenFenster.liste[0]} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/> : <SeitenFolgeFenster modus={seitenFenster.art} unterlagen={seitenFenster.liste} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/>)}
         {ordnenMeldung && <OrdnenMeldung stand={ordnenMeldung} onZu={() => setOrdnenMeldung(null)}/>}
-        {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} ordnen={ordnenTun} onFalschHerum={vaultHandle && localDocuments.some(istPdfDok) ? () => setSeitenFenster({ art: "suchen", liste: seitenListe() }) : undefined} nachtrag={<>{ohnePersonZeile}{nachtrag}{betraegeZeile}</>} onBetraegeNachrechnen={vaultHandle && !demoActive() ? () => setBetraegeLauf((n) => n + 1) : undefined} navigation={navigation}
+        {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} ordnen={ordnenTun} onFalschHerum={vaultHandle && localDocuments.some(istPdfDok) ? () => setSeitenFenster({ art: "suchen", liste: seitenListe() }) : undefined} nachtrag={<>{ohnePersonZeile}{nachtrag}{gegenZeile}{betraegeZeile}</>} onGegenlesen={gegenlesenOeffnen} onBetraegeNachrechnen={vaultHandle && !demoActive() ? () => setBetraegeLauf((n) => n + 1) : undefined} navigation={navigation}
           steuerKnopf={vaultHandle ? (id) => { const d = localDocuments.find((x) => x.id === id); return d ? <SteuerKnopf dokument={d} personen={steuerPersonen} onSpeichern={async (m: SteuerMerkmal | null) => { await dokumentSteuerSetzen(vaultHandle, [{ id, steuer: m }]); await refreshLocal(vaultHandle); }}/> : null; } : undefined}
           documents={bibliothekDokumente} records={familyRecords} relations={familyRelations}
           initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query} initialArt={documentLibraryRequest.art} initialPerson={documentLibraryRequest.person}
@@ -5332,14 +5341,14 @@ const SUCHE_HILFE = {
 /** Zeilen je aufgeklapptem Bereich; mehr über „Alle n ansehen ›“. */
 const BEREICH_ZEILEN = 20;
 
-function DocumentLibrary({ onFalschHerum, ordnen = null, nachtrag = null, onBetraegeNachrechnen, documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onOriginal, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
+function DocumentLibrary({ onGegenlesen, onFalschHerum, ordnen = null, nachtrag = null, onBetraegeNachrechnen, documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onOriginal, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
   /** 2.28.146: falsch herum liegende Seiten suchen */
   onFalschHerum?: () => void;
   /** 2.28.146: verschieben, löschen, öffnen aus Menü und beim Ziehen */
   ordnen?: OrdnenTun | null;
   mails?: Map<string, MailHerkunft>;
   /** 2.28.145: „Beträge nachrechnen“ starten; die Zeile erscheint dort, wo auch `nachtrag` steht */
-  onBetraegeNachrechnen?: () => void;
+  onBetraegeNachrechnen?: () => void; /** 2.28.147 */ onGegenlesen?: () => void;
   /** 2.28.143: Zeile „n Briefe sind noch keinem Vorgang zugeordnet“ – nur da, wenn etwas fehlt */
   nachtrag?: ReactNode;
   navigation: PortalNavigation;
@@ -5632,7 +5641,8 @@ function DocumentLibrary({ onFalschHerum, ordnen = null, nachtrag = null, onBetr
         {sammel?.doppelte && <button type="button" className="button secondary" data-bibliothek-doppelte onClick={() => setDoppelteAuf(true)}>Doppelte suchen</button>}
         {onFalschHerum && <button type="button" className="button secondary" data-bibliothek-falsch-herum onClick={onFalschHerum}>Falsch herum liegende suchen</button>}
         {schemaListe.length > 0 && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-schema-titel onClick={() => void schemaOeffnen()}>Titel anpassen ({schemaListe.length})</button><InfoPopover label="Titel anpassen erklären" text="Unterlagen aus dem Datei-Organizer, deren Titel noch nicht „Art · Absender · Datum“ heißt. Du siehst alt → neu und hakst an, was gelten soll. Die Datei selbst bleibt, wie sie ist; beim Teilen und Drucken heißt sie wie der Titel."/></span>}
-        {onBetraegeNachrechnen && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-betraege-nachrechnen onClick={onBetraegeNachrechnen}>Beträge nachrechnen</button><InfoPopover label="Beträge nachrechnen erklären" text="Vergleicht die gespeicherten Beträge mit dem Text, den die App schon aus deinen Briefen gelesen hat. Alles auf diesem Gerät, ohne KI. Du siehst vorher → nachher mit der Stelle im Text. Geändert wird nur, was du anhakst und übernimmst."/></span>}</div>}
+        {onBetraegeNachrechnen && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-betraege-nachrechnen onClick={onBetraegeNachrechnen}>Beträge nachrechnen</button><InfoPopover label="Beträge nachrechnen erklären" text="Vergleicht die gespeicherten Beträge mit dem Text, den die App schon aus deinen Briefen gelesen hat. Alles auf diesem Gerät, ohne KI. Du siehst vorher → nachher mit der Stelle im Text. Geändert wird nur, was du anhakst und übernimmst."/></span>}
+        {onGegenlesen && <button type="button" className="button secondary" data-bibliothek-gegenlesen onClick={onGegenlesen}>✦ Mit KI gegenlesen</button>}</div>}
     </section>
     {initialFocusId && !selected && <section className="card library-fehlt" data-bibliothek-fehlt>{fokusAussortiert ? <><strong>„{visibleDocumentTitle(fokusAussortiert)}“ ist aus der Akte genommen.</strong><p>Es steht unten unter „Aussortiert“ und lässt sich dort zurückholen.</p><button type="button" className="button secondary" onClick={() => document.getElementById("aussortiert")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Zu „Aussortiert“</button></> : <><strong>Dieses Dokument ist nicht in der Akte.</strong><p>{items.length ? "Der Eingang hatte es übernommen, in der Bibliothek steht es nicht (mehr) – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. Im Eingang lässt es sich neu ablegen oder die Zeile löschen." : "Die Akte zeigt gerade keine Dokumente – ist der Tresor verbunden und entsperrt?"}</p></>}</section>}
     {selected && <section className="library-selected" data-bibliothek-treffer={selected.id}><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}

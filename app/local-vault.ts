@@ -43,6 +43,7 @@ import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen }
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
 import { istProOriginal, proOriginalLesen, proOriginalName, proOriginalSpeichern, proOriginalVaultId, proOriginalMerkmale, proTresor, proTresorCode, proTresorMeldung, proTresorVerfuegbar } from "./pro-tresor.ts";
 import { pruefePdfQuelle, type PdfQuelle, type PdfRueckgabe } from "../lib/pdf-bearbeitung.ts";
+import { FELD_NAME as GEGEN_FELD_NAME, type Vorschlag as GegenVorschlag } from "../lib/gegenlesekern/kern.ts";
 import { ausfuellenOrdnen, type AusfuellInfo } from "../lib/ausfuellen.ts";
 import {
   createFamilyRecord,
@@ -79,7 +80,7 @@ import type {
 } from "../lib/family-memory.ts";
 import { merkmalLesen, type SteuerMerkmal } from "../lib/steuermappe.ts";
 import { betraegeGleich, betraegeLesen, type Betrag } from "../lib/betraege.ts";
-import { BETRAEGE_HAND, BETRAEGE_NACHGERECHNET, BETRAEGE_ZURUECK, betraegeVonHand, betraegeZeile, nachgerechnet, notizBetragErsetzen, notizMitBetraegen, vonHandMarkieren, type BetragVorschlag } from "../lib/betraege-nachrechnen.ts";
+import { BETRAEGE_HAND, BETRAEGE_NACHGERECHNET, BETRAEGE_ZURUECK, betraegeVonHand, betraegeZeile, nachgerechnet, notizBetrag, notizBetragErsetzen, notizMitBetraegen, vonHandMarkieren, type BetragVorschlag } from "../lib/betraege-nachrechnen.ts";
 import { buildMemoryDraftEntry, FAMILY_MEMORY_VERSION, isMemoryRecord, istStimmung, memoryData, sortMemoryDraftQueue, type Stimmung } from "../lib/family-memory.ts";
 import type { ContextLinkDecision, ContextSourceType } from "../lib/family-context-linking.ts";
 import { analyzeInventoryFiles, createInventoryLearningSignal, type InventoryAssignmentReference, type InventoryContentStatus, type InventoryItem, type InventoryLearningSignal, type InventorySourceFile, type InventorySourceKind } from "../lib/fawoga-inventory.ts";
@@ -108,6 +109,8 @@ export type LocalDocument = {
   textAuszug?: string | null;
   /** 2.28.146: Seiten umgeordnet – je Platz die Seite des Originals (ab 0); „Original wiederherstellen“ ordnet damit auch den Text zurück. */
   seitenFolge?: number[];
+  /** 2.28.147 „Gegenlesen mit KI“: dieser Text ist schon gegengelesen – er wird nicht noch einmal bezahlt */
+  gegengelesen?: { fassung: number; spur: string; am: string; modell: string };
   /** 2.28.122: der ganze gelesene Text als eigene Datei (lib/volltext.ts) – nur wenn länger als der Auszug. */
   volltext?: VolltextVerweis | null;
   /** „Aus der Akte nehmen“ (2.28.39): archiviert, nicht gelöscht. verschoben = Datei liegt im Ordner „Aussortiert“;
@@ -3917,6 +3920,82 @@ function personenZurueck(relationen: FamilyRelation[], r: FeldRueck): FamilyRela
   if (!dazu.size || !relationen.some((x) => dazu.has(x.id))) return relationen; // hier nichts an der Person geändert, oder die gesetzte ist schon wieder ersetzt
   const ohne = relationen.filter((x) => !dazu.has(x.id)), da = new Set(ohne.filter((x) => istPersonBezug(x, r.id)).map((x) => x.toId)), blieb = new Set(r.nachher.personen);
   return ohne.concat(r.personen.filter((x) => !blieb.has(x.id) && !da.has(x.toId)));
+}
+
+// ---------- Gegenlesen mit KI (2.28.147) ----------
+export const GEGENGELESEN = "Von KI gegengelesen", GEGENLESEN_ZURUECK = "Gegenlesen rückgängig";
+type GegenStand = { datum: string | null; notes: string | null; category: string; betraege: Betrag[] | null };
+export type GegenlesenRueck = { id: string; vor: GegenStand; nach: GegenStand; personen: FamilyRelation[]; personenNach: string[]; protokoll: string };
+const gegenStand = (d: LocalDocument): GegenStand => ({ datum: d.documentDate, notes: d.notes, category: d.category, betraege: d.betraege?.length ? structuredClone(d.betraege) : null });
+/** Angehakte Vorschläge in EINEM Schreiben übernehmen. Geprüft wird noch einmal am heutigen Stand: von Hand Gesetztes und seitdem Geändertes bleibt. Beträge tragen quelle „ki“, das Protokoll sagt, wann. */
+export async function gegenlesenUebernehmen(handle: FileSystemDirectoryHandle, wahl: readonly GegenVorschlag[]): Promise<{ n: number; rueck: GegenlesenRueck[] }> {
+  const jeId = new Map<string, GegenVorschlag[]>(); for (const v of wahl) if (!v.nurHinweis && v.feld !== "seiten") jeId.set(v.id, [...(jeId.get(v.id) || []), v]);
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), rueck: GegenlesenRueck[] = [], betragHand = betraegeVonHand(index.auditLog), docs = new Map(index.documents.map((d) => [d.id, d])); let n = 0;
+    const person = (id: string) => { const r = index.records.find((x) => x.id === id && x.recordType === "person"); return r ? cockpitRecordLabel(r) : null; };
+    for (const [id, liste] of jeId) {
+      const d = docs.get(id); if (!d || d.aussortiert) continue;
+      const hand = handFelder(index.auditLog, id), vor = gegenStand(d), personen = index.relations.filter((r) => istPersonBezug(r, id)), zeilen: string[] = []; let ersetzt: string[] = [];
+      const gleich = (a: string | null | undefined, b: string | null) => (a || "").trim() === (b || "").trim();
+      for (const v of liste) {
+        if (v.feld === "datum") { if (!gleich(d.documentDate?.slice(0, 10), v.alt) || !/^\d{4}-\d{2}-\d{2}$/.test(v.wert)) continue; d.documentDate = v.wert; }
+        else if (v.feld === "art" || v.feld === "absender" || v.feld === "bereich") {
+          const heute = v.feld === "bereich" ? dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]) : v.feld === "absender" ? notizWert(d.notes, "Absender") : artAusNotiz(d.notes);
+          if (hand[v.feld] || !gleich(heute, v.alt)) continue; d.notes = notizMitFeld(d.notes, v.feld, v.wert); if (v.feld === "bereich") d.category = v.wert;
+        } else if (v.feld === "person") {
+          if (hand.person || !person(v.wert) || personen.some((r) => r.toId === v.wert)) continue;
+          ersetzt = personen.map((r) => r.id); index.relations = index.relations.filter((r) => !istPersonBezug(r, id));
+          index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: id, toType: "person", toId: v.wert, relationType: "betrifft", createdAt: am, source: GEGENGELESEN, notes: null });
+        } else if (v.feld === "betrag" && v.betrag) {
+          if (betragHand.has(id)) continue;
+          const b = v.betrag, da = d.betraege || [], neu = { rolle: b.rolle, cent: b.cent, quelle: "ki", sicher: true }, i = b.altCent === null ? -1 : da.findIndex((x) => x.cent === b.altCent && x.rolle === b.altRolle && x.quelle !== "du");
+          if (da.some((x) => x.cent === b.cent && x.rolle === b.rolle) || (b.altCent !== null && i < 0 && !(!da.length && notizBetrag(d.notes) === b.altCent))) continue;
+          const l = betraegeLesen(i >= 0 ? da.map((x, j) => (j === i ? { ...neu, ...(x.haupt ? { haupt: true } : {}) } : x)) : [...da, neu]); d.betraege = l; d.notes = notizMitBetraegen(d.notes, l);
+        } else continue;
+        zeilen.push(`${GEGEN_FELD_NAME[v.feld]} „${v.alt ?? "–"}“ → „${v.neu}“`); n++;
+      }
+      if (!zeilen.length) continue;
+      const protokoll = crypto.randomUUID(); d.updatedAt = am;
+      index.auditLog.unshift({ id: protokoll, at: am, action: GEGENGELESEN, recordId: id, details: `${zeilen.join(" · ")} (von dir bestätigt).`.slice(0, 900), ...(ersetzt.length ? { ersetzt } : {}) });
+      rueck.push({ id, vor, nach: gegenStand(d), personen: personen.map((r) => ({ ...r })), personenNach: index.relations.filter((r) => istPersonBezug(r, id)).map((r) => r.id), protokoll });
+    }
+    if (rueck.length) await writeIndex(handle, index);
+    return { n, rueck };
+  });
+}
+/** „Rückgängig“ für den ganzen Lauf: je Angabe nur, wo noch steht, was der Lauf gesetzt hat. */
+export async function gegenlesenZurueck(handle: FileSystemDirectoryHandle, rueck: readonly GegenlesenRueck[]): Promise<number> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), weg = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])); let n = 0;
+    for (const r of rueck) {
+      const d = docs.get(r.id); if (!d || weg.has(r.protokoll)) continue;
+      if (d.documentDate === r.nach.datum) d.documentDate = r.vor.datum;
+      const betragGleich = betraegeGleich(d.betraege, r.nach.betraege), betragAnders = !betraegeGleich(r.vor.betraege, r.nach.betraege);
+      if (betragGleich && betragAnders) { if (r.vor.betraege) d.betraege = structuredClone(r.vor.betraege); else delete d.betraege; }
+      if (d.notes === r.nach.notes) d.notes = r.vor.notes;
+      else {
+        for (const m of ["FaWoGa", "Absender", "Art", "Dokumentart"]) if (notizWert(r.vor.notes, m) !== notizWert(r.nach.notes, m) && notizWert(d.notes, m) === notizWert(r.nach.notes, m)) d.notes = notizSetzen(d.notes, m, notizWert(r.vor.notes, m));
+        if (betragGleich && betragAnders) { d.notes = notizMitBetraegen(d.notes, r.vor.betraege || []); const alt = r.vor.betraege ? null : notizWert(r.vor.notes, "Betrag"); if (alt) d.notes = notizSetzen(d.notes, "Betrag", alt); }
+      }
+      if (d.category === r.nach.category) d.category = r.vor.category;
+      index.relations = personenZurueck(index.relations, { id: r.id, notes: null, category: "", personen: r.personen, nachher: { notes: null, category: "", personen: r.personenNach } });
+      d.updatedAt = am; n++; index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: GEGENLESEN_ZURUECK, recordId: r.id, details: "Angaben wie vor dem Gegenlesen.", zurueckIds: [r.protokoll] });
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
+}
+/** Merkt je Unterlage, dass genau dieser Text gegengelesen ist – einmal am Ende oder beim Anhalten, nicht je Antwort (das Register ist groß). */
+export async function gegengelesenMerken(handle: FileSystemDirectoryHandle, liste: ReadonlyArray<{ id: string; fassung: number; spur: string; am: string; modell: string }>): Promise<number> {
+  if (!liste.length) return 0;
+  return kurzErneut(async () => {
+    const index = await readIndex(handle), docs = new Map(index.documents.map((d) => [d.id, d])); let n = 0;
+    for (const { id, ...m } of liste) { const d = docs.get(id); if (!d || (d.gegengelesen?.spur === m.spur && d.gegengelesen.fassung === m.fassung)) continue; d.gegengelesen = m; n++; }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
 }
 
 /** „Rückgängig“: Notiz, Kategorie und Person-Zuordnung wie vorher. */

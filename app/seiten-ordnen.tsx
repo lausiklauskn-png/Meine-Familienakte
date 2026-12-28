@@ -46,7 +46,7 @@ function SeitenBild({ pdf, seite, breite, className = "" }: { pdf: PdfBild; seit
   }, [pdf, seite, breite]);
   return <canvas ref={ref} className={`seiten-bild ${className}`} aria-hidden="true"/>;
 }
-function Fenster({ titel, hilfe, onZu, zu, children, marke }: { titel: React.ReactNode; hilfe: string; onZu: () => void; /** gerade nicht schließen */ zu?: boolean; children: React.ReactNode; marke: string }) {
+export function Fenster({ titel, hilfe, onZu, zu, children, marke }: { titel: React.ReactNode; hilfe: string; onZu: () => void; /** gerade nicht schließen */ zu?: boolean; children: React.ReactNode; marke: string }) {
   const ref = useRef<HTMLDivElement>(null); useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []); // sonst käme „Esc“ hier nicht an
   return <div className="modal-backdrop seiten-fenster" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !zu && !ziehtGerade() && onZu()} onKeyDown={(e) => { if (e.key === "Escape" && !zu) { e.stopPropagation(); onZu(); } }}>
     <div className="modal" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={`${marke}-titel`} data-seiten-fenster={marke}>
