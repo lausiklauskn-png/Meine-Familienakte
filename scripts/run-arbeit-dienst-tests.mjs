@@ -47,6 +47,9 @@ function android(plugin = {}) {
   const h = android(), { mitDienst } = await laden(); let gehalten = null;
   await mitDienst({ art: "sichern", titel: "x" }, async (a) => { h.druck("zeit"); assert.equal(a.signal.aborted, false, "Androids Tagesgrenze bricht eine Sicherung nicht ab"); });
   await mitDienst({ art: "sichern", titel: "x" }, async (a) => { h.druck("mitteilung"); gehalten = a.signal.aborted; }); assert.equal(gehalten, true);
+  // 2.28.146 (B3): auch der Nachtlauf (geteilte Aufgabe) hält nur bei „Anhalten“ – sonst merkte er sich „vom Nutzer angehalten“ und ging nie von selbst weiter
+  const lauf = async (grund) => { const h = android(), { arbeitDienst } = await laden(); let hielt = 0; await arbeitDienst.start("Datei 1 von 9", undefined, () => { hielt++; }); h.druck(grund); await warte(20); await arbeitDienst.stop(); return hielt; };
+  assert.equal(await lauf("zeit"), 0); assert.equal(await lauf("mitteilung"), 1); globalThis.__tagesgrenzeAlt = true; assert.equal(await lauf("zeit"), 1, "Gegenprobe: der alte Stand hielt an"); delete globalThis.__tagesgrenzeAlt;
   gruen("„Anhalten“ in der Mitteilung hält die Arbeit an; Androids Zeitgrenze nicht");
 }
 {

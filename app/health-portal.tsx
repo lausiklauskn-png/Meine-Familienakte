@@ -57,10 +57,11 @@ import { fmtDate } from "./portal-format";
 import { LISTEN_SEITE, useSeiten, WeitereAnzeigen } from "./seiten";
 import { dokumentSuchtext, buildPortalSearchResults, groupSearchResults, orteSuchen, BEDEUTUNG_GRUPPE, bedeutungsZeilen, bedeutungZuerst, SEARCH_AREA_GROUP, type SearchResult } from "./portal-suche";
 import { ProUebergabeKnopf } from "./pro-uebergabe-knopf";
-import { ausgangZurDatei, gesendeteUebergaben, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
+import { ausgangZurDatei, gesendeteUebergaben, proAusgaengeLesen, proDateiWeitergeben, proEingangLesen, proVerbundFehler, uebergabeTresor, PRO_ZIELE, type ProZiel } from "./pro-verbund";
 import { uebergabeOrtKlaeren } from "./uebergabe-ort";
 import { angehalten, fehlenSatz } from "../lib/zweiter-ort";
 import { umzugNachholen } from "./akten-umzug";
+import { DoppelteUnterlagenFenster } from "./doppelte-unterlagen";
 import { zurueckgelegtMerken } from "./zweiter-ort";
 import { wohinText } from "../lib/gemeinsamer-tresor";
 import { inMailAppOeffnen, proEingangAbholen } from "./mail-wege";
@@ -114,7 +115,7 @@ import { WasKannHilfe } from "./was-kann-hilfe";
 import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
-import { istProOriginal, proTresor, proTresorUebergaben, proTresorVerfuegbar } from "./pro-tresor";
+import { istProOriginal, proTresor, proTresorUebergaben, proUebergabeOrt, proTresorVerfuegbar } from "./pro-tresor";
 import { personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, verwechslungZuruecknehmen, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { luft } from "../lib/arbeit";
 import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
@@ -288,7 +289,7 @@ const GespeicherteKorrespondenz = lazy(() => import("./gespeicherte-korresponden
 import { runFamilyAssistantSelfTests, type CorrespondenceKind } from "@/lib/family-assistant";
 import { createLocalCorrespondenceBundle } from "./local-vault";
 import { isBrowserVault, browserStorageKind, folderPickerSupported } from "./local-vault";
-import { dokumentBetraegeSetzen, dokumentBetraegeText, dokumenteFelderSetzen, dokumenteFelderZurueck, titelSchemaVorschlaege, vorbildUnterlagen, type FeldRueck, type FeldSetzen } from "./local-vault";
+import { dokumentBetraegeSetzen, dokumentBetraegeText, dokumenteFelderSetzen, dokumenteFelderZurueck, titelSchemaVorschlaege, vorbildUnterlagen, doppelteEintraege, type DoppelEintrag, type FeldRueck, type FeldSetzen } from "./local-vault";
 import { NEU_EINGEORDNET, VON_KI, artAusNotiz, titelFuerAuswahl, titelPlan, titelSatz, type AkteFeld, neuEinordnenPlan, type EinordnenVorschlag, notizWert, unterlagenAusRegister, vorbildPlan, vorbildZeilen, type AkteUnterlage, type VorbildPlan } from "../lib/akte-vorbild.ts";
 import { personImTextRahmen } from "./ich-person";
 import { VorbildZeile } from "./vorbild-zeile";
@@ -1716,7 +1717,9 @@ function HealthPortalContent() {
   const briefNachholen = async (id: string) => {
     const item = centralIntakeQueue.find((x) => x.id === id); if (!item) return;
     try {
-      const a = ausgangZurDatei(await gesendeteUebergaben(), item.file);
+      let a = ausgangZurDatei(await gesendeteUebergaben(), item.file);
+      // 2.28.146: er liegt im zweiten, noch gesperrten Tresor (nach dem Umzug der Akte der bisherige) – mit diesem Tipp öffnen
+      if (!a?.entryId) { const u = (await proTresor.zustand().catch(() => null))?.uebergabeOrt; if (u?.id && u.status === "gesperrt" && ausgangZurDatei(await proAusgaengeLesen(u.id), item.file)?.entryId) { await proUebergabeOrt.bisherigenEntsperren(); a = ausgangZurDatei(await gesendeteUebergaben(), item.file); } }
       if (!a?.entryId) { setNotice({ kind: "error", issue: "eingang-befund", text: `„${item.file.name}“ liegt nicht in einem geöffneten Pro-Tresor. Pro-Tresor entsperren, oder den Brief im Datei-Organizer noch einmal übergeben – er wird dann als eigene Unterlage abgelegt.` }); return; }
       const datei = await proTresorUebergaben.gesendetLesen(a.vaultId, a.vertrag, a.entryId);
       const befund = eingangBefund.je.get(id); if (vaultHandle && befund?.art === "verwechselt") await verwechslungZuruecknehmen(vaultHandle, befund.docId); // die andere Unterlage bekommt Titel, Bereich und Datum zurück
@@ -2044,7 +2047,7 @@ function HealthPortalContent() {
     setEinlesen(null); await refreshLocal();
     const z = r.zusammengefuehrt, zurueck = einlesen.probe.zusammen?.zurueck || 0; if (zurueck) zurueckgelegtMerken();
     pruefMerken("einlesen", true, z ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu, ${r.kopiert} Dateien kopiert. Nichts wurde gelöscht.` : `Sicherung „${r.ordner}“ eingelesen: ${r.zaehlung.documents} Unterlagen und ${r.zaehlung.records} Einträge.`);
-    setNotice({ kind: "success", ...(zurueck ? { knopf: { text: "Jetzt sichern", ereignis: SICHERUNG_BEHEBEN } } : {}), text: z
+    setNotice({ kind: "success", ...(r.warnungen.length > 2 ? { info: r.warnungen.slice(0, 40).join("\n") } : {}), ...(zurueck ? { knopf: { text: "Jetzt sichern", ereignis: SICHERUNG_BEHEBEN } } : {}), text: z
       ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu${z.schonHier ? `, ${z.schonHier} Termine lagen schon hier (nicht doppelt angelegt)` : ""}${z.uebernommen ? `, ${z.uebernommen} übernommen` : ""}${z.konflikteDort ? `, ${z.konflikteDort} Fassungen aus der Sicherung gewählt` : ""}; ${r.kopiert} Dateien kopiert${z.geheilt ? `, ${z.geheilt} beschädigte ersetzt` : ""} und per Prüfsumme bestätigt. Nichts wurde gelöscht.${r.warnungen.length ? ` ${r.warnungen.length} Hinweise: ${r.warnungen.slice(0, 2).join(" · ")}` : ""}`
       : `Sicherung „${r.ordner}“ eingelesen: ${r.kopiert} Dateien per Prüfsumme bestätigt, ${r.zaehlung.documents} Dokumente und ${r.zaehlung.records} Einträge übernommen.` });
   };
@@ -2814,6 +2817,7 @@ function HealthPortalContent() {
             },
             text: async (id) => { const d = localDocuments.find((x) => x.id === id); return d ? dokumentBetraegeText(vaultHandle, d) : ""; },
             unterlagen: () => vorbildUnterlagen(vaultHandle),
+            doppelte: () => doppelteEintraege(vaultHandle),
             schemaTitel: () => titelSchemaVorschlaege(vaultHandle),
             textLesen: demoActive() ? undefined : (ids) => {
               const docs = ids.map((id) => localDocuments.find((d) => d.id === id)).filter((d): d is LocalDocument => !!d).map((d) => ({ id: d.id, name: dokumentTitel(d), mime: d.mimeType || (textLesbar({ name: d.originalName }) ? "application/pdf" : "") })).filter(textLesbar);
@@ -5236,6 +5240,7 @@ type BibliothekSammel = {
   felder?: (liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }) => Promise<{ n: number; rueck: FeldRueck[] }>;
   felderZurueck?: (rueck: FeldRueck[]) => Promise<number>;
   unterlagen?: () => Promise<AkteUnterlage[]>;
+  doppelte?: () => Promise<DoppelEintrag[]>;
   /** 2.28.141: Vorschläge „Titel an das Schema anpassen“ (schon Übergebenes) */
   schemaTitel?: () => Promise<EinordnenVorschlag[]>;
   /** 2.28.139 „Text lesen“: gewählte Unterlagen im Hintergrund ganz lesen; Rückgabe = wie viele sich lesen lassen */
@@ -5316,6 +5321,7 @@ function DocumentLibrary({ nachtrag = null, onBetraegeNachrechnen, documents, re
   const [person, setPerson] = useState(saved.person || "");
   const { eigene, unterpunkte } = useEigeneBereiche();
   const [unterpunktFenster, setUnterpunktFenster] = useState<{ bereich: string; u?: Unterpunkt } | null>(null);
+  const [doppelteAuf, setDoppelteAuf] = useState(false);
   const [bereichFenster, setBereichFenster] = useState<{ alt?: string } | null>(null);
   const [documentType, setDocumentType] = useState(saved.documentType);
   const [startDate, setStartDate] = useState(saved.startDate);
@@ -5546,6 +5552,7 @@ function DocumentLibrary({ nachtrag = null, onBetraegeNachrechnen, documents, re
       {filterAuf && <div className="library-filter-grid" data-bibliothek-filter><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Jahr</span><select value={jahr} onChange={(event) => setJahr(event.target.value)} data-bibliothek-jahr><option value="">Alle Jahre</option>{jahr && !jahre.includes(jahr) && <option value={jahr}>{jahr}</option>}{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label>
         <label className="check-row" data-bibliothek-ohne-name><input type="checkbox" checked={ohneName} onChange={(event) => setOhneName(event.target.checked)}/> nur ohne guten Namen ({ohneNameIds.length})</label>
         {onKiMehrere && ohneNameIds.length > 0 && <button type="button" className="button secondary" data-bibliothek-ki-benennen onClick={() => onKiMehrere(ohneNameIds.filter((id) => lokaleIds.has(id)))} title="Pseudonymisiert an die KI – Titel als Vorschlag, je Zeile ein Haken, „Alle“ hakt alle an; nichts ohne Bestätigen">✦ Mit KI benennen ({ohneNameIds.filter((id) => lokaleIds.has(id)).length})</button>}
+        {sammel?.doppelte && <button type="button" className="button secondary" data-bibliothek-doppelte onClick={() => setDoppelteAuf(true)}>Doppelte suchen</button>}
         {schemaListe.length > 0 && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-schema-titel onClick={() => void schemaOeffnen()}>Titel anpassen ({schemaListe.length})</button><InfoPopover label="Titel anpassen erklären" text="Unterlagen aus dem Datei-Organizer, deren Titel noch nicht „Art · Absender · Datum“ heißt. Du siehst alt → neu und hakst an, was gelten soll. Die Datei selbst bleibt, wie sie ist; beim Teilen und Drucken heißt sie wie der Titel."/></span>}
         {onBetraegeNachrechnen && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-betraege-nachrechnen onClick={onBetraegeNachrechnen}>Beträge nachrechnen</button><InfoPopover label="Beträge nachrechnen erklären" text="Vergleicht die gespeicherten Beträge mit dem Text, den die App schon aus deinen Briefen gelesen hat. Alles auf diesem Gerät, ohne KI. Du siehst vorher → nachher mit der Stelle im Text. Geändert wird nur, was du anhakst und übernimmst."/></span>}</div>}
     </section>
@@ -5573,6 +5580,7 @@ function DocumentLibrary({ nachtrag = null, onBetraegeNachrechnen, documents, re
       </section>; })}
     </section> : <section className="card empty-state"><Archive size={34}/><strong>Noch keine erreichbaren Dokumente</strong><span>Verbinde den lokalen Tresor oder füge eine neue Unterlage hinzu. Es werden keine Beispieldokumente erfunden.</span><button type="button" className="text-link" onClick={() => setBereichFenster({})} data-bereich-neu><Plus size={15}/> Eigener Bereich</button></section>}
     {unterpunktFenster && <UnterpunktDialog bereich={unterpunktFenster.bereich} unterpunkt={unterpunktFenster.u} arten={documentTypes} personen={personen.map((p) => ({ id: p.id, name: cockpitRecordLabel(p) }))} onClose={() => setUnterpunktFenster(null)}/>}
+    {doppelteAuf && sammel?.doppelte && <DoppelteUnterlagenFenster laden={sammel.doppelte} onOeffnen={(id) => void onOpenDocument(id)} onAussortieren={async (ids) => aussortierText(await sammel.aussortieren(ids), false)} onZu={() => setDoppelteAuf(false)}/>}
     {bereichFenster && <BereichDialog vorhanden={[...eigene, ...areas]} alt={bereichFenster.alt} onClose={() => setBereichFenster(null)}/>}
     {(aussortiert.length > 0 || sammelMeldung?.wo === "aussortiert") && <section className="card library-aussortiert" id="aussortiert" data-aussortiert={aussortiert.length}><details open={sammelMeldung?.wo === "aussortiert" || undefined}><summary><strong>Aussortiert ({aussortiert.length})</strong><small>aus der Akte genommen, nicht gelöscht</small></summary>
       {sammel && <AuswahlLeiste name="aussortierte Dokumente" gesamt={aussortiert.length} gewaehlt={aussortiert.filter((d) => rausWahl.has(d.id)).length} onAlle={(alle) => setRausWahl(alle ? new Set(aussortiert.map((d) => d.id)) : new Set())}

@@ -87,15 +87,14 @@ try {
     const kopiert = Number((/(\d+) Originale? im Tresor/.exec(t) || [])[1] || 0);
     return soll(kopiert > 0 && neu >= kopiert && zurueck >= kopiert && /im Tresor/.test(t) && /Neue Originale: verschlüsselt im Tresor/.test(ablage) && !/lösch/i.test(t) && (/bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen/.test(t) || /* GEÄNDERT mit 2.28.145 (N1): vorher „bis du sie löschst“ – im Ordner liegen auch Verzeichnis und Fotos */ /am alten Ort geblieben/.test(t)), { t, neu, zurueck, kopiert, ablage }) && `${kopiert} umgezogen, ${zurueck} zurückgelesen · ${t.split("\n")[0].slice(0, 80)}`;
   });
-  await step("2.28.145: Backup einlesen in diese gefüllte Akte (Originale im Tresor): der Grund steht da, kein Knopf zum Einlesen, nichts verändert", async () => {
+  await step("2.28.146: Backup einlesen in diese gefüllte Akte (Originale im Tresor): alles schon da, nichts unterscheidet sich, nichts verändert", async () => {
     const lage = () => page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), d = await f.readLocalVaultData(h); return JSON.stringify([d.documents.map((x) => x.storedPath), d.records.length]); });
     await page.evaluate(() => { window.__ordner.naechsterName = "Erfundene SSD"; }); await vollsicherungStarten(page, "lesbar"); // nach dem Neuladen ist der gestellte Speicher leer
     await page.waitForFunction(() => [...window.__ordner.ordner].some((o) => /^R\|Familienakte_Backup\/Familienakte_Vollsicherung_[^/]+$/.test(o)), null, { timeout: 120000 }); await page.locator("[data-sicherungsziel] strong").waitFor({ timeout: 60000 }); await page.waitForFunction(() => /Installationsdatei/.test(document.body.innerText), null, { timeout: 60000 });
     await vaultFixture(page); const vorher = await lage(); await einlesenStarten(page);
-    const dialog = page.locator("[data-sicherung-einlesen]"), satz = dialog.locator("[data-einlesen-gesperrt]"); await satz.waitFor({ timeout: 60000 }); const t = await satz.innerText(), start = await dialog.locator("[data-einlesen-start]").count(), zusammen = await dialog.locator("[data-einlesen-zusammen]").count();
-    if (process.env.FOTOS) for (const [w, hh] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.FOTOS}/einlesen-gesperrt-${w}.png` }); } await page.setViewportSize({ width: DESKTOP.viewport.width, height: DESKTOP.viewport.height });
+    const dialog = page.locator("[data-sicherung-einlesen]"), zahl = dialog.locator("[data-einlesen-zaehlung]"); await zahl.waitFor({ timeout: 60000 }); const t = (await zahl.innerText()).replace(/\s+/g, " "), start = await dialog.locator("[data-einlesen-start]").count(), text = await dialog.innerText();
     await dialog.locator("button", { hasText: "Schließen" }).click(); await dialog.waitFor({ state: "detached" });
-    return soll(/^In dieser Akte sind schon Unterlagen\. Das Einlesen würde alle Briefe noch einmal kopieren\. Das geht erst mit der nächsten Fassung\.$/.test(t) && !start && !zusammen && await lage() === vorher, { t, start, zusammen }) && t;
+    return soll(/^0 kommen dazu/.test(t) && !/unterscheiden sich/.test(t) && !start && /nichts zusammenzuführen/.test(text) && await lage() === vorher, { t, start }) && t;
   });
   await step("Wo arbeitest du: Erklärung der Ablage hinter ⓘ", async () => {
     const knopf = panel.getByRole("button", { name: "Umzug in den Tresor erklären", exact: true });
