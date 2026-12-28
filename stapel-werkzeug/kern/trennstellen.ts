@@ -34,8 +34,9 @@ export function trennUnsicher(a: Pick<StapelAnalyse, "seiten">, teile: number[][
 /** Jetzige Trennstellen als „vor Seite v“ (1-basiert): jeder Teil außer dem ersten beginnt mit einer. */
 export const trennStellen = (teile: number[][]) => teile.slice(1).filter((t) => t.length).map((t) => t[0] + 1);
 
+const seitenZeilen = (s: TrennSeite | undefined) => (s?.zeilen || []).map((x) => x.text.trim()).filter(Boolean);
 const seitenText = (s: TrennSeite | undefined) => {
-  const z = (s?.zeilen || []).map((x) => x.text.trim()).filter(Boolean);
+  const z = seitenZeilen(s);
   const teil = z.length > TRENN_KOPF + TRENN_FUSS ? [...z.slice(0, TRENN_KOPF), "…", ...z.slice(-TRENN_FUSS)] : z;
   return sicherKuerzen(teil.join("\n"), TRENN_ZEICHEN);
 };
@@ -61,7 +62,11 @@ function trennAuftragMit(tor: TrennTor, seiten: readonly TrennSeite[], teile: nu
   let map = { ...(o.start || {}) }; const zurueck: number[] = [], gesendet: number[] = [], bloecke: string[] = [];
   const wahl = trennSeitenWahl(seiten, teile, o.extra);
   for (const x of wahl) {
-    const v = tor.verdecken(seitenText(seiten[x]), map);
+    // 2.28.147: Vom Ausschnitt fehlt die Mitte. Steht dort die Überschrift einer Liste („Name – Klasse“) oder die Anrede, blieben die Namen am Seitenende lesbar. Darum lernt die
+    // Maske die Namen zuerst an der GANZEN Seite; hinaus geht weiter nur der Ausschnitt.
+    const teil = seitenText(seiten[x]), ganz = seitenZeilen(seiten[x]).join("\n"), alt = (globalThis as { __trennGanzAlt?: boolean }).__trennGanzAlt;
+    if (!alt && ganz !== teil) map = tor.verdecken(ganz, map).map;
+    const v = tor.verdecken(teil, map);
     if (v.leck) { zurueck.push(x + 1); bloecke.push(`### Seite ${x + 1}\n(zurückgehalten)`); continue; }
     map = v.map; gesendet.push(x + 1); bloecke.push(`### Seite ${x + 1}\n${v.text || "(leer)"}`);
   }
