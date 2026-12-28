@@ -21,7 +21,7 @@ const STANDARD_ZEILE = /\biban\b|\bbic\b|bankverbindung|kontoinhaber|\bblz\b|reg
 export const ohneStandard = (text: string) => text.split(/\r?\n|\f/).filter((z) => !STANDARD_ZEILE.test(z)).join("\n");
 
 const ARTEN: ReadonlyArray<readonly [string, string]> = [
-  ["Aktenzeichen", "aktenzeichen|az|gesch(?:ä|ae)ftszeichen|gesch(?:ä|ae)fts-?nr|gz|kassenzeichen|buchungszeichen|(?:ihr|unser|mein|dein)e?\\s+zeichen"], ["Schadennummer", "schadens?-?\\s?(?:nummer|nr)|fall-?(?:nummer|nr)|vorgangs-?(?:nummer|nr|id)|ticket-?(?:nummer|nr|id)"],
+  ["Aktenzeichen", "aktenzeichen|az|gesch(?:ä|ae)ftszeichen|gesch(?:ä|ae)fts-?nr|gz|kassenzeichen|buchungszeichen|(?:ihr|unser|mein|dein)e?\\s+zeichen"], ["Schadennummer", "schadens?-?\\s?(?:nummer|nr)|fall-?(?:nummer|nr)"], ["Vorgangsnummer", "vorgangs-?(?:nummer|nr|id)|ticket-?(?:nummer|nr|id)"],
   ["Vertragsnummer", "vertrags-?(?:nummer|nr)|vertragskonto(?:-?(?:nummer|nr))?|versicherungs(?:schein)?-?(?:nummer|nr)|policen?-?(?:nummer|nr)"], ["Kundennummer", "kunden-?(?:nummer|nr)|kd\\.?-?nr|mitglieds-?(?:nummer|nr)|teilnehmer-?(?:nummer|nr)|debitoren-?(?:nummer|nr)"],
   ["Rechnungsnummer", "rechnungs-?(?:nummer|nr)|rechnung\\s+nr|rg\\.?-?nr|beleg-?(?:nummer|nr)"], ["Auftragsnummer", "auftrags-?(?:nummer|nr)|bestell-?(?:nummer|nr)|reparatur-?(?:nummer|nr)|ger(?:ä|ae)te-?(?:nummer|nr)|serien-?(?:nummer|nr)"], ["Personalnummer", "personal-?(?:nummer|nr)|pers\\.?-?nr"]];
 const BESCHRIFTET = new RegExp(`(?<![\\p{L}\\d])(?:${ARTEN.map(([, m]) => `(${m})`).join("|")})(?!\\p{L})\\s*(?:nr\\.?)?\\s*[.:#]*\\s*(?:lautet\\s+|ist\\s+)?`, "giu");
@@ -72,10 +72,10 @@ const ALLERWELT = new Set(normal(`aber alle allem allen aller alles also andere 
   januar februar märz april mai juni juli august september oktober november dezember behörden finanzen konten energie garten grundstück einkäufe garantien rente sozialversicherung auto motorrad technik geräte reparaturen abonnements erbschaft vollmachten reisen freizeit ärztliche befund test probe beispiel erfunden manuell benutzer bestätigt benutzerbestätigter offener`).split(" "));
 const stamm = (w: string) => (w.length > 6 ? w.replace(/(?:en|er|es|em|e|n|s)$/, "") : w);
 const ALLERWELT_STAMM = new Set([...ALLERWELT].map(stamm));
-/** Begriffe, die etwas aussagen: ab 5 Buchstaben, keine Allerweltswörter, keine Zahlen. Grundform → Wort, wie es dasteht. */
+/** Begriffe, die etwas aussagen: ab 5 Buchstaben, keine Allerweltswörter, keine Zahlen, nicht das Wort „Vorgangsnummer“ selbst (erst ihr Wert sagt etwas). Grundform → Wort, wie es dasteht. */
 export function begriffe(text: string): Map<string, string> {
   const aus = new Map<string, string>();
-  for (const m of text.matchAll(/\p{L}{5,}/gu)) { const n = normal(m[0]); if (n.includes(" ") || n.length < 5 || ALLERWELT.has(n)) continue; const s = stamm(n); if (!ALLERWELT_STAMM.has(s) && !aus.has(s)) aus.set(s, m[0]); }
+  for (const m of text.matchAll(/\p{L}{5,}/gu)) { const n = normal(m[0]); if (n.includes(" ") || n.length < 5 || /nummern?$/.test(n) || ALLERWELT.has(n)) continue; const s = stamm(n); if (!ALLERWELT_STAMM.has(s) && !aus.has(s)) aus.set(s, m[0]); }
   return aus;
 }
 const RECHTSFORM = /(?<![\p{L}])(?:gmbh|mbh|ag|kg|ohg|gbr|ug|se|eg|e\.?\s?v\.?|co\.?|inc\.?|ltd\.?|haftungsbeschr\p{L}*)(?![\p{L}])|&/giu;

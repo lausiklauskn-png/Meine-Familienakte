@@ -15,6 +15,8 @@ if (process.argv.includes("--gegenprobe")) {
     ["geraten bei Gleichstand", "lib/family-context-linking.ts", "&& !scored[0].fest && !scored[1].fest) return [];", "&& false) return [];"],
     ["derselbe Absender nach Jahren", "lib/family-context-linking.ts", "abstand > 3 * JAHR_MS", "false"],
     ["Ablehnung vergessen, sobald sich die Notiz ändert", "lib/family-context-linking.ts", "decision.caseId === item.fall.record.id);", "decision.caseId === item.fall.record.id && decision.contextHash === contextHashValue);"],
+    ["Vorgangsnummer heißt Schadennummer", "lib/zusammenhang-merkmale.ts", "|fall-?(?:nummer|nr)\"], [\"Vorgangsnummer\", \"", "|fall-?(?:nummer|nr)|"],
+    ["das Wort „Vorgangsnummer“ ist ein seltener Begriff", "lib/zusammenhang-merkmale.ts", "/nummern?$/.test(n) || ", ""],
     ["Bank der Fußzeile beim Ablegen", "lib/vorgang.ts", "ohneStandard(eingabe.text || \"\")", "(eingabe.text || \"\")"],
     ["eigener Name im Vorschlag beim Ablegen", "lib/vorgang.ts", "!eigene.has(falte(n)) && (", "("]];
   const ort = mkdtempSync(join(tmpdir(), "zusammenhang-")); for (const d of ["lib", "scripts", "package.json", "stapel-werkzeug", "app"]) cpSync(d, join(ort, d), { recursive: true });
@@ -56,6 +58,13 @@ await probe("Echte Zusammenhänge aus dem Inhalt, mit der gefundenen Stelle: Sch
   r = erster({ text: `Unbekannte Firma${anschrift}Betreff: Leckage an der Spülmaschine\nSehr geehrte Frau Kruthoff,` }); assert.equal(r[0], "VORG-000901"); assert.ok(r[1].some((x) => /gleicher Betreff „Leckage an der Spülmaschine“/.test(x)), JSON.stringify(r));
   r = erster({ text: `Hafenblick Hausverwaltung GmbH${anschrift}Sehr geehrte Frau Kruthoff,\ndie Nebenkosten finden Sie anbei.` }); assert.equal(r[0], "VORG-000903"); assert.ok(r[1].includes("gleicher Absender: Hafenblick Hausverwaltung GmbH"), JSON.stringify(r));
   const [m] = C.suggestIncomingMemoryContext({ ...basis, text: "Der Klempner war wegen dem Wasserrohrbruch da und prüft die Spülmaschine.", eventAt: "2026-11-05" }); assert.equal(m.caseId, "VORG-000901"); assert.ok(m.reasons.some((x) => /seltene Begriffe „Wasserrohrbruch“, „Spülmaschine“/.test(x)), JSON.stringify(m.reasons));
+});
+await probe("Beispielfamilie: die Ummeldung gehört zum Umzug – über die Vorgangsnummer, richtig benannt; das Wort selbst und der eigene Wohnort zählen nicht", () => {
+  const quelle = readFileSync("app/sample-family.ts", "utf8"); assert.equal(quelle.split("Vorgangsnummer UM-2417/25").length, 3, "Notiz am Umzug und an der Ummeldung");
+  const wohnt = rec("P", "person", { displayName: "Mara Testfeld", address: "Birkenweg 3, 99999 Wolkenhain" }), umzug = rec("F1", "case", { title: "Umzug nach Wolkenhain" }, { notes: "Übergabe und Ummeldung (Vorgangsnummer UM-2417/25) sind abgeschlossen." });
+  const vor = (name, notes) => C.buildContextLinkSuggestions({ documents: [dok("U", name, null, null, notes)], records: [wohnt, umzug], relations: [], decisions: [] });
+  const [v] = vor("Ummeldung_Buergerbuero_Wolkenhain.pdf", "Vorgangsnummer UM-2417/25"); assert.equal(v?.caseId, "F1"); assert.ok(v.reasons.includes("gleiche Vorgangsnummer UM-2417/25"), JSON.stringify(v.reasons)); assert.ok(!v.reasons.some((x) => /„Vorgangsnummer“/.test(x)), JSON.stringify(v.reasons));
+  assert.deepEqual(vor("Stadtwerke_Wolkenhain.pdf", "Vorgangsnummer folgt"), []);
 });
 await probe("Abgelegte Unterlagen: dieselben Regeln für die offene Liste; Verknüpftes bleibt unberührt und wird nicht noch einmal vorgeschlagen", () => {
   const d = dok("DOC-009998", "Dokumentscan 7", "2026-12-20", `Nordlicht Assekuranz AG${anschrift}Schadennummer 4711-22/09\nSehr geehrte Frau Kruthoff,${FUSS}`), l = C.buildContextLinkSuggestions({ ...basis, documents: [...documents, d] }); assert.deepEqual(l.filter((x) => x.sourceId === d.id).map((x) => x.caseId), ["VORG-000901"]);
