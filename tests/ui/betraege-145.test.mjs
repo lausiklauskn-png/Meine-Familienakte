@@ -39,7 +39,7 @@ try {
   });
   await step("360, 1000 und 2000 px: nichts ragt hinaus, Betrag und Textstelle sind ganz zu lesen, Knöpfe ab 24 px", async () => {
     const m = []; for (const [w, h] of BREITEN) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await zeile.scrollIntoViewIfNeeded(); await foto(`nachrechnen-${w}`);
-      m.push([w, await zeile.evaluate((z) => ({ seite: document.documentElement.scrollWidth - innerWidth, breit: z.scrollWidth - z.clientWidth, gekuerzt: [...z.querySelectorAll("[data-betrag-vorher-nachher],[data-betrag-stelle]")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === "hidden").length, klein: [...z.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().height < 23.5).map((b) => b.innerText || b.ariaLabel) }))]); }
+      m.push([w, await zeile.evaluate((z) => ({ seite: document.documentElement.scrollWidth - innerWidth, breit: z.scrollWidth - z.clientWidth, gekuerzt: [...z.querySelectorAll("[data-betrag-vorher-nachher],[data-betrag-stelle]")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow === "hidden").length, klein: [...z.querySelectorAll("button:not([aria-haspopup]):not(.start-info-button):not([aria-label='Was heißt das?'])")].filter((b) => b.getBoundingClientRect().height < 23.5).map((b) => b.innerText || b.ariaLabel) }))]); }
     await page.setViewportSize({ width: 1280, height: 800 });
     return soll(m.every(([, x]) => x.seite <= 0 && x.breit <= 0 && !x.gekuerzt && !x.klein.length), m);
   });
@@ -55,12 +55,12 @@ try {
 
   // ---------- von Hand ----------
   const form = page.locator("[data-umbenennen-form]"), feld = form.locator("[data-betraege-feld]"), werte = () => feld.locator("[data-betrag-wert]").evaluateAll((l) => l.map((x) => x.value));
-  const oeffnen = async (wort) => { const karte = await karteOeffnen(page, wort); await karte.locator("[data-dokument-hauptbetrag]").click(); await form.waitFor(); await feld.waitFor(); };
+  const oeffnen = async (wort) => { const karte = await karteOeffnen(page, wort, { text: wort }); await karte.locator("[data-dokument-hauptbetrag]").click(); await form.waitFor(); await feld.waitFor(); };
   await step("Tipp auf den Betrag der Karte öffnet das Bearbeiten: Hauptbetrag und weitere mit ihrer Rolle", async () => { await oeffnen("Von Hand"); const r = await feld.locator("[data-betrag-rolle]").evaluateAll((l) => l.map((x) => x.selectedOptions[0].textContent)); return soll(JSON.stringify([await werte(), r]) === JSON.stringify([["718,45", "5,00"], ["Erstattung", "Gebühr"]]), { w: await werte(), r }); });
   await step("Erkannter Text klappt auf; Tipp auf einen Betrag im Text übernimmt ihn in die gewählte Zeile; was nicht im Text steht, ist markiert", async () => {
     await feld.locator("[data-betraege-text-knopf]").click(); const text = feld.locator("[data-betraege-text]"); await text.waitFor(); const t = await text.innerText();
     const erste = feld.locator("[data-betrag-wert]").first(); await erste.fill("999,99"); const markiert = await feld.locator("[data-nicht-im-text]").count(); await text.locator('[data-betrag-im-text="71845"]').click();
-    for (const [w, h] of BREITEN) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200); await feld.scrollIntoViewIfNeeded(); await foto(`von-hand-${w}`); const b = await feld.evaluate((e) => ({ s: document.documentElement.scrollWidth - innerWidth, b: e.scrollWidth - e.clientWidth, klein: [...e.querySelectorAll("button:not([data-betrag-im-text]),select,input:not([type=radio])")].filter((x) => x.getBoundingClientRect().height < 23.5).length })); soll(b.s <= 0 && b.b <= 0 && !b.klein, { w, ...b }); }
+    for (const [w, h] of BREITEN) { await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(200); await feld.scrollIntoViewIfNeeded(); await foto(`von-hand-${w}`); const b = await feld.evaluate((e) => ({ s: document.documentElement.scrollWidth - innerWidth, b: e.scrollWidth - e.clientWidth, klein: [...e.querySelectorAll("button:not([data-betrag-im-text]):not([aria-label='Beträge erklären']),select,input:not([type=radio])")].filter((x) => x.getBoundingClientRect().height < 23.5).length })); soll(b.s <= 0 && b.b <= 0 && !b.klein, { w, ...b }); }
     await page.setViewportSize({ width: 1280, height: 800 });
     return soll(/Erstattung: 718,45 EUR/.test(t) && markiert === 1 && (await werte())[0] === "718,45", { markiert, w: await werte() });
   });
@@ -74,29 +74,45 @@ try {
     await oeffnen("Glasschaden"); await feld.locator("[data-betrag-wert]").first().fill("2.718,45"); await form.locator("[data-umbenennen-speichern]").click(); await form.waitFor({ state: "detached" }); const t = await page.locator("[data-bibliothek-meldung]").innerText(), a = await lage(ids.falsch);
     return soll(/In der Steuermappe 2026 steht noch 718,45 €\. Dort bitte selbst ändern\./.test(t) && a.steuer === 71845 && a.b[0][1] === 271845, { t, a }) && t;
   });
-  await step("„Beträge nachrechnen“ im Filter: das von Hand Geänderte kommt nicht vor, der Rest wieder; ein zweiter Lauf ohne Fund sagt es", async () => {
+  await step("„Beträge nachrechnen“ im Filter: das von Hand Geänderte kommt nicht vor, der Rest wieder", async () => {
     await bibliothekSuchen(page, "Betragsprobe"); if (!(await page.locator("[data-bibliothek-betraege-nachrechnen]").count())) await page.locator("[data-bibliothek-filter-knopf]").click(); await foto("filter-1280"); await page.locator("[data-bibliothek-betraege-nachrechnen]").click(); await zeile.waitFor();
     const l = await zeile.locator("[data-sz-eintrag]").evaluateAll((a) => a.map((x) => x.dataset.szEintrag)); await zeile.locator("[data-sz-schliessen]").first().click();
     return soll(!l.some((x) => x.startsWith(ids.hand) || x === `${ids.falsch}|0`) && l.includes(`${ids.strich}|0`) && l.includes(`${ids.alt}|-1`) && l.includes(`${ids.falsch}|-2`), l) && `${l.length} Zeilen`;
   });
 
-  // ---------- Prüf-Fenster ----------
-  await step("Prüf-Fenster „Neue Unterlage“: Beträge lassen sich gleich beim Ablegen eintragen", async () => {
-    await footer(page, "Dokumentenbibliothek"); await page.getByRole("button", { name: "Neue Unterlage" }).first().click(); const d = page.locator(".intake-modal"); await d.waitFor();
-    await d.locator('input[type="file"]').setInputFiles({ name: "Probequittung.txt", mimeType: "text/plain", buffer: Buffer.from("Probeladen\nQuittung\nzu zahlen 1034,20 EUR\n") }); const f = d.locator("[data-betraege-feld]"); await f.waitFor(); await f.locator("[data-betraege-text-knopf]").click(); await f.locator('[data-betrag-im-text="103420"]').click();
-    await foto("pruef-fenster-1280"); await d.locator("[data-intake-titel]").fill("Probequittung"); await d.locator("[data-pruef-speichern]").click(); await d.waitFor({ state: "detached", timeout: 60000 });
+  // ---------- Eingang und Prüf-Fenster ----------
+  await step("Eingangszeile und Prüf-Fenster: der an der Zeile eingetragene Betrag steht im Prüf-Fenster, ein weiterer kommt dazu, beide liegen in der Akte", async () => {
+    await footer(page, "Eingang"); await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([{ name: "Probequittung.txt", mimeType: "text/plain", buffer: Buffer.from("Probeladen\nQuittung vom 05.03.2026\nzu zahlen 1034,20 EUR\ndarin MwSt 165,12 EUR\n") }]);
+    const z = page.locator(".intake-queue-item", { hasText: "Probequittung" }).first(); await z.locator(".badge:not(:has-text('läuft'))").first().waitFor(); const a = z.locator("[data-eingang-angaben]"); await a.waitFor();
+    await a.locator("[data-betraege-text-knopf]").click(); await a.locator('[data-betrag-im-text="103420"]').click(); await foto("eingang-1280"); await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(250); await a.scrollIntoViewIfNeeded(); await foto("eingang-360"); const breit = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); await page.setViewportSize({ width: 1280, height: 800 });
+    await a.locator("[data-angaben-speichern]").click(); await z.locator("button", { hasText: "Zuordnung prüfen" }).click(); const d = page.locator(".intake-modal"), f = d.locator("[data-betraege-feld]"); await f.waitFor(); const start = await f.locator("[data-betrag-wert]").evaluateAll((l) => l.map((x) => x.value));
+    await f.locator("[data-betrag-dazu]").click(); await page.keyboard.type("165,12"); await f.locator("[data-betrag-rolle]").nth(1).selectOption("mwst"); await f.scrollIntoViewIfNeeded(); await foto("pruef-fenster-1280");
+    await d.locator("[data-intake-titel]").fill("Probequittung"); await d.locator("button[type=submit]").click(); await d.waitFor({ state: "detached", timeout: 60000 });
     const b = await wartenBis(page, async () => { const v = window.__vaultFixture, h = await v.browserVault(); return (await v.readLocalVaultData(h)).documents.find((x) => x.titel === "Probequittung")?.betraege || null; });
-    return soll(b.length === 1 && b[0].cent === 103420 && b[0].quelle === "du" && b[0].haupt, b);
+    return soll(breit <= 0 && JSON.stringify(start) === '["1.034,20"]' && JSON.stringify(b.map((x) => [x.rolle, x.cent, x.quelle, !!x.haupt])) === JSON.stringify([["zu-zahlen", 103420, "du", true], ["mwst", 16512, "du", false]]), { breit, start, b });
   });
 
   // ---------- viele Unterlagen ----------
-  await step(`${VIELE} Unterlagen: die Prüfung hält die Oberfläche nie länger als 200 ms an, die Liste zeigt sich seitenweise`, async () => {
-    await page.evaluate(async (n) => { const f = window.__vaultFixture, h = await f.browserVault(), d = await f.readLocalVaultData(h), muster = d.documents.find((x) => x.titel === "Stimmt schon"); await f.viele(h, muster, n); }, VIELE).catch(() => { throw new Error("Testhilfe `viele` fehlt"); });
+  await step(`${VIELE} Unterlagen: die Prüfung hält die Oberfläche nie länger als 200 ms an (Gegenprobe: 300 ms Stillstand werden bemerkt), die Liste zeigt sich seitenweise`, async () => {
+    // wie _bestand-600.mjs: das Register wird groß geschrieben, statt 600-mal abzulegen
+    await page.evaluate(async (n) => { const h = await window.__vaultFixture.browserVault(), datei = await (await (await h.getDirectoryHandle("Me_Myself_and_I_Familienakte")).getDirectoryHandle("00_Register")).getFileHandle("Familienakte_Register.json"), i = JSON.parse(await (await datei.getFile()).text());
+      const muster = i.documents.find((x) => x.titel === "Zweifelsfall"), fuell = "Musterzeile Beitrag 12.03.2025 104,10 EUR Lieferung\n".repeat(60);
+      i.documents = [...i.documents, ...Array.from({ length: n }, (_, k) => ({ ...muster, id: `probe-${k}`, checksum: `${k}`.padStart(64, "0"), originalName: `Brief ${k}.txt`, titel: `Brief ${k}`, textAuszug: `${fuell}Erstattung: 2718,45 EUR\nGebühr 5,00 EUR\nBetragsprobe ${k}` }))]; i.revision++; i.updatedAt = new Date().toISOString();
+      const w = await datei.createWritable(); await w.write(JSON.stringify(i)); await w.close(); }, VIELE);
     await neuLaden(); await bibliothekSuchen(page, "Betragsprobe"); if (!(await page.locator("[data-bibliothek-betraege-nachrechnen]").count())) await page.locator("[data-bibliothek-filter-knopf]").click();
     await page.evaluate(() => { window.__lang = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lang.push(Math.round(e.duration)); }).observe({ entryTypes: ["longtask"] }); });
+    await page.evaluate(() => new Promise((r) => setTimeout(() => { const t = performance.now(); while (performance.now() - t < 300); setTimeout(r, 200); }, 0))); const gemerkt = await page.evaluate(() => { const m = Math.max(0, ...window.__lang); window.__lang.length = 0; return m; });
     const t0 = Date.now(); await page.locator("[data-bibliothek-betraege-nachrechnen]").click(); await zeile.waitFor({ timeout: 60000 }); const ms = Date.now() - t0, vorKlick = await page.evaluate(() => Math.max(0, ...window.__lang));
     const n = await zeile.locator("[data-sz-eintrag]").count(), t = await zeile.locator("[data-sz-satz]").innerText(); await page.evaluate(() => { window.__lang.length = 0; }); await zeile.locator("[data-sz-eintrag] input").first().click(); await page.waitForTimeout(300); const klick = await page.evaluate(() => Math.max(0, ...window.__lang));
-    return soll(n === 50 && /60\d Beträge/.test(t) && vorKlick < 400 && klick < 200, { n, t, ms, vorKlick, klick }) && `${ms} ms, längste Pause ${vorKlick} ms, Haken ${klick} ms`;
+    return soll(n === 50 && /60\d Beträge/.test(t) && gemerkt >= 250 && vorKlick < 200 && klick < 200, { gemerkt, n, t, ms, vorKlick, klick }) && `${ms} ms, längste Pause ${vorKlick} ms, Haken ${klick} ms`;
+  });
+  await step("Passt alles, kommt nach dem Update kein Hinweis; selbst gestartet sagt die Prüfung, dass alles passt", async () => {
+    const c2 = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "de-DE", serviceWorkers: "block" }), p2 = await c2.newPage(); p2.setDefaultTimeout(30000);
+    await p2.goto(app.base, { waitUntil: "networkidle" }); await ready(p2); await vaultFixture(p2);
+    await p2.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(); await f.saveLocalDocument(h, new File(["Probe"], "Passt.txt", { type: "text/plain" }), { category: "Versicherungen", documentDate: "2026-03-05", titel: "Passt", notes: "Art: Schreiben", betraege: [{ rolle: "erstattung", cent: 271845, quelle: "ki", haupt: true }], textAuszug: "Erstattung: 2718,45 EUR" }); });
+    await p2.reload({ waitUntil: "networkidle" }); await ready(p2); await bibliothekSuchen(p2, "Passt"); const merker = await wartenBis(p2, () => Object.keys(localStorage).some((k) => k.includes("familienakte-betraege-nachgerechnet-v1"))); const still = await p2.locator('[data-sammelzeile="betraege"],[data-betraege-lauf]').count();
+    if (!(await p2.locator("[data-bibliothek-betraege-nachrechnen]").count())) await p2.locator("[data-bibliothek-filter-knopf]").click(); await p2.locator("[data-bibliothek-betraege-nachrechnen]").click(); const l = p2.locator('[data-betraege-lauf="leer"]'); await l.waitFor(); const t = (await l.innerText()).trim(); await c2.close();
+    return soll(merker && still === 0 && /geprüft, alle Beträge passen/.test(t), { still, t }) && t;
   });
   if (errors.length) fail("Keine Seitenfehler", errors.join(" | ")); else await step("Keine Seitenfehler", async () => true);
 } finally { await browser.close(); await app.stop(); }

@@ -3,7 +3,7 @@
  * der erkannte Text klappt darunter auf, ein Tipp auf einen Betrag im Text übernimmt ihn. Benutzt im Stift der Bibliothek, im Prüf-Fenster und an der Eingangszeile.
  * Gelesen wird mit dem gemeinsamen Betragsleser (lib/betraege.ts); gespeichert erst mit dem Formular darum herum.
  */
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { InfoPopover } from "./ui-controls";
 import { BETRAEGE_MAX, BETRAG_ROLLEN, betraegeGleich, centAusText, rolleWort, type Betrag } from "../lib/betraege";
@@ -35,10 +35,12 @@ export function betraegeGeaendert(start: readonly Betrag[], zeilen: readonly Bet
 
 export function BetraegeFeld({ zeilen, onZeilen, textLaden }: { zeilen: BetragZeile[]; onZeilen: (z: BetragZeile[]) => void; /** der erkannte Text der Unterlage */ textLaden?: () => Promise<string> | string }) {
   const [text, setText] = useState<string | null>(null), [auf, setAuf] = useState(false);
-  const aktiv = useRef<string | null>(null), kasten = useRef<HTMLFieldSetElement>(null);
+  const aktiv = useRef<string | null>(null), fokus = useRef<string | null>(null), kasten = useRef<HTMLFieldSetElement>(null);
   const setze = (key: string, mehr: Partial<BetragZeile>) => onZeilen(zeilen.map((z) => z.key === key ? { ...z, ...mehr } : mehr.haupt ? { ...z, haupt: false } : z));
   const dazu = (wert = "") => { const z = { key: `b${naechste++}`, rolle: zeilen.length ? "sonstiges" : "zu-zahlen", text: wert, haupt: !zeilen.length }; aktiv.current = z.key; onZeilen([...zeilen, z]);
-    if (!wert) window.setTimeout(() => kasten.current?.querySelector<HTMLInputElement>(`[data-betrag-zeile="${z.key}"] input[data-betrag-wert]`)?.focus(), 0); };
+    if (!wert) fokus.current = z.key; };
+  // gleich beim Erscheinen, nicht erst danach: sonst fehlt beim schnellen Tippen die erste Ziffer
+  useLayoutEffect(() => { const key = fokus.current; if (!key) return; const e = kasten.current?.querySelector<HTMLInputElement>(`[data-betrag-zeile="${key}"] input[data-betrag-wert]`); if (e) { fokus.current = null; e.focus(); } }, [zeilen]);
   const weg = (key: string) => { const rest = zeilen.filter((z) => z.key !== key); if (rest.length && !rest.some((z) => z.haupt)) rest[0] = { ...rest[0], haupt: true }; onZeilen(rest); };
   const zeigen = async () => { if (auf) { setAuf(false); return; } setAuf(true); if (text === null && textLaden) try { setText((await textLaden()) || ""); } catch { setText(""); } };
   const nehmen = (wert: string) => { const ziel = zeilen.find((z) => z.key === aktiv.current) || zeilen.find((z) => !z.text.trim()) || (zeilen.length === 1 ? zeilen[0] : null); if (ziel) setze(ziel.key, { text: wert }); else dazu(wert); };

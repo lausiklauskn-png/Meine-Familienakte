@@ -11,7 +11,7 @@ import { useHandyBesitzer } from "./handy-besitzer";
 import { workspaceStorage } from "../lib/demo-workspace";
 import { STEUER_KATEGORIEN, SITUATION_START, eur, kategorieTipp, kategorieVon, mappeBauen, merkmalLesen, situationChips, situationLesen, steuerJahre, steuerVorschlag,
   type SteuerDokument, type SteuerKategorieId, type SteuerMerkmal, type SteuerPerson, type SteuerSituation, type SteuerVorschlag } from "../lib/steuermappe";
-import { centAusText } from "../lib/betraege";
+import { centAusText, type Betrag } from "../lib/betraege";
 import type { LocalDocument } from "./local-vault";
 
 const SITUATION_SCHLUESSEL = "familienakte-steuer-situation-v1";
@@ -80,9 +80,9 @@ export function SteuerKnopf({ dokument, personen, onSpeichern }: { dokument: Loc
 }
 
 /** Prüf-Fenster: Vorschlag beim Ablegen – ein Tipp bestätigt, „ändern“ öffnet den Dialog. Gespeichert wird mit dem Ablegen. */
-export function SteuerAblegenZeile({ quelle, personen, wert, onWert }: { quelle: { titel?: string; name?: string; text?: string; datum?: string; absender?: string }; personen: SteuerPerson[]; wert: SteuerMerkmal | null; onWert: (m: SteuerMerkmal | null) => void }) {
+export function SteuerAblegenZeile({ quelle, personen, wert, onWert }: { quelle: { titel?: string; name?: string; text?: string; datum?: string; absender?: string; /** 2.28.145: im selben Fenster eingetragene Beträge gehen vor */ betraege?: Betrag[] }; personen: SteuerPerson[]; wert: SteuerMerkmal | null; onWert: (m: SteuerMerkmal | null) => void }) {
   const [dialog, setDialog] = useState(false);
-  const v = useMemo(() => steuerVorschlag({ ...quelle, hinzugefuegt: new Date().toISOString() }, situationHolen()), [quelle.titel, quelle.name, quelle.text, quelle.datum, quelle.absender]);
+  const v = useMemo(() => steuerVorschlag({ ...quelle, hinzugefuegt: new Date().toISOString() }, situationHolen()), [quelle.titel, quelle.name, quelle.text, quelle.datum, quelle.absender, (quelle.betraege || []).map((b) => `${b.rolle}|${b.cent}`).join()]);
   if (!v && !wert) return null;
   const zeige = wert?.stand === "ja" ? wert : null;
   const k = kategorieVon(zeige?.kategorie || v!.kategorie)!;

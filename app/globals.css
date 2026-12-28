@@ -4425,11 +4425,11 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .betraege-feld .betraege-zeile select, .betraege-feld .betraege-zeile input[type="text"] { width: 100%; min-width: 0; height: var(--feld-hoehe); min-height: 0; padding: 0 8px; font-size: .875rem; flex: none; }
 .betraege-feld .betraege-zeile input[type="text"] { text-align: right; font-variant-numeric: tabular-nums; }
 .betraege-feld .betraege-zeile input[data-nicht-im-text] { border-color: #b7791f; background: #fff8e8; }
-.betraege-feld label.betraege-haupt { min-width: 0; width: 1.75rem; height: var(--feld-hoehe); display: grid; place-items: center; }
+.betraege-feld .betraege-zeile label.betraege-haupt { margin: 0; min-width: 0; width: 1.75rem; height: var(--feld-hoehe); display: grid; place-items: center; }
 .betraege-feld label.betraege-haupt input { width: 1.125rem; height: 1.125rem; min-height: 0; margin: 0; flex: none; }
 .betraege-feld .icon-button { width: var(--knopf-hoehe); height: var(--knopf-hoehe); min-height: 0; padding: 0; }
 .betraege-knoepfe { display: flex; flex-wrap: wrap; gap: var(--knopf-luecke, 6px); }
-.betraege-feld p.fine-print { margin: 0; }
+.betraege-feld p.fine-print { margin: 0; padding: 0; border: 0; font-size: .75rem; }
 .betraege-text { max-height: 14rem; overflow: auto; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: .8125rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .betraege-text button { min-height: 1.5rem; padding: 0 3px; border: 0; border-radius: 4px; background: #e3f0e6; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .betraege-text button[data-unsicher] { background: #fdeecb; }
