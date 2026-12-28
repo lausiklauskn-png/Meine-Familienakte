@@ -60,8 +60,8 @@
     "public/sbkim/23_rendezvous.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/23_rendezvous.js",
-      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
-      "sha256": "5aa8262638eeaf70f5e5563592a730f240a95ed80daf41a4df5d7d51824afb74",
+      "commit": "7f84ad646e40cb452a6ac5cf014fe93491f1f666",
+      "sha256": "abf84060cfe2890824c6982041becb94dfe136851602ca48fb301a0170af3454",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/23_rendezvous_ui.js": {
@@ -74,8 +74,8 @@
     "public/sbkim/05_anastomose.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/05_anastomose.js",
-      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
-      "sha256": "255ac79aeb3b0203e92f0cebd0a905e47c488b43efe18f41332a7d35520bbf23",
+      "commit": "7f84ad646e40cb452a6ac5cf014fe93491f1f666",
+      "sha256": "865cfd97ce64ec40586fff8b1d6496d5f608a79b14650dc111c54ad1d28e44ca",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Json.java": {
@@ -371,6 +371,13 @@
       "commit": "1b9049d63a74109b421b5499d4c1956fbe8bbeb2",
       "sha256": "08987dfa3896bb60420911e7dba2aec3534730f6e6070822b04f4b2848eabeea",
       "zweck": "Gemeinsamer Pro-Tresor, kanonisches Java-Paket und Originalprobe"
+    },
+    "app/bausteine/pro-ziehen.js": {
+      "repo": "lausiklauskn-png/Workflow-PDF-Pro",
+      "pfad": "native/pro-ziehen.js",
+      "commit": "4b134291b3a4e97aafe0b6e02295f71a77f31b6f",
+      "sha256": "2f66bdf34bd39fed8b0aff16ba570c968ef2a015f7dec961a810301062cb21ea",
+      "zweck": "Ziehen mit Maus und Finger samt Mitrollen am Rand (Akten, Bibliothek, Seiten ordnen); benutzt über app/ziehen-pro.ts"
     }
   }
 }

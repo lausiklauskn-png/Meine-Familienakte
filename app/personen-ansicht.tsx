@@ -1,12 +1,13 @@
 // Personen übersichtlich (2.28.75, Klaus 19.11.2026, Brief „Familienakte übersichtlich“ Punkt 5 und 9).
-// Einmal „Personen“ öffnen → links alle Personen (und „Familie gemeinsam“) → Tipp auf eine Person → rechts alles zu ihr:
+// Einmal „Personen“ öffnen → links alle Personen → Tipp auf eine Person → rechts alles zu ihr:
 // Steckbrief (Kontakt, Ausweise, weitere Einträge) und ihre Akten, Unterlagen, Termine und Tagebuch aus allen Bereichen.
-// Vorbild „Akten“ der Privaten Akte (vAkten: links Baum, rechts Inhalt mit Pfad). Die Logik der Familienakte bleibt:
-// Bereich → Akte (Vorgang) → Person oder Familie gemeinsam → Unterlagen, Fristen, Tagebuch – hier nur sichtbar gemacht.
-import { useEffect, useMemo, useState } from "react";
-import { Camera, ChevronRight, FileText, Pencil, Plus, Trash2, UserRound, Users } from "lucide-react";
+// Vorbild „Akten“ der Privaten Akte (vAkten: links Baum, rechts Inhalt mit Pfad).
+// 2.28.146 (Klaus' Gerätetest: Person 0, „Familie gemeinsam“ 175): links Person › Bereich › Art mit denselben Zahlen wie in der Bibliothek, darunter getrennt
+// eigene Bereiche und Vorgänge; rechts die Unterlagen zum Markieren, Ziehen und mit Menü (app/akten-ansicht.tsx).
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, ChevronRight, FileText, Folder, Pencil, Plus, Trash2, UserRound, Users } from "lucide-react";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
-import { buildCockpitDossier, cockpitRecordLabel, type CockpitReference, type FamilyCockpitDocument } from "../lib/family-cockpit";
+import { buildCockpitDossier, type CockpitReference, type FamilyCockpitDocument } from "../lib/family-cockpit";
 import { stammLesen } from "../lib/familie-stamm";
 import { KONTAKT_BESCHRIFTUNG, KONTAKT_FELDER, kontaktPruefen, type PersonKontakt } from "../lib/person-kontakt";
 import { AUSWEIS_ARTEN, ausweisStand, steckbriefLesen, steckbriefPruefen, type Ausweis, type Steckbrief, type SteckbriefEintrag } from "../lib/person-steckbrief";
@@ -19,44 +20,51 @@ import { zahlendreherWarnung } from "../lib/nummer-pruefung";
 import type { VorbildPlan } from "../lib/akte-vorbild";
 import { KlappKarte, klappSetzen } from "./klapp-karte";
 import { InfoPopover, VoiceInput } from "./ui-controls";
-import { BspEcke } from "./bsp-ecke";
+import { aktenBaum, knotenWeg, type AktenKnoten } from "../lib/akten-ordnung";
+import type { DocumentLibraryItem } from "../lib/document-library";
+import { BaumListe, useOffen } from "./unterlagen-ordnen";
+import { AktenDateien, type OrdnenTun } from "./akten-ansicht";
 
 const MERKER = "fa_person_gewaehlt";
-const GEMEINSAM = "__familie__";
 const neueId = () => (crypto.randomUUID?.() || String(Date.now() + Math.random())).slice(0, 36);
 /** Andere Stellen (Suche) wählen eine Person vor, bevor sie „Personen“ öffnen. */
 export function personVorwaehlen(id: string) { try { sessionStorage.setItem(MERKER, id); } catch { /* nur jetzt */ } }
 
 type Gruppe = { titel: string; typen: string[] };
 const GRUPPEN: Gruppe[] = [
-  { titel: "Akten", typen: ["case"] },
-  { titel: "Unterlagen", typen: ["document"] },
+  { titel: "Vorgänge", typen: ["case"] },
   { titel: "Termine & Fristen", typen: ["task", "deadline", "reminder", "appointment"] },
   { titel: "Tagebuch", typen: ["event"] },
   { titel: "Objekte & Verträge", typen: ["object", "contract", "warranty", "insurance"] },
   { titel: "Organisationen", typen: ["organisation"] },
 ];
 
-export function PersonenAnsicht({ records, relations, dokumente, vaultHandle, onRefresh, onOeffne, onSaveContact, onBearbeiten, onNotice, onBibliothek }: {
+export function PersonenAnsicht({ items, eigene, ordnen, records, relations, dokumente, vaultHandle, onRefresh, onOeffne, onSaveContact, onBearbeiten, onNotice }: {
+  /** Unterlagen wie in der Bibliothek; `ordnen` = verschieben, löschen, bearbeiten, öffnen (null = Akte nur zum Ansehen) */
+  items: DocumentLibraryItem[]; eigene: string[]; ordnen: OrdnenTun | null;
   records: FamilyRecordUnion[]; relations: FamilyRelation[]; dokumente: FamilyCockpitDocument[];
   vaultHandle: FileSystemDirectoryHandle | null; onRefresh: () => Promise<void>;
   onOeffne: (ref: CockpitReference) => void; onSaveContact: (id: string, kontakt: PersonKontakt) => Promise<boolean>;
   onBearbeiten: (record: FamilyRecordUnion) => void; onNotice: (n: { kind: "success" | "error" | "info"; text: string }) => void;
-  onBibliothek: (area: string) => void;
 }) {
   const personen = useMemo(() => records.filter((r) => r.recordType === "person" && r.status !== "archiviert")
     .map((r) => ({ record: r, ...stammLesen(r) })).sort((a, b) => (a.name || a.record.id).localeCompare(b.name || b.record.id, "de")), [records]);
-  const [gewaehlt, setGewaehlt] = useState<string>(() => { try { const v = sessionStorage.getItem(MERKER); if (v) { sessionStorage.removeItem(MERKER); return v; } } catch { /* egal */ } return ""; });
+  // Kennung des Knotens im Baum („p:<Person>“, „p:<Person>/b:<Bereich>/a:<Art>“, „ohne“, „e:<eigener Bereich>“, „v:<Vorgang>“)
+  const [knoten, setKnoten] = useState<string>(() => { try { const v = sessionStorage.getItem(MERKER); if (v) { sessionStorage.removeItem(MERKER); return `p:${v}`; } } catch { /* egal */ }
+    // genau eine Person: ihr Steckbrief steht am breiten Bildschirm gleich da (am Handy zuerst der Baum)
+    return personen.length === 1 && typeof matchMedia === "function" && matchMedia("(min-width: 901px)").matches ? `p:${personen[0].record.id}` : ""; });
+  const ersteWahl = useRef(knoten);
+  const gewaehlt = knoten.startsWith("p:") && !knoten.includes("/") ? knoten.slice(2) : "", setGewaehlt = (id: string) => setKnoten(id ? `p:${id}` : "");
+  const baum = useMemo(() => aktenBaum(items, records, eigene), [items, records, eigene]);
+  // eine Person allein steht gleich aufgeklappt da
+  const [offen, umschalten] = useOffen(baum.personen.length === 1 ? [baum.personen[0].key] : []);
+  const weg = useMemo(() => knotenWeg(baum, knoten), [baum, knoten]), hier = weg[weg.length - 1]?.key === knoten ? weg[weg.length - 1] : null;
   const [neu, setNeu] = useState(false);
   const [neuName, setNeuName] = useState(""); const [neuRolle, setNeuRolle] = useState(""); const [arbeit, setArbeit] = useState(false);
   const input = { records, relations, documents: dokumente, versions: [], now: new Date() };
-  const zahl = (id: string) => buildCockpitDossier(input, id)?.related.length || 0;
   const person = personen.find((p) => p.record.id === gewaehlt);
-  // Familie gemeinsam: Akten (Vorgänge), die mit keiner Person verknüpft sind.
-  const personIds = new Set(personen.map((p) => p.record.id));
-  const gemeinsameAkten = records.filter((r) => r.recordType === "case" && r.status !== "archiviert"
-    && !relations.some((rel) => (rel.fromId === r.id && personIds.has(rel.toId)) || (rel.toId === r.id && personIds.has(rel.fromId))));
-  useEffect(() => { if (gewaehlt) document.querySelector("[data-personen-rechts]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [gewaehlt]);
+  useEffect(() => { if (knoten === ersteWahl.current) return; ersteWahl.current = ""; if (knoten) document.querySelector("[data-personen-rechts]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [knoten]);
+  const waehlen = (k: AktenKnoten) => { setKnoten(k.key); if (k.kinder.length) umschalten(k.key, true); };
 
   const anlegen = async () => {
     if (!vaultHandle) { onNotice({ kind: "error", text: "Bitte zuerst einen Speicherort für die Akte verbinden." }); return; }
@@ -90,30 +98,28 @@ export function PersonenAnsicht({ records, relations, dokumente, vaultHandle, on
         <label><span>Rolle, optional</span><VoiceInput value={neuRolle} onValueChange={setNeuRolle} speechLabel="Rolle" placeholder="z. B. Mutter, Kind" autoComplete="off"/></label>
         <button type="button" className="button primary compact-button" disabled={arbeit || !neuName.trim()} onClick={() => void anlegen()} data-person-neu-speichern>Speichern</button>
       </div>}
-      <ul className="personen-liste">
-        {personen.map((p) => <li key={p.record.id}><button type="button" className={gewaehlt === p.record.id ? "gewaehlt" : ""} onClick={() => setGewaehlt(p.record.id)} data-person-zeile={p.name}>
-          <BspEcke id={p.record.id}/><UserRound size={17}/><span><strong>{p.name || "Ohne Namen"}</strong>{p.art && <small>{p.art}</small>}</span><span className="klapp-zahl">{zahl(p.record.id)}</span><ChevronRight size={15}/></button></li>)}
-        <li><button type="button" className={gewaehlt === GEMEINSAM ? "gewaehlt" : ""} onClick={() => setGewaehlt(GEMEINSAM)} data-person-zeile="Familie gemeinsam">
-          <Users size={17}/><span><strong>Familie gemeinsam</strong><small>Akten ohne einzelne Person</small></span><span className="klapp-zahl">{gemeinsameAkten.length}</span><ChevronRight size={15}/></button></li>
-      </ul>
+      <div className="akten-links" data-akten-links><BaumListe name="Akten" baum={baum} offen={offen} umschalten={umschalten} gewaehlt={knoten} onWahl={waehlen}/></div>
       {!personen.length && <p className="muted">Noch keine Person. Mit „+ Person“ legst du die erste an.</p>}
     </section>
     <section className="card personen-rechts" data-personen-rechts aria-live="polite">
-      {!gewaehlt && <p className="muted personen-leer">Person wählen – dann steht hier alles zu ihr.</p>}
-      {gewaehlt === GEMEINSAM && <>
-        <nav className="pfad personen-pfad" aria-label="Pfad"><span>Alle Personen</span><ChevronRight size={13}/><strong>Familie gemeinsam</strong></nav>
-        <ul className="person-bezug">{gemeinsameAkten.map((r) => <li key={r.id}><button type="button" onClick={() => onOeffne({ id: r.id, type: "case", label: cockpitRecordLabel(r), section: "cockpit", sensitive: false })} data-person-bezug={cockpitRecordLabel(r)}><FileText size={15}/><span>{cockpitRecordLabel(r)}</span><ChevronRight size={14}/></button></li>)}</ul>
-        {!gemeinsameAkten.length && <p className="muted">Keine gemeinsamen Akten.</p>}
-        <button type="button" className="text-link" onClick={() => onBibliothek("Familie & persönliche Dokumente")}>Familienunterlagen in der Bibliothek ›</button>
+      {!hier && <p className="muted personen-leer">Links wählen: eine Person zeigt alles zu ihr, ein Bereich oder eine Art zeigt die Unterlagen.</p>}
+      {hier && !person && <>
+        {weg.length > 1 && <nav className="pfad personen-pfad" aria-label="Pfad">{weg.map((k, i) => i < weg.length - 1 ? <span key={k.key} className="pfad-glied"><button type="button" className="text-link" onClick={() => setKnoten(k.key)} data-akten-pfad={k.key}>{k.name}</button><ChevronRight size={13}/></span> : <strong key={k.key}>{k.name}</strong>)}</nav>}
+        <h2 className="akten-titel" data-akten-titel>{hier.name} <span className="klapp-zahl">{hier.ids.length}</span>{hier.art === "vorgang" && hier.id && <button type="button" className="text-link" onClick={() => onOeffne({ id: hier.id!, type: "case", label: hier.name, section: "cockpit", sensitive: false })} data-akten-vorgang-oeffnen>Vorgang öffnen ›</button>}</h2>
+        <AktenDateien key={knoten} ids={hier.ids} mitBereich={hier.art === "ohne" || hier.art === "vorgang"} items={items} records={records} eigene={eigene} baum={baum} tun={ordnen}/>
       </>}
       {person && <PersonSteckbrief key={person.record.id} record={person.record} name={person.name} rolle={person.art} notiz={person.notiz}
+        unterlagen={hier && <KlappKarte id="person-Unterlagen" titel="Unterlagen" zahl={hier.ids.length} vorgabe>
+          {hier.kinder.length ? <ul className="person-bezug">{hier.kinder.map((k) => <li key={k.key}><button type="button" onClick={() => { umschalten(hier.key, true); waehlen(k); }} data-person-bereich={k.name}><Folder size={15}/><span>{k.name}</span><span className="klapp-zahl">{k.ids.length}</span><ChevronRight size={14}/></button></li>)}</ul> : <p className="muted">Noch keine Unterlage bei dieser Person.</p>}
+        </KlappKarte>}
         bezug={buildCockpitDossier(input, person.record.id)?.related || []} vaultHandle={vaultHandle} onRefresh={onRefresh} records={records} relations={relations}
         onOeffne={onOeffne} onSaveContact={onSaveContact} onBearbeiten={() => onBearbeiten(person.record)} onNotice={onNotice}/>}
     </section>
   </div>;
 }
 
-function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRefresh, onOeffne, onSaveContact, onBearbeiten, onNotice, records, relations }: {
+function PersonSteckbrief({ unterlagen, record, name, rolle, notiz, bezug, vaultHandle, onRefresh, onOeffne, onSaveContact, onBearbeiten, onNotice, records, relations }: {
+  /** Karte „Unterlagen“ mit den Bereichen der Person */ unterlagen: React.ReactNode;
   record: FamilyRecordUnion; name: string; rolle: string; notiz: string; bezug: CockpitReference[]; records: FamilyRecordUnion[]; relations: FamilyRelation[];
   vaultHandle: FileSystemDirectoryHandle | null; onRefresh: () => Promise<void>; onOeffne: (ref: CockpitReference) => void;
   onSaveContact: (id: string, kontakt: PersonKontakt) => Promise<boolean>; onBearbeiten: () => void;
@@ -209,8 +215,9 @@ function PersonSteckbrief({ record, name, rolle, notiz, bezug, vaultHandle, onRe
         {geaendert === "steckbrief" && <button type="button" className="button primary compact-button" disabled={arbeit} onClick={() => void sbSpeichern()} data-steckbrief-speichern>Speichern</button>}</div>
     </KlappKarte>
 
-    <h3 className="person-alles">Alles zu {name || "dieser Person"} <InfoPopover label="Alles zu dieser Person erklären" text="Was in der Akte mit dieser Person verknüpft ist – aus allen Bereichen: Akten (Vorgänge), Unterlagen, Termine und Fristen, Tagebuch. Ein Tipp öffnet den Eintrag an seinem Platz."/></h3>
-    {!gruppen.length && <p className="muted">Noch nichts mit dieser Person verknüpft.</p>}
+    {unterlagen}
+    <h3 className="person-alles">Alles zu {name || "dieser Person"} <InfoPopover label="Alles zu dieser Person erklären" text="Was in der Akte mit dieser Person verknüpft ist – aus allen Bereichen: Vorgänge, Termine und Fristen, Tagebuch. Die Unterlagen stehen darüber nach Bereichen. Ein Tipp öffnet den Eintrag an seinem Platz."/></h3>
+    {!gruppen.length && <p className="muted">Noch keine Vorgänge, Termine oder Tagebuch-Einträge zu dieser Person.</p>}
     {gruppen.map((g) => <KlappKarte key={g.titel} id={`person-${g.titel}`} titel={g.titel} zahl={g.items.length} vorgabe={g.typen.includes("case")}>
       <ul className="person-bezug">{g.items.map((r) => <li key={r.id}><button type="button" onClick={() => onOeffne(r)} data-person-bezug={r.label}><FileText size={15}/><span>{r.sensitive ? "Geschützter Eintrag" : r.label}</span><ChevronRight size={14}/></button></li>)}</ul>
     </KlappKarte>)}

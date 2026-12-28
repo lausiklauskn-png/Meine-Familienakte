@@ -99,6 +99,25 @@ tresor = "getrennt"; r = await appNetz.antwortenAn(docs, { ausschnitt: true, ges
 ok("Ohne Pro-Tresor (kein Schloss): antwortet wie bisher");
 tresor = "gesperrt"; globalThis.__netzSperreAlt = true; const altHits = await frage(); delete globalThis.__netzSperreAlt; assert.ok(altHits.length >= 1);
 ok("Gegenprobe alter Stand: bei gesperrtem Tresor ging die Antwort hinaus");
+// 2.28.146 (Sage BAUREGEL_NETZ_UND_INHALTE): Modul 23 antwortet nur mit Erlaubnis der Akte. Modul 05 sendet Antworten immer unverschlüsselt und bekommt sie NIE, auch nicht im eigenen Netz
+// (byte-gleiches Modul 05, nur ein Griff für die Probe dazu).
+{
+  const quelle = readFileSync("public/sbkim/05_anastomose.js", "utf8"), anker = "var SbkimAnastomose = {"; assert.equal(quelle.split(anker).length, 2);
+  vm.runInThisContext(quelle.replace(anker, `${anker} _probe: { receiverMap, handle: handleIncomingNostrQuery },`), { filename: "05_anastomose.js" }); const ana = globalThis.SbkimAnastomose; ana._probe.receiverMap.set("AKTE", {});
+  let nr = 0, gesucht = 0; const relais = async () => { const aus = [], da = echt.queryLocal; echt.queryLocal = (...x) => { gesucht++; return da.apply(echt, x); }; await ana._probe.handle({ publish: async (b) => aus.push(b) }, { created_at: Math.floor(Date.now() / 1000), content: JSON.stringify({ text: "Rechnung Stromanbieter Beispiel Energie Versorgung 01.09.2026", fromNodeId: "FREMD", toNodeId: "AKTE", nonce: `n-${++nr}`, k: 5 }) }); echt.queryLocal = da; return aus; };
+  const einschalten = async (e = { ausschnitt: false, gesundheit: false }) => { tresor = "offen"; rdv._meta.network = "eigen"; r = await appNetz.antwortenAn(docs, e); assert.equal(r.ok, true, r.reason); };
+  ana.configure({ canAnswer: () => true }); await einschalten(); assert.equal((await relais()).length, 0); assert.equal(gesucht, 0); assert.equal(await rdv.cfg.canAnswer(), true); assert.ok((await rdv.cfg.match.queryLocal("Rechnung Stromanbieter Beispiel Energie Versorgung 01.09.2026", 5)).length);
+  ok("Eigenes Netz, eingeschaltet, Akte offen: Modul 23 darf antworten; Modul 05 beantwortet auch dann keine Frage aus den Unterlagen und sucht nicht einmal");
+  for (const [was, vor, nach] of [["öffentliches Netz", () => { rdv._meta.network = "oeffentlich"; }, () => { rdv._meta.network = "eigen"; }], ["Akte gesperrt", () => { tresor = "gesperrt"; }, () => { tresor = "offen"; }], ["Tresor nicht lesbar", () => { kaputt = true; }, () => { kaputt = false; }]]) { vor(); assert.equal(await rdv.cfg.canAnswer(), false, was); assert.equal((await relais()).length, 0, was); nach(); }
+  ok("Öffentliches Netz, Akte gesperrt oder Tresor nicht lesbar: Modul 23 bekommt nein, Modul 05 schweigt");
+  const plugin = globalThis.Capacitor.Plugins.FamilienakteTresor, zustand = plugin.zustand; for (const beim of [() => { rdv._meta.network = "oeffentlich"; }, () => appNetz.antwortenAus()]) { await einschalten(); plugin.zustand = async () => { beim(); return { status: "offen" }; }; assert.equal(await rdv.cfg.canAnswer(), false); plugin.zustand = zustand; }
+  ok("Netz gewechselt oder ausgeschaltet, während im Tresor nachgesehen wird: nein");
+  await einschalten(); ana.configure({ canAnswer: rdv.cfg.canAnswer }); const alt = await relais(); assert.equal(alt.length, 1); assert.match(alt[0].content, /Rechnung Stromanbieter Beispiel/); ana.configure({ canAnswer: null });
+  ok("Gegenprobe: gäbe die Akte Modul 05 dieselbe Erlaubnis, ginge der Titel unverschlüsselt hinaus"); appNetz.antwortenAus(); assert.equal((await relais()).length, 0); assert.equal(await rdv.cfg.canAnswer(), false); ok("Ausgeschaltet: beide schweigen");
+  const { execFileSync } = await import("node:child_process"), dateien = execFileSync("git", ["ls-files", "app", "lib", "src", "public/native"], { encoding: "utf8" }).split("\n").filter((d) => /\.(?:tsx?|m?js)$/.test(d)), mitErlaubnis = /SbkimAnastomose[^;]{0,60}canAnswer:(?!\s*null)/;
+  assert.deepEqual(dateien.filter((d) => { const t = readFileSync(d, "utf8"); return /sampleContent/.test(t) || mitErlaubnis.test(t); }), []); assert.ok(mitErlaubnis.test("w().SbkimAnastomose?.configure?.({ canAnswer: darfAntworten })"));
+  ok("Kein Weg der Akte gibt Modul 05 eine Erlaubnis oder Modul 16b Beispielinhalte (sampleContent)");
+}
 delete globalThis.Capacitor;
 appNetz.antwortenAus();
 assert.equal(rdv._meta.answering, false); assert.equal(rdv.cfg.match, null);

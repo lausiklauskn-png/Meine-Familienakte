@@ -85,12 +85,35 @@ public class FamilienakteTresorPlugin extends Plugin {
         if (!neu.isEmpty()) try { z.put("tresorHinweise", new JSArray(Json.schreiben(neu))); } catch (Exception e) { /* bei der nächsten Antwort wieder */ }
         return z;
     }
+    private static final String VOLL = "TRESOR_SPEICHER_VOLL";
+    /** Unter diesem Rest kann der Tresor nichts mehr anlegen (Datei, Inhaltsverzeichnis, Sicherheitskopie). */
+    private static final long KNAPP = 1024 * 1024L;
+    /** Freier Platz am Datenträger des Tresors `id`; -1 = nicht feststellbar (dann gilt nichts als voll). Nur für echte Datenträger (SD, USB, Gerätespeicher). */
+    private long frei(String id) {
+        try {
+            boolean zweiter = id.equals(prefs().getString("u_id", "")) && !id.equals(prefs().getString("id", ""));
+            Uri baum = Uri.parse(prefs().getString(zweiter ? "u_uri" : "uri", "")); String pfad = prefs().getString(zweiter ? "u_pfad" : "pfad", "");
+            if (!"com.android.externalstorage.documents".equals(baum.getAuthority())) return -1;
+            String wurzel = DocumentsContract.getTreeDocumentId(baum), da = wurzel + (wurzel.endsWith(":") ? "" : "/") + (pfad.isEmpty() ? "" : pfad + "/") + "tresorordner.json";
+            try (android.os.ParcelFileDescriptor d = getContext().getContentResolver().openFileDescriptor(DocumentsContract.buildDocumentUriUsingTree(baum, da), "r")) {
+                if (d == null) return -1;
+                android.system.StructStatVfs s = android.system.Os.fstatvfs(d.getFileDescriptor()); return s.f_bavail * s.f_frsize;
+            }
+        } catch (Exception e) { return -1; }
+    }
+    @PluginMethod public void platz(PluginCall call) {
+        worker.execute(() -> { call.resolve(mitHinweisen(new JSObject().put("frei", frei(call.getString("vaultId", ""))))); });
+    }
     private static String code(Exception e) {
         String code = e.getMessage();
+        for (Throwable t = e; t != null; t = t.getCause()) if (t.getMessage() != null && t.getMessage().matches("(?s).*(ENOSPC|EDQUOT|No space left).*")) return VOLL;
         return code != null && code.matches("[A-Z0-9_]+") ? code : "FA_TRESOR_NICHT_ERREICHBAR";
     }
     private void fehler(PluginCall call, Exception e) {
-        call.reject("Der gewählte Pro-Tresor ist nicht verfügbar. Quelle bleibt erhalten.", code(e));
+        String code = code(e), id = call.getString("vaultId", "");
+        // Ein voller Datenträger meldet sich beim Anlegen oft nur als „nicht erreichbar“ – das klang wie „SD-Karte entnommen“.
+        if (code.endsWith("_NICHT_ERREICHBAR") && call.getString("data") != null && !id.isEmpty()) { long frei = frei(id); if (frei >= 0 && frei < KNAPP) code = VOLL; }
+        call.reject("Der gewählte Pro-Tresor ist nicht verfügbar. Quelle bleibt erhalten.", code);
     }
     @PluginMethod public void zustand(PluginCall call) {
         worker.execute(() -> {
@@ -318,7 +341,7 @@ public class FamilienakteTresorPlugin extends Plugin {
         });
     }
     @PluginMethod public void uebergabeOrtEntsperren(PluginCall call) {
-        uebergabeDialog(call, prefs().getString("u_uri", ""), prefs().getString("u_pfad", ""), prefs().getString("u_id", ""), null);
+        uebergabeDialog(call, prefs().getString("u_uri", ""), prefs().getString("u_pfad", ""), prefs().getString("u_id", ""), Boolean.TRUE.equals(call.getBoolean("bisheriger")) ? "Das Passwort deines bisherigen Tresors." : null);
     }
     @PluginMethod public void uebergabeOrtVergessen(PluginCall call) {
         worker.execute(() -> {
@@ -349,7 +372,7 @@ public class FamilienakteTresorPlugin extends Plugin {
             EditText feld = new EditText(getContext());
             feld.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD); feld.setSaveEnabled(false);
             Runnable zu = () -> { feld.setText(""); abbruch(call, uri); };
-            new AlertDialog.Builder(getActivity()).setTitle("Gemeinsamen Tresor öffnen").setView(feld)
+            new AlertDialog.Builder(getActivity()).setTitle(Boolean.TRUE.equals(call.getBoolean("bisheriger")) ? "Bisherigen Tresor öffnen" : "Gemeinsamen Tresor öffnen").setView(feld)
                 .setMessage(anzeige(uri, pfad) + "\n\n" + (nochmal != null ? nochmal : "Das Passwort dieses Tresors (dasselbe wie in den anderen Pro-Apps). Deine Akte bleibt, wo sie ist."))
                 .setNegativeButton("Abbrechen", (d, w) -> zu.run()).setOnCancelListener(d -> zu.run())
                 .setPositiveButton("Öffnen", (d, w) -> {

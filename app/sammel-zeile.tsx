@@ -69,7 +69,7 @@ export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, s
     <div className="vorbild-reihe">
       <span className="vorbild-satz" data-sz-satz>{satz(da)}<InfoPopover label="Was heißt das?" text={hilfe}/></span>
       <button type="button" className="button secondary" aria-expanded={auf} onClick={() => setAuf(!auf)} data-sz-ansehen>{auf ? "Zuklappen" : "Ansehen"}</button>
-      {waehlbar.length > 0 && <button type="button" className="button primary" aria-busy={laeuft || undefined} {...sperrKnopf(!wahl.size ? { grund: `Erst auf „Ansehen“ tippen und mindestens ${wort[0] === "Frist" ? "eine Frist" : `einen ${wort[0]}`} anhaken.`, ziel: () => setAuf(true) } : null, los)} data-sz-los>{knopf}{wahl.size < waehlbar.length || onZu ? ` (${wahl.size})` : ""}</button>}
+      {waehlbar.length > 0 && <button type="button" className="button primary" aria-busy={laeuft || undefined} {...sperrKnopf(!wahl.size ? { grund: `Erst auf „Ansehen“ tippen und mindestens ${wort[0] === "Frist" || wort[0] === "Unterlage" ? `eine ${wort[0]}` : `einen ${wort[0]}`} anhaken.`, ziel: () => setAuf(true) } : null, los)} data-sz-los>{knopf}{wahl.size < waehlbar.length || onZu ? ` (${wahl.size})` : ""}</button>}
       <button type="button" className="icon-button" aria-label="Zeile schließen" title="Zeile schließen – für diese Einträge erscheint sie nicht mehr" onClick={schliessen} data-sz-schliessen><X size={16}/></button>
     </div>
     {auf && <>{waehlbar.length > 0 && <div className="vorbild-reihe"><Haken ids={waehlbar.map((e) => e.id)} wahl={wahl} setWahl={setWahl} marke="alle">Alle ({wahl.size} gewählt)</Haken></div>}

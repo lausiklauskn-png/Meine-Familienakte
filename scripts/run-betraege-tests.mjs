@@ -50,4 +50,9 @@ const eintrag = (mehr) => ({ format: "datei-organizer-index", fassung: 1, dateie
   gruen("Steuermappe: Lohnanteil aus den Beträgen (Gegenprobe ohne: anderer Betrag); BookLedger-JSON trägt `rolle` + `betraege` (fassung 1, nur zusätzlich), CSV „Betragsart“/„Alle Beträge“; ohne Beträge keine neuen Felder"); }
 
 { assert.deepEqual(betraegeNotiz([]), []); assert.deepEqual(betraegeNotiz(betraegeLesen([{ rolle: "erstattung", cent: 31200 }])), ["Betrag: Erstattung 312,00 €"]); gruen("Notiz ohne Beträge leer, ein Betrag ohne zweiten Teil"); }
+{ // 2.28.146 (Klaus): „1 624,38“ nie als sichere 624,38; eine Zahl mit Einheit ist kein Betrag
+  const { betragBrutto } = await import("../lib/betrag-brutto.ts"), b = (t) => { const x = betragBrutto(t); return x && [x.cent, x.sicher]; };
+  assert.deepEqual(b("Summe EUR 1 624,38"), [162438, false]); assert.equal(b("Verbrauch gesamt 1.318,75 kWh"), null); assert.equal(b("Gesamt 27,50 m³"), null); assert.deepEqual(b("Verbrauch gesamt 1.318,75 kWh\nRechnungsbetrag 512,30 EUR"), [51230, true]); assert.deepEqual(b("Gesamtbetrag 12,00 € kWh-Preis"), [1200, true]); assert.deepEqual(b("Summe 512,30"), [51230, true]);
+  globalThis.__einheitAlt = true; assert.deepEqual(b("Verbrauch gesamt 1.318,75 kWh"), [131875, true], "Gegenprobe: ohne die Regel gälte der Verbrauch als Betrag"); delete globalThis.__einheitAlt;
+  gruen("„1 624,38“ ist nie sicher 624,38; „Verbrauch gesamt 1.318,75 kWh“ ist kein Betrag (Gegenprobe ohne die Regel)"); }
 console.log(`Beträge mit Rolle: ${n} grün`);

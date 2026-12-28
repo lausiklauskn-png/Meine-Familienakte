@@ -120,6 +120,19 @@ try {
     const heil = await page.evaluate(async (l) => { const f = window.__vaultFixture, h = await f.browserVault(), out = []; for (const i of l) out.push((await f.readLocalDocumentFile(h, i)).size); return out; }, id);
     if (heil.some((n) => !n)) throw new Error(JSON.stringify(heil)); return `${stand} · ${heil.join(", ")} Bytes zurück`;
   });
+  await step("2.28.146: ein Original wurde außerhalb geändert – es steht mit Namen da, ohne Haken wird nichts ersetzt, mit Haken kommt es zurück und die geänderte Datei bleibt daneben liegen", async () => {
+    const x = await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), d = (await f.readLocalVaultData(h)).documents.find((y) => y.checksum), t = d.storedPath.split("/"), n = t.pop(); let o = h; for (const y of t) o = await o.getDirectoryHandle(y);
+      const w = await (await o.getFileHandle(n)).createWritable(); await w.write("Erfunden, von Hand geändert"); await w.close(); return { ordner: t, name: n, titel: d.titel || d.originalName, bytes: d.sizeBytes }; });
+    const lage = () => page.evaluate(async (y) => { let o = await window.__vaultFixture.browserVault(); for (const t of y.ordner) o = await o.getDirectoryHandle(t); const out = {}; for await (const e of o.values()) if (e.kind === "file") out[e.name] = (await e.getFile()).size; return out; }, x);
+    await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
+    const kasten = dialog.locator("[data-einlesen-veraendert]"), text = await kasten.innerText();
+    if (!/^1 Datei ist nicht mehr so/.test(text) || !text.includes(x.titel)) throw new Error(text);
+    if (process.env.FOTOS) for (const [w, hh] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(300); await kasten.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.FOTOS}/sicherung-veraendert-${w}.png` }); } await page.setViewportSize({ width: DESKTOP.viewport.width, height: DESKTOP.viewport.height });
+    await dialog.locator("[data-einlesen-start]").click(); await dialog.waitFor({ state: "detached", timeout: 120000 }); // im Register ist noch ein Unterschied offen, darum gibt es den Knopf
+    if ((await lage())[x.name] === x.bytes) throw new Error("ohne Haken ersetzt");
+    await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 }); await kasten.locator("input").check(); await dialog.locator("[data-einlesen-start]").click(); await dialog.waitFor({ state: "detached", timeout: 120000 });
+    const da = await lage(); if (da[x.name] !== x.bytes || !Object.keys(da).some((n) => /_veraendert-/.test(n))) throw new Error(JSON.stringify(da)); return `${x.titel}: zurück, geänderte Datei daneben`;
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); if (e.length) throw new Error(e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }

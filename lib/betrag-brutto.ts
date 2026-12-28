@@ -12,6 +12,8 @@ export type Brutto = { wert: string; cent: number; grund: string; sicher: boolea
 const davor = (zeile: string, f: TextFund) => zeile.slice(0, f.index).replace(/\s+/g, " ").trimStart().slice(-60);
 /** Wörter vor einem Betrag, die ihn ausschließen: Netto, Steuer, Zwischensumme, Rabatt, Einzelpreis, Menge … */
 const NICHT = /(netto|mwst|ust\b|umsatzsteuer|mehrwertsteuer|steuer\b|steuerbetrag|zwischen\s?summe|rabatt|skonto|nachlass|einzelpreis|e-?preis|stückpreis|je stück|pro stück|anzahlung|bereits bezahlt|abschlag(?:s)?zahlung erhalten|gutschrift)/i;
+/** 2.28.146: eine Einheit gleich hinter der Zahl – „Verbrauch gesamt 1.318,75 kWh“ ist kein Betrag. */
+const KEIN_GELD = /^\s?(?:[kmg]?wh|kw|m³|m²|m3|m2|cbm|qm|km|kg|gb|mb|liter|ltr|std\.?|stunden|tage|stück|stk\.?|%)(?![\p{L}\d])/iu;
 /** Je früher in der Liste, desto eher der zu zahlende Betrag (Rangfolge). */
 const RANG: RegExp[] = [
   /(zu zahlen(?:der betrag)?|zahlbetrag|endbetrag|gesamtbetrag|rechnungsbetrag|bruttobetrag|gesamtsumme|brutto|offener betrag|noch zu zahlen)/i,
@@ -35,6 +37,7 @@ export function betragBrutto(text: string): Brutto | null {
   // Kandidaten je Zeile: Betrag mit dem Text davor (bis 60 Zeichen in derselben Zeile)
   const gut = funde.flatMap((f) => {
     const vor = davor(zeilen[f.zeile], f), nachEuro = /^\s?(€|eur)/i.test(zeilen[f.zeile].slice(f.ende)) || /(€|eur)\s*$/i.test(vor);
+    if (!nachEuro && KEIN_GELD.test(zeilen[f.zeile].slice(f.ende)) && !(globalThis as { __einheitAlt?: boolean }).__einheitAlt) return [];
     if (!f.cent || (!nachEuro && !RANG.some((r) => r.test(vor)))) return [];
     if (NICHT.test(vor) && !RANG[0].test(vor.replace(/.*(netto|mwst|ust|steuer)/i, ""))) return [];
     const rang = RANG.findIndex((r) => r.test(vor));
