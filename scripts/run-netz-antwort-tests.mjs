@@ -99,6 +99,21 @@ tresor = "getrennt"; r = await appNetz.antwortenAn(docs, { ausschnitt: true, ges
 ok("Ohne Pro-Tresor (kein Schloss): antwortet wie bisher");
 tresor = "gesperrt"; globalThis.__netzSperreAlt = true; const altHits = await frage(); delete globalThis.__netzSperreAlt; assert.ok(altHits.length >= 1);
 ok("Gegenprobe alter Stand: bei gesperrtem Tresor ging die Antwort hinaus");
+// 2.28.146 (Sage BAUREGEL_NETZ_UND_INHALTE): Modul 05 (byte-gleich, nur ein Griff für die Probe dazu) antwortet über das Relais nur, wenn die Akte es ausdrücklich erlaubt
+{
+  const quelle = readFileSync("public/sbkim/05_anastomose.js", "utf8"), anker = "var SbkimAnastomose = {"; assert.equal(quelle.split(anker).length, 2);
+  vm.runInThisContext(quelle.replace(anker, `${anker} _probe: { receiverMap, handle: handleIncomingNostrQuery },`), { filename: "05_anastomose.js" }); const ana = globalThis.SbkimAnastomose; ana._probe.receiverMap.set("AKTE", {});
+  let nr = 0; const relais = async () => { const aus = []; await ana._probe.handle({ publish: async (b) => aus.push(b) }, { created_at: Math.floor(Date.now() / 1000), content: JSON.stringify({ text: "Rechnung Stromanbieter Beispiel Energie Versorgung 01.09.2026", fromNodeId: "FREMD", toNodeId: "AKTE", nonce: `n-${++nr}`, k: 5 }) }); return aus; };
+  tresor = "offen"; appNetz.antwortenAus(); assert.equal((await relais()).length, 0); r = await appNetz.antwortenAn(docs, { ausschnitt: false, gesundheit: false }); assert.equal(r.ok, true, r.reason);
+  const an = await relais(); assert.equal(an.length, 1); assert.match(an[0].content, /Rechnung Stromanbieter Beispiel/); assert.equal(await rdv.cfg.canAnswer(), true); ok("Eigenes Netz, eingeschaltet, Akte offen: Modul 05 und 23 dürfen antworten");
+  for (const [was, vor, nach] of [["öffentliches Netz", () => { rdv._meta.network = "oeffentlich"; }, () => { rdv._meta.network = "eigen"; }], ["Akte gesperrt", () => { tresor = "gesperrt"; }, () => { tresor = "offen"; }], ["Tresor nicht lesbar", () => { kaputt = true; }, () => { kaputt = false; }]]) { vor(); assert.equal(await rdv.cfg.canAnswer(), false, was); assert.equal((await relais()).length, 0, was); nach(); }
+  ok("Öffentliches Netz, Akte gesperrt oder Tresor nicht lesbar: beide schweigen");
+  const da = echt.queryLocal; for (const beim of [() => { tresor = "gesperrt"; }, () => { rdv._meta.network = "oeffentlich"; }, () => appNetz.antwortenAus()]) { r = await appNetz.antwortenAn(docs, { ausschnitt: false, gesundheit: false }); assert.equal(r.ok, true, r.reason); echt.queryLocal = async (...x) => { const h = await da.apply(echt, x); beim(); return h; }; assert.equal((await relais()).length, 0); echt.queryLocal = da; tresor = "offen"; rdv._meta.network = "eigen"; }
+  ok("Während der Suche gesperrt, Netz gewechselt oder ausgeschaltet: nichts geht hinaus");
+  r = await appNetz.antwortenAn(docs, { ausschnitt: false, gesundheit: false }); const zustand = globalThis.Capacitor.Plugins.FamilienakteTresor.zustand; globalThis.Capacitor.Plugins.FamilienakteTresor.zustand = async () => { rdv._meta.network = "oeffentlich"; return { status: "offen" }; }; assert.equal(await appNetz.darfAntworten(), false); globalThis.Capacitor.Plugins.FamilienakteTresor.zustand = zustand; rdv._meta.network = "eigen";
+  ok("Netzwechsel, während im Tresor nachgesehen wird: nein");
+  ana.configure({ canAnswer: () => true }); tresor = "gesperrt"; assert.equal((await relais()).length, 1); tresor = "offen"; ok("Gegenprobe: ohne die Regel der Akte ginge der Titel bei gesperrter Akte hinaus"); appNetz.antwortenAus(); assert.equal((await relais()).length, 0); assert.equal(await rdv.cfg.canAnswer(), false); ok("Aus: Modul 05 hat keine Erlaubnis mehr, Modul 23 bekommt nein");
+}
 delete globalThis.Capacitor;
 appNetz.antwortenAus();
 assert.equal(rdv._meta.answering, false); assert.equal(rdv.cfg.match, null);
