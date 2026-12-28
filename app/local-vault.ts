@@ -5451,6 +5451,17 @@ export async function rejectLocalContextLink(handle: FileSystemDirectoryHandle, 
   });
 }
 
+/** „Rückgängig“ nach „Nicht verknüpfen“: der Vorschlag darf wieder erscheinen. */
+export async function contextAblehnungZurueck(handle: FileSystemDirectoryHandle, decisionId: string) {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), da = index.linkDecisions.find((d) => d.id === decisionId); if (!da) return false;
+    index.linkDecisions = index.linkDecisions.filter((d) => d.id !== decisionId);
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Ablehnung zurückgenommen", recordId: decisionId, details: `${da.sourceId} darf wieder mit ${da.caseId} vorgeschlagen werden.` });
+    await writeIndex(handle, index); return true;
+  });
+}
+
 export async function removeLocalContextLink(handle: FileSystemDirectoryHandle, relationId: string) {
   return kurzErneut(async () => {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");

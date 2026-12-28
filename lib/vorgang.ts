@@ -3,6 +3,7 @@
 // Vorschlag „Gehört zum Vorgang …?“ für alle Vorgänge (Versicherungsfall aus lib/versicherungsfall.ts zuerst), Suchbegriffe für Mails.
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import { aelterAls, briefTag, dokJeFrist, fristBrief } from "./fristen-sicher.ts";
+import { ohneStandard } from "./zusammenhang-merkmale.ts";
 import { eintragName, versicherungsfallVorschlag } from "./versicherungsfall.ts";
 
 /** Was die Regeln von einer Unterlage brauchen (LocalDocument passt dazu). */
@@ -78,10 +79,12 @@ export function deckblattText(fall: FamilyRecordUnion, records: FamilyRecordUnio
 }
 
 const NUMMER = /\b(Aktenzeichen|Az\.?|Gesch(?:ä|ae)ftszeichen|Schadensnummer|Schadennummer|Vertragsnummer|Versicherungsnummer|Kundennummer|Mitgliedsnummer|Rechnungsnummer|Zeichen)\s*[:.]?\s*([A-Z0-9][A-Z0-9\-/.]*\d[A-Z0-9\-/.]*)/gi;
+/** Ein Tag, ein Monat oder ein Jahr hinter „Ihr Zeichen“ ist kein Zeichen; ein Zeichen hat mindestens drei Ziffern. */
+const KEIN_ZEICHEN = /^(?:\d{1,2}\.\d{1,2}\.(?:\d{2}|\d{4})?|(?:19|20)\d\d(?:-\d\d(?:-\d\d)?)?|(?:\D*\d){0,2}\D*)$/;
 /** Aktenzeichen und ähnliche Nummern aus einem Text („Aktenzeichen: 4-B-77/26“). Mindestens 4 Zeichen. */
 export function nummernIn(text: string): string[] {
   const aus: string[] = [];
-  for (const m of String(text || "").matchAll(NUMMER)) { const w = m[2].replace(/[.\-/]+$/, ""); if (w.length >= 4 && !aus.includes(w)) aus.push(w); }
+  for (const m of String(text || "").matchAll(NUMMER)) { const w = m[2].replace(/[.\-/]+$/, ""); if (w.length >= 4 && !KEIN_ZEICHEN.test(w) && !aus.includes(w)) aus.push(w); }
   return aus;
 }
 const ABSENDER = /\bAbsender\s*:\s*([^\n·;|]{3,80})/i;
@@ -122,13 +125,16 @@ export function vorgangVorschlag(eingabe: { text: string; absender?: string; dok
   if (vf) return { ...vf, versicherungsfall: true };
   const t = falte(eingabe.text || ""); const abs = falte(eingabe.absender || "");
   let best: { fall: FamilyRecordUnion; gruende: string[]; punkte: number } | null = null; let gleich = false;
+  // 2.28.147: der eigene Name steht auf jedem Brief und ist kein Absender; nur wer als Gegenseite am Vorgang hängt, zählt
+  const gegen = new Set(relations.filter((r) => /gegenseite|absender/i.test(r.relationType)).flatMap((r) => [r.fromId, r.toId])), eigene = new Set(records.filter((r) => r.recordType === "person" && !gegen.has(r.id)).map((r) => falte(eintragName(r))));
+  const brief = ohneStandard(eingabe.text || ""); // die Bank und das Registergericht der Fußzeile sind auch keine Absender
   for (const fall of records) {
     if (fall.recordType !== "case" || !offen(fall)) continue;
     const auge = vorgangAuge(fall.id, records, relations, dokumente);
     const gruende: string[] = []; let punkte = 0;
     const nr = auge.aktenzeichen.find((n) => falte(n).length >= 5 && t.includes(falte(n)));
     if (nr) { punkte += 4; gruende.push(`Zeichen ${nr}`); }
-    const a = auge.absender.find((n) => (abs.length >= 4 && (nameIn(n, eingabe.absender || "") || nameIn(eingabe.absender || "", n))) || nameIn(n, eingabe.text || ""));
+    const a = auge.absender.find((n) => !eigene.has(falte(n)) && ((abs.length >= 4 && (nameIn(n, eingabe.absender || "") || nameIn(eingabe.absender || "", n))) || nameIn(n, brief)));
     if (a) { punkte += 3; gruende.push(`Gleicher Absender: ${a}`); }
     const titel = falte(eintragName(fall));
     if (titel.length >= 6 && t.includes(titel)) { punkte += 3; gruende.push("Name des Vorgangs im Text"); }
