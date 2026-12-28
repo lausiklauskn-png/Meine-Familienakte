@@ -80,7 +80,7 @@ export function SeitenOrdnenFenster({ unterlage, anschluss, onZu }: { unterlage:
     {grund && <p className="form-error" role="alert" data-seiten-grund>{grund}</p>}
     {!pdf && !fehler && !grund && <Fortschritt name="Seiten werden gezeigt" n={0}/>}
     {pdf && <ul className={`seiten-raster${grund ? " fest" : ""}`} data-seiten-raster data-zf-ziel="raster">{ordnung.map((s, i) => <li key={s} data-zf-id={String(s)} data-seite={s + 1}>
-      <button type="button" className="seiten-karte" aria-label={`Seite ${s + 1}, jetzt Platz ${i + 1} von ${ordnung.length}`} aria-disabled={!!grund || undefined}
+      <button type="button" className="seiten-karte" aria-label={`Seite ${s + 1}, jetzt Platz ${i + 1} von ${ordnung.length}`} {...sperrKnopf(grund ? { grund } : null, () => undefined)}
         onPointerDown={(e) => { if (grund || laeuft) return; ziehenAnfangen(e.nativeEvent, `Seite ${s + 1}`, (ziel, unter, x, y) => { if (!ziel) return; const v = zielVor(unter, y, x, true); if (v === null && unter?.closest("[data-zf-id]") === null && !unter?.closest("[data-seiten-raster]")) return; setzen(s, v === null ? null : Number(v)); }, { quer: true }); }}
         onKeyDown={(e) => { if (grund || laeuft) return; const d = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : 0; if (!d || !e.altKey) return; e.preventDefault(); const z = i + d; if (z < 0 || z >= ordnung.length) return; const n = ordnung.slice(); [n[i], n[z]] = [n[z], n[i]]; setOrdnung(n); const k = e.currentTarget; requestAnimationFrame(() => k.focus()); }}>
         <SeitenBild pdf={pdf} seite={s} breite={120}/><span>{i + 1}{s !== i && <small> war {s + 1}</small>}</span></button></li>)}</ul>}

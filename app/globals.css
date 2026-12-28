@@ -5038,7 +5038,7 @@ html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
 .doppelte-zeile .text-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 
 /* ── 2.28.146 Akten: Person › Bereich › Art, markieren, ziehen, Menü (app/akten-ansicht.tsx, app/unterlagen-ordnen.tsx) ── */
-.akten-links { margin-top: 8px; max-height: max(22rem, calc(100dvh - 19rem)); overflow-y: auto; overscroll-behavior: contain; }
+.akten-links { margin-top: 8px; max-height: max(22rem, calc(100vh - 19rem)); max-height: max(22rem, calc(100dvh - 19rem)); overflow-y: auto; overscroll-behavior: contain; }
 .akten-baum, .akten-baum ul { list-style: none; margin: 0; padding: 0; }
 .akten-knoten, .akten-abschnitt-kopf { position: relative; display: flex; align-items: center; gap: 2px; min-height: var(--zeile-hoehe); padding: 0 8px 0 calc(var(--tiefe, 0) * 14px); border-radius: 8px; }
 .akten-knoten:hover { background: var(--blue-soft); }
@@ -5053,7 +5053,7 @@ html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
 .akten-abschnitt-kopf .klapp-zahl { margin-left: auto; }
 .app-shell .akten-titel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 6px; font-size: 1.05rem; }
 .pfad-glied { display: inline-flex; align-items: center; gap: 4px; }
-.akten-dateien { list-style: none; margin: 6px 0 0; padding: 0; max-height: max(20rem, calc(100dvh - 21rem)); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.akten-dateien { list-style: none; margin: 6px 0 0; padding: 0; max-height: max(20rem, calc(100vh - 21rem)); max-height: max(20rem, calc(100dvh - 21rem)); overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .akten-datei { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr) minmax(0, 15rem) auto; align-items: center; gap: 8px; min-height: var(--zeile-hoehe); padding: 0 8px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 36px; }
 .akten-datei:last-child { border-bottom: 0; }
 .akten-datei:hover { background: var(--blue-soft); }
@@ -5077,19 +5077,19 @@ body[data-zf-zieht][data-zf-seite] .ziel-tafel.immer { display: grid; }
 .ziel-tafel > .akten-baum { overflow-y: auto; }
 body[data-zf-seite^="links"] .ziel-tafel { right: auto; left: 12px; }
 @media (max-width: 600px) {
-  .ziel-tafel, body[data-zf-seite] .ziel-tafel { left: 8px; right: 8px; width: auto; height: 44dvh; top: 8px; bottom: auto; }
+  .ziel-tafel, body[data-zf-seite] .ziel-tafel { left: 8px; right: 8px; width: auto; height: 44vh; height: 44dvh; top: 8px; bottom: auto; }
   body[data-zf-seite$="unten"] .ziel-tafel { top: auto; bottom: 8px; }
   .akten-datei { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "w t m" "w d m"; row-gap: 0; padding: 2px 6px; contain-intrinsic-size: auto 48px; }
   .akten-datei > .auswahl-kaestchen { grid-area: w; } .akten-datei-titel { grid-area: t; } .akten-datei > small { grid-area: d; } .akten-datei > .icon-button { grid-area: m; }
-  .akten-links { max-height: 46dvh; }
+  .akten-links { max-height: 46vh; max-height: 46dvh; }
 }
 .kontext-menue.mehr-liste { position: fixed; right: auto; z-index: 420; max-width: min(18rem, calc(100vw - 12px)); }
 .kontext-menue > small { display: block; padding: 4px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.verschieben-fenster { display: grid; grid-template-rows: auto auto minmax(0, 1fr); max-height: min(44rem, calc(100dvh - 32px)); }
+.verschieben-fenster { display: grid; grid-template-rows: auto auto minmax(0, 1fr); max-height: min(44rem, calc(100vh - 32px)); max-height: min(44rem, calc(100dvh - 32px)); }
 .verschieben-suche { width: 100%; min-height: var(--knopf-hoehe-haupt); margin: 4px 0 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 .verschieben-liste { overflow-y: auto; min-height: 12rem; }
 /* ── 2.28.146 Seiten ordnen (app/seiten-ordnen.tsx) ── */
-.seiten-fenster > .modal { display: flex; flex-direction: column; width: min(60rem, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 32px); }
+.seiten-fenster > .modal { display: flex; flex-direction: column; width: min(60rem, calc(100vw - 24px)); max-width: none; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); }
 .seiten-fenster .modal-actions { flex-wrap: wrap; }
 .seiten-raster { list-style: none; margin: 8px 0; padding: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.25rem, 1fr)); gap: 10px; overflow-y: auto; overscroll-behavior: contain; min-height: 10rem; }
 .seiten-raster > li { position: relative; }

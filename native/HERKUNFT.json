@@ -60,8 +60,8 @@
     "public/sbkim/23_rendezvous.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/23_rendezvous.js",
-      "commit": "4d506bfee418ebc7a52cac6b381b9d3d228fac2b",
-      "sha256": "494e2542ab082a4fcd1533ba5fb37cff30baa8c21237271d27a2a5398e4e0740",
+      "commit": "7f84ad646e40cb452a6ac5cf014fe93491f1f666",
+      "sha256": "abf84060cfe2890824c6982041becb94dfe136851602ca48fb301a0170af3454",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/23_rendezvous_ui.js": {
@@ -74,8 +74,8 @@
     "public/sbkim/05_anastomose.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/05_anastomose.js",
-      "commit": "4d506bfee418ebc7a52cac6b381b9d3d228fac2b",
-      "sha256": "5a014bce5ea758b3a0370b4aa077fd2171e8f426546cb52d602f4ea93ab5f511",
+      "commit": "7f84ad646e40cb452a6ac5cf014fe93491f1f666",
+      "sha256": "865cfd97ce64ec40586fff8b1d6496d5f608a79b14650dc111c54ad1d28e44ca",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/Json.java": {

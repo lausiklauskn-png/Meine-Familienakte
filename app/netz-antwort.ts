@@ -15,7 +15,7 @@ type Rdv = {
 };
 type Emb = { init?: () => Promise<void>; isReady?: () => boolean; embedPassage: (t: string) => Promise<ArrayLike<number>> };
 type Match = { queryLocal: (q: string, k?: number, o?: unknown) => Promise<Array<{ label?: string; anchorId?: string }>>; setLocalCorpus?: (c: unknown) => void } & Record<string, unknown>;
-type Ana = { configure?: (o: { canAnswer: (() => Promise<boolean>) | null }) => void };
+type Ana = { configure?: (o: { canAnswer: null }) => void };
 type W = Window & { SbkimAnastomose?: Ana; SbkimRendezvous?: Rdv; SbkimEmbedding?: Emb; SbkimMatch?: Match };
 const w = () => window as W;
 
@@ -42,8 +42,9 @@ export const AKTE_GESPERRT = "Antworten ist aus: die Akte ist gesperrt.";
 
 let an = false;
 let anzahl = 0;
-/** 2.28.146 (Sage docs/BAUREGEL_NETZ_UND_INHALTE.md): Modul 05 und 23 fragen vor und nach der Suche, ob sie antworten dürfen; Modul 05 schweigt ohne diese Angabe. Ja nur, wenn das Antworten
- *  eingeschaltet ist, das eigene Netz gilt und die Akte offen ist – nach dem Nachsehen im Tresor noch einmal, denn das dauert. */
+/** 2.28.146 (Sage docs/BAUREGEL_NETZ_UND_INHALTE.md): Modul 23 fragt vor und nach der Suche, ob es antworten darf. Ja nur, wenn das Antworten eingeschaltet ist, das eigene Netz gilt und die
+ *  Akte offen ist – nach dem Nachsehen im Tresor noch einmal, denn das dauert.
+ *  **Modul 05 bekommt diese Erlaubnis nie:** es sendet Antworten immer unverschlüsselt, auch im eigenen Netz. Ohne Erlaubnis schweigt es. */
 export async function darfAntworten(): Promise<boolean> {
   const jetzt = () => an && imEigenenNetz();
   return jetzt() && await akteOffen() && jetzt();
@@ -77,8 +78,8 @@ export async function antwortenAn(docs: NetzDokument[], e: NetzAntwortEinstellun
   }
   if (!(await akteOffen())) return { ok: false, reason: AKTE_GESPERRT }; // während des Vorbereitens gesperrt
   const auszuege = e.ausschnitt ? new Map(eintraege.filter((x) => x.auszug).map((x) => [x.anchorId, x.auszug])) : null;
-  // Erst die Erlaubnis, dann der Korpus: über Modul 05 liefe eine Frage sonst an unserem Filter vorbei (es sucht selbst in Modul 04)
-  try { r.configure({ canAnswer: darfAntworten }); w().SbkimAnastomose?.configure?.({ canAnswer: darfAntworten }); } catch (err) { return { ok: false, reason: String((err as Error)?.message || err) }; }
+  // Erst die Erlaubnis, dann der Korpus. Modul 05 sucht selbst in Modul 04 und ginge an unserem Filter vorbei: es bleibt ausdrücklich ohne Erlaubnis
+  try { r.configure({ canAnswer: darfAntworten }); w().SbkimAnastomose?.configure?.({ canAnswer: null }); } catch (err) { return { ok: false, reason: String((err as Error)?.message || err) }; }
   try { r.configure({ prepareCorpus: async () => korpus, match: antwortFilter(echt, { eigen: imEigenenNetz, auszuege, offen: akteOffen }) }); }
   catch (err) { return { ok: false, reason: String((err as Error)?.message || err) }; }
   echt.setLocalCorpus?.(korpus);
@@ -96,7 +97,6 @@ export async function antwortenAn(docs: NetzDokument[], e: NetzAntwortEinstellun
 export function antwortenAus() {
   const r = w().SbkimRendezvous;
   an = false; anzahl = 0; // ab hier sagt `darfAntworten` nein, auch für eine Frage, die gerade gesucht wird
-  try { w().SbkimAnastomose?.configure?.({ canAnswer: null }); } catch { /* fail-soft */ }
   try { r?.disableAnswering?.(); } catch { /* fail-soft */ }
   try { r?.configure?.({ prepareCorpus: null, match: null }); } catch { /* fail-soft */ }
   try { w().SbkimMatch?.setLocalCorpus?.(null); } catch { /* fail-soft */ }
