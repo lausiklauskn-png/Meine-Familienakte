@@ -6,6 +6,7 @@ import { briefAngaben, briefTitel, briefZeile, type BriefAngaben, type Briefkopf
 import { erkenneDokumentDatum, erkenneFristen, type CentralIntakeQueueItem } from "../lib/central-intake";
 import { buildDocumentIntakePlan, type DocumentIntakeSource, type IntakeDocumentReference } from "../lib/document-intake";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
+import { notizTeil } from "../lib/notiz-teil.ts";
 import { TEXTAUSZUG_MAX } from "./local-vault";
 import { fristenLesen, fristenOhneBlick, heuteOrt, type FristBefund, type FristPruefung } from "../lib/fristen-sicher";
 export { heuteOrt };
@@ -84,7 +85,7 @@ export function sammelDaten(input: {
   const { item, text, brief } = input;
   const plan = buildDocumentIntakePlan({ file: { name: item.file.name, size: item.file.size, type: item.file.type, lastModified: item.file.lastModified, textHint: text, titleHint: input.briefTitel || (item.analysis?.email ? item.analysis.title : undefined), brief }, source: item.source, documents: input.documents, records: input.records });
   const category = plan.category || "Sonstiges";
-  const notes = [`FaWoGa: ${plan.lifeArea}`, `Dokumentart: ${plan.documentType}`, `Datenschutz: ${plan.privacyClass}`, `Eingang: ${quelleName(item.source)}`, "Intelligenter Vorschlag übernommen (Sammelbestätigung)", briefZeile(brief)].filter(Boolean).join(" · ");
+  const notes = [`FaWoGa: ${notizTeil(plan.lifeArea)}`, `Dokumentart: ${notizTeil(plan.documentType)}`, `Datenschutz: ${plan.privacyClass}`, `Eingang: ${quelleName(item.source)}`, "Intelligenter Vorschlag übernommen (Sammelbestätigung)", briefZeile(brief)].filter(Boolean).join(" · ");
   const datum = brief?.datum || erkenneDokumentDatum(text) || null;
   // Angehakt = gewollt; bestätigt gilt sie nur, wenn beide Lesungen übereinstimmen, sonst „erkannt – bitte bestätigen“ (S4).
   const erste = input.fristAnlegen ? erkenneFristen(text).find((f) => f.art === "frist" && f.datum) : undefined;

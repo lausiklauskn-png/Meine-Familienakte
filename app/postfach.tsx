@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
 import { ANNAHME_QUELLE, akteAbgelegt, akteAblegenLesen, akteHallo, annahmeSatz, herkunftNotiz, herkunftSatz, rueckwegAnker, type MailHerkunft } from "../lib/akte-annahme";
+import { notizAusTeilen } from "../lib/notiz-teil.ts";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import { lernZaehlen } from "./lern-zaehler";
 
@@ -100,7 +101,7 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
         catch (fehler) { const text = fehler instanceof Error ? fehler.message : "Die Übergabe war nicht lesbar."; setAnnahme(text); fenster?.postMessage(akteAbgelegt(kennung, false, text), location.origin); return; }
         const zusatz: AnnahmeZusatz = new Map(); const files: File[] = [];
         for (const t of paket.teile) {
-          const hinweis = [herkunftNotiz(t.mail), t.titel ? `Titel: ${t.titel}` : "", t.absender ? `Absender: ${t.absender}` : "", t.datum ? `Datum: ${t.datum.slice(0, 10)}` : "", t.notiz || ""].filter(Boolean).join(" · ");
+          const hinweis = [herkunftNotiz(t.mail), notizAusTeilen([t.titel ? `Titel: ${t.titel}` : "", t.absender ? `Absender: ${t.absender}` : "", t.datum ? `Datum: ${t.datum.slice(0, 10)}` : "", t.notiz || ""])].filter(Boolean).join(" · ");
           zusatz.set(t.datei, { vorschlag: { quelle: ANNAHME_QUELLE, name: t.name, ...(t.bereich ? { lebensbereich: t.bereich } : {}), ...(hinweis ? { hinweis } : {}), ...(t.mail ? { mail: t.mail } : {}) },
             hinweis: `Aus Private Brain Pro${t.mail ? ` (${herkunftSatz(t.mail)})` : ""}. Der Vorschlag gilt erst nach deiner Prüfung.` });
           files.push(t.datei);

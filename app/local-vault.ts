@@ -15,6 +15,7 @@ import { schemaVorschlaege } from "../lib/titel-schema.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
+import { notizTeil } from "../lib/notiz-teil.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
 import { istNativerOrdner, nativenOrdnerWaehlen, nativePlattform, ordnerPlugin, NativerOrdner } from "./nativer-ordner.ts";
@@ -3297,7 +3298,7 @@ function verknuepfungEintragen(index: VaultIndex, docId: string, v: Verknuepfung
   const fall = v.vorgang?.trim() ? offenerVorgangNamens(index.records, v.vorgang) || (v.vorgangNeu ? anlegen("case", { title: v.vorgang.trim(), caseType: "Vorgang" }) : null) : null;
   if (fall) verbinden("case", fall.id, "gehört zu");
   let notiert = false;
-  if (v.vorgang?.trim() && !fall) { const d = index.documents.find((x) => x.id === docId), teil = `Vorgang: ${v.vorgang.replace(/\s+/g, " ").replace(/ · /g, " – ").trim()}`; if (d && !String(d.notes || "").split(" · ").includes(teil)) { d.notes = [d.notes, teil].filter(Boolean).join(" · "); notiert = true; } }
+  if (v.vorgang?.trim() && !fall) { const d = index.documents.find((x) => x.id === docId), teil = `Vorgang: ${notizTeil(v.vorgang.replace(/\s+/g, " "))}`; if (d && !String(d.notes || "").split(" · ").includes(teil)) { d.notes = [d.notes, teil].filter(Boolean).join(" · "); notiert = true; } }
   if (dazu) index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Verknüpfung angelegt", recordId: docId, details: `${dazu} ${dazu === 1 ? "Verknüpfung" : "Verknüpfungen"} (Absender, Person, Vorgang) nach Benutzerbestätigung angelegt.` });
   return dazu > 0 || notiert;
 }
@@ -3987,12 +3988,13 @@ export async function gegenlesenZurueck(handle: FileSystemDirectoryHandle, rueck
     return n;
   });
 }
-/** Merkt je Unterlage, dass genau dieser Text gegengelesen ist – einmal am Ende oder beim Anhalten, nicht je Antwort (das Register ist groß). */
+/** Merkt je Unterlage, dass genau dieser Text gegengelesen (und bezahlt) ist: gleich nach jeder Antwort, beim Anbinden nachgetragen. Steht schon alles da, wird nichts geschrieben;
+ *  ein neuerer Merker (anderer Text, später gelesen) bleibt. */
 export async function gegengelesenMerken(handle: FileSystemDirectoryHandle, liste: ReadonlyArray<{ id: string; fassung: number; spur: string; am: string; modell: string }>): Promise<number> {
   if (!liste.length) return 0;
   return kurzErneut(async () => {
     const index = await readIndex(handle), docs = new Map(index.documents.map((d) => [d.id, d])); let n = 0;
-    for (const { id, ...m } of liste) { const d = docs.get(id); if (!d || (d.gegengelesen?.spur === m.spur && d.gegengelesen.fassung === m.fassung)) continue; d.gegengelesen = m; n++; }
+    for (const { id, ...m } of liste) { const d = docs.get(id); if (!d || (d.gegengelesen && ((d.gegengelesen.spur === m.spur && d.gegengelesen.fassung === m.fassung) || d.gegengelesen.am > m.am))) continue; d.gegengelesen = m; n++; }
     if (n) await writeIndex(handle, index);
     return n;
   });
@@ -4166,7 +4168,8 @@ export async function aktenBereicheSpeichern(handle: FileSystemDirectoryHandle, 
 
 /** Eigenen Bereich umbenennen: Liste, Unterpunkte und alle Unterlagen in diesem Bereich (Kategorie und „FaWoGa: …“ in der Notiz,
  *  wie bei „Bereich ändern“) in EINEM Register-Schreiben. Gibt die Zahl der mitgezogenen Unterlagen zurück. */
-export async function eigenenBereichUmbenennen(handle: FileSystemDirectoryHandle, alt: string, neu: string, feste: string[] = []) {
+export async function eigenenBereichUmbenennen(handle: FileSystemDirectoryHandle, alt: string, neuRoh: string, feste: string[] = []) {
+  const neu = notizTeil(neuRoh); // der Name steht in der Notiz jeder Unterlage
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   return beiKonfliktErneut(async () => {
     const index = await readIndex(handle);

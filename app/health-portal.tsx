@@ -70,6 +70,7 @@ import { wohinText } from "../lib/gemeinsamer-tresor";
 import { inMailAppOeffnen, proEingangAbholen } from "./mail-wege";
 import { mailNeuJetzt } from "./mail-neu";
 import { MAIL_OEFFNEN, mailOeffnen, PostfachRahmen, annahmeBereicheSetzen, annahmeVorgaengeSetzen, postfachDa, type AnnahmeZusatz, type PostfachEntwurf } from "./postfach";
+import { notizAusTeilen, notizTeil } from "../lib/notiz-teil.ts";
 import { herkunftSatz, mailHerkunftNachtragen, rueckwegMoeglich, type MailHerkunft } from "../lib/akte-annahme";
 import { proUebergabeAnnehmen } from "./pro-uebergabe";
 import { uebergabeVorschlaege, type UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
@@ -761,7 +762,7 @@ function HealthPortalContent() {
       const nach = new Map(liste.map((u) => [u.id, u]));
       await setCentralIntakeQueue((cur) => cur.map((i) => {
         const u = nach.get(i.id); if (!u) return i;
-        const hinweis = [u.titel ? `Titel: ${u.titel}` : "", u.absender ? `Absender: ${u.absender}` : "", u.frist ? `Frist: ${u.frist.datum.split("-").reverse().join(".")} (${u.frist.was})` : "", i.uebergabeVorschlag?.hinweis || ""].filter(Boolean).join(" · ").slice(0, 1000);
+        const hinweis = [u.titel ? notizTeil(`Titel: ${u.titel}`) : "", u.absender ? notizTeil(`Absender: ${u.absender}`) : "", u.frist ? `Frist: ${u.frist.datum.split("-").reverse().join(".")} (${notizTeil(u.frist.was)})` : "", i.uebergabeVorschlag?.hinweis || ""].filter(Boolean).join(" · ").slice(0, 1000);
         return { ...i, uebergabeVorschlag: { ...(i.uebergabeVorschlag || {}), quelle: QUELLE_GROSSE_KI, name: i.file.name, ...(u.bereich ? { lebensbereich: u.bereich } : {}), ...(u.art ? { dokumentart: u.art } : {}), ...(hinweis ? { hinweis } : {}) } };
       }));
       return `${liste.length} ${liste.length === 1 ? "Eingang hat" : "Eingänge haben"} jetzt einen Vorschlag „von KI“ – abgelegt wird wie gewohnt nach deinem Prüfen.`;
@@ -1528,16 +1529,16 @@ function HealthPortalContent() {
         // 2.28.121 B Punkt 10: von Hand an der Zeile gesetzt – Titel und Bereich gehen vor (die Person kommt nach dem Speichern dazu).
         const an = queued.angaben;
         if (an?.titel) daten.titel = an.titel;
-        if (an?.bereich) daten.notes = [`FaWoGa: ${an.bereich}`, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t)), "Von dir an der Zeile gesetzt"].join(" · ");
+        if (an?.bereich) daten.notes = [`FaWoGa: ${notizTeil(an.bereich)}`, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen/.test(t)), "Von dir an der Zeile gesetzt"].join(" · ");
         if (vg) {
           daten.titel = vg.titel.trim() || daten.titel; daten.documentDate = vg.datum || daten.documentDate;
           // Bereich wie „Bereich ändern“ im Eingang: der Lebensbereich steht in der Notiz („FaWoGa: …“).
-          daten.notes = [`FaWoGa: ${vg.bereich}`, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen|^Absender: /.test(t)), vg.absender.trim() ? `Absender: ${vg.absender.trim()}` : "", "Stapel prüfen: bestätigt"].filter(Boolean).join(" · ");
+          daten.notes = [`FaWoGa: ${notizTeil(vg.bereich)}`, ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen|^Absender: /.test(t)), notizTeil(vg.absender) ? `Absender: ${notizTeil(vg.absender)}` : "", "Stapel prüfen: bestätigt"].filter(Boolean).join(" · ");
         }
         // Klaus 29.11.: übernommen heißt fertig – die Notiz nennt die KI als Herkunft, nicht den Vorschlag des Kerns.
         // 121 B (Klaus 15.12.2026): Bereich/Art/Absender/Titel aus Organizer bzw. KI gelten unverändert – die Vermutung des Kerns
         // („Dokumentart: …“, „Absender: …“) fliegt heraus, sonst las die Bibliothek daraus einen anderen Bereich. Titel nie „Brief n von m“.
-        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, kiA.art && !/(^| · )Dokumentart: /.test(kiA.notiz) ? `Dokumentart: ${kiA.art}` : "", ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen|^Dokumentart: |^Absender: /.test(t))].filter(Boolean).join(" · ");
+        if (kiA) { daten.category = kiA.bereich; daten.notes = [kiA.notiz, kiA.art && !/(^| · )Dokumentart: /.test(kiA.notiz) ? `Dokumentart: ${notizTeil(kiA.art)}` : "", ...String(daten.notes || "").split(" · ").filter((t) => t && !/^FaWoGa: |^Intelligenter Vorschlag übernommen|^Dokumentart: |^Absender: /.test(t))].filter(Boolean).join(" · ");
           if (kiA.datum && (!daten.documentDate || kiA.quelle === ORGANIZER_ABLAGE_QUELLE)) daten.documentDate = kiA.datum; // 2.28.143: das im Organizer bestätigte Datum gilt – der Text nennt oft nur die Frist // 2.28.124: Briefdatum aus dem Organizer-Index ging verloren
           if (kiA.titel?.trim()) daten.titel = kiA.titel.trim();
           else if (titelSchlecht(daten.titel || "", queued.file.name)) { const t = ablageTitel({ art: kiA.art, absender: kiA.absender, datum: daten.documentDate }); if (t) daten.titel = t; } // S4 (07.12.2026): Fristen der KI/des Organizers gelten erst nach Bestätigung – gegengelesen, mit Textstelle und Vorlauf, früherer Tag.
@@ -6462,7 +6463,7 @@ function eingangNotizen(queued: CentralIntakeQueueItem | null | undefined, notes
   let text = notes;
   if (queued?.analysis?.email) {
     const email = queued.analysis.email;
-    text = [text, `E-Mail-Herkunft: ${email.sender || "Absender unbekannt"}`, email.messageId ? `Message-ID: ${email.messageId}` : "", email.attachmentNames.length ? `Anlagen: ${email.attachmentNames.join(", ")}` : ""].filter(Boolean).join(" · ");
+    text = [text, notizAusTeilen([`E-Mail-Herkunft: ${email.sender || "Absender unbekannt"}`, email.messageId ? `Message-ID: ${email.messageId}` : "", email.attachmentNames.length ? `Anlagen: ${email.attachmentNames.join(", ")}` : ""])].filter(Boolean).join(" · ");
   }
   // Ohne Versionsnummer in der sichtbaren Notiz (Klaus 08.11.2026: interne Angaben aus der Oberfläche); die Systemprüfung zählt beide Schreibweisen.
   if (queued?.analysis) text = [text, `Eingang: ${queued.analysis.fileKind} · kontrolliert bestätigt`].filter(Boolean).join(" · ");
@@ -6744,7 +6745,7 @@ function UploadDialog({ initialFile, betraegeStart, uebergabeVorschlag, source, 
     setSubmitting(true); setError(""); const form = new FormData(event.currentTarget);
     const userNotes = String(form.get("notes") || "").trim();
     const manuallyAdjusted = Object.values(overrides).some(Boolean);
-    const intakeNotes = plan ? [`FaWoGa: ${lifeArea}`, `Dokumentart: ${documentType}`, `Datenschutz: ${privacyClass}`, `Eingang: ${quelleName(source)}`, manuallyAdjusted ? "Zuordnung vom Benutzer angepasst" : "Intelligenter Vorschlag übernommen", briefZeile(brief)].filter(Boolean).join(" · ") : "";
+    const intakeNotes = plan ? [`FaWoGa: ${notizTeil(lifeArea)}`, `Dokumentart: ${notizTeil(documentType)}`, `Datenschutz: ${privacyClass}`, `Eingang: ${quelleName(source)}`, manuallyAdjusted ? "Zuordnung vom Benutzer angepasst" : "Intelligenter Vorschlag übernommen", briefZeile(brief)].filter(Boolean).join(" · ") : "";
     const stageType: Partial<Record<string, FamilyRecordUnion["recordType"]>> = { person: "person", organisation: "organisation", object: "object", case: "case", deadline: "deadline", task: "task" };
     // Nur ausdrücklich angehakte Zuordnungen und der gewählte Vorgang werden gespeichert (Prüfbericht H2, K8).
     const assignmentLinks = (plan?.assignment.steps || []).filter((step) => step.selectedId && stageType[step.stage] && step.stage !== "case" && step.stage !== "area" && zuordnungWahl.has(zuordnungKey(step))).map((step) => ({ toType: stageType[step.stage]!, toId: step.selectedId!, relationType: "betrifft" }));
@@ -6783,7 +6784,7 @@ function UploadDialog({ initialFile, betraegeStart, uebergabeVorschlag, source, 
         if (!selbstGewaehlt.current) waehle("");
         if (uebergabeVorschlag.lebensbereich) applyChoice("lifeArea", uebergabeVorschlag.lebensbereich);
         if (uebergabeVorschlag.dokumentart) applyChoice("documentType", uebergabeVorschlag.dokumentart);
-        const hint = [uebergabeVorschlag.vorgang ? `Vorgang laut ${quelleSichtbar(uebergabeVorschlag.quelle)}: ${uebergabeVorschlag.vorgang}` : "", uebergabeVorschlag.hinweis].filter(Boolean).join(" · ");
+        const hint = [uebergabeVorschlag.vorgang ? `Vorgang laut ${quelleSichtbar(uebergabeVorschlag.quelle)}: ${notizTeil(uebergabeVorschlag.vorgang)}` : "", uebergabeVorschlag.hinweis].filter(Boolean).join(" · ");
         if (hint) setNotes(previous => [previous, hint].filter(Boolean).join(" · "));
         setFremdVerwendet(true);
       }}>{fremdVerwendet ? "Vorschläge im Formular – weiter änderbar" : "Vorschläge in das Formular übernehmen"}</button>

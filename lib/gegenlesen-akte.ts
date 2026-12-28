@@ -2,14 +2,15 @@
  * 2.28.147: Anschluss des Kerns „Gegenlesen“ (lib/gegenlesekern/, gemeinsam mit der Privaten Akte) an das Register der Familienakte – reine Rechnung, ohne Speicher und Netz.
  * Welche Unterlagen das Gerät selbst nicht sicher findet, was die KI wählen darf, wie Beträge und Personen am Gerät geprüft werden.
  */
-import { jahrVon, OHNE_DATUM, textSpur, GEGENLESEN_FASSUNG, type Betragsleser, type Feld, type Geraet, type Kandidat, type Listen, type Unterlage } from "./gegenlesekern/kern.ts";
-import { betraegeLesen as betraegeImText, centAus, textFunde, zweiteLesart } from "./sortierkern/betraege.ts";
+import { jahrVon, ohneAngabe as leer, OHNE_DATUM, textSpur, GEGENLESEN_FASSUNG, type Betragsleser, type Feld, type Geraet, type Kandidat, type Listen, type Unterlage } from "./gegenlesekern/kern.ts";
+import { beschriftung, betraegeLesen as betraegeImText, centAus, textFunde, zweiteLesart } from "./sortierkern/betraege.ts";
 import { SCHRIFTSTUECKE } from "./sortierkern/erkennen.ts";
 import { KI_ARTEN_FEIN } from "./sortierkern/ki-sortieren.ts";
 import { betraegeVonHand, notizBetrag, unterlagePruefen } from "./betraege-nachrechnen.ts";
 import { handFelder, unterlagenAusRegister, type RegisterBezug, type RegisterDokument, type RegisterProtokoll } from "./akte-vorbild.ts";
 import { rolleWort, type Betrag } from "./betraege.ts";
 import { alleNamen } from "./person-namen.ts";
+import { kernVorschlag } from "./sortier-vorschlag.ts";
 import { istGesundheitsUnterlage } from "./gesundheit-ki.ts";
 
 export type Merker = { fassung: number; spur: string; am: string; modell: string };
@@ -25,10 +26,9 @@ export const gegenListen = (records: GegenDaten["records"], bereiche: readonly s
 
 export const betragsleser: Betragsleser = {
   cent: (t) => centAus(/€|eur/i.test(t) ? t : `${t} €`),
-  funde: (text) => textFunde(text).map((f) => { const zwei = zweiteLesart(text, f); return zwei ? { ...f, sicher: false, grund: zwei } : f; }) };
+  eigene: (text, art) => betraegeImText(text, art),
+  funde: (text) => { const zeilen = text.replace(/\r/g, "").split("\n"), l = textFunde(text); return l.map((roh) => { const zwei = zweiteLesart(text, roh), f = { ...roh, wort: beschriftung(zeilen, l.filter((x) => x.zeile === roh.zeile), roh, roh.zeile).text }; return zwei ? { ...f, sicher: false, grund: zwei } : f; }); } };
 
-const LEER = new Set(["", "unklar", "unbekannt", "dokument", "sonstiges", "ohne bereich"]);
-const leer = (s: string | null | undefined) => LEER.has((s || "").trim().toLowerCase());
 /** Warum das Gerät selbst bei dieser Unterlage nicht sicher ist. Beträge kosten Rechenzeit, sie kommen zuletzt. */
 export function unsicherGruende(u: { datum: string | null; art: string | null; bereich: string | null; absender: string | null; person: string | null; text: string; betraege: readonly Betrag[]; notes?: string | null; betragVonHand?: boolean }, mehrerePersonen: boolean): string[] {
   const aus: string[] = [];
@@ -73,7 +73,11 @@ const wort = (s: string) => ` ${s.toLowerCase().normalize("NFC").replace(/[^\p{L
 /** Prüfwerkzeuge des Geräts für die Gegenprobe. */
 export function gegenGeraet(records: GegenDaten["records"]): Geraet {
   const personen = personenAus(records), namen = new Map(personen.map((p) => [p.id, p.name]));
-  return { leser: betragsleser, personName: (id) => namen.get(id) || id, rolleName: rolleWort,
+  // beides kommt aus derselben Rechnung: einmal je Unterlage
+  let zuletzt: { u: Unterlage; k: ReturnType<typeof kernVorschlag> } | null = null;
+  return { leser: betragsleser, erkennt: (feld, u) => { if (zuletzt?.u !== u) zuletzt = { u, k: kernVorschlag("", u.text) }; const k = zuletzt.k; if (!k) return null;
+      if (feld === "bereich") return k.bereich ? { wert: k.bereich, sicher: k.bereichSicher } : null; return k.schriftstueck && !leer(k.schriftstueck) ? { wert: k.schriftstueck, sicher: k.schriftstueck !== "Brief" } : null; }, // „Brief“ sagt der Kern, wenn er kein klares Wort findet
+     personName: (id) => namen.get(id) || id, rolleName: rolleWort,
     personenImText: (text) => { const t = wort(text); return personen.filter((p) => p.namen.some((n) => { const w = wort(n).trim().split(" "); return w.length > 1 && (t.includes(` ${w.join(" ")} `) || t.includes(` ${w[w.length - 1]} ${w.slice(0, -1).join(" ")} `)); })).map((p) => p.id); },
     gleich: (feld, a, b) => { const k = (s: string) => { const t = s.trim(); return (feld === "art" ? KI_ARTEN_FEIN[t] || t : t).toLowerCase().replace(/\s+und\s+/g, " & ").replace(/\s+/g, " "); }; return k(a) === k(b); } };
 }

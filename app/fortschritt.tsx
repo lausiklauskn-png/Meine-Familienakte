@@ -35,6 +35,6 @@ export function HintergrundZeilen() {
           <button type="button" className="icon-button symbol-handy" onClick={() => vorgangEnde(v.id)} aria-label="Meldung schließen" title="Meldung schließen" data-hintergrund-weg><X size={16} aria-hidden="true"/></button>
         </p>
       : <Fortschritt key={v.id} name={v.name} n={v.n} gesamt={v.gesamt} text={v.text} kurz={v.kurz} data-hintergrund-vorgang={v.id}
-          aktion={v.steuern && <button type="button" className="text-link" onClick={() => window.dispatchEvent(new CustomEvent(VORGANG_STEUERN, { detail: { id: v.id, was: v.steuern } }))} data-vorgang-steuern={v.steuern}>{v.steuern === "anhalten" ? "Anhalten" : "Weiter"}</button>}/>)}
+          aktion={v.steuern && <button type="button" className="text-link" onClick={() => window.dispatchEvent(new CustomEvent(VORGANG_STEUERN, { detail: { id: v.id, was: v.steuern } }))} data-vorgang-steuern={v.steuern}>{v.knopf || (v.steuern === "anhalten" ? "Anhalten" : "Weiter")}</button>}/>)}
   </section>;
 }
