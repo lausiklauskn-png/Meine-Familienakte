@@ -1553,6 +1553,43 @@ export function tabelleOhneTrenner(text: string): Array<{ art: string; wert: str
   }
   return [...alle.values()];
 }
+// ── 2.28.147 (Fund Workflow PDF Pro): Liste mit Überschrift und Trennzeichen („Name – Klasse⏎Mara Testfeld – 3a“, auch „ - “, „ / “, „|“, „;“, „:“, Tabulator und Leerzeilen dazwischen).
+//    `tabellenWerte` verlangt zwei Personenspalten; ein Name ohne bekannten Vornamen neben „Klasse“, „Alter“, „Gruppe“ oder „Betrag“ blieb darum lesbar. Schalter `__strichListeAlt` = alter Stand. ──
+const S_TRENNER = [/\t+/, /[ \t]*\|[ \t]*/, /[ \t]*;[ \t]*/, /[ \t]+[·•∙–—/-][ \t]+/, /[ \t]*:[ \t]+/, /[ \t]{2,}/, /[ \t]*,[ \t]*/];
+/** Spalten, die nur bei Personen stehen: dann ist auch ein einzelnes Wort darunter ein Name. */
+const S_PERSOENLICH = /^(?:alter|klasse|gruppe|kurs|station|zimmer|bett|beruf|funktion|rolle|unterschrift|abteilung|(?:kranken)?kasse|telefon.*|tel\.?|handy.*|mobil.*|geb.*|wohnort|anschrift|adresse|e-?mail(?:-?adresse)?)$/i;
+const S_NAME = new RegExp(`^(?:name(?:n)?(?:[ ](?:des|der)[ ]\\p{L}+)?|(?:nach|familien|vor|ruf)name|(?:vor-?[ ]?(?:und|u\\.|\\/|&)[ ]?(?:nach|zu)name)|(?:nach|familien)?name[ ]?(?:,|\\/|und)[ ]?vorname|vorname[ ]?(?:,|\\/|und)[ ]?(?:nach|familien)?name|kind(?:er)?|schüler${IN}|teilnehmende[rn]?)$`, "iu");
+export function listeMitTrenner(text: string): string[] {
+  if (M14_AUS() || LECK_TEILE_AUS() || (globalThis as { __strichListeAlt?: boolean }).__strichListeAlt) return [];
+  const aus = new Set<string>(), zeilen = text.split("\n"), wort = /^\p{Lu}[\p{L}\p{M}.'’-]*$/u;
+  const zellen = (z: string, t: RegExp) => { const c = z.trim().replace(/^\|[ \t]*|[ \t]*\|$/g, "").split(t).map((x) => x.replace(/^["'„*_]+|["'“”*_]+$/g, "").trim()); while (c.length > 1 && !c[c.length - 1]) c.pop(); return c; };
+  const istName = (k: string) => S_NAME.test(k) || T_PERSON.test(k) || SPALTE.find(([re]) => re.test(k))?.[1] === "NAME";
+  const kein = (x: string) => { const y = x.replace(/[.,]$/, ""); return sachwort(y) || FELD_KEIN_NAME.test(y) || HAUPTWORT_ENDE.test(y) || KZ_NICHT.has(y); };
+  for (let i = 0; i + 1 < zeilen.length; i++) {
+    if (zeilen[i].length > 200) continue;
+    for (const t of S_TRENNER) {
+      if (t.source.includes(",") && /nachname[ ]?,[ ]?vorname/i.test(zeilen[i])) continue; // das Komma gehört zur Beschriftung
+      const kopf = zellen(zeilen[i], t).map((x) => x.replace(/[ ]?:$/, "")); if (kopf.length < 2 || kopf.length > 12 || kopf.some((x) => /\d/.test(x) || x.length > 40)) continue;
+      const namen = kopf.map(istName), andere = kopf.filter((_, k) => !namen[k]); if (!namen.some(Boolean)) continue;
+      if (andere.some((x) => T_WARE.test(x)) || (andere.length > 0 && !andere.some((x) => T_ZAHL.test(x) || T_TEXT.test(x) || S_PERSOENLICH.test(x) || SPALTE.some(([re]) => re.test(x))))) continue; // „Name – Preis“ ist eine Warenliste
+      const einzeln = andere.some((x) => S_PERSOENLICH.test(x)) || !kopf.some((x) => /^namen?$/i.test(x));
+      let treffer = 0, j = i + 1;
+      for (let leer = 0; j < zeilen.length; j++) {
+        const z = zeilen[j]; if (z === zeilen[i]) break; /* dieselbe Überschrift noch einmal: ab dort liest der nächste Durchgang */ if (!treffer && j - i > 500) break; /* 500 Zeilen ohne einen Namen: keine Personenliste */
+        if (!z.trim()) { if (++leer > 2) break; continue; } if (/^[\s|:+=–—-]+$/.test(z)) continue; if (z.length > 400) break;
+        const w = zellen(z, t); if (w.length < 2 || w.length > kopf.length + 1) break; leer = 0;
+        w.forEach((wert, k) => {
+          if (!namen[k] || /[⟦\d]/.test(wert)) return;
+          const rein = wert.replace(/^(?:[-*•][ \t]+|(?:Herrn?|Frau)[ \t]+)/u, "").replace(/[ \t]*\([^()]{0,40}\)$/u, ""), teile = rein.split(/,?[ \t]+/).filter(Boolean), gross = teile.filter((x) => !N_PARTIKEL.test(x));
+          if (!gross.length || gross.length > 6 || gross.some((x) => !wort.test(x)) || FIRMA_IN_ZEILE.test(rein) || istFeldwort(rein) || gross.some(kein) || (gross.length < 2 && (!einzeln || rein.length < 3))) return;
+          treffer++; aus.add(rein); if (/,/.test(rein)) for (const x of gross) if (x.length > 1) aus.add(x);
+        });
+      }
+      if (treffer) { i = Math.max(i, j - 2); break; } // die gelesenen Zeilen nicht noch einmal als Überschrift ansehen
+    }
+  }
+  return [...aus];
+}
 // ── 2.28.141 (HS5): zwei Rollen nebeneinander als Überschrift („Vermieterin Mieterin“, „Käufer / Verkäufer“) und darunter die Angaben beider Personen. Die Nummer mit falscher Prüfziffer
 //    und der Name ohne bekannten Vornamen blieben lesbar, und die zweite Rolle galt selbst als Name. Die Überschrift ist eine Zeile nur aus Rollen (dazu Feldwörter wie „Steuer-ID“).
 //    Schalter `__rollenAlt` = alter Stand. ──
@@ -1783,7 +1820,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   for (const n of namenNebeneinander(text).filter((x) => !bleibtLesbar(x) && !x.split(/\s+/).some((y) => nie.has(y.toLowerCase()))).sort((a, b) => b.length - a.length)) text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}@._/⟦-])${esc(n)}(?![\\p{L}\\p{N}@_⟧]|-\\p{L})`, "gu"), (x) => {
     const da = Object.keys(map).find((k) => /^⟦(?:NAME|PERSON)-/.test(k) && map[k] === x); if (da) return da; const tok = naechsterToken(map, "NAME"); map = { ...map, [tok]: x }; return tok; });
   const rollen = rollenSpalten(text);
-  const ohneAnrede = [...new Set([...rollen.namen, ...tabelleOhneTrenner(text).filter((x) => x.art === "NAME").map((x) => x.wert), ...namenAusFeldern(text), ...namenInListen(text), ...namenHinterAnrede(text), ...((globalThis as { __ortAlt?: boolean }).__ortAlt ? [] : namenUeberAnschrift(text)), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
+  const ohneAnrede = [...new Set([...rollen.namen, ...tabelleOhneTrenner(text).filter((x) => x.art === "NAME").map((x) => x.wert), ...namenAusFeldern(text), ...namenInListen(text), ...listeMitTrenner(text), ...namenHinterAnrede(text), ...((globalThis as { __ortAlt?: boolean }).__ortAlt ? [] : namenUeberAnschrift(text)), ...grossNamen(text), ...namenOhneAnrede(text)])].filter((w) => !bleibtLesbar(w) && !w.split(/\s+/).some((x) => nie.has(x.toLowerCase())));
   const ganzes = ganzesZuerst(text, map, ohneAnrede, profil.personen.filter((x) => !/[@\d]/.test(x)).flatMap((x) => [...x.split(/[\s,-]+/), x.trim().split(/\s+/).pop()!]).filter((x) => x.length >= 3 && /^\p{Lu}/u.test(x) && !istStopp(x) && !KEIN_NAMENSTEIL.has(x.toLowerCase()) && !nie.has(x.toLowerCase())),
     new Set((profil.feste || []).flatMap((f) => f.werte).map((w) => w.trim().toLowerCase())), bleibtLesbar);
   text = ganzes.text; map = ganzes.map;
