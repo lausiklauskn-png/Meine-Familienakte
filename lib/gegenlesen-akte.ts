@@ -63,7 +63,7 @@ export async function gegenKandidaten(d: GegenDaten, o: { bereichVon: (x: Regist
 export function gegenUnterlage(d: GegenDaten, id: string, text: string, o: { bereichVon: (x: RegisterDokument) => string; gesundheitVerdeckt: boolean }): Unterlage | null {
   const x = d.documents.find((y) => y.id === id); if (!x || x.aussortiert) return null;
   const u = unterlagenAusRegister([x], d.relations, [], o.bereichVon)[0], h = handFelder(d.auditLog, id), nurNotiz = x.betraege?.length ? null : notizBetrag(x.notes);
-  const weg = new Set(d.auditLog.flatMap((e) => e.zurueckIds || [])), vonHand: Partial<Record<Feld, boolean>> = { ...h, betrag: betraegeVonHand(d.auditLog).has(id), datum: d.auditLog.some((e) => e.recordId === id && e.action === "Datum geändert" && !(e.id && weg.has(e.id))) };
+  const weg = new Set(d.auditLog.flatMap((e) => e.zurueckIds || [])), vonHand: Partial<Record<Feld, boolean>> = { ...h, ...(/(?:^| · )Von dir an der Zeile gesetzt(?: · |$)/.test(x.notes || "") ? { bereich: true } : {}), betrag: betraegeVonHand(d.auditLog).has(id), datum: d.auditLog.some((e) => e.recordId === id && e.action === "Datum geändert" && !(e.id && weg.has(e.id))) };
   return { id, titel: u.titel, text, datum: x.documentDate || null, art: u.art || null, bereich: u.bereich || null, absender: u.absender || null, vonHand, spur: spurVon(x),
     personen: d.relations.filter((r) => r.fromType === "document" && r.fromId === id && r.toType === "person" && (!r.relationType || r.relationType === "betrifft")).map((r) => r.toId),
     betraege: x.betraege?.length ? x.betraege.map(({ rolle, cent, quelle }) => ({ rolle, cent, ...(quelle ? { quelle } : {}) })) : nurNotiz ? [{ rolle: "betrag", cent: nurNotiz }] : [],
