@@ -125,6 +125,14 @@ export type RegisterProtokoll = { id?: string; action: string; recordId?: string
 export const personVon = (id: string, bezuege: readonly RegisterBezug[]) =>
   bezuege.find((r) => r.fromType === "document" && r.fromId === id && r.toType === "person" && (!r.relationType || r.relationType === "betrifft"))?.toId ?? null;
 
+/** 2.28.146: welche Angaben EINER Unterlage von Hand gesetzt sind (nicht zurückgenommen) – KI, Organizer und „Neu einordnen“ lassen sie stehen. */
+export function handFelder(protokoll: readonly RegisterProtokoll[], id: string): Partial<Record<AkteFeld, boolean>> {
+  if ((globalThis as { __handSchutzAlt?: boolean }).__handSchutzAlt) return {};
+  const weg = new Set(protokoll.flatMap((e) => e.zurueckIds || [])), aus: Partial<Record<AkteFeld, boolean>> = {};
+  for (const e of protokoll) if (e.recordId === id && !(e.id && weg.has(e.id))) for (const f of AKTE_FELDER) if (e.action === HAND_AKTION[f]) aus[f] = true;
+  return aus;
+}
+
 export function unterlagenAusRegister(dokumente: readonly RegisterDokument[], bezuege: readonly RegisterBezug[], protokoll: readonly RegisterProtokoll[],
   bereichVon: (d: RegisterDokument) => string): AkteUnterlage[] {
   const hand = new Map<string, Set<AkteFeld>>();

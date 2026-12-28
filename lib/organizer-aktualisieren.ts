@@ -8,7 +8,7 @@ import { betraegeGleich, betragText, type Betrag } from "./betraege.ts";
 
 export type AktualisierungsStand = { titel?: string | null; category: string; documentDate: string | null; notes: string | null; betraege?: Betrag[] | null };
 export type AktualisierungsNeu = { titel?: string | null; category: string; documentDate: string | null; notes: string | null; betraege?: Betrag[] | null };
-export type VonHand = { titel: boolean; bereich: boolean; datum: boolean; /** 2.28.145: Beträge in der Akte von Hand geändert */ betraege?: boolean };
+export type VonHand = { titel: boolean; bereich: boolean; datum: boolean; /** 2.28.145: Beträge in der Akte von Hand geändert */ betraege?: boolean; /** 2.28.146: Absender, Art, Person von Hand gesetzt (Stift, Ziehen, „Verschieben nach …“) */ absender?: boolean; art?: boolean; person?: boolean };
 export const ORGANIZER_AKTUALISIERT = "aus dem Organizer aktualisiert";
 export const organizerAktualisierenAlt = () => !!(globalThis as { __organizerAktualisierenAlt?: boolean }).__organizerAktualisierenAlt;
 
@@ -24,6 +24,8 @@ export function betraegeGeschuetzt(alt: readonly Betrag[] | null | undefined, ne
   return !!alt?.some((b) => b.quelle === "du" || b.quelle === "nachgerechnet" && !neu?.some((n) => n.cent === b.cent));
 }
 const BETRAG_TEIL = /^Betr(?:ag|äge):/;
+/** 2.28.146: Marken in der Notiz, die ein von Hand gesetztes Feld tragen. Vorher fielen sie bei der nächsten Übergabe weg: der gezeigte Bereich sprang auf den des Organizers zurück. */
+const HAND_TEIL: Array<[keyof VonHand, RegExp]> = [["bereich", /^FaWoGa:/i], ["absender", /^Absender:/i], ["art", /^(?:Dokumentart|Art):/i]];
 
 /** Was sich ändert: neue Felder (nur die geänderten) und eine Zeile je Änderung „Feld: alt → neu“. Leer = nichts zu tun. */
 export function organizerAktualisierung(alt: AktualisierungsStand, neu: AktualisierungsNeu, vonHand: VonHand): { felder: Partial<AktualisierungsNeu>; aenderungen: string[] } {
@@ -43,8 +45,9 @@ export function organizerAktualisierung(alt: AktualisierungsStand, neu: Aktualis
   }
   // Notiz: die Organizer-Teile werden ersetzt, eigene Teile (von Hand, Herkunft, Steuer …) bleiben stehen
   const teile = (s: string | null) => String(s || "").split(" · ").map((t) => t.trim()).filter(Boolean);
-  const eigene = teile(alt.notes).filter((t) => !ORGANIZER_TEIL.test(t) || fest && BETRAG_TEIL.test(t));
-  const vomOrganizer = teile(neu.notes).filter((t) => ORGANIZER_TEIL.test(t) && !(fest && BETRAG_TEIL.test(t)));
+  const bleibt = (t: string) => fest && BETRAG_TEIL.test(t) || HAND_TEIL.some(([f, re]) => vonHand[f] && re.test(t));
+  const eigene = teile(alt.notes).filter((t) => !ORGANIZER_TEIL.test(t) || bleibt(t));
+  const vomOrganizer = teile(neu.notes).filter((t) => ORGANIZER_TEIL.test(t) && !bleibt(t));
   const notiz = [...vomOrganizer, ...eigene].join(" · ") || null;
   if (vomOrganizer.length && notiz !== (alt.notes || null)) { felder.notes = notiz; aenderungen.push("Angaben aus dem Organizer (Art, Absender, Betrag …)"); }
   return { felder, aenderungen };

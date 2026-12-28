@@ -9,7 +9,8 @@ import { pdfStandMerken } from "./pdf-rein.ts";
 import { tresorUnterordner, verknuepftesFahrzeug } from "../lib/tresor-ordner.ts";
 import { dokumentBereich } from "../lib/document-library.ts";
 import { cockpitRecordLabel } from "../lib/family-cockpit.ts";
-import { FELD_WORT, HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, artAusNotiz, notizMitFeld, notizSetzen, notizWert, unterlagenAusRegister, type AkteFeld, type AkteUnterlage, type EinordnenVorschlag } from "../lib/akte-vorbild.ts";
+import { geordnet, zurueckOrdnung } from "../lib/seitenfolge.ts";
+import { FELD_WORT, HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, artAusNotiz, handFelder, notizMitFeld, notizSetzen, notizWert, unterlagenAusRegister, type AkteFeld, type AkteUnterlage, type EinordnenVorschlag } from "../lib/akte-vorbild.ts";
 import { schemaVorschlaege } from "../lib/titel-schema.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
@@ -105,6 +106,8 @@ export type LocalDocument = {
   titel?: string | null;
   /** Kurzer gelesener Textauszug für die Suche (nur Text, höchstens TEXTAUSZUG_MAX Zeichen; keine zweite PDF). */
   textAuszug?: string | null;
+  /** 2.28.146: Seiten umgeordnet – je Platz die Seite des Originals (ab 0); „Original wiederherstellen“ ordnet damit auch den Text zurück. */
+  seitenFolge?: number[];
   /** 2.28.122: der ganze gelesene Text als eigene Datei (lib/volltext.ts) – nur wenn länger als der Auszug. */
   volltext?: VolltextVerweis | null;
   /** „Aus der Akte nehmen“ (2.28.39): archiviert, nicht gelöscht. verschoben = Datei liegt im Ordner „Aussortiert“;
@@ -1110,7 +1113,7 @@ export async function originalDatei(handle: FileSystemDirectoryHandle, o: Origin
   return new File([datei], o.name, { type: o.mimeType || datei.type, lastModified: datei.lastModified });
 }
 /** „Original wiederherstellen“: das Original ist wieder die gezeigte Fassung, die bearbeitete geht. Rückfrage stellt die Oberfläche. */
-export async function originalWiederherstellen(handle: FileSystemDirectoryHandle, id: string): Promise<LocalDocument> {
+export async function originalWiederherstellen(handle: FileSystemDirectoryHandle, id: string, mit?: { ausfuellen?: LocalDocument["ausfuellen"]; auszug?: string | null }): Promise<LocalDocument> {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   return withRegisterWriteLock(async () => {
     const index = await readIndex(handle);
@@ -1124,9 +1127,13 @@ export async function originalWiederherstellen(handle: FileSystemDirectoryHandle
     d.storageLocations = [...(d.storageLocations || []).filter((l) => l.path !== bearbeitet), { id: ort?.id || `LOC-${crypto.randomUUID()}`, storageType: ort?.storageType || d.storageType || "local", path: o.pfad, source: ort?.source || d.source || "Aktenordner", checksum: o.checksum, fileSize: o.sizeBytes, verifiedAt: zeit }];
     delete d.original; d.pdfRueckgabe = { sitzung: crypto.randomUUID(), quelle: summe || "", ergebnis: o.checksum, original: true }; // andere Geräte holen daran die richtige Datei
     if (d.ausfuellen && "felder" in d.ausfuellen) d.ausfuellen = { ...d.ausfuellen, felder: [] };
+    // 2.28.146: waren die Seiten umgeordnet, zieht der Text mit ihnen zurück
+    let altText: string | null = null; if (d.seitenFolge) { const zurueck = zurueckOrdnung(d.seitenFolge); altText = mit?.auszug !== undefined ? auszugZurueck(d, mit.auszug) : await seitenTextOrdnen(handle, index, d, zurueck); seitenNummernZiehen(index, d.id, zurueck); delete d.seitenFolge; }
+    if (mit?.ausfuellen) d.ausfuellen = mit.ausfuellen;
     if (!istProOriginal(bearbeitet) && bearbeitet !== o.pfad && summe) index.pdfAltdateien = [...pdfAltdateien(index), { dokumentId: d.id, pfad: bearbeitet, checksum: summe }];
     index.auditLog.unshift({ id: crypto.randomUUID(), at: zeit, action: "Original wiederhergestellt", recordId: d.id, details: "Das unveränderte Original ist wieder die gezeigte Fassung; die bearbeitete Fassung wurde entfernt." });
     await pdfRegisterSchreiben(handle, index);
+    await altenTextWeg(handle, altText);
     try { await pdfAufraeumen(handle, index); } catch { /* der Eintrag gilt schon; Aufräumen wird beim nächsten Mal nachgeholt */ }
     return d;
   });
@@ -3179,7 +3186,7 @@ export async function getVaultSummary(handle: FileSystemDirectoryHandle): Promis
  *  Liegt das Original im Pro-Tresor, liegt der Text verschlüsselt im selben Bereichsordner daneben („<Kennung>-volltext“). */
 const VOLLTEXT_ORDNER = "01_Dokumente/Volltext";
 const volltextLokalPfad = (id: string) => `${ROOT}/${VOLLTEXT_ORDNER}/${clean(id)}.json`;
-async function volltextAblegen(handle: FileSystemDirectoryHandle, index: VaultIndex, doc: LocalDocument, datei: VolltextDatei, proId: string | null = istProOriginal(doc.storedPath) ? proOriginalVaultId(doc.storedPath) : null): Promise<VolltextVerweis> {
+async function volltextAblegen(handle: FileSystemDirectoryHandle, index: VaultIndex, doc: LocalDocument, datei: VolltextDatei, proId: string | null = istProOriginal(doc.storedPath) ? proOriginalVaultId(doc.storedPath) : null, /** 2.28.146: unter eigenem Namen neben den alten legen – der gilt weiter, bis das Register umgestellt ist */ neben = false): Promise<VolltextVerweis> {
   const json = JSON.stringify(datei);
   const name = `${clean(doc.originalName).slice(0, 200)}.volltext.json`;
   const file = new File([json], name, { type: "application/json" });
@@ -3191,10 +3198,11 @@ async function volltextAblegen(handle: FileSystemDirectoryHandle, index: VaultIn
   } else {
     let ordner = await root(handle);
     for (const teil of VOLLTEXT_ORDNER.split("/")) ordner = await ordner.getDirectoryHandle(teil, { create: true });
-    const h = await ordner.getFileHandle(`${clean(doc.id)}.json`, { create: true });
+    const datName = neben ? `${clean(doc.id)}-${(await fileChecksum(file)).slice(0, 12)}.json` : `${clean(doc.id)}.json`;
+    const h = await ordner.getFileHandle(datName, { create: true });
     const w = await h.createWritable(); await w.write(file); await w.close();
-    if ((await h.getFile()).size !== file.size) throw new Error("Der volle Text wurde nicht vollständig geschrieben.");
-    pfad = volltextLokalPfad(doc.id);
+    if ((await h.getFile()).size !== file.size || neben && await (await h.getFile()).text() !== json) throw new Error("Der volle Text wurde nicht vollständig geschrieben.");
+    pfad = neben ? `${ROOT}/${VOLLTEXT_ORDNER}/${datName}` : volltextLokalPfad(doc.id);
   }
   return { pfad, zeichen: datei.text.length, seiten: datei.seiten.length, quelle: datei.quelle, am: datei.am };
 }
@@ -3228,6 +3236,33 @@ export async function dokumentVolltextSetzen(handle: FileSystemDirectoryHandle, 
     return true;
   });
 }
+
+/** 2.28.146 „Seiten ordnen“: der gelesene Text je Seite (voller Text oder Auszug mit Seitenwechsel). null = nicht nach Seiten bekannt. */
+export async function dokumentSeitenText(handle: FileSystemDirectoryHandle, doc: Pick<LocalDocument, "id" | "volltext" | "textAuszug">): Promise<string[] | null> {
+  const v = doc.volltext ? await dokumentVolltext(handle, doc) : null, t = v ? v.text : (doc.textAuszug || "").length < TEXTAUSZUG_MAX ? doc.textAuszug || "" : "";
+  return t.includes("\f") ? t.split("\f") : null;
+}
+/** Text zieht mit seiner Seite: voller Text unter neuem Namen daneben, Auszug im Register; umgestellt wird mit dem Register-Schreiben des Aufrufers.
+ *  `texte` (je heutiger Seite, z. B. aus der Textschicht) hilft, wenn die Akte den Text nicht nach Seiten kennt. Gibt die alte Datei zurück, die danach weg darf. */
+async function seitenTextOrdnen(handle: FileSystemDirectoryHandle, index: VaultIndex, doc: LocalDocument, ordnung: readonly number[], texte?: readonly string[] | null): Promise<string | null> {
+  const eigene = await dokumentSeitenText(handle, doc), schicht = !doc.volltext && texte?.length === ordnung.length && texte.join("").replace(/\s+/g, "").length >= (doc.textAuszug || "").replace(/\s+/g, "").length * 0.7; // nie gegen einen viel kürzeren tauschen
+  const da = eigene ? (eigene.length === ordnung.length ? eigene : null) : schicht && texte!.some((t) => t.trim()) ? texte! : null; if (!da) return null;
+  const text = geordnet(da, ordnung).join("\f"), alt = eigene && doc.volltext ? doc.volltext : null, vorher = alt?.pfad || null;
+  if (alt || text.length >= TEXTAUSZUG_MAX) {
+    const v = alt && await dokumentVolltext(handle, doc);
+    doc.volltext = await volltextAblegen(handle, index, doc, volltextBauen(doc.id, text, v ? v.quelle : "eingang", v ? v.am : new Date().toISOString()), undefined, !(globalThis as { __seitenTextUeberschreibt?: boolean }).__seitenTextUeberschreibt);
+    doc.textAuszug = text.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, TEXTAUSZUG_MAX);
+  } else doc.textAuszug = text;
+  return vorher !== doc.volltext?.pfad ? vorher : null;
+}
+/** „Seite n“ an erkannten Fristen dieser Unterlage zieht mit. */
+function seitenNummernZiehen(index: VaultIndex, docId: string, ordnung: readonly number[]) {
+  const ids = new Set(index.relations.flatMap((r) => r.toType === "document" && r.toId === docId ? [r.fromId] : r.fromType === "document" && r.fromId === docId ? [r.toId] : []));
+  for (const r of index.records) { if (!ids.has(r.id)) continue; const p = (r.data as { fristPruefung?: { seite?: number | null } }).fristPruefung, neu = p?.seite ? ordnung.indexOf(p.seite - 1) : -1; if (neu >= 0) p!.seite = neu + 1; }
+}
+/** Die Akte kannte den Text vorher nicht nach Seiten (er kam aus der Textschicht): der alte Auszug gilt wieder. */
+const auszugZurueck = (doc: LocalDocument, auszug: string | null) => { const weg = doc.volltext?.pfad || null; if (auszug === null) delete doc.textAuszug; else doc.textAuszug = auszug; delete doc.volltext; return weg; };
+const altenTextWeg = async (handle: FileSystemDirectoryHandle, pfad: string | null) => { if (pfad && !istProOriginal(pfad)) try { await removeFileByRelativePath(await root(handle), pfad, true); } catch { /* eine übrige Textdatei stört nicht: gelesen wird, was im Register steht */ } };
 
 /** Vorhandene Person zu einem Namen aus einem Brief – auch mit zweitem Vornamen oder als „Nachname, Vorname“ (`gleichePerson`); im Zweifel keine. */
 export function personZumNamen(records: readonly FamilyRecordUnion[], name: string): FamilyRecordUnion | undefined {
@@ -3673,11 +3708,11 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     if (wieder?.nurFinden) return { document: treffer.doc, aenderungen: [], wie: treffer.wie };
     const document = treffer.doc;
     const protokoll = index.auditLog.filter((e) => e.recordId === document.id);
-    const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert"), betraege: betraegeVonHand(index.auditLog).has(document.id) };
+    const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert"), betraege: betraegeVonHand(index.auditLog).has(document.id), ...handFelder(index.auditLog, document.id) };
     const { felder, aenderungen } = organizerAktualisierung({ titel: document.titel, category: document.category, documentDate: document.documentDate, notes: document.notes, betraege: document.betraege }, { ...neu, betraege: betraegeLesen(neu.betraege) }, vonHand);
     // 2.28.131: Person mit aktualisieren – von Hand Zugeordnetes bleibt, nur frühere Organizer-Zuordnungen werden ersetzt
     const pv = index.relations.filter((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "person" && r.relationType === "betrifft");
-    const pa = personAktualisierung(pv.map((r) => ({ id: r.id, toId: r.toId, source: r.source })), personen?.ids || [], personen?.quellen || []);
+    const pa = vonHand.person ? { dazu: [], weg: [] } : personAktualisierung(pv.map((r) => ({ id: r.id, toId: r.toId, source: r.source })), personen?.ids || [], personen?.quellen || []);
     if (pa.dazu.length || pa.weg.length) {
       const name = (id: string) => personen?.namen?.[id] || id;
       const alt = pv.map((r) => name(r.toId)), neuN = [...pv.filter((r) => !pa.weg.includes(r.id)).map((r) => name(r.toId)), ...pa.dazu.map(name)];
@@ -3808,7 +3843,7 @@ export async function titelSchemaVorschlaege(handle: FileSystemDirectoryHandle):
 
 export type FeldSetzen = { id: string; feld: AkteFeld; wert: string };
 /** Stand VOR einer Änderung – genug, um sie zurückzunehmen. */
-export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[]; protokoll?: string[] };
+export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[]; protokoll?: string[]; /** 2.28.146: was die Änderung hinterließ – hat seitdem jemand anderes an der Notiz geändert, bleibt das */ nachher?: { notes: string | null; category: string } };
 
 /**
  * 2.28.131: Absender, Art, Bereich oder Person einer oder mehrerer Unterlagen setzen – nur das Register; Originale (auch im Pro-Tresor) bleiben, wo sie sind.
@@ -3849,8 +3884,25 @@ export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, l
         ? { id: eintragId, at: am, action: vorbild.aktion || VORBILD_AKTION, recordId: document.id, details: vorbild.aktion ? `${feldText} (${vorbild.grund}).` : `${feldText} wie „${vorbild.von}“ (${vorbild.grund}).` }
         : { id: eintragId, at: am, action: HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.` });
     }
+    for (const r of rueck) { const d = index.documents.find((x) => x.id === r.id)!; r.nachher = { notes: d.notes, category: d.category }; }
     if (n) await writeIndex(handle, index);
     return { n, rueck };
+  });
+}
+
+/** 2.28.146 (Akten, Bibliothek): Unterlagen in einen Vorgang legen – die Verknüpfung kommt dazu, Person und Bereich bleiben. Rückgängig: `verknuepfungenNachtragZurueck`. */
+export async function dokumenteInVorgang(handle: FileSystemDirectoryHandle, ids: readonly string[], vorgangId: string): Promise<{ n: number; rueck: NachtragRueck }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), fall = index.records.find((r) => r.id === vorgangId && r.recordType === "case"), relationen: string[] = []; if (!fall) throw new Error("Diesen Vorgang gibt es nicht mehr.");
+    const schon = new Set(index.relations.flatMap((r) => r.fromType === "document" && r.toId === vorgangId ? [r.fromId] : r.toType === "document" && r.fromId === vorgangId ? [r.toId] : [])), da = new Set(index.documents.map((d) => d.id));
+    for (const id of new Set(ids)) {
+      if (!da.has(id) || schon.has(id)) continue; const rel = crypto.randomUUID(); relationen.push(rel);
+      index.relations.push({ id: rel, fromType: "document", fromId: id, toType: "case", toId: vorgangId, relationType: "gehört zu", createdAt: am, source: "Bibliothek", notes: null });
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Verknüpfung angelegt", recordId: id, details: `In den Vorgang „${cockpitRecordLabel(fall)}“ gelegt (von dir).` });
+    }
+    if (relationen.length) await writeIndex(handle, index);
+    return { n: relationen.length, rueck: { relationen, eintraege: [] } };
   });
 }
 
@@ -3861,7 +3913,11 @@ export async function dokumenteFelderZurueck(handle: FileSystemDirectoryHandle, 
     const index = await readIndex(handle); const am = new Date().toISOString(); let n = 0;
     for (const r of rueck) {
       const document = index.documents.find((d) => d.id === r.id); if (!document) continue;
-      document.notes = r.notes; document.category = r.category; document.updatedAt = am;
+      // seitdem anderswo geändert (Beträge, Steuer …): nur die vier Marken zurück, der Rest der Notiz bleibt
+      if (r.nachher && document.notes !== r.nachher.notes) { for (const m of ["FaWoGa", "Absender", "Art", "Dokumentart"]) if (notizWert(document.notes, m) === notizWert(r.nachher.notes, m)) document.notes = notizSetzen(document.notes, m, notizWert(r.notes, m)); }
+      else document.notes = r.notes;
+      if (!r.nachher || document.category === r.nachher.category) document.category = r.category;
+      document.updatedAt = am;
       index.relations = index.relations.filter((x) => !(x.fromType === "document" && x.fromId === r.id && x.toType === "person" && (!x.relationType || x.relationType === "betrifft"))).concat(r.personen);
       index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VORBILD_ZURUECK, recordId: r.id, details: "Angaben wie vorher.", ...(r.protokoll?.length ? { zurueckIds: r.protokoll } : {}) });
       n++;
@@ -6370,7 +6426,7 @@ export async function beginLocalPdfEdit(handle: FileSystemDirectoryHandle, dokum
       file: new File([file], dokument.originalName, { type: dokument.mimeType || file.type, lastModified: file.lastModified }) };
   });
 }
-export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle: PdfQuelle, file: File, ausfuellen?: AusfuellInfo, rest?: string): Promise<{ dokument: LocalDocument; quelle: PdfQuelle; aufraeumenOffen: number }> {
+export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle: PdfQuelle, file: File, ausfuellen?: AusfuellInfo, rest?: string, /** 2.28.146: nur die Reihenfolge der Seiten ist anders – Text und Seitenangaben ziehen im selben Register-Schreiben mit */ seiten?: { ordnung: readonly number[]; texte?: readonly string[] | null; /** Rückgängig: dieser Auszug galt vorher */ auszug?: string | null }): Promise<{ dokument: LocalDocument; quelle: PdfQuelle; aufraeumenOffen: number }> {
   pruefePdfQuelle(quelle);
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   if (file.size > LIMITS.documentBytes || file.size < 5 || new TextDecoder().decode(await file.slice(0, 5).arrayBuffer()) !== "%PDF-") throw new Error("Die Rückgabe muss eine gültige PDF-Datei bis 20 MB sein.");
@@ -6427,8 +6483,14 @@ export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle
     if (dokument.proUebergabe) { dokument.proBezug ||= dokument.proUebergabe.id; delete dokument.proUebergabe; }
     if (ausfuellen) dokument.ausfuellen = ausfuellen;
     else if (dokument.ausfuellen && "felder" in dokument.ausfuellen) dokument.ausfuellen = { ...dokument.ausfuellen, felder: [] };
+    let altText: string | null = null;
+    if (seiten) {
+      altText = seiten.auszug !== undefined ? auszugZurueck(dokument, seiten.auszug) : await seitenTextOrdnen(handle, index, dokument, seiten.ordnung, seiten.texte); seitenNummernZiehen(index, dokument.id, seiten.ordnung);
+      dokument.seitenFolge = geordnet(dokument.seitenFolge?.length === seiten.ordnung.length ? dokument.seitenFolge : seiten.ordnung.map((_, i) => i), seiten.ordnung);
+      if (dokument.seitenFolge.every((x, i) => x === i)) delete dokument.seitenFolge;
+    }
     if (!istProOriginal(altPfad) && dokument.original?.pfad !== altPfad) index.pdfAltdateien = [...pdfAltdateien(index), { dokumentId: dokument.id, pfad: altPfad, checksum: aktuellSha }];
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: zeit, action: "PDF-Bearbeitung zurückgespeichert", recordId: dokument.id, details: "Gleiche Dokumentkennung, vorhandene Zuordnung und derselbe Akten-/Pro-Tresor. Kein zweiter Registereintrag. Das unveränderte Original bleibt am Eintrag." });
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: zeit, action: seiten ? "Seiten umgeordnet" : "PDF-Bearbeitung zurückgespeichert", recordId: dokument.id, details: seiten ? `Neue Reihenfolge (alte Seitenzahlen): ${seiten.ordnung.map((x) => x + 1).join(", ")}`.slice(0, 900) + ". Das unveränderte Original bleibt am Eintrag." : "Gleiche Dokumentkennung, vorhandene Zuordnung und derselbe Akten-/Pro-Tresor. Kein zweiter Registereintrag. Das unveränderte Original bleibt am Eintrag." });
     try { await pdfRegisterSchreiben(handle, index); }
     catch (error) {
       // A close/read-back failure may occur after the register was committed.
@@ -6443,6 +6505,7 @@ export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle
         throw error;
       }
     }
+    await altenTextWeg(handle, altText);
     // Metadata is committed. Cleanup failure cannot revoke the successful save; its journal enables retry.
     let aufraeumenOffen = pdfAltdateien(index).length;
     try { aufraeumenOffen = await pdfAufraeumen(handle, index); } catch { /* committed document remains valid; journal is retained */ }
@@ -6450,6 +6513,26 @@ export async function saveLocalPdfEdit(handle: FileSystemDirectoryHandle, quelle
   });
 }
 
+
+// ---------- Seiten ordnen (2.28.146) ----------
+/** Stand vor dem Ordnen – genug für „Rückgängig“ genau zurück (dieselben Bytes). */
+export type SeitenRueck = { id: string; ordnung: number[]; neu: string; /** null = die Unterlage war unbearbeitet: dann gilt wieder das Original */ alt: File | null; ausfuellen?: LocalDocument["ausfuellen"]; auszug?: string | null };
+/**
+ * Seiten einer Unterlage umordnen. `rechne` schreibt die neue PDF und liest sie gegen (lib/pdf-seiten.ts); hier wird sie neben die alte gelegt, zurückgelesen und erst
+ * dann im Register umgestellt – Datei, Text und Seitenangaben in EINEM Schreiben. Endet die App davor, gilt der alte Stand, danach der neue.
+ */
+export async function dokumentSeitenOrdnen(handle: FileSystemDirectoryHandle, id: string, ordnung: readonly number[], rechne: (bytes: Uint8Array) => Promise<Uint8Array>, texte?: readonly string[] | null): Promise<SeitenRueck> {
+  const { quelle, file } = await beginLocalPdfEdit(handle, id), vor = (await readIndex(handle)).documents.find((d) => d.id === id)!, bytes = new Uint8Array(await file.arrayBuffer()), bearbeitet = !!vor.original, ausfuellen = vor.ausfuellen, ohneSeiten = !vor.volltext && !await dokumentSeitenText(handle, vor);
+  const neu = new File([await rechne(bytes) as BlobPart], file.name, { type: "application/pdf", lastModified: Date.now() });
+  const r = await saveLocalPdfEdit(handle, quelle, neu, undefined, vor.pdfRueckgabe?.rest, { ordnung, texte });
+  return { id, ordnung: [...ordnung], neu: r.dokument.checksum || "", alt: bearbeitet ? new File([bytes as BlobPart], file.name, { type: "application/pdf", lastModified: file.lastModified }) : null, ...(ausfuellen ? { ausfuellen } : {}), ...(ohneSeiten ? { auszug: vor.textAuszug ?? null } : {}) };
+}
+/** „Rückgängig“ – nur, wenn seitdem niemand die Datei geändert hat. */
+export async function dokumentSeitenZurueck(handle: FileSystemDirectoryHandle, rueck: SeitenRueck): Promise<void> {
+  const d = (await readIndex(handle)).documents.find((x) => x.id === rueck.id); if (!d || d.checksum !== rueck.neu) throw new Error("Diese Unterlage wurde inzwischen geändert. Sie bleibt, wie sie jetzt ist.");
+  if (!rueck.alt) { await originalWiederherstellen(handle, rueck.id, { ausfuellen: rueck.ausfuellen, auszug: rueck.auszug }); return; }
+  const { quelle } = await beginLocalPdfEdit(handle, rueck.id); await saveLocalPdfEdit(handle, quelle, rueck.alt, rueck.ausfuellen as AusfuellInfo | undefined, d.pdfRueckgabe?.rest, { ordnung: zurueckOrdnung(rueck.ordnung), auszug: rueck.auszug });
+}
 
 // ---------- Vorgang als Arbeitsplatz (Bausitzung G, 08.12.2026) ----------
 /** „Erledigt“ / „Wieder öffnen“ an einem Vorgang; gibt den vorigen Stand zurück (für „Rückgängig“). */
