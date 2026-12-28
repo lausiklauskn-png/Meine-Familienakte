@@ -130,8 +130,6 @@
     "android/app/src/main/java/de/familyprojekt/privatebrain/pro/UpdatePolicy.java": "f04d358b63121e2d37fad66a5bfebd364129e17929e1b8106b78f97f20ef7abc",
     "android/app/src/main/java/de/familyprojekt/privatebrain/pro/Vault.java": "4df8310f62997215689563a7c1d013a797a1632d9ab1fd1d489c77deed5b7940",
     "android/app/src/main/java/de/familyprojekt/privatebrain/pro/VaultCrypto.java": "bc3cf63909f3fb1287aca32a6699e60d2ec5bf14b2f7f1e8c54a920eb02059fd",
-    "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java": "b37268634112b206d2e07dd60e91866cb8285f68249c068ce4bf4d664a17b014",
-    "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java": "551ae06d05e2b60d679930ef6c7bdee6794d3226f33398acee1403174aa9aa01",
     "public/apps/pb-mail/pb-stil.css": "42eab47acc87fb0e9394fc15d76336c9954c81f4d2abb3e12541b1895be5e4ba",
     "public/apps/pb-mail/assets/fonts/Lato-300-latin-ext.woff2": "5627143aaeb49ba46b4614d4fefb967ad8d163fb0743a2fa9c7e53930e559062",
     "public/apps/pb-mail/assets/fonts/Lato-300-latin.woff2": "115f6a626ca115d4ad5581b59275327e0e860b30330a52b0f785561332dd2429",

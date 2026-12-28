@@ -8,12 +8,22 @@ import { betraegeGleich, betragText, type Betrag } from "./betraege.ts";
 
 export type AktualisierungsStand = { titel?: string | null; category: string; documentDate: string | null; notes: string | null; betraege?: Betrag[] | null };
 export type AktualisierungsNeu = { titel?: string | null; category: string; documentDate: string | null; notes: string | null; betraege?: Betrag[] | null };
-export type VonHand = { titel: boolean; bereich: boolean; datum: boolean };
+export type VonHand = { titel: boolean; bereich: boolean; datum: boolean; /** 2.28.145: Beträge in der Akte von Hand geändert */ betraege?: boolean };
 export const ORGANIZER_AKTUALISIERT = "aus dem Organizer aktualisiert";
 export const organizerAktualisierenAlt = () => !!(globalThis as { __organizerAktualisierenAlt?: boolean }).__organizerAktualisierenAlt;
 
 /** Notizteile, die der Organizer liefert (werden ersetzt); alles andere in der Notiz bleibt. */
 const ORGANIZER_TEIL = /^(Im Datei-Organizer eingeordnet|Art|Dokumentart|Absender|Betrag|Beträge|Frist war|Archivnummer|FaWoGa|Im Organizer|Dort noch unsicher|Vorgang):?\s/;
+
+/** 2.28.145: Beträge, die der Organizer nicht überschreibt: in der Akte von Hand geändert oder mit `quelle: "du"` (hat sie der Nutzer danach im Organizer selbst neu gesetzt, gilt das
+ *  Neueste), und bestätigt Nachgerechnetes, solange der Organizer noch die alte Zahl nennt. Gegenprobe-Schalter `__betraegeOhneSchutzAlt`. */
+export function betraegeGeschuetzt(alt: readonly Betrag[] | null | undefined, neu: readonly Betrag[] | null | undefined, hand?: boolean): boolean {
+  if ((globalThis as { __betraegeOhneSchutzAlt?: boolean }).__betraegeOhneSchutzAlt) return false;
+  if (hand) return true;
+  if (neu?.some((b) => b.quelle === "du")) return false;
+  return !!alt?.some((b) => b.quelle === "du" || b.quelle === "nachgerechnet" && !neu?.some((n) => n.cent === b.cent));
+}
+const BETRAG_TEIL = /^Betr(?:ag|äge):/;
 
 /** Was sich ändert: neue Felder (nur die geänderten) und eine Zeile je Änderung „Feld: alt → neu“. Leer = nichts zu tun. */
 export function organizerAktualisierung(alt: AktualisierungsStand, neu: AktualisierungsNeu, vonHand: VonHand): { felder: Partial<AktualisierungsNeu>; aenderungen: string[] } {
@@ -26,14 +36,15 @@ export function organizerAktualisierung(alt: AktualisierungsStand, neu: Aktualis
   if (!vonHand.bereich) setze("category", "Bereich", alt.category, neu.category);
   if (!vonHand.datum) setze("documentDate", "Datum", alt.documentDate, neu.documentDate);
   // 2.28.125 (2): Beträge mit Rolle – liefert der Organizer welche und unterscheiden sie sich, gelten seine
-  if (neu.betraege?.length && !betraegeGleich(alt.betraege, neu.betraege)) {
+  const fest = betraegeGeschuetzt(alt.betraege, neu.betraege, vonHand.betraege);
+  if (!fest && neu.betraege?.length && !betraegeGleich(alt.betraege, neu.betraege)) {
     felder.betraege = neu.betraege; const liste = (b?: Betrag[] | null) => b?.length ? b.map(betragText).join("; ") : "–";
     aenderungen.push(`Beträge: „${liste(alt.betraege)}“ → „${liste(neu.betraege)}“`);
   }
   // Notiz: die Organizer-Teile werden ersetzt, eigene Teile (von Hand, Herkunft, Steuer …) bleiben stehen
   const teile = (s: string | null) => String(s || "").split(" · ").map((t) => t.trim()).filter(Boolean);
-  const eigene = teile(alt.notes).filter((t) => !ORGANIZER_TEIL.test(t));
-  const vomOrganizer = teile(neu.notes).filter((t) => ORGANIZER_TEIL.test(t));
+  const eigene = teile(alt.notes).filter((t) => !ORGANIZER_TEIL.test(t) || fest && BETRAG_TEIL.test(t));
+  const vomOrganizer = teile(neu.notes).filter((t) => ORGANIZER_TEIL.test(t) && !(fest && BETRAG_TEIL.test(t)));
   const notiz = [...vomOrganizer, ...eigene].join(" · ") || null;
   if (vomOrganizer.length && notiz !== (alt.notes || null)) { felder.notes = notiz; aenderungen.push("Angaben aus dem Organizer (Art, Absender, Betrag …)"); }
   return { felder, aenderungen };

@@ -15,7 +15,7 @@ const NAME = "Bedeutungssuche aufbereiten";
 
 export type AufbauStand = {
   laeuft: boolean; angehalten: boolean; done: number; total: number; dok: number; doks: number;
-  meldung: string; fehler: unknown; /** 2.28.144: geschätzte Restzeit in ms (null = noch nicht gemessen) */ restMs: number | null; /** noch beim Lesen der Texte */ liest: { n: number; von: number } | null; ergebnis: { documents: number; sections: number; limited: string[] } | null;
+  meldung: string; fehler: unknown; /** 2.28.144: geschätzte Restzeit in ms (null = noch nicht gemessen) */ restMs: number | null; /** noch beim Lesen der Texte */ liest: { n: number; von: number } | null; ergebnis: { documents: number; sections: number; limited: string[]; /** 2.28.145: Unterlagen, bei denen das Modell scheiterte */ fehlend: number } | null;
 };
 type Auftrag = { handle: FileSystemDirectoryHandle; stage: ModelStage; coverage: () => string; /** von selbst gestartet: ohne Fehlendes bleibt alles still */ leise?: boolean; lesen: (check: () => void, signal: AbortSignal) => Promise<{ scope: string; documents: MeaningDocument[] }> };
 
@@ -67,7 +67,7 @@ export async function bedeutungAufbauen(a: Auftrag): Promise<AufbauStand> {
   letzter = a; if (!a.leise) pauseSetzen(false); const controller = new AbortController(); lauf = controller; const signal = controller.signal;
   // Von selbst gestartet zeigt sich der Lauf erst, wenn wirklich etwas zu tun ist.
   let sichtbar = false, dienst: typeof import("./arbeit-dienst")["arbeitDienst"] | null = null; const zeiten: number[] = [];
-  const zeigen = async () => { if (sichtbar) return; sichtbar = true; setzen({ laeuft: true, angehalten: false, done: 0, total: 0, dok: 0, doks: 0, meldung: "", fehler: null, restMs: null, liest: null, ergebnis: null }); dienst = (await import("./arbeit-dienst")).arbeitDienst; await dienst.start(NAME, "Familienakte bereitet die Suche auf").catch(() => undefined); };
+  const zeigen = async () => { if (sichtbar) return; sichtbar = true; setzen({ laeuft: true, angehalten: false, done: 0, total: 0, dok: 0, doks: 0, meldung: "", fehler: null, restMs: null, liest: null, ergebnis: null }); dienst = (await import("./arbeit-dienst")).arbeitDienst; await dienst.start(NAME, "Familienakte bereitet die Suche auf", () => { if (lauf) bedeutungAnhalten(); }).catch(() => undefined); };
   try {
     if (!a.leise) await zeigen();
     const { getVaultSummary } = await import("./local-vault");
@@ -86,15 +86,18 @@ export async function bedeutungAufbauen(a: Auftrag): Promise<AufbauStand> {
         void dienst?.update(`${NAME} · ${dokText()}`, done, total).catch(() => undefined);
       } });
     window.dispatchEvent(new Event("familienakte:bedeutung-index"));
-    if (sichtbar) setzen({ laeuft: false, restMs: null, ergebnis, meldung: `Suchindex bereit: ${ergebnis.documents} Einträge, ${ergebnis.sections} Abschnitte. ${a.coverage()} ${ergebnis.limited.length} lange Texte nur auszugsweise indexiert.` });
-    if (sichtbar && amOrt === 0) vorgangMelden({ id: BEDEUTUNG_ID, name: NAME, fertig: true, text: `✓ Suche aufbereitet – ${ergebnis.documents} Einträge` });
+    if (sichtbar) setzen({ laeuft: false, restMs: null, ergebnis, meldung: ergebnis.fehlend ? `${ergebnis.documents - ergebnis.fehlend} von ${ergebnis.documents} Einträgen gelesen. Beim Rest scheiterte das Modell; die App versucht es später noch einmal, oder tippe auf „Index aufbauen / fortsetzen“.`
+      : `Suchindex bereit: ${ergebnis.documents} Einträge, ${ergebnis.sections} Abschnitte. ${a.coverage()} ${ergebnis.limited.length} lange Texte nur auszugsweise indexiert.` });
+    spaeterNoch(ergebnis.fehlend);
+    if (sichtbar && amOrt === 0) vorgangMelden({ id: BEDEUTUNG_ID, name: NAME, fertig: true, text: ergebnis.fehlend ? `${ergebnis.documents - ergebnis.fehlend} von ${ergebnis.documents} Einträgen gelesen – der Rest später noch einmal` : `✓ Suche aufbereitet – ${ergebnis.documents} Einträge` });
   } catch (fehler) {
     const angehalten = fehler instanceof DOMException && fehler.name === "AbortError";
     // Unterlagen kamen während des Laufs dazu: das Gerechnete bleibt, der Rest folgt gleich von selbst.
     const geaendert = fehler instanceof Error && fehler.message === "INDEX_TEXT_CHANGED";
     if (a.leise && geaendert) { setzen({ laeuft: false, restMs: null, liest: null }); bedeutungAnstossen(20_000); }
-    else if (a.leise && !sichtbar) console.warn("Bedeutungssuche", fehler);
+    else if (a.leise && !sichtbar && !(fehler instanceof DOMException && fehler.name === "QuotaExceededError")) console.warn("Bedeutungssuche", fehler);
     else setzen({ laeuft: false, restMs: null, liest: null, angehalten: angehalten && !!stand.total && !(globalThis as { __bedeutungImFenster?: boolean }).__bedeutungImFenster, fehler: angehalten ? null : fehler, meldung: angehalten ? "Angehalten. „Weiter“ setzt fort – fertige Abschnitte bleiben, der bisher nutzbare Index auch." : "" });
+    if (!angehalten && !geaendert) spaeterNoch(1);
   } finally {
     if (lauf === controller) lauf = null;
     await (dienst as { stop: () => Promise<unknown> } | null)?.stop().catch(() => undefined);
@@ -142,6 +145,14 @@ export function bedeutungAnstossen(nach = 60_000) {
     const stage = await nutzbareStufe(scope); if (stage && !lauf) await bedeutungAufbauen({ ...bedeutungAuftrag(handle, stage), leise: true });
   })().catch((e) => console.warn("Bedeutungssuche", e)), eigen ?? nach);
 }
+
+/** 2.28.145: Blieb etwas ungelesen, versucht es die App nach 5 und nach 30 Minuten noch einmal, dann erst wieder nach neuen Unterlagen, einem Neustart oder „Noch einmal“. */
+const WIEDER_MS = [5 * 60_000, 30 * 60_000]; let wieder = 0, wiederUhr = 0;
+function spaeterNoch(fehlend: number) {
+  window.clearTimeout(wiederUhr); if (!fehlend) { wieder = 0; return; } if (wieder >= WIEDER_MS.length) return;
+  wiederUhr = window.setTimeout(() => bedeutungAnstossen(0), (globalThis as { __bedeutungWiederMs?: number }).__bedeutungWiederMs ?? WIEDER_MS[wieder++]);
+}
+export function bedeutungNochmal() { wieder = 0; if (!lauf) bedeutungWeiter(); }
 
 /** Anhalten/Weiter über die Zeile oben; nach „Genau im Hintergrund“ (Ereignis) neu berechnen, wenn es schon einen Index gibt. Einmal in der Hülle. */
 export function bedeutungAnbinden(akte: () => FileSystemDirectoryHandle | null) {

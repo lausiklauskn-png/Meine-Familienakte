@@ -45,8 +45,22 @@ export function personenDatenZusammen(bleibt: Record<string, unknown>, geht: Rec
   return neu;
 }
 
-/** An so vielen Terminen stehen beide Personen zusammen (für wen, von wem, Antwort). Beim Zusammenlegen bleibt dort nur eine, und „Rückgängig“ trennt sie an diesen Terminen nicht wieder. */
-export function gemeinsameTermine(records: readonly { status?: string; data: unknown }[], a: string, b: string): number {
-  return records.filter((r) => { const d = (r.data || {}) as { fuer?: unknown; von?: unknown; antworten?: unknown };
-    const da = new Set<unknown>([...(Array.isArray(d.fuer) ? d.fuer : []), d.von, ...Object.keys(d.antworten && typeof d.antworten === "object" ? d.antworten : {})]); return r.status !== "archiviert" && da.has(a) && da.has(b); }).length;
+type AmTermin = { fuer?: unknown; von?: unknown; antworten?: Record<string, unknown> };
+const antwortenVon = (d: AmTermin) => d.antworten && typeof d.antworten === "object" && !Array.isArray(d.antworten) ? d.antworten : {};
+/** Zusammenlegen: an diesem Eintrag steht statt `von` die bleibende Person `nach` (für wen, von wem, Antwort). true = geändert. */
+export function personAmTermin(d: AmTermin, von: string, nach: string): boolean {
+  let neu = false;
+  if (Array.isArray(d.fuer) && d.fuer.includes(von)) { d.fuer = [...new Set(d.fuer.map((x) => (x === von ? nach : x)))]; neu = true; }
+  if (d.von === von) { d.von = nach; neu = true; }
+  const a = antwortenVon(d); if (von in a) { const { [von]: alt, ...rest } = a; d.antworten = nach in rest ? rest : { ...rest, [nach]: alt }; neu = true; }
+  return neu;
+}
+/** „Rückgängig“ (2.28.145): stellt an einem Eintrag die Lage vor dem Zusammenlegen her. Standen beide Personen dort, kommen Bezug und Antwort der zweiten zurück; vorher ging das
+ *  verloren. Was seitdem geändert wurde, bleibt: die Antwort der bleibenden Person, weitere Personen, ein gelöschter Bezug. */
+export function terminZurueck(d: AmTermin, vorher: AmTermin, von: string, nach: string): void {
+  const f = (x: AmTermin) => Array.isArray(x.fuer) ? x.fuer as unknown[] : [];
+  if (f(vorher).includes(von) && f(d).includes(nach)) { const beide = f(vorher).includes(nach), ohne = f(d).filter((x) => x !== nach), reihe = [...f(vorher).filter((x) => x === von || (beide && x === nach) || ohne.includes(x))]; d.fuer = [...reihe, ...ohne.filter((x) => !reihe.includes(x))]; }
+  if (vorher.von === von && d.von === nach) d.von = von;
+  const va = antwortenVon(vorher), da = antwortenVon(d);
+  if (von in va) { if (nach in va) d.antworten = { ...da, [von]: va[von] }; else if (nach in da) { const { [nach]: a, ...rest } = da; d.antworten = { ...rest, [von]: a }; } }
 }

@@ -11,6 +11,7 @@ import { useHandyBesitzer } from "./handy-besitzer";
 import { workspaceStorage } from "../lib/demo-workspace";
 import { STEUER_KATEGORIEN, SITUATION_START, eur, kategorieTipp, kategorieVon, mappeBauen, merkmalLesen, situationChips, situationLesen, steuerJahre, steuerVorschlag,
   type SteuerDokument, type SteuerKategorieId, type SteuerMerkmal, type SteuerPerson, type SteuerSituation, type SteuerVorschlag } from "../lib/steuermappe";
+import { centAusText, type Betrag } from "../lib/betraege";
 import type { LocalDocument } from "./local-vault";
 
 const SITUATION_SCHLUESSEL = "familienakte-steuer-situation-v1";
@@ -25,7 +26,8 @@ export function steuerDokument(d: LocalDocument): SteuerDokument {
   return { id: d.id, titel: (d.titel || d.originalName.replace(/\.[A-Za-z0-9]{1,6}$/, "").replace(/_/g, " ")).replace(/\s+/g, " ").trim(), name: d.originalName, datum: d.documentDate, hinzugefuegt: d.addedAt, bereich: d.category,
     text: d.textAuszug, mime: d.mimeType, groesse: d.sizeBytes, sha256: d.checksum || null, steuer: merkmalLesen(d.steuer), aussortiert: !!d.aussortiert, ...(d.betraege?.length ? { betraege: d.betraege } : {}) };
 }
-const centAus = (t: string): number | null => { const s = t.replace(/[€\s]/g, ""); if (!s) return null; const z = Number(s.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return Number.isFinite(z) && z >= 0 ? Math.round(z * 100) : null; };
+/** Eingabe von Hand → Cent (2.28.145: derselbe Betragsleser wie überall); „0“ bleibt erlaubt. */
+const centAus = (t: string): number | null => /^\s*0+(?:[.,]0{1,2})?\s*€?\s*$/.test(t) ? 0 : /^\s*[−–-]/.test(t) ? null : centAusText(t);
 const centText = (c: number | null | undefined) => c == null ? "" : (c / 100).toFixed(2).replace(".", ",");
 const tag = (iso: string | null | undefined) => iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : "";
 const vorjahr = () => new Date().getFullYear() - 1;
@@ -43,7 +45,7 @@ export function SteuerDialog({ titel, start, vorschlag, personen, onSpeichern, o
   const [laeuft, setLaeuft] = useState(false); const [fehler, setFehler] = useState("");
   const jahre = useMemo(() => { const h = new Date().getFullYear(); const l = new Set([h + 1, h, h - 1, h - 2, h - 3, jahr]); return [...l].sort((a, b) => b - a); }, [jahr]);
   const tun = async (m: SteuerMerkmal | null) => { setLaeuft(true); setFehler(""); try { await onSpeichern(m); onZu(); } catch (e) { setFehler(e instanceof Error ? e.message : "Nicht gespeichert."); } finally { setLaeuft(false); } };
-  const speichern = () => { const c = centAus(betrag); if (betrag.trim() && c === null) { setFehler("Betrag bitte als Zahl, z. B. 42,90."); return; } void tun({ stand: "ja", jahr, kategorie, person: person || null, cent: c, absender: ja?.absender ?? vorschlag?.absender ?? null, am: new Date().toISOString(), uebergeben: ja?.uebergeben ?? null }); };
+  const speichern = () => { const c = centAus(betrag); if (betrag.trim() && c === null) { setFehler("Betrag bitte als Zahl mit Komma, z. B. 1.250,00."); return; } void tun({ stand: "ja", jahr, kategorie, person: person || null, cent: c, absender: ja?.absender ?? vorschlag?.absender ?? null, am: new Date().toISOString(), uebergeben: ja?.uebergeben ?? null }); };
   // B2 (HS2 10.12.2026): an der Kopfzeile verschiebbar wie das ✦-Fenster (Platz je Gerät gemerkt, Doppeltipp setzt zurück).
   const flug = useVerschiebbar<HTMLDivElement>("familienakte_steuer_fenster_lage_v1", { sichtbar: 72, sichtbarLinks: 120 });
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !laeuft) onZu(); }} onKeyDown={(e) => { if (e.key === "Escape") onZu(); }}>
@@ -78,9 +80,9 @@ export function SteuerKnopf({ dokument, personen, onSpeichern }: { dokument: Loc
 }
 
 /** Prüf-Fenster: Vorschlag beim Ablegen – ein Tipp bestätigt, „ändern“ öffnet den Dialog. Gespeichert wird mit dem Ablegen. */
-export function SteuerAblegenZeile({ quelle, personen, wert, onWert }: { quelle: { titel?: string; name?: string; text?: string; datum?: string; absender?: string }; personen: SteuerPerson[]; wert: SteuerMerkmal | null; onWert: (m: SteuerMerkmal | null) => void }) {
+export function SteuerAblegenZeile({ quelle, personen, wert, onWert }: { quelle: { titel?: string; name?: string; text?: string; datum?: string; absender?: string; /** 2.28.145: im selben Fenster eingetragene Beträge gehen vor */ betraege?: Betrag[] }; personen: SteuerPerson[]; wert: SteuerMerkmal | null; onWert: (m: SteuerMerkmal | null) => void }) {
   const [dialog, setDialog] = useState(false);
-  const v = useMemo(() => steuerVorschlag({ ...quelle, hinzugefuegt: new Date().toISOString() }, situationHolen()), [quelle.titel, quelle.name, quelle.text, quelle.datum, quelle.absender]);
+  const v = useMemo(() => steuerVorschlag({ ...quelle, hinzugefuegt: new Date().toISOString() }, situationHolen()), [quelle.titel, quelle.name, quelle.text, quelle.datum, quelle.absender, (quelle.betraege || []).map((b) => `${b.rolle}|${b.cent}`).join()]);
   if (!v && !wert) return null;
   const zeige = wert?.stand === "ja" ? wert : null;
   const k = kategorieVon(zeige?.kategorie || v!.kategorie)!;

@@ -3,7 +3,7 @@ import { backupNoetig as backupRegel, beimSchliessenFragen, schritte, zeigen, ty
 import { schluesselLaden } from "./claude-speicher";
 import { abgleichEingerichtet } from "./laufwerk-karte";
 import { geraetAktiv } from "./spracherkennung";
-import { zweiterOrtLesen } from "./zweiter-ort";
+import { zurueckgelegtLesen, zweiterOrtLesen } from "./zweiter-ort";
 import { sicherungsAmpel } from "../lib/zweiter-ort";
 
 /**
@@ -46,7 +46,7 @@ function useZusatz() {
     const bald = <T,>(p: Promise<T>, sonst: T) => Promise.race([p.catch(() => sonst), new Promise<T>((r) => window.setTimeout(() => r(sonst), 1500))]);
     const holen = () => void Promise.all([bald(schluesselLaden().then((s) => !!s.schluessel), false), bald(zweiterOrtLesen(), null), bald(abgleichEingerichtet(), false)])
       .then(([ki, o, geraete]) => { if (!lebt) return;
-        const fehler = !!o && sicherungsAmpel({ eingerichtet: true, name: o.name, letzte: o.letzte, letzteGelungen: o.letzteGelungen, angelegt: o.angelegt, jetzt: Date.now() }).stufe === "rot";
+        const fehler = !!o && sicherungsAmpel({ eingerichtet: true, name: o.name, letzte: o.letzte, letzteGelungen: o.letzteGelungen, angelegt: o.angelegt, zurueckgelegt: zurueckgelegtLesen(), jetzt: Date.now() }).stufe === "rot";
         setZ((v) => { zusatzZuletzt = { ki, auto: !!o, geraete, sprache: spracheDa(), fehler, gesichert: o?.letzteGelungen?.zeit || null, n: v.n + 1 }; return zusatzZuletzt; }); });
     holen(); const t = window.setInterval(holen, 5000); const neu = () => holen();
     window.addEventListener(EINRICHTEN_NEU, neu); window.addEventListener("focus", neu);

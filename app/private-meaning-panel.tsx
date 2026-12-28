@@ -15,6 +15,7 @@ function errorText(error: unknown) {
   const text = error instanceof Error ? error.message : String(error);
   if (error instanceof DOMException && error.name === "AbortError") return "Angehalten. Der bisher nutzbare Index bleibt erhalten.";
   if (/APP_OFFLINE/.test(text)) return "Internet für die App ist aus. Zum Herunterladen oben bewusst einschalten; die fertige Suche funktioniert offline.";
+  if (/MODEL_TIMEOUT/.test(text)) return "Das Modell hat nicht geantwortet und wurde neu gestartet. Bitte noch einmal versuchen; die normale Wortsuche geht weiter.";
   if (/INDEX_SCOPE_CHANGED/.test(text)) return "Die geöffnete Akte hat gewechselt. Bitte in der gewünschten Akte neu beginnen.";
   if (/INDEX_TEXT_CHANGED/.test(text)) return "Während des Aufbaus wurden Unterlagen geändert. Der bisherige Index bleibt nutzbar; Aufbau erneut starten.";
   if (/INDEX_/.test(text)) return "Der private Suchindex konnte nicht geprüft oder gespeichert werden. Der bisher verwendbare Stand bleibt erhalten.";

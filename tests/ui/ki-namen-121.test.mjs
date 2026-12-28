@@ -37,7 +37,7 @@ try {
     return soll(a === 1 && b === 0 && /nur ohne guten Namen \(\d+\)/.test(text) && nurSchlecht === 0 && schlechtDa === 1 && ki === 1, { a, b, text, nurSchlecht, schlechtDa, ki });
   });
 
-  await step("Punkt 10: Stift = „Titel, Bereich oder Person ändern“, Titel oben → umbenannt, Schild weg, Lernpaar gemerkt (Gegenprobe Abbrechen ändert nichts)", async () => {
+  await step("Punkt 10: Stift = „Angaben und Beträge ändern“, Titel oben → umbenannt, Schild weg, Lernpaar gemerkt (Gegenprobe Abbrechen ändert nichts)", async () => {
     await bibliothekSuchen(page, "Brief 3 von 5");
     const z = listenZeilen(page, "Brief 3 von 5").first(); const id = await z.getAttribute("data-bibliothek-zeile");
     const stift = page.locator(`[data-bibliothek-bearbeiten="${id}"]`).first();
@@ -56,7 +56,7 @@ try {
     const neu = listenZeilen(page, "Mietvertrag Lindenweg Probe").first(); await neu.waitFor();
     const schild = await neu.locator("[data-name-frage]").count();
     const paar = await page.evaluate(() => JSON.parse(localStorage.getItem("familienakte-titel-lernpaare-v1") || "[]").find((p) => p.neu === "Mietvertrag Lindenweg Probe"));
-    return soll(titelAttr === "Titel, Bereich oder Person ändern" && erstes && nochDa === 1 && schild === 0 && paar?.alt === "20261211 2342 – Brief 3 von 5", { titelAttr, erstes, nochDa, schild, paar });
+    return soll(titelAttr === "Angaben und Beträge ändern" && erstes && nochDa === 1 && schild === 0 && paar?.alt === "20261211 2342 – Brief 3 von 5", { titelAttr, erstes, nochDa, schild, paar });
   });
 
   await step("Klaus' Fund: Organizer-Übergabe „Auto & Mobilität“ mit Gesundheitswörtern im Text → Bibliothek zeigt „Auto & Mobilität“ und „Bescheinigung · DEKRA · 02.04.2024“", async () => {

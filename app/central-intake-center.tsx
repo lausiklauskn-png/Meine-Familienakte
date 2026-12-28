@@ -1,3 +1,5 @@
+import { BetraegeFeld, betraegeAusZeilen, betraegeGeaendert, betragZeilen, type BetragZeile } from "./betraege-feld";
+import { betraegeGleich, type Betrag } from "../lib/betraege";
 import { datumFormat } from "@/lib/datum-format";
 import { UI_HELP } from "../lib/ui-help";
 import { eingangTitel } from "../lib/eingang-titel";
@@ -92,7 +94,7 @@ export function CentralIntakeCenter({
   bestand = null, befunde, befundZeigen = 0, onNachholen, onDerselbe, onAngabenZurueck, onNeuAblegen, onUebernommeneWeg, onStapelZurueck, onAngaben, angabenWahl,
 }: {
   /** 2.28.121 B Punkt 10: Titel/Bereich/Person/Vorgang in einem schmalen Feld an der Zeile (wartende Eingänge). */
-  onAngaben?: (id: string, a: { titel: string; bereich: string; personId: string; vorgangId: string }) => void;
+  onAngaben?: (id: string, a: { titel: string; bereich: string; personId: string; vorgangId: string; betraege?: Betrag[] }) => void;
   angabenWahl?: { bereiche: string[]; personen: Array<{ id: string; name: string }>; vorgaenge: Array<{ id: string; name: string }> };
   queue: CentralIntakeQueueItem[];
   storageReady: boolean;
@@ -387,15 +389,20 @@ export function CentralIntakeCenter({
 /** 2.28.121 B Punkt 10 (Klaus 15.12.2026): Titel, Bereich, Person, Vorgang in EINEM schmalen Feld an der Zeile – kein Fenster.
  *  Gespeichert am Eingang (`angaben`); das Prüf-Fenster und „ablegen“ nehmen es vor dem Vorschlag. */
 function EingangAngaben({ item, titel, bereich, wahl, onSpeichern }: { item: CentralIntakeQueueItem; titel: string; bereich: string;
-  wahl: { bereiche: string[]; personen: Array<{ id: string; name: string }>; vorgaenge: Array<{ id: string; name: string }> }; onSpeichern: (a: { titel: string; bereich: string; personId: string; vorgangId: string }) => void }) {
+  wahl: { bereiche: string[]; personen: Array<{ id: string; name: string }>; vorgaenge: Array<{ id: string; name: string }> }; onSpeichern: (a: { titel: string; bereich: string; personId: string; vorgangId: string; betraege?: Betrag[] }) => void }) {
+  const bStart = item.angaben?.betraege || item.organizerFertig?.betraege || [];
+  const [bz, setBz] = useState<BetragZeile[]>(() => betragZeilen(bStart)), [bFehler, setBFehler] = useState("");
   const [t, setT] = useState(item.angaben?.titel || titel), [b, setB] = useState(item.angaben?.bereich || bereich);
   const [p, setP] = useState(item.angaben?.personId || ""), [v, setV] = useState(item.angaben?.vorgangId || item.uebergabeVorschlag?.vorgangId || "");
-  const geaendert = t.trim() !== (item.angaben?.titel || titel) || b !== (item.angaben?.bereich || bereich) || p !== (item.angaben?.personId || "") || v !== (item.angaben?.vorgangId || item.uebergabeVorschlag?.vorgangId || "");
-  return <form className="eingang-angaben" data-eingang-angaben={item.id} onSubmit={(e) => { e.preventDefault(); onSpeichern({ titel: t.trim(), bereich: b, personId: p, vorgangId: v }); }}>
+  const geaendert = t.trim() !== (item.angaben?.titel || titel) || b !== (item.angaben?.bereich || bereich) || p !== (item.angaben?.personId || "") || v !== (item.angaben?.vorgangId || item.uebergabeVorschlag?.vorgangId || "") || !betraegeGleich(bStart, betraegeAusZeilen(bz).liste);
+  const speichern = () => { try { const betraege = betraegeGeaendert(bStart, bz); setBFehler(""); onSpeichern({ titel: t.trim(), bereich: b, personId: p, vorgangId: v, ...(betraege ? { betraege } : {}) }); } catch (e) { setBFehler(e instanceof Error ? e.message : "Betrag bitte als Zahl eintragen."); } };
+  return <form className="eingang-angaben" data-eingang-angaben={item.id} onSubmit={(e) => { e.preventDefault(); speichern(); }}>
     <input value={t} onChange={(e) => setT(e.target.value)} maxLength={200} aria-label="Titel" placeholder="Titel" data-angabe="titel"/>
     <select value={b} onChange={(e) => setB(e.target.value)} aria-label="Bereich" data-angabe="bereich">{[...new Set([bereich, ...wahl.bereiche].filter(Boolean))].map((x) => <option key={x} value={x}>{x}</option>)}</select>
     {wahl.personen.length > 0 && <select value={p} onChange={(e) => setP(e.target.value)} aria-label="Person" data-angabe="person"><option value="">Person …</option>{wahl.personen.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
     {wahl.vorgaenge.length > 0 && <select value={v} onChange={(e) => setV(e.target.value)} aria-label="Vorgang" data-angabe="vorgang"><option value="">Vorgang …</option>{wahl.vorgaenge.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}
+    <BetraegeFeld knapp zeilen={bz} onZeilen={setBz} textLaden={() => item.analysis?.contentHint || ""}/>
+    {bFehler && <p className="form-error" role="alert">{bFehler}</p>}
     <button type="submit" className={`button ${geaendert ? "primary" : "secondary"}`} data-angaben-speichern>Übernehmen</button>
   </form>;
 }

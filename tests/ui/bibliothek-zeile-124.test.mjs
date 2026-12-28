@@ -52,7 +52,7 @@ try {
       const menue = await page.locator("[role=menu]").innerText().catch(() => "");
       await page.keyboard.press("Escape");
       const fehler = await aktionszeilenPruefen(page).catch((e) => [String(e)]);
-      return soll(/Titel, Bereich oder Person ändern/.test(menue) && /Aus der Akte nehmen/.test(menue) && (!Array.isArray(fehler) || !fehler.length), { menue, fehler }) && menue.replace(/\s+/g, " · ");
+      return soll(/Angaben und Beträge ändern/.test(menue) && /Aus der Akte nehmen/.test(menue) && (!Array.isArray(fehler) || !fehler.length), { menue, fehler }) && menue.replace(/\s+/g, " · ");
     });
     if (w === 1280) await step("1280 px im eigenen Bereich: keine Bereichs-Spalte", async () => {
       await page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").first().locator(".library-zeile-titel").hover();

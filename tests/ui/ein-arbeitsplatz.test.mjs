@@ -85,12 +85,28 @@ try {
     const ablage = await panel.locator("[data-pro-ablage]").innerText();
     // Die Akte legt nebenbei auch ihre Fingerabdruck-Liste in den Tresor (ohne Rücklesen); gezählt wird je umgezogenem Original.
     const kopiert = Number((/(\d+) Originale? im Tresor/.exec(t) || [])[1] || 0);
-    return soll(kopiert > 0 && neu >= kopiert && zurueck >= kopiert && /im Tresor/.test(t) && /Neue Originale: verschlüsselt im Tresor/.test(ablage) && (/bleiben im bisherigen Aktenordner/.test(t) || /am alten Ort geblieben/.test(t)), { t, neu, zurueck, kopiert, ablage }) && `${kopiert} umgezogen, ${zurueck} zurückgelesen · ${t.split("\n")[0].slice(0, 80)}`;
+    return soll(kopiert > 0 && neu >= kopiert && zurueck >= kopiert && /im Tresor/.test(t) && /Neue Originale: verschlüsselt im Tresor/.test(ablage) && !/lösch/i.test(t) && (/bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen/.test(t) || /* GEÄNDERT mit 2.28.145 (N1): vorher „bis du sie löschst“ – im Ordner liegen auch Verzeichnis und Fotos */ /am alten Ort geblieben/.test(t)), { t, neu, zurueck, kopiert, ablage }) && `${kopiert} umgezogen, ${zurueck} zurückgelesen · ${t.split("\n")[0].slice(0, 80)}`;
+  });
+  await step("2.28.145: Backup einlesen in diese gefüllte Akte (Originale im Tresor): der Grund steht da, kein Knopf zum Einlesen, nichts verändert", async () => {
+    const lage = () => page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), d = await f.readLocalVaultData(h); return JSON.stringify([d.documents.map((x) => x.storedPath), d.records.length]); });
+    await page.evaluate(() => { window.__ordner.naechsterName = "Erfundene SSD"; }); await vollsicherungStarten(page, "lesbar"); // nach dem Neuladen ist der gestellte Speicher leer
+    await page.waitForFunction(() => [...window.__ordner.ordner].some((o) => /^R\|Familienakte_Backup\/Familienakte_Vollsicherung_[^/]+$/.test(o)), null, { timeout: 120000 }); await page.locator("[data-sicherungsziel] strong").waitFor({ timeout: 60000 }); await page.waitForFunction(() => /Installationsdatei/.test(document.body.innerText), null, { timeout: 60000 });
+    await vaultFixture(page); const vorher = await lage(); await einlesenStarten(page);
+    const dialog = page.locator("[data-sicherung-einlesen]"), satz = dialog.locator("[data-einlesen-gesperrt]"); await satz.waitFor({ timeout: 60000 }); const t = await satz.innerText(), start = await dialog.locator("[data-einlesen-start]").count(), zusammen = await dialog.locator("[data-einlesen-zusammen]").count();
+    if (process.env.FOTOS) for (const [w, hh] of [[1280, 800], [360, 740]]) { await page.setViewportSize({ width: w, height: hh }); await page.waitForTimeout(300); await page.screenshot({ path: `${process.env.FOTOS}/einlesen-gesperrt-${w}.png` }); } await page.setViewportSize({ width: DESKTOP.viewport.width, height: DESKTOP.viewport.height });
+    await dialog.locator("button", { hasText: "Schließen" }).click(); await dialog.waitFor({ state: "detached" });
+    return soll(/^In dieser Akte sind schon Unterlagen\. Das Einlesen würde alle Briefe noch einmal kopieren\. Das geht erst mit der nächsten Fassung\.$/.test(t) && !start && !zusammen && await lage() === vorher, { t, start, zusammen }) && t;
   });
   await step("Wo arbeitest du: Erklärung der Ablage hinter ⓘ", async () => {
     const knopf = panel.getByRole("button", { name: "Umzug in den Tresor erklären", exact: true });
     await knopf.click(); const t = await page.locator(".start-info-panel").innerText(); await page.keyboard.press("Escape");
-    return soll(/Ein Gerät, ein Arbeitsplatz/.test(t) && /zurückgelesen/.test(t) && /bis du sie selbst löschst/.test(t), t.slice(0, 100)) && "ⓘ";
+    return soll(/Ein Gerät, ein Arbeitsplatz/.test(t) && /zurückgelesen/.test(t) && /bitte so liegen lassen: dort stehen auch das Verzeichnis/.test(t) && !/löschst/.test(t), t.slice(0, 100)) && "ⓘ";
+  });
+  await step("2.28.145 N3: „Anderen Speicher wählen …“ sagt vorher, dass sich die Originale im bisherigen Tresor dann nicht öffnen lassen; Abbrechen öffnet keine Wahl", async () => {
+    await page.evaluate(() => { const P = window.Capacitor.Plugins.FamilienakteTresor; window.__wahl = 0; for (const n of ["einrichten", "verbinden"]) { const echt = P[n]; P[n] = async (...a) => { window.__wahl++; return echt?.apply(P, a); }; } });
+    const knopf = page.getByRole("button", { name: /^Anderen (Speicher|Pro-Tresor) wählen …$/ }).and(page.locator("[data-pro-tresor-arbeitsplatz] button, [data-pro-tresor] button")).first(); await knopf.scrollIntoViewIfNeeded(); await knopf.click();
+    const frage = page.locator(".page-dialog"); await frage.waitFor(); const t = await frage.innerText(); await frage.getByRole("button", { name: "Abbrechen" }).click(); await page.waitForTimeout(300); const n = await page.evaluate(() => window.__wahl);
+    return soll(/\d+ Originale deiner Akte liegen in diesem Tresor.*lassen sie sich dort nicht öffnen, bis du diesen wieder wählst\. Gelöscht wird nichts/s.test(t) && n === 0, { t, n }) && t.split("\n")[1];
   });
   await step("Browser: keine Seitenfehler", async () => soll(!errors.filter((e) => !/Failed to load resource|cdnjs|ERR_TUNNEL/.test(e)).length, errors));
 } finally { await browser.close(); await app.stop(); }
