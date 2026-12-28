@@ -4,6 +4,7 @@
  * Liefert, was für Familienakte und Haushaltsbuch zählt: Zeitraum, Brutto, Netto, Auszahlung, Steuern, Sozialversicherung,
  * Steuerklasse, Steuer-ID, SV-Nummer, Krankenkasse und die einzelnen Bezüge (Gehalt, Provision, Zuschläge …).
  */
+import { betragFunde } from "./betraege.ts";
 export type GehaltPosten = { bezeichnung: string; betrag: string };
 export type Gehalt = {
   zeitraum?: string; brutto?: string; netto?: string; auszahlung?: string; lohnsteuer?: string; kirchensteuer?: string; soli?: string;
@@ -12,10 +13,15 @@ export type Gehalt = {
 };
 
 const MON = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"];
-const BETRAG = String.raw`(\d{1,3}(?:\.\d{3})*,\d{2})`;
+// 0.4.64: der Betrag kommt immer aus dem EINEN Leser (lib/betraege.ts); was dort unsicher ist, bleibt hier leer
 const zeile = (t: string, wort: string) => {
-  const m = t.match(new RegExp(`^\\s*(?:\\d{3,4}\\s+)?${wort}[^\\n\\d]{0,40}?${BETRAG}`, "im"));
-  return m?.[1];
+  const re = new RegExp(`^\\s*(?:\\d{3,4}\\s+)?${wort}`, "i");
+  for (const z of t.split("\n")) {
+    const m = re.exec(z); if (!m) continue;
+    const f = betragFunde(z).find((x) => x.index >= m[0].length && !x.ohneCent); if (!f || !/^[^\d]{0,40}$/.test(z.slice(m[0].length, f.index))) continue;
+    return f.sicher ? f.text : undefined;
+  }
+  return undefined;
 };
 
 /** Ist das eine Gehaltsabrechnung? (Brutto und Netto/Auszahlung und mindestens ein Sozialversicherungs- oder Steuerwort) */
@@ -100,8 +106,9 @@ export function gehaltLesen(text: string): Gehalt | null {
   // Bezüge: Zeilen zwischen Kopf und Brutto-Summe mit Lohnart oder „Bezeichnung: Betrag“
   const bis = t.search(/gesamt-brutto|bruttolohn gesamt|gesamtbrutto/i);
   for (const z of t.slice(0, bis > 0 ? bis : t.length).split("\n")) {
-    const m = z.match(new RegExp(`^\\s*(?:\\d{4}\\s+)?([A-Za-zÄÖÜäöüß][^:\\d]{2,40}?)\\s*:?\\s+${BETRAG}(?:\\s*EUR)?\\s*$`));
-    if (m && !/steuer-id|personal|eintritt|sv-nummer|kinderfreibetrag/i.test(m[1])) g.bezuege.push({ bezeichnung: m[1].trim(), betrag: m[2] });
+    const f = betragFunde(z).pop(); if (!f || !f.sicher || f.ohneCent || !/^(?:\s*EUR)?\s*$/.test(z.slice(f.ende))) continue;
+    const m = /^\s*(?:\d{4}\s+)?([A-Za-zÄÖÜäöüß][^:\d]{2,40}?)\s*:?\s+$/.exec(z.slice(0, f.index));
+    if (m && !/steuer-id|personal|eintritt|sv-nummer|kinderfreibetrag/i.test(m[1])) g.bezuege.push({ bezeichnung: m[1].trim(), betrag: f.text });
   }
   return g;
 }

@@ -4,7 +4,9 @@ import { bedeutungAnbinden, bedeutungAnstossen, bedeutungEinrichten, bedeutungWe
 import { Aktiv } from "../stapel-werkzeug/aktiv";
 import { useBedeutungSuche, type BedeutungStand } from "./bedeutung-suche";
 import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
-import { betragText, hauptBetrag } from "../lib/betraege";
+import { betraegeGleich, betragText, euro, hauptBetrag, type Betrag } from "../lib/betraege";
+import { BetraegeFeld, betraegeAusZeilen, betraegeGeaendert, betraegeVon, betragZeilen, type BetragZeile } from "./betraege-feld";
+import { BetraegeNachrechnen } from "./betraege-nachrechnen";
 import { titelReparieren } from "../lib/titel-reparatur";
 import { neuesteGewinnt } from "../lib/neueste-gewinnt";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht, restUngelesen, textLesbar } from "./genau-hintergrund";
@@ -286,7 +288,7 @@ const GespeicherteKorrespondenz = lazy(() => import("./gespeicherte-korresponden
 import { runFamilyAssistantSelfTests, type CorrespondenceKind } from "@/lib/family-assistant";
 import { createLocalCorrespondenceBundle } from "./local-vault";
 import { isBrowserVault, browserStorageKind, folderPickerSupported } from "./local-vault";
-import { dokumenteFelderSetzen, dokumenteFelderZurueck, titelSchemaVorschlaege, vorbildUnterlagen, type FeldRueck, type FeldSetzen } from "./local-vault";
+import { dokumentBetraegeSetzen, dokumentBetraegeText, dokumenteFelderSetzen, dokumenteFelderZurueck, titelSchemaVorschlaege, vorbildUnterlagen, type FeldRueck, type FeldSetzen } from "./local-vault";
 import { NEU_EINGEORDNET, VON_KI, artAusNotiz, titelFuerAuswahl, titelPlan, titelSatz, type AkteFeld, neuEinordnenPlan, type EinordnenVorschlag, notizWert, unterlagenAusRegister, vorbildPlan, vorbildZeilen, type AkteUnterlage, type VorbildPlan } from "../lib/akte-vorbild.ts";
 import { personImTextRahmen } from "./ich-person";
 import { VorbildZeile } from "./vorbild-zeile";
@@ -1533,7 +1535,7 @@ function HealthPortalContent() {
         if (kiA?.quelle === "Datei-Organizer") {
           // 2.28.131: die Person(en), die der Organizer jetzt nennt – nur vorhandene Personen gleichen Namens (wie kiVerknuepfen)
           const pers = (kiA.betrifft || []).map((n) => personZumNamen(familyRecords, n)).filter((r): r is FamilyRecordUnion => !!r);
-          const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: kiA.betraege },
+          const akt = await dokumentAusOrganizerAktualisieren(vaultHandle, file, { titel: daten.titel, category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), betraege: an?.betraege || kiA.betraege },
             { ids: pers.map((r) => r.id), quellen: [kiA.quelle || "Datei-Organizer", "Datei-Organizer", QUELLE_GROSSE_KI], namen: Object.fromEntries(familyRecords.filter((r) => r.recordType === "person").map((r) => [r.id, String((r.data as { displayName?: string }).displayName || r.id)])) },
             { bereinigtVon: kiA.bereinigtVon, fassungVon: kiA.fassungVon, nurFinden: kiA.begleitOriginal, herkunft: kiA.herkunft, text, vergeben: zugeordnet, ...(spaet ? {} : { verknuepfung: verknuepfungVon(kiA) }) }); // 2.28.132: derselbe Brief auch mit anderen Bytes (neu getrennt)
           if (akt) {
@@ -1546,7 +1548,7 @@ function HealthPortalContent() {
           }
         }
         const scan = (file as DocumentScanPdfFile).documentScan;
-        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.quelle === "Datei-Organizer" ? { andereDatei: true } : {}), ...(kiA?.betraege?.length ? { betraege: kiA.betraege } : {}), ...(kiA?.herkunft ? { organizerHerkunft: kiA.herkunft } : {}), ...(kiA?.bereinigtVon ? { bereinigtVon: kiA.bereinigtVon } : {}), ...(kiA && !spaet ? { verknuepfung: verknuepfungVon(kiA) } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
+        const item = await saveLocalDocument(vaultHandle, file, { category: daten.category, documentDate: daten.documentDate, notes: eingangNotizen(queued, daten.notes), assignmentLinks: [], ...(kiA?.quelle === "Datei-Organizer" ? { andereDatei: true } : {}), ...((b) => b?.length ? { betraege: b } : {})(an?.betraege || kiA?.betraege), ...(kiA?.herkunft ? { organizerHerkunft: kiA.herkunft } : {}), ...(kiA?.bereinigtVon ? { bereinigtVon: kiA.bereinigtVon } : {}), ...(kiA && !spaet ? { verknuepfung: verknuepfungVon(kiA) } : {}), titel: daten.titel, textAuszug: daten.textAuszug, volltext: daten.volltext, proUebergabe: queued.proUebergabe, scanPageCount: scan?.pageCount, scanOriginals: scan?.keepOriginals ? scan.originals : [] });
         // 2.28.144: ähnlicher Text allein ist nie „schon da“ – der Brief liegt jetzt als eigene Unterlage; seine Zeile zeigt, welchem älteren er ähnelt
         const aehnl = kiA?.quelle === ORGANIZER_ABLAGE_QUELLE && !kiA.fassungVon ? aehnlicherBrief(localDocuments, { name: file.name, text }) : null;
         neu.push(item); gespeichertAls.set(id, item.id); bereiche[id] = bereichVon(item);
@@ -2429,6 +2431,9 @@ function HealthPortalContent() {
       .flatMap((g) => g.eintraege.map((e) => ({ ...e, gruppe: g.name, ...(e.absender ? { zusatz: `Absender: ${e.absender}` } : {}) })))}
     uebernehmen={async (liste) => { const r = await verknuepfungenNachtragen(vaultHandle, liste); await refreshLocal(vaultHandle).catch(() => undefined); return r; }}
     zurueck={async (rueck) => { await verknuepfungenNachtragZurueck(vaultHandle, rueck); await refreshLocal(vaultHandle).catch(() => undefined); }}/> : null;
+  // 2.28.145: einmal nach dem Update still prüfen, danach nur auf Tipp (Bibliothek › Filter)
+  const [betraegeLauf, setBetraegeLauf] = useState(0);
+  const betraegeZeile = vaultHandle && localDocuments.length > 0 && !demoActive() ? <BetraegeNachrechnen key="betraege" handle={vaultHandle} lauf={betraegeLauf} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)} onOeffnen={(id) => void openDocument(id)} onSteuer={() => go("steuer")} onZu={() => setBetraegeLauf(0)}/> : null;
   // 2.28.143 (Gerätetest: 28 → 175 Vorgänge): offene Vorgänge, die nur aus einer Übergabe alter oder einzelner Briefe stammen
   const vorgangAufraeumen = vaultHandle && !demoActive() ? <SammelZeile marke="vorgaenge" key="vorgaenge" stand={`${localDocuments.length}|${familyRelations.length}|${familyRecords.length}`} satz={(l) => l.length === 1 ? "1 Vorgang aus einer Übergabe hat nur einen oder nur alte Briefe" : `${l.length} Vorgänge aus einer Übergabe haben nur einen oder nur alte Briefe`} knopf="Archivieren" wort={["Vorgang", "Vorgänge"]} fertig="archiviert"
     hilfe="Diese Vorgänge hat die Akte beim Übernehmen aus dem Datei-Organizer angelegt, meist aus der Überschrift eines Briefs. „Archivieren“ nimmt sie aus der Liste; die Briefe bleiben, wie und wo sie sind. Zurückholen geht mit „Rückgängig“ und später im Papierkorb unter „Vorgänge“. Woran du selbst etwas geändert hast, ist nicht angehakt."
@@ -2785,7 +2790,7 @@ function HealthPortalContent() {
           onOpenDocument={openDocument} onBibliothek={() => go("documents")}
           ausgabe={vaultHandle ? { zip: (jahr, sit, ich) => mappeAlsZip(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich),
             ...(proTresorVerfuegbar() ? { bookledger: async (jahr: number, sit: Parameters<typeof mappeBauen>[2], ich: string | null) => { const t = await mappeAnBookLedger(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich); await refreshLocal(vaultHandle); return t; } } : {}) } : undefined}/>}
-        {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} nachtrag={nachtrag} navigation={navigation}
+        {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} nachtrag={<>{nachtrag}{betraegeZeile}</>} onBetraegeNachrechnen={vaultHandle && !demoActive() ? () => setBetraegeLauf((n) => n + 1) : undefined} navigation={navigation}
           steuerKnopf={vaultHandle ? (id) => { const d = localDocuments.find((x) => x.id === id); return d ? <SteuerKnopf dokument={d} personen={steuerPersonen} onSpeichern={async (m: SteuerMerkmal | null) => { await dokumentSteuerSetzen(vaultHandle, [{ id, steuer: m }]); await refreshLocal(vaultHandle); }}/> : null; } : undefined}
           documents={bibliothekDokumente} records={familyRecords} relations={familyRelations}
           initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query} initialArt={documentLibraryRequest.art} initialPerson={documentLibraryRequest.person}
@@ -2802,6 +2807,12 @@ function HealthPortalContent() {
             titel: async (a) => { const r = await titelUmbenennen((l) => dokumenteTitelSetzen(vaultHandle, l, "Von Hand geändert"), [a]); await refreshLocal(vaultHandle); return r; },
             felder: async (liste, vorbild) => { const r = await dokumenteFelderSetzen(vaultHandle, liste, vorbild); await refreshLocal(vaultHandle); return r; },
             felderZurueck: async (rueck) => { const n = await dokumenteFelderZurueck(vaultHandle, rueck); await refreshLocal(vaultHandle); return n; },
+            betraege: async (id, liste) => {
+              const alt = localDocuments.find((d) => d.id === id), { n } = await dokumentBetraegeSetzen(vaultHandle, id, liste); await refreshLocal(vaultHandle);
+              const s = alt?.steuer, c = s?.stand === "ja" ? s.cent : null; // steht der alte Betrag noch in der Steuermappe, sagt es die Meldung – geändert wird dort nichts
+              return { n, steuer: n && s && c && betraegeVon(alt).some((b) => b.cent === c) && !liste.some((b) => b.cent === c) ? { jahr: s.jahr, cent: c } : null };
+            },
+            text: async (id) => { const d = localDocuments.find((x) => x.id === id); return d ? dokumentBetraegeText(vaultHandle, d) : ""; },
             unterlagen: () => vorbildUnterlagen(vaultHandle),
             schemaTitel: () => titelSchemaVorschlaege(vaultHandle),
             textLesen: demoActive() ? undefined : (ids) => {
@@ -2845,7 +2856,7 @@ function HealthPortalContent() {
             const plan = item.analysis?.plan;
             if (plan) PRUEF_ENTWUERFE.set(pruefEntwurfSchluessel(item.file as File), { lifeArea: a.bereich || plan.lifeArea, documentType: plan.documentType, privacyClass: plan.privacyClass, category: plan.category,
               overrides: { lifeArea: !!a.bereich, documentType: false, privacyClass: false, category: false }, titel: a.titel || plan.title, titelHand: !!a.titel, notes: "", documentDate: "" });
-            void setCentralIntakeQueue((cur) => cur.map((x) => x.id !== id ? x : { ...x, angaben: { ...(a.titel ? { titel: a.titel } : {}), ...(a.bereich ? { bereich: a.bereich } : {}), ...(a.personId ? { personId: a.personId } : {}), ...(a.vorgangId ? { vorgangId: a.vorgangId } : {}) },
+            void setCentralIntakeQueue((cur) => cur.map((x) => x.id !== id ? x : { ...x, angaben: { ...(a.titel ? { titel: a.titel } : {}), ...(a.bereich ? { bereich: a.bereich } : {}), ...(a.personId ? { personId: a.personId } : {}), ...(a.vorgangId ? { vorgangId: a.vorgangId } : {}), ...((b) => b ? { betraege: b } : {})(a.betraege || x.angaben?.betraege) },
               uebergabeVorschlag: a.vorgangId ? { ...(x.uebergabeVorschlag || { quelle: "Von dir", name: x.file.name }), vorgangId: a.vorgangId } : x.uebergabeVorschlag }));
             setNotice({ kind: "success", text: "Angaben übernommen – sie gelten beim Prüfen und Ablegen." });
           }}
@@ -2937,7 +2948,7 @@ function HealthPortalContent() {
           vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} documents={localDocuments} focusId={remindersFocusId}
           onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onGo={go} onNotice={setNotice}
         />}
-        {!query && active === "cockpit" && <InteractiveCockpit key={`cockpit-${navigation.visitKey}`} nachtrag={<>{nachtrag}{vorgangAufraeumen}</>} navigation={navigation}
+        {!query && active === "cockpit" && <InteractiveCockpit key={`cockpit-${navigation.visitKey}`} nachtrag={<>{nachtrag}{vorgangAufraeumen}{!betraegeLauf && betraegeZeile}</>} navigation={navigation}
           documents={documents} localDocuments={localDocuments} records={familyRecords} relations={familyRelations} decisions={linkDecisions}
           initialFocusId={cockpitFocusId} onGo={go} onOpenDocument={openDocument} onFill={setFillDocId}
           onTaskStatus={updateCockpitTask} onTaskStatusDirekt={updateCockpitTaskDirekt} vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={setNotice} onAddNote={appendCockpitNote} onSaveContact={savePersonContact} onAssistant={(caseId) => go("assistant", caseId)}
@@ -2978,7 +2989,7 @@ function HealthPortalContent() {
           }}
         />
       </Suspense>)}
-      {uploadOpen && vaultHandle && <UploadDialog onLoeschen={uploadQueueId ? () => { const id = uploadQueueId; void eingaengeLoeschen([id]).then((weg) => { if (!weg) return; setUploadOpen(false); setUploadInitialFile(null); setUploadSuggestedCaseId(null); setUploadQueueId(null); }); } : undefined} onMehrere={(files, wahl) => { setUploadOpen(false); ablegenAusKopf(files, "file-picker", wahl); }} initialFile={uploadInitialFile} uebergabeVorschlag={centralIntakeQueue.find(item => item.id === uploadQueueId)?.uebergabeVorschlag} source={uploadSource} knownDocuments={[...localDocuments, ...documents]} records={familyRecords} relations={familyRelations} decisions={linkDecisions} suggestedCaseId={uploadSuggestedCaseId} fristVorgabe={uploadFristVorgabe}
+      {uploadOpen && vaultHandle && <UploadDialog onLoeschen={uploadQueueId ? () => { const id = uploadQueueId; void eingaengeLoeschen([id]).then((weg) => { if (!weg) return; setUploadOpen(false); setUploadInitialFile(null); setUploadSuggestedCaseId(null); setUploadQueueId(null); }); } : undefined} onMehrere={(files, wahl) => { setUploadOpen(false); ablegenAusKopf(files, "file-picker", wahl); }} initialFile={uploadInitialFile} uebergabeVorschlag={centralIntakeQueue.find(item => item.id === uploadQueueId)?.uebergabeVorschlag} betraegeStart={((x) => x?.angaben?.betraege || x?.organizerFertig?.betraege)(centralIntakeQueue.find((item) => item.id === uploadQueueId))} source={uploadSource} knownDocuments={[...localDocuments, ...documents]} records={familyRecords} relations={familyRelations} decisions={linkDecisions} suggestedCaseId={uploadSuggestedCaseId} fristVorgabe={uploadFristVorgabe}
         onAnsehen={(id) => void openDocument(id)}
         onDasselbe={async (id) => {
         // Nur auf ausdrückliche Wahl „Ist dasselbe“ (Prüfbericht H1): der Eingang zeigt auf das vorhandene Dokument, nichts wird kopiert.
@@ -5106,8 +5117,10 @@ function DocumentLibraryAreaIcon({ area }: { area: string }) {
 // 2.28.125: stehen Beträge mit Rolle in eigener Zeile, fallen „Betrag:“/„Beträge:“ aus der Beschreibung (nichts doppelt)
 const beschreibungOhneDoppel = (t: string, ohneBetrag = false) => t.split(" · ").filter((teil) => !/^(Lebensbereich|Dokumentart):/.test(teil.trim()) && !(ohneBetrag && /^(Betrag|Beträge):/.test(teil.trim()))).join(" · ");
 
-function DocumentLibraryCard({ item, onOriginal, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
+function DocumentLibraryCard({ item, onBetraege, onOriginal, mail, fill, onFill, onWfpdf, onPro, onUebergabe, onTeilen, onDrucken, onOpen, onArea, onType, onDate, onReference }: {
   item: DocumentLibraryItem;
+  /** 2.28.145: Tipp auf den Betrag öffnet das Bearbeiten */
+  onBetraege?: () => void;
   onOriginal?: (id: string, tat: OriginalTat) => Promise<void>;
   /** S12: kam aus einer Mail (Private Brain Pro) – Satz und „Mail öffnen ›“. */
   mail?: MailHerkunft;
@@ -5140,7 +5153,7 @@ function DocumentLibraryCard({ item, onOriginal, mail, fill, onFill, onWfpdf, on
       {/* Klaus 10.12. („Handy: kein Leerraum, nichts doppelt“): Datum, Stand und Dateiname in EINER Zeile; Bereich/Art nicht noch einmal im Text */}
       <div className="library-document-meta"><button onClick={onDate}>{item.date ? fmtDate(item.date) : "Ohne Dokumentdatum"}</button><button onClick={onOpen}>{statusLabel[item.status as keyof typeof statusLabel] || item.status}</button>{item.source.dateiname && !item.protectedHealth && <small className="library-dateiname" data-dateiname title={item.source.dateiname}>{item.source.dateiname}</small>}</div>
       {/* 2.28.125: Beträge mit Rolle – Hauptbetrag vorn („Auszahlung 1.799,85 €“), weitere dahinter; eine Zeile, ganze Liste im Tooltip */}
-      {!!item.source.betraege?.length && <p className="library-betraege" data-dokument-betraege={item.id} title={item.source.betraege.map(betragText).join(" · ")}><strong data-dokument-hauptbetrag>{betragText(hauptBetrag(item.source.betraege)!)}</strong>{item.source.betraege.filter((b) => !b.haupt).map((b) => <span key={`${b.rolle}-${b.cent}`} data-dokument-nebenbetrag> · {betragText(b)}</span>)}</p>}
+      {!!item.source.betraege?.length && <p className="library-betraege" data-dokument-betraege={item.id} title={item.source.betraege.map(betragText).join(" · ")}>{onBetraege ? <button type="button" className="library-betrag-knopf" onClick={onBetraege} title="Beträge ändern" data-dokument-hauptbetrag>{betragText(hauptBetrag(item.source.betraege)!)}</button> : <strong data-dokument-hauptbetrag>{betragText(hauptBetrag(item.source.betraege)!)}</strong>}{item.source.betraege.filter((b) => !b.haupt).map((b) => <span key={`${b.rolle}-${b.cent}`} data-dokument-nebenbetrag> · {betragText(b)}</span>)}</p>}
       {beschreibungOhneDoppel(item.description, !!item.source.betraege?.length) && <p className="library-beschreibung" title={item.description}>{beschreibungOhneDoppel(item.description, !!item.source.betraege?.length)}</p>}
       {mail && <MailHerkunftZeile mail={mail} id={item.id}/>}
       {item.source.original && onOriginal && <OriginalZeile id={item.id} name={item.source.original.name} am={item.source.original.am} onTat={onOriginal}/>}
@@ -5194,12 +5207,12 @@ function DocumentLibraryZeile({ item, gewaehlt, onWahl, onOpen, onArea, onKi, on
     {/* Auge wie in den übrigen Listen: klappt die volle Karte mit allen Knöpfen (Ausfüllen, Workflow PDF, Pro-Tresor …) darunter auf. */}
     <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): ✦ „An KI“ in der Farbe der Nachbarn. 2.28.124: bei Tablet-Breite bleiben nur Auge + „⋯“ (.nur-voll / .nur-schmal). */}
       {onKi && <button type="button" className="icon-button nur-voll" onClick={onKi} title="An KI – pseudonymisiert ins Pseudo-Fenster" aria-label={`An KI: „${item.title}“ (pseudonymisiert)`} data-bibliothek-ki={item.id}><Sparkles size={16}/></button>}
-    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button nur-voll" onClick={onBearbeiten} title="Titel, Bereich oder Person ändern" aria-label={`„${item.title}“: Titel, Bereich oder Person ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer && <span className="steuer-zelle" ref={steuerZelle}>{steuer}</span>}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen nur-voll" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}
+    {karte ? <AugeKnopf offen={auf} titel={item.title} onClick={() => setAuf(!auf)} data-bibliothek-auge={item.id}/> : <button type="button" className="icon-button library-zeile-auf" onClick={onOpen} aria-label={`${item.title} öffnen`}><ChevronRight size={17}/></button>}{onBearbeiten && <button type="button" className="icon-button nur-voll" onClick={onBearbeiten} title="Angaben und Beträge ändern" aria-label={`„${item.title}“: Angaben und Beträge ändern`} data-bibliothek-bearbeiten={item.id}><PenLine size={16} aria-hidden="true"/></button>}{steuer && <span className="steuer-zelle" ref={steuerZelle}>{steuer}</span>}{onLoeschen && <button type="button" className="icon-button library-zeile-loeschen nur-voll" onClick={onLoeschen} title="Aus der Akte nehmen (kommt zu „Aussortiert“, lässt sich zurückholen)" aria-label={`„${item.title}“ aus der Akte nehmen`} data-bibliothek-loeschen={item.id}><Trash2 size={16} aria-hidden="true"/></button>}
       {(onKi || onBearbeiten || onLoeschen || steuer) && <span className="nur-schmal" data-bibliothek-schmal={item.id}><MehrMenue aktionen={[
         ...(onKi ? [{ id: "ki", text: "✦ An KI (pseudonymisiert)", onClick: onKi, data: { "data-bibliothek-mehr-ki": item.id } }] : []),
         // derselbe Weg wie der Knopf „Für die Steuer“: öffnet seinen Dialog (der Knopf selbst ist bei Tablet-Breite und am Handy ausgeblendet)
         ...(steuer ? [{ id: "steuer", text: "Für die Steuer …", onClick: () => steuerZelle.current?.querySelector<HTMLButtonElement>(".steuer-knopf")?.click(), data: { "data-bibliothek-mehr-steuer": item.id } }] : []),
-        ...(onBearbeiten ? [{ id: "bearbeiten", text: "Titel, Bereich oder Person ändern", onClick: onBearbeiten, data: { "data-bibliothek-mehr-bearbeiten": item.id } }] : []),
+        ...(onBearbeiten ? [{ id: "bearbeiten", text: "Angaben und Beträge ändern", onClick: onBearbeiten, data: { "data-bibliothek-mehr-bearbeiten": item.id } }] : []),
         ...(onLoeschen ? [{ id: "loeschen", text: "Aus der Akte nehmen", gefahr: true, onClick: onLoeschen, data: { "data-bibliothek-mehr-loeschen": item.id } }] : []),
       ]}/></span>}
     </span>
@@ -5215,6 +5228,10 @@ type BibliothekSammel = {
   person: (ids: string[], personId: string) => Promise<number>;
   /** 2.28.121 B Punkt 10: neuer Titel (Akte, lesbare Kopie, Lernpaar – app/umbenennen.ts). */
   titel?: (a: TitelAenderung) => Promise<UmbenennenErgebnis>;
+  /** 2.28.145: Beträge von Hand; `steuer` = der alte Betrag steht noch in der Steuermappe */
+  betraege?: (id: string, liste: Betrag[]) => Promise<{ n: number; steuer: { jahr: number; cent: number } | null }>;
+  /** erkannter Text einer Unterlage (zum Vergleichen der Beträge) */
+  text?: (id: string) => Promise<string>;
   /** 2.28.131 Vorbild-Abgleich: Absender/Art/Bereich/Person setzen (von Hand oder nach Vorbild), zurücknehmen, Unterlagen für den Abgleich. */
   felder?: (liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }) => Promise<{ n: number; rueck: FeldRueck[] }>;
   felderZurueck?: (rueck: FeldRueck[]) => Promise<number>;
@@ -5246,8 +5263,10 @@ const SUCHE_HILFE = {
 /** Zeilen je aufgeklapptem Bereich; mehr über „Alle n ansehen ›“. */
 const BEREICH_ZEILEN = 20;
 
-function DocumentLibrary({ nachtrag = null, documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onOriginal, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
+function DocumentLibrary({ nachtrag = null, onBetraegeNachrechnen, documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onOriginal, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
   mails?: Map<string, MailHerkunft>;
+  /** 2.28.145: „Beträge nachrechnen“ starten; die Zeile erscheint dort, wo auch `nachtrag` steht */
+  onBetraegeNachrechnen?: () => void;
   /** 2.28.143: Zeile „n Briefe sind noch keinem Vorgang zugeordnet“ – nur da, wenn etwas fehlt */
   nachtrag?: ReactNode;
   navigation: PortalNavigation;
@@ -5339,8 +5358,8 @@ function DocumentLibrary({ nachtrag = null, documents, records, relations, initi
   // 2.28.131 (HS5/Klaus): Sammel-Bearbeiten – Absender, Person, Bereich, Art für alle Gewählten, mit Vorschau alt → neu und Rückgängig
   const [angaben, setAngaben] = useState({ absender: "", person: "", bereich: "", art: "", titel: "" });
   const [sammelWert, setSammelWert] = useState("");
-  // 2.28.121 B Punkt 10 (Klaus 15.12.2026): der Stift an einer Zeile = „Titel, Bereich oder Person ändern“, Titel oben.
-  const [einzeln, setEinzeln] = useState<{ id: string; titelAlt: string; titel: string; bereichAlt: string; bereich: string; person: string; absenderAlt: string; absender: string; artAlt: string; art: string } | null>(null);
+  // 2.28.121 B Punkt 10 (Klaus 15.12.2026): der Stift an einer Zeile = „Angaben und Beträge ändern“, Titel oben.
+  const [einzeln, setEinzeln] = useState<{ id: string; titelAlt: string; titel: string; bereichAlt: string; bereich: string; person: string; absenderAlt: string; absender: string; artAlt: string; art: string; betraegeAlt: Betrag[]; betraege: BetragZeile[] } | null>(null);
   // 2.28.131: Vorschläge „Auch n weitere … ändern?“ nach einer Korrektur – je geändertem Feld einer, gezeigt wird immer nur EINE Zeile
   const [vorbildPlaene, setVorbildPlaene] = useState<Array<{ plan: VorbildPlan; von: string }>>([]);
   const [neuEinordnen, setNeuEinordnen] = useState<{ vorschlaege: EinordnenVorschlag[]; anzahl: number; titel?: string; vonHand?: boolean; quelle?: string } | null>(null);
@@ -5415,7 +5434,7 @@ function DocumentLibrary({ nachtrag = null, documents, records, relations, initi
     {sammelForm === "einzeln" && einzeln && gewaehlt.length > 0 && <form className="auswahl-form umbenennen-form" data-sammel-form="einzeln" data-umbenennen-form onSubmit={(event) => {
       event.preventDefault(); if (sammelLaeuft) return; const e = einzeln;
       void fuehre("liste", async () => {
-        const teile: string[] = [];
+        const teile: string[] = [], betraege = sammel.betraege ? betraegeGeaendert(e.betraegeAlt, e.betraege) : null; // wirft bei Unlesbarem, bevor etwas gespeichert ist
         if (e.titel.trim() && e.titel.trim() !== e.titelAlt && sammel.titel) { const r = await sammel.titel({ docId: e.id, alt: e.titelAlt, neu: e.titel, bereich: e.bereich }); if (r.fehler.length && !r.akte) throw new Error(r.fehler[0]); teile.push(`Titel „${e.titel.trim()}“${r.kopien ? " (lesbare Kopie ebenso)" : ""}`); }
         // 2.28.131: Absender, Art, Bereich, Person über `felder` (Protokoll „… geändert“ = von Hand); danach Vorbild-Abgleich über die übrigen Unterlagen
         const geaendert: FeldSetzen[] = [];
@@ -5428,6 +5447,8 @@ function DocumentLibrary({ nachtrag = null, documents, records, relations, initi
         if (e.art.trim() && e.art.trim() !== e.artAlt && sammel.felder) teile.push(`Art „${e.art.trim()}“`);
         if (e.bereich && e.bereich !== e.bereichAlt) teile.push(`Bereich „${e.bereich}“`);
         if (e.person) teile.push("Person zugeordnet");
+        let nochSteuer = "";
+        if (betraege) { const r = await sammel.betraege!(e.id, betraege); teile.push(betraege.length ? `Betrag ${betragText(hauptBetrag(betraege)!)}${betraege.length > 1 ? ` und ${betraege.length - 1} ${betraege.length === 2 ? "weiterer" : "weitere"}` : ""}` : "Beträge entfernt"); if (r.steuer) nochSteuer = ` In der Steuermappe ${r.steuer.jahr} steht noch ${euro(r.steuer.cent)}. Dort bitte selbst ändern.`; }
         if (!geaendert.length) setVorbildPlaene([]);
         if (geaendert.length && sammel.unterlagen) {
           const alle = await sammel.unterlagen();
@@ -5439,13 +5460,14 @@ function DocumentLibrary({ nachtrag = null, documents, records, relations, initi
           if (tp) setVorbildPlaene((alt) => [...alt, { plan: tp, von: e.titel.trim() }]);
         }
         setEinzeln(null);
-        return teile.length ? `Gespeichert ✓ ${teile.join(" · ")}.` : "Nichts geändert.";
+        return teile.length ? `Gespeichert ✓ ${teile.join(" · ")}.${nochSteuer}` : "Nichts geändert.";
       }); }}>
       <label className="umbenennen-titel"><span>Titel</span><input value={einzeln.titel} onChange={(event) => setEinzeln({ ...einzeln, titel: event.target.value })} maxLength={200} data-umbenennen-titel/></label>
       <label><span>Bereich</span><select value={einzeln.bereich} onChange={(event) => setEinzeln({ ...einzeln, bereich: event.target.value })} data-umbenennen-bereich>{[...new Set([einzeln.bereichAlt, ...bereichsWahl].filter(Boolean))].map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
       {sammel.felder && <label><span>Absender</span><input value={einzeln.absender} onChange={(event) => setEinzeln({ ...einzeln, absender: event.target.value })} maxLength={160} data-umbenennen-absender/></label>}
       {sammel.felder && <label><span>Art</span><input value={einzeln.art} onChange={(event) => setEinzeln({ ...einzeln, art: event.target.value })} maxLength={100} list="bibliothek-arten" data-umbenennen-art/><datalist id="bibliothek-arten">{documentTypes.filter(Boolean).map((t) => <option key={t} value={t}/>)}</datalist></label>}
       {personen.length > 0 && <label><span>Person</span><select value={einzeln.person} onChange={(event) => setEinzeln({ ...einzeln, person: event.target.value })} data-umbenennen-person><option value="">unverändert</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}
+      {sammel.betraege && <BetraegeFeld key={einzeln.id} zeilen={einzeln.betraege} onZeilen={(z) => setEinzeln({ ...einzeln, betraege: z })} textLaden={sammel.text ? () => sammel.text!(einzeln.id) : undefined}/>}
       {/* HS3 15.12.2026 (Foto umbenennen-360): eigene Knopfzeile, rechts frei für den schwebenden ✦-Knopf */}
       <span className="auswahl-form-knoepfe" data-auswahl-form-knoepfe><button type="button" className="button secondary" onClick={() => { setSammelForm(null); setEinzeln(null); }}>Abbrechen</button>
       <button type="submit" className="button primary" aria-busy={sammelLaeuft || undefined} data-umbenennen-speichern>{sammelLaeuft ? "Wird gespeichert …" : "Speichern"}</button></span>
@@ -5506,15 +5528,15 @@ function DocumentLibrary({ nachtrag = null, documents, records, relations, initi
   const bearbeiten = (id: string) => {
     const it = items.find((x) => x.id === id);
     setWahl(new Set([id])); setSammelForm("einzeln"); setSammelWert(""); setSammelMeldung(null);
-    const absender = notizWert(it?.source.notes, "Absender") || "", art = artAusNotiz(it?.source.notes) || "";
+    const absender = notizWert(it?.source.notes, "Absender") || "", art = artAusNotiz(it?.source.notes) || "", betraegeAlt = betraegeVon(it?.source);
     setVorbildPlaene([]);
-    setEinzeln({ id, titelAlt: it?.title || "", titel: it?.title || "", bereichAlt: it?.area || "", bereich: it?.area || "", person: "", absenderAlt: absender, absender, artAlt: art, art });
+    setEinzeln({ id, titelAlt: it?.title || "", titel: it?.title || "", bereichAlt: it?.area || "", bereich: it?.area || "", person: "", absenderAlt: absender, absender, artAlt: art, art, betraegeAlt, betraege: betragZeilen(betraegeAlt) });
     window.setTimeout(() => document.querySelector("[data-sammel-form]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
   };
   const zeile = (item: DocumentLibraryItem, mitWahl = false, startOffen = false) => <DocumentLibraryZeile key={item.id} item={item} startOffen={startOffen} nameFrage={nameFrage(item)} onBearbeiten={sammel && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onLoeschen={sammel && lokaleIds.has(item.id) ? () => void einzelnAussortieren(item.id, item.title) : undefined} gewaehlt={wahl.has(item.id)} onWahl={mitWahl && sammel && lokaleIds.has(item.id) ? () => wechsel(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} imBereich={!!area && item.area === area} onKi={onKi && lokaleIds.has(item.id) ? () => onKi([item.id]) : undefined} steuer={steuerKnopf && lokaleIds.has(item.id) ? steuerKnopf(item.id) : undefined} karte={card(item)}/>;
   // 2.28.97 (Klaus 03.12.): nur noch Zeilen wie in der Privaten Akte – die Kartenansicht ist weg; das Auge klappt die Angaben auf.
   const liste = (eintraege: DocumentLibraryItem[], mitWahl = false) => <section className="library-zeilen" data-bibliothek-ansicht="zeilen">{eintraege.map((item) => zeile(item, mitWahl))}</section>;
-  const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} onOriginal={onOriginal} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
+  const card = (item: DocumentLibraryItem) => <DocumentLibraryCard key={item.id} item={item} onBetraege={sammel?.betraege && lokaleIds.has(item.id) ? () => bearbeiten(item.id) : undefined} onOriginal={onOriginal} mail={mails?.get(item.id)} fill={fillStates[item.id]} onFill={() => onFill(item.id)} onWfpdf={onWfpdf ? () => onWfpdf(item.id) : undefined} onPro={onPro && proKandidaten?.has(item.id) ? () => onPro(item.id) : undefined} onUebergabe={onUebergabe ? (ziel) => onUebergabe(item.id, ziel) : undefined} onDrucken={onDrucken && ((() => onDrucken(item.id)) as () => Promise<void>)} onTeilen={onTeilen && lokaleIds.has(item.id) ? () => onTeilen(item.id) : undefined} onOpen={() => openItem(item)} onArea={() => showAll({ area: item.area })} onType={() => showAll({ documentType: item.documentType })} onDate={() => item.date ? showAll({ startDate: item.date, endDate: item.date }) : openItem(item)} onReference={openReference}/>;
   return <><PageTitle icon={<Archive/>} title="Dokumentenbibliothek" text="Der zentrale Zugang zu deinen bereits vorhandenen Dokumenten – aus demselben Datenbestand wie Kalender und Vorgänge."/>
     {nachtrag}
     <section className="library-toolbar card library-such-kasten" data-bibliothek-suche>
@@ -5524,7 +5546,8 @@ function DocumentLibrary({ nachtrag = null, documents, records, relations, initi
       {filterAuf && <div className="library-filter-grid" data-bibliothek-filter><label><span>Bereich</span><select value={area} onChange={(event) => setArea(event.target.value)}><option value="">Alle Bereiche</option>{area && !areas.includes(area) && <option value={area}>{area}</option>}{areas.map((item) => <option key={item}>{item}</option>)}<option value={OHNE_BEREICH}>{OHNE_BEREICH}</option></select></label>{personen.length > 0 && <label><span>Person</span><select value={person} onChange={(event) => setPerson(event.target.value)} data-bibliothek-person><option value="">Alle Personen</option>{personen.map((p) => <option key={p.id} value={p.id}>{cockpitRecordLabel(p)}</option>)}</select></label>}<label><span>Dokumentart</span><select value={documentType} onChange={(event) => setDocumentType(event.target.value)}><option value="">Alle Dokumentarten</option>{documentTypes.map((item) => <option key={item}>{item}</option>)}</select></label><label><span>Jahr</span><select value={jahr} onChange={(event) => setJahr(event.target.value)} data-bibliothek-jahr><option value="">Alle Jahre</option>{jahr && !jahre.includes(jahr) && <option value={jahr}>{jahr}</option>}{jahre.map((j) => <option key={j} value={j}>{j}</option>)}</select></label><label><span>Von</span><DatumFeld value={startDate} onChange={(event) => setStartDate(event.target.value)}/></label><label><span>Bis</span><DatumFeld value={endDate} onChange={(event) => setEndDate(event.target.value)}/></label>
         <label className="check-row" data-bibliothek-ohne-name><input type="checkbox" checked={ohneName} onChange={(event) => setOhneName(event.target.checked)}/> nur ohne guten Namen ({ohneNameIds.length})</label>
         {onKiMehrere && ohneNameIds.length > 0 && <button type="button" className="button secondary" data-bibliothek-ki-benennen onClick={() => onKiMehrere(ohneNameIds.filter((id) => lokaleIds.has(id)))} title="Pseudonymisiert an die KI – Titel als Vorschlag, je Zeile ein Haken, „Alle“ hakt alle an; nichts ohne Bestätigen">✦ Mit KI benennen ({ohneNameIds.filter((id) => lokaleIds.has(id)).length})</button>}
-        {schemaListe.length > 0 && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-schema-titel onClick={() => void schemaOeffnen()}>Titel anpassen ({schemaListe.length})</button><InfoPopover label="Titel anpassen erklären" text="Unterlagen aus dem Datei-Organizer, deren Titel noch nicht „Art · Absender · Datum“ heißt. Du siehst alt → neu und hakst an, was gelten soll. Die Datei selbst bleibt, wie sie ist; beim Teilen und Drucken heißt sie wie der Titel."/></span>}</div>}
+        {schemaListe.length > 0 && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-schema-titel onClick={() => void schemaOeffnen()}>Titel anpassen ({schemaListe.length})</button><InfoPopover label="Titel anpassen erklären" text="Unterlagen aus dem Datei-Organizer, deren Titel noch nicht „Art · Absender · Datum“ heißt. Du siehst alt → neu und hakst an, was gelten soll. Die Datei selbst bleibt, wie sie ist; beim Teilen und Drucken heißt sie wie der Titel."/></span>}
+        {onBetraegeNachrechnen && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-betraege-nachrechnen onClick={onBetraegeNachrechnen}>Beträge nachrechnen</button><InfoPopover label="Beträge nachrechnen erklären" text="Vergleicht die gespeicherten Beträge mit dem Text, den die App schon aus deinen Briefen gelesen hat. Alles auf diesem Gerät, ohne KI. Du siehst vorher → nachher mit der Stelle im Text. Geändert wird nur, was du anhakst und übernimmst."/></span>}</div>}
     </section>
     {initialFocusId && !selected && <section className="card library-fehlt" data-bibliothek-fehlt>{fokusAussortiert ? <><strong>„{visibleDocumentTitle(fokusAussortiert)}“ ist aus der Akte genommen.</strong><p>Es steht unten unter „Aussortiert“ und lässt sich dort zurückholen.</p><button type="button" className="button secondary" onClick={() => document.getElementById("aussortiert")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Zu „Aussortiert“</button></> : <><strong>Dieses Dokument ist nicht in der Akte.</strong><p>{items.length ? "Der Eingang hatte es übernommen, in der Bibliothek steht es nicht (mehr) – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. Im Eingang lässt es sich neu ablegen oder die Zeile löschen." : "Die Akte zeigt gerade keine Dokumente – ist der Tresor verbunden und entsperrt?"}</p></>}</section>}
     {selected && <section className="library-selected" data-bibliothek-treffer={selected.id}><div className="section-heading"><div><span className="eyebrow dark">Ausgewähltes Dokument</span><h2>Direkter Treffer</h2></div></div><section className="library-zeilen" data-bibliothek-ansicht="zeilen">{zeile(selected, false, true)}</section><section className="card"><RelatedContextPanel sourceType="document" sourceId={selected.id} documents={documents} records={records} relations={relations} onGo={onGo} onOpenDocument={onOpenDocument} onUnlink={onUnlink} onChange={onChange}/></section></section>}
@@ -6350,7 +6373,7 @@ function eingangNotizen(queued: CentralIntakeQueueItem | null | undefined, notes
 }
 
 /** Gerätetest 03.12.2026 (Punkt 6): was im Prüf-Fenster schon gewählt war, bleibt nach „Zurück“ für diese Datei erhalten (bis zum Speichern). */
-type PruefEntwurf = { lifeArea: string; documentType: string; privacyClass: IntakePrivacyClass; category: string; overrides: { lifeArea: boolean; documentType: boolean; privacyClass: boolean; category: boolean }; titel: string; titelHand: boolean; notes: string; documentDate: string };
+type PruefEntwurf = { lifeArea: string; documentType: string; privacyClass: IntakePrivacyClass; category: string; overrides: { lifeArea: boolean; documentType: boolean; privacyClass: boolean; category: boolean }; titel: string; titelHand: boolean; notes: string; documentDate: string; betraege?: BetragZeile[] };
 const PRUEF_ENTWUERFE = new Map<string, PruefEntwurf>();
 export const pruefEntwurfSchluessel = (f: File | null) => f ? `${f.name}|${f.size}|${f.lastModified}` : "";
 /** S4: Textstelle, beide Lesungen und Vorlauf zu einer erkannten Frist im Prüf-Fenster. Bei Abweichung rot, beide Werte zum Antippen. */
@@ -6365,9 +6388,11 @@ function FristPruefZeile({ befund: b, datum, waehlen }: { befund: FristBefund; d
   </div>;
 }
 
-function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments, records, relations, decisions, suggestedCaseId, fristVorgabe, onClose, onAnsehen, onDasselbe, onSave, onMehrere, onLoeschen }: {
+function UploadDialog({ initialFile, betraegeStart, uebergabeVorschlag, source, knownDocuments, records, relations, decisions, suggestedCaseId, fristVorgabe, onClose, onAnsehen, onDasselbe, onSave, onMehrere, onLoeschen }: {
   /** Punkt 3 (03.12.): Eingang aus der Warteschlange löschen – nur, wenn das Fenster aus dem Eingang geöffnet wurde. */
   onLoeschen?: () => void;
+  /** 2.28.145: Beträge aus dem Datei-Organizer bzw. von der Eingangszeile */
+  betraegeStart?: Betrag[];
   initialFile: File | null; source: DocumentIntakeSource;
   /** Gerätetest 02.12.2026: mehrere Dateien oder ein ganzer Ordner gehen in den Eingang (gemeinsamer Dokumenteneingang). */
   onMehrere?: (files: File[], wahl: "dateien" | "ordner") => void;
@@ -6381,7 +6406,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   onAnsehen: (id: string) => void;
   /** „Ist dasselbe“: nichts neu ablegen, den Eingang mit dem vorhandenen Dokument abschließen. */
   onDasselbe: (id: string) => void;
-  onSave: (file: File, data: { category: string; documentDate: string | null; notes: string | null; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordUnion["recordType"]; toId: string; relationType: string }>; newCaseTitle?: string; rejectedContext?: ContextLinkSuggestion; resolveOpenPointEventId?: string; titel?: string | null; textAuszug?: string | null; volltext?: { text: string; quelle: VolltextQuelle } | null; fristen?: IntakeFristWahl[]; steuer?: SteuerMerkmal | null }) => Promise<LocalDocument>;
+  onSave: (file: File, data: { category: string; documentDate: string | null; notes: string | null; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordUnion["recordType"]; toId: string; relationType: string }>; newCaseTitle?: string; rejectedContext?: ContextLinkSuggestion; resolveOpenPointEventId?: string; titel?: string | null; textAuszug?: string | null; volltext?: { text: string; quelle: VolltextQuelle } | null; fristen?: IntakeFristWahl[]; steuer?: SteuerMerkmal | null; betraege?: Betrag[] }) => Promise<LocalDocument>;
 }) {
   const reportActivity = useActivity();
   const initialPlan = initialFile ? buildDocumentIntakePlan({ file: initialFile, source, documents: knownDocuments, records }) : null;
@@ -6479,6 +6504,9 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   const [grenze, setGrenze] = useState(() => aktuelleGrenze());
   const [kleinSchritt, setKleinSchritt] = useState(""); const [kleinFehler, setKleinFehler] = useState(""); const [kleinLaeuft, setKleinLaeuft] = useState(false);
   const [kleinNotiz, setKleinNotiz] = useState("");
+  // 2.28.145: Beträge aus dem Datei-Organizer kamen beim einzelnen Ablegen nicht mit; jetzt stehen sie hier und lassen sich ändern
+  const startBetraege = initialFile && file === initialFile ? betraegeStart || [] : [];
+  const [betragWerte, setBetragWerte] = useState<BetragZeile[]>(() => betragZeilen(betraegeStart || []));
   useEffect(() => { let aus = false; void grenzeMessen().then((g) => { if (!aus) setGrenze(g); }); return () => { aus = true; }; }, []);
   const zuGross = !!file && file.size > grenze.bytes;
   const kleinMachen = async () => {
@@ -6538,13 +6566,14 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     if (entwurfGeladen.current) return; entwurfGeladen.current = true;
     const e = entwurfSchluessel ? PRUEF_ENTWUERFE.get(entwurfSchluessel) : undefined; if (!e) return;
     setOverrides(e.overrides); setLifeArea(e.lifeArea); setDocumentType(e.documentType); setPrivacyClass(e.privacyClass); setCategory(e.category);
-    if (e.titelHand) { setTitelHand(true); setTitel(e.titel); } setNotes(e.notes); setDocumentDate(e.documentDate);
+    if (e.titelHand) { setTitelHand(true); setTitel(e.titel); } setNotes(e.notes); setDocumentDate(e.documentDate); if (e.betraege) setBetragWerte(e.betraege);
   }, [entwurfSchluessel]);
   useEffect(() => {
     if (!entwurfGeladen.current || !entwurfSchluessel || file !== initialFile) return;
-    const eigen = Object.values(overrides).some(Boolean) || titelHand || notes.trim() || documentDate;
-    if (eigen) PRUEF_ENTWUERFE.set(entwurfSchluessel, { lifeArea, documentType, privacyClass, category, overrides, titel, titelHand, notes, documentDate });
-  }, [entwurfSchluessel, file, initialFile, lifeArea, documentType, privacyClass, category, overrides, titel, titelHand, notes, documentDate]);
+    const b = betraegeAusZeilen(betragWerte), eigeneBetraege = !!b.fehler || !betraegeGleich(betraegeStart || [], b.liste);
+    const eigen = Object.values(overrides).some(Boolean) || titelHand || notes.trim() || documentDate || eigeneBetraege;
+    if (eigen) PRUEF_ENTWUERFE.set(entwurfSchluessel, { lifeArea, documentType, privacyClass, category, overrides, titel, titelHand, notes, documentDate, ...(eigeneBetraege ? { betraege: betragWerte } : {}) });
+  }, [entwurfSchluessel, file, initialFile, lifeArea, documentType, privacyClass, category, overrides, titel, titelHand, notes, documentDate, betragWerte, betraegeStart]);
   const fehlerRef = useRef<HTMLDivElement>(null);
   // Punkt 2 (03.12.): das Prüf-Fenster beginnt oben – Kopf sichtbar, auch wenn die Seite darunter gescrollt war.
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -6575,7 +6604,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
   const fristRef = useRef<HTMLElement>(null);
   useEffect(() => { if (!fristVorgabe?.angehakt) return undefined; const t = window.setTimeout(() => fristRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 400); return () => window.clearTimeout(t); }, [fristVorgabe?.angehakt]);
   const selectFile = (selected: File | null) => {
-    setFile(selected); setKleinNotiz(""); setKleinFehler(""); setKleinSchritt(""); setTextHint(""); setBriefHand(false); setBrief(null); setBriefNummern(""); setAllowDuplicate(false); setError(""); setChoiceField(null); setCustomChoice("");
+    setFile(selected); if (selected !== file) setBetragWerte(betragZeilen(selected && selected === initialFile ? betraegeStart || [] : [])); setKleinNotiz(""); setKleinFehler(""); setKleinSchritt(""); setTextHint(""); setBriefHand(false); setBrief(null); setBriefNummern(""); setAllowDuplicate(false); setError(""); setChoiceField(null); setCustomChoice("");
     setNotes(""); setDocumentDate(""); setFremdVerwendet(false);
     setSelectedCaseId(suggestedCaseId || ""); setNewCaseTitle(""); setRejectedContext(undefined); setResolveOpenPointEventId(""); selbstGewaehlt.current = false;
     setZuordnungWahl(new Set()); setTitelHand(false); setTitel(""); setFristWahl({});
@@ -6628,9 +6657,11 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
     const fristen = erkannt.map(fristZeile).filter((z) => z.an);
     const unvollstaendig = fristen.find((z) => !z.title.trim() || !z.datum);
     if (unvollstaendig) { setSubmitting(false); return setError(`${unvollstaendig.art}: bitte Bezeichnung und Datum eintragen oder den Haken entfernen.`); }
+    let betraege: Betrag[] | null = null;
+    try { betraege = betraegeGeaendert(startBetraege, betragWerte) || startBetraege; } catch (reason) { setSubmitting(false); return setError(reason instanceof Error ? reason.message : "Betrag bitte als Zahl eintragen."); }
     // Titel und kurzer Textauszug für die Suche – auch bei Gesundheit (keine Abdeckung in der App, Klaus 30.11.; Brief 2026-12-08 Punkt 17).
     try { await onSave(file, { category: category || "Sonstiges", documentDate: String(form.get("documentDate") || "") || null, notes: [userNotes, kleinNotiz, intakeNotes].filter(Boolean).join(" · ") || null, allowDuplicate, assignmentLinks, newCaseTitle: newCaseTitle.trim() || undefined, rejectedContext, resolveOpenPointEventId: resolveOpenPointEventId || undefined,
-      titel: titel.trim() || null, textAuszug: textHint.slice(0, TEXTAUSZUG_MAX) || null, steuer,
+      titel: titel.trim() || null, textAuszug: textHint.slice(0, TEXTAUSZUG_MAX) || null, steuer, ...(betraege?.length ? { betraege } : {}),
       volltext: textHint.trim() ? { text: textHint, quelle: "eingang" } : null,
       // angehakt mit Textstelle vor Augen = bestätigt (S4); Erinnerung mit Vorlauf und Postweg
       fristen: fristen.map((z) => { const b = z.befund; if (!b) return { recordType: z.recordType, title: z.title.trim(), dueAt: z.datum };
@@ -6668,6 +6699,7 @@ function UploadDialog({ initialFile, uebergabeVorschlag, source, knownDocuments,
       {brief?.thema && <small data-brief-thema>Thema: {brief.thema}</small>}
       {gleich.length > 0 && <div className="intake-brief-gleich" data-brief-gleich>{gleich.map((g) => <span key={g.dokument.id}>{g.nummer.art} {g.nummer.wert} auch in <button type="button" className="text-link" onClick={() => onAnsehen(g.dokument.id)} title="Nur ansehen – diese Prüfung bleibt offen">{dokumentTitel(g.dokument)}</button></span>)}{vorgangAusNummer && <small data-brief-vorgang>{selectedCaseId === vorgangAusNummer ? <>Wird mit dem Vorgang dieser Unterlage verknüpft.</> : <>Vorgang dieser Unterlage: „{String((records.find((record) => record.id === vorgangAusNummer)?.data as { title?: string } | undefined)?.title || "Vorgang")}“ <button type="button" className="text-link" onClick={() => { waehle(vorgangAusNummer); setNewCaseTitle(""); setRejectedContext(undefined); }} data-brief-vorgang-waehlen>Verknüpfen</button></>}</small>}</div>}
     </section>}
+    {file && <BetraegeFeld key={`${file.name}-${file.size}`} zeilen={betragWerte} onZeilen={setBetragWerte} textLaden={() => textHint}/>}
     {file && <SteuerAblegenZeile quelle={{ titel: titel.trim() || undefined, name: file.name, text: textHint || undefined, datum: documentDate || undefined, absender: brief?.absender || undefined }} personen={records.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => ({ id: r.id, name: cockpitRecordLabel(r) }))} wert={steuer} onWert={setSteuer}/>}
     {plan && <section className={`intake-analysis confidence-${Object.values(overrides).some(Boolean) ? "angepasst" : plan.confidence}`} data-zuordnung-karte aria-label="Vorschlag der Dokumentenverarbeitung"><div className="intake-analysis-head"><div><span>Zuordnung prüfen</span><strong data-zuordnung-titel>{titel.trim() || plan.title}</strong><small>Quelle: {quelleName(source)}</small></div><div className="zuordnung-stand"><span className="badge neutral" data-zuordnung-stand>{Object.values(overrides).every(Boolean) ? "bestätigt" : Object.values(overrides).some(Boolean) ? "von dir angepasst" : plan.confidence === "unklar" ? "bitte prüfen" : plan.confidence}</span><label className="check-row zuordnung-stimmt"><input type="checkbox" data-zuordnung-stimmt checked={Object.values(overrides).every(Boolean)} onChange={(event) => setOverrides(event.target.checked ? { lifeArea: true, documentType: true, privacyClass: true, category: true } : { lifeArea: false, documentType: false, privacyClass: false, category: false })}/><span className="zuordnung-stimmt-text">Zuordnung stimmt</span></label></div></div><dl className="intake-choice-grid"><div className="intake-choice-card"><dt>Lebensbereich</dt><dd>{lifeArea}<small>{overrides.lifeArea ? "von dir gewählt" : "Vorschlag der Software"}</small></dd><button type="button" className="intake-choice-tab" onClick={() => openChoice("lifeArea")} aria-label="Lebensbereich auswählen"><Menu size={15}/></button></div><div className="intake-choice-card"><dt>Dokumentenart</dt><dd>{documentType}<small>{overrides.documentType ? "von dir gewählt" : "Vorschlag der Software"}</small></dd><button type="button" className="intake-choice-tab" onClick={() => openChoice("documentType")} aria-label="Dokumentenart auswählen"><Menu size={15}/></button></div><div className="intake-choice-card"><dt>Datenschutz</dt><dd>{privacyClass}<small>{overrides.privacyClass ? "von dir gewählt" : "Vorschlag der Software"}</small></dd><button type="button" className="intake-choice-tab" onClick={() => openChoice("privacyClass")} aria-label="Datenschutzstufe auswählen"><Menu size={15}/></button></div><div className="intake-choice-card"><dt>Bereich</dt><dd>{category}<small>{overrides.category ? "von dir gewählt" : "Vorschlag der Software"}</small></dd><button type="button" className="intake-choice-tab" onClick={() => openChoice("category")} aria-label="Bereich auswählen"><Menu size={15}/></button></div></dl>
       {plan.assignment.steps.filter((step) => step.selectedId && step.stage !== "area" && step.stage !== "case" && ZUORDNUNG_NAMEN[step.stage]).slice(0, 4).map((step) => <label className="intake-assignment intake-zuordnung" key={step.stage} data-zuordnung={step.stage}><input type="checkbox" checked={zuordnungWahl.has(zuordnungKey(step))} onChange={(event) => setZuordnungWahl((alt) => { const neu = new Set(alt); if (event.target.checked) neu.add(zuordnungKey(step)); else neu.delete(zuordnungKey(step)); return neu; })}/><span>{ZUORDNUNG_NAMEN[step.stage]}</span><strong>{step.selectedLabel}</strong><small>{zuordnungWahl.has(zuordnungKey(step)) ? "wird verknüpft" : "Vorschlag – nur mit Haken verknüpfen"}</small></label>)}

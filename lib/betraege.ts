@@ -3,8 +3,9 @@
  * Der Datei-Organizer liefert im Index `betraege: [{ rolle, cent, quelle, sicher, haupt? }]`; die Akte speichert sie am Dokument,
  * zeigt den Hauptbetrag mit Rolle („Auszahlung 1.799,85 €“) und alle in der Karte; Steuermappe/BookLedger tragen sie mit Rolle.
  * Rückwärts: das alte Feld `betrag` (Text „1.799,85 €“) gilt als Hauptbetrag ohne Rolle.
- * Rein, ohne Importe. Der Index ist fremder Inhalt: feste Längen, nur ganze Cent, höchstens 12 Beträge.
+ * Rein; gelesen werden Beträge nur mit dem Betragsleser des Sortier-Kerns (lib/sortierkern/betraege.ts), nie mit einem eigenen Muster. Der Index ist fremder Inhalt: feste Längen, nur ganze Cent, höchstens 12 Beträge.
  */
+import { centAus } from "./sortierkern/betraege.ts";
 export type Betrag = { rolle: string; cent: number; quelle?: string; sicher?: boolean; haupt?: boolean };
 
 /** Bekannte Rollen → Wort in der Oberfläche. Unbekannte Rollen bleiben als Wort stehen (erster Buchstabe groß).
@@ -16,23 +17,21 @@ export const BETRAG_ROLLEN: Record<string, string> = {
   erstattung: "Erstattung", nachzahlung: "Nachzahlung", beitrag: "Beitrag", lohnanteil: "Lohnanteil", mwst: "MwSt.",
   vorauszahlung: "Vorauszahlung", miete: "Miete", nebenkosten: "Nebenkosten", rate: "Rate", gebuehr: "Gebühr",
   zuzahlung: "Zuzahlung", eigenanteil: "Eigenanteil", steuer: "Steuer", betrag: "Betrag", sonstiges: "Sonstiges",
+  "saldo-neu": "Neuer Saldo", "saldo-alt": "Alter Saldo", gutschriften: "Summe Gutschriften", belastungen: "Summe Belastungen",
+  lohnsteuer: "Lohnsteuer", soli: "Solidaritätszuschlag", kirchensteuer: "Kirchensteuer", "sv-an": "Sozialversicherung",
 };
 export const BETRAEGE_MAX = 12;
 
 const text = (v: unknown, max: number) => typeof v === "string" && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v) ? v.trim() : "";
 const rolleSaeubern = (v: unknown) => text(v, 40).toLocaleLowerCase("de").replace(/[^a-zäöüß0-9 ._-]/g, "").replace(/\s+/g, " ").trim().slice(0, 30);
 
-/** „1.799,85 €“, „1799.85“, „-12,00 EUR“ → Cent (positiv); sonst null. */
+/** Ein Feld oder eine Eingabe → Cent (positiv); sonst null. „1.409,46 €“, „1409,46“, „1 409,46“, „1409.46“, „12,5 EUR“, „1.409,-“. Nur wenn der ganze Text ein Betrag ist,
+ *  nie ein Teil der Zahl (2.28.145: eigene Muster machten aus „1409,46“ 409,46). */
 export function centAusText(v: unknown): number | null {
-  const s = text(v, 40).replace(/€|eur(?:o)?/gi, "").replace(/\s/g, "").replace(/^-/, "");
-  if (!s) return null;
-  let n: number;
-  if (/^\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?$/.test(s) || /^\d+(?:,\d{1,2})?$/.test(s)) n = Number(s.replace(/\./g, "").replace(",", "."));
-  else if (/^\d+(?:\.\d{1,2})?$/.test(s)) n = Number(s);
-  else if (/^\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?$/.test(s)) n = Number(s.replace(/,/g, ""));
-  else return null;
-  const c = Math.round(n * 100);
-  return Number.isSafeInteger(c) && c > 0 ? c : null;
+  const s = text(v, 40).replace(/€|(?<!\p{L})eur(?:o)?(?!\p{L})/giu, "").trim();
+  if (!/^[−–-]?\s*\d[\d.,\s'’‘´]*(?:--?|[–—])?$/.test(s)) return null;
+  const c = centAus(`${s} €`), n = c === null ? null : Math.abs(c);
+  return n !== null && Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
 /** Ein Betrag aus fremdem Inhalt (Index, Register) – oder null. */

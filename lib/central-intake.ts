@@ -1,3 +1,4 @@
+import type { Betrag } from "./betraege";
 import type { KiAblage } from "./ki-sortieren-eingang";
 import type { ProUebergabe } from "./pro-verbund-vertrag";
 import { kernFrist } from "./sortier-vorschlag.ts";
@@ -69,7 +70,7 @@ export type CentralIntakeAnalysis = {
 export type CentralIntakeQueueItem = {
   proUebergabe?: ProUebergabe;
   /** 2.28.121 B Punkt 10: an der Eingangszeile von Hand gesetzt – gilt im Prüf-Fenster und beim Sammel-Ablegen vor dem Vorschlag. */
-  angaben?: { titel?: string; bereich?: string; personId?: string; vorgangId?: string };
+  angaben?: { titel?: string; bereich?: string; personId?: string; vorgangId?: string; /** 2.28.145: Beträge von Hand (Geändertes mit `quelle: "du"`) */ betraege?: Betrag[] };
   uebergabeVorschlag?: UebergabeVorschlag;
   uebergabeHinweis?: string;
   /** Im Datei-Organizer bestätigt (Klaus 30.11.2026): wird ohne zweites Gegenlesen abgelegt. */

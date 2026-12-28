@@ -11,6 +11,7 @@ import { useHandyBesitzer } from "./handy-besitzer";
 import { workspaceStorage } from "../lib/demo-workspace";
 import { STEUER_KATEGORIEN, SITUATION_START, eur, kategorieTipp, kategorieVon, mappeBauen, merkmalLesen, situationChips, situationLesen, steuerJahre, steuerVorschlag,
   type SteuerDokument, type SteuerKategorieId, type SteuerMerkmal, type SteuerPerson, type SteuerSituation, type SteuerVorschlag } from "../lib/steuermappe";
+import { centAusText } from "../lib/betraege";
 import type { LocalDocument } from "./local-vault";
 
 const SITUATION_SCHLUESSEL = "familienakte-steuer-situation-v1";
@@ -25,7 +26,8 @@ export function steuerDokument(d: LocalDocument): SteuerDokument {
   return { id: d.id, titel: (d.titel || d.originalName.replace(/\.[A-Za-z0-9]{1,6}$/, "").replace(/_/g, " ")).replace(/\s+/g, " ").trim(), name: d.originalName, datum: d.documentDate, hinzugefuegt: d.addedAt, bereich: d.category,
     text: d.textAuszug, mime: d.mimeType, groesse: d.sizeBytes, sha256: d.checksum || null, steuer: merkmalLesen(d.steuer), aussortiert: !!d.aussortiert, ...(d.betraege?.length ? { betraege: d.betraege } : {}) };
 }
-const centAus = (t: string): number | null => { const s = t.replace(/[€\s]/g, ""); if (!s) return null; const z = Number(s.replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return Number.isFinite(z) && z >= 0 ? Math.round(z * 100) : null; };
+/** Eingabe von Hand → Cent (2.28.145: derselbe Betragsleser wie überall); „0“ bleibt erlaubt. */
+const centAus = (t: string): number | null => /^\s*0+(?:[.,]0{1,2})?\s*€?\s*$/.test(t) ? 0 : /^\s*[−–-]/.test(t) ? null : centAusText(t);
 const centText = (c: number | null | undefined) => c == null ? "" : (c / 100).toFixed(2).replace(".", ",");
 const tag = (iso: string | null | undefined) => iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : "";
 const vorjahr = () => new Date().getFullYear() - 1;

@@ -5,7 +5,8 @@
  */
 import { erkenneAbsender, erkenneBetrag, erkenneDatum } from "./sortierkern/erkennen.ts";
 import { betragBrutto } from "./betrag-brutto.ts";
-import { betragText, hauptBetrag, rolleWort, type Betrag } from "./betraege.ts";
+import { betragText, centAusText, hauptBetrag, rolleWort, type Betrag } from "./betraege.ts";
+import { betragFunde } from "./sortierkern/betraege.ts";
 export type SteuerKategorieId = "lohn" | "arbeit" | "vorsorge" | "kinder" | "haus" | "gesundheit" | "spenden" | "geldanlage" | "vermietung" | "finanzamt";
 export type SteuerRichtung = "aus" | "ein" | "info";
 
@@ -136,7 +137,12 @@ export type SteuerVorschlag = { kategorie: SteuerKategorieId; jahr: number; cent
 export type SteuerQuelle = { titel?: string | null; name?: string | null; text?: string | null; datum?: string | null; hinzugefuegt?: string | null; bereich?: string | null; absender?: string | null;
   /** 2.28.125: Beträge mit Rolle (Organizer) – Lohnanteil bzw. Hauptbetrag gehen vor dem Lesen im Text. */ betraege?: Betrag[] | null };
 
-const cent = (s: string) => Math.round(Number(s.replace(/[^\d,]/g, "").replace(",", ".")) * 100);
+const LOHNANTEIL = /lohnanteil|arbeitskosten|lohnkosten|anteil (?:arbeit|lohn)|davon arbeit/gi;
+/** Der Lohnanteil aus dem Text: der erste Betrag hinter dem Wort (höchstens 40 Zeichen, keine andere Zahl dazwischen). */
+function lohnanteilImText(text: string) {
+  for (const m of text.matchAll(LOHNANTEIL)) { const danach = text.slice(m.index + m[0].length, m.index + m[0].length + 80).replace(/[\r\n]/g, " "), f = betragFunde(danach)[0]; if (f && f.index <= 40 && !/\d/.test(danach.slice(0, f.index))) return f; }
+  return null;
+}
 const ZAHLUNG = /(?:bezahlt|gezahlt|überwiesen|ueberwiesen|zahlungseingang|abgebucht|eingezogen|zahlung)\s*(?:am|vom)?\s*:?\s*(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})/i;
 
 /** Vorschlag aus Titel, Dateiname und gelesenem Text (Sortier-Kern für Betrag, Datum, Absender). Ohne Treffer: null. */
@@ -167,12 +173,13 @@ export function steuerVorschlag(q: SteuerQuelle, situation: SteuerSituation = SI
     if (treffer.k === "haus" && lohnanteil) betrag = lohnanteil.cent;
     else if (treffer.k !== "lohn" && treffer.k !== "finanzamt" && treffer.k !== "haus") betrag = hauptBetrag(q.betraege)?.cent ?? null;
   }
-  if (betrag === null && treffer.k === "haus") {
-    const lohn = text.match(/(?:lohnanteil|arbeitskosten|lohnkosten|anteil (?:arbeit|lohn)|davon arbeit)[^0-9]{0,40}(\d{1,3}(?:\.\d{3})*,\d{2})/i);
-    if (lohn) betrag = cent(lohn[1]);
-  }
+  let unklar = false; // ein Betrag ist da, aber nicht sicher zu lesen: dann lieber keiner als ein falscher
+  if (betrag === null && treffer.k === "haus") { const f = lohnanteilImText(text); if (f?.sicher) betrag = f.cent; else unklar = !!f; }
   // 121 B Punkt 9: Gesamtbetrag (brutto, „zu zahlen“) vor dem Kern – der nahm „Nettobetrag“ (lib/betrag-brutto.ts).
-  if (betrag === null && text && treffer.k !== "lohn" && treffer.k !== "finanzamt") { const b = betragBrutto(text); if (b) betrag = b.cent; else { const k = erkenneBetrag(text); if (k && !/netto|mwst|ust|steuer/i.test(k.grund)) betrag = cent(k.wert); } }
+  if (betrag === null && !unklar && text && treffer.k !== "lohn" && treffer.k !== "finanzamt") {
+    const b = betragBrutto(text);
+    if (b) betrag = b.unklar ? null : b.cent; else { const k = erkenneBetrag(text); if (k && !/netto|mwst|ust|steuer/i.test(k.grund)) betrag = centAusText(k.wert); }
+  }
   const absender = q.absender || (text ? erkenneAbsender(text)?.wert : undefined) || null;
   return { kategorie: treffer.k, jahr, cent: betrag && betrag > 0 ? betrag : null, absender, grund: `${treffer.was} (Wort im ${treffer.wo})`, jahrPruefen };
 }

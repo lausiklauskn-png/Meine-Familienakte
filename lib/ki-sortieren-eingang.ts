@@ -5,7 +5,7 @@
  * Ergebnis sind Vorschläge an den Eingängen („große KI“), die erst im Prüf-Fenster bestätigt werden. Kein Netzweg, kein DOM.
  */
 import { ebnen, leckSuchen, mitNamensTeilen, maskieren, stellenOhnePersonen, zurueckfuehren, type MaskeProfil, werteEbnen } from "./maske.ts";
-import type { Betrag } from "./betraege";
+import { centAusText, type Betrag } from "./betraege.ts";
 import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, echteLecks, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
@@ -170,14 +170,7 @@ export function kiAblage(p: Pseudonymisierer, z: EingangPlanZeile & { wahl: stri
 }
 
 /** Betrag „1.234,56 €“ → Cent; unlesbar → null (wird nicht mitgezählt). */
-export function cent(b: string | undefined): number | null {
-  if (!b) return null;
-  const t = b.replace(/[€\s]|EUR/gi, "");
-  const m = t.match(/^-?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?$/) || t.match(/^-?(\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/);
-  if (!m) return null;
-  const n = Number(m[1].replace(/[.,]/g, "")) * 100 + Number((m[2] || "0").padEnd(2, "0"));
-  return Number.isFinite(n) ? n : null;
-}
+export const cent = (b: string | undefined): number | null => centAusText(b);
 
 export type VorgangGruppe<Z> = { vorgang: string; zeilen: Z[]; rein: number; raus: number };
 

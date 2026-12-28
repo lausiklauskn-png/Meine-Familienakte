@@ -1,4 +1,4 @@
-import { BETRAG_ROLLEN, rolleAus } from "./betraege.ts";
+import { BETRAG_ROLLEN, centAus, rolleAus } from "./betraege.ts";
 /**
  * „Mit großer KI sortieren“ (Klaus 28.11.2026) – Kern ohne Oberfläche und ohne Netz.
  * Auftrag an eine große KI (feste Fachliste, Fachregel als Daten, Antwortformat), Prüfung des zurückgekommenen Sortierplans
@@ -153,13 +153,10 @@ const kurz = (s: unknown, n: number) => (typeof s === "string" ? rein(s).replace
 const ERLAUBT = new Set(["kennung", "fach", "bereich", "zweitfach", "zweitbereich", "fristen", "begruendung", "begründung", "sicher", "art", "absender", "vorgang", "betrifft", "betrag", "betraege", "richtung"]);
 
 const PLATZHALTER = /^⟦[A-ZÄÖÜ]+-\d+⟧$/;
-/** Betrag „1.234,56“, „1234.56“ oder Zahl → „1234,56“; sonst null. */
+/** Betrag „1.234,56“, „1234.56“, „1.318,-“ oder Zahl → „1234,56“ (mit Minus, wenn eines dasteht); sonst null. Gelesen vom EINEN Betragsleser. */
 function betragAus(v: unknown): string | null {
-  const t = typeof v === "number" ? String(v) : typeof v === "string" ? rein(v).replace(/[€\s]|EUR/gi, "") : "";
-  const m = t.match(/^-?(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?$/) || t.match(/^-?(\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/);
-  if (!m) return null;
-  const ganz = m[1].replace(/[.,]/g, ""); if (ganz.length > 9) return null;
-  return `${String(+ganz)},${(m[2] || "00").padEnd(2, "0")}`;
+  const c = centAus(typeof v === "number" ? (Number.isFinite(v) ? v.toFixed(2) : "") : typeof v === "string" ? rein(v) : ""); if (c === null) return null;
+  return `${c < 0 ? "-" : ""}${Math.floor(Math.abs(c) / 100)},${String(Math.abs(c) % 100).padStart(2, "0")}`;
 }
 /** Sieht nach Pfad, Befehl oder Adresse aus – wird nie übernommen. */
 const VERDAECHTIG = /(?:^|\s)(?:\/|[A-Za-z]:\\|\.\.\/)|\b(?:rm|del|mv|cp|curl|wget|powershell|bash|sudo)\s|<script|javascript:|https?:\/\//i;

@@ -77,7 +77,8 @@ import type {
   MemoryOpenStatus,
 } from "../lib/family-memory.ts";
 import { merkmalLesen, type SteuerMerkmal } from "../lib/steuermappe.ts";
-import { betraegeLesen, type Betrag } from "../lib/betraege.ts";
+import { betraegeGleich, betraegeLesen, type Betrag } from "../lib/betraege.ts";
+import { BETRAEGE_HAND, BETRAEGE_NACHGERECHNET, BETRAEGE_ZURUECK, betraegeVonHand, betraegeZeile, nachgerechnet, notizBetragErsetzen, notizMitBetraegen, vonHandMarkieren, type BetragVorschlag } from "../lib/betraege-nachrechnen.ts";
 import { buildMemoryDraftEntry, FAMILY_MEMORY_VERSION, isMemoryRecord, istStimmung, memoryData, sortMemoryDraftQueue, type Stimmung } from "../lib/family-memory.ts";
 import type { ContextLinkDecision, ContextSourceType } from "../lib/family-context-linking.ts";
 import { analyzeInventoryFiles, createInventoryLearningSignal, type InventoryAssignmentReference, type InventoryContentStatus, type InventoryItem, type InventoryLearningSignal, type InventorySourceFile, type InventorySourceKind } from "../lib/fawoga-inventory.ts";
@@ -3650,7 +3651,7 @@ export async function dokumentAusOrganizerAktualisieren(handle: FileSystemDirect
     if (wieder?.nurFinden) return { document: treffer.doc, aenderungen: [], wie: treffer.wie };
     const document = treffer.doc;
     const protokoll = index.auditLog.filter((e) => e.recordId === document.id);
-    const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert") };
+    const vonHand = { titel: protokoll.some((e) => e.action === "Titel geändert"), bereich: protokoll.some((e) => e.action === "Bereich geändert"), datum: protokoll.some((e) => e.action === "Datum geändert"), betraege: betraegeVonHand(index.auditLog).has(document.id) };
     const { felder, aenderungen } = organizerAktualisierung({ titel: document.titel, category: document.category, documentDate: document.documentDate, notes: document.notes, betraege: document.betraege }, { ...neu, betraege: betraegeLesen(neu.betraege) }, vonHand);
     // 2.28.131: Person mit aktualisieren – von Hand Zugeordnetes bleibt, nur frühere Organizer-Zuordnungen werden ersetzt
     const pv = index.relations.filter((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "person" && r.relationType === "betrifft");
@@ -3835,6 +3836,65 @@ export async function dokumenteFelderZurueck(handle: FileSystemDirectoryHandle, 
       index.relations = index.relations.filter((x) => !(x.fromType === "document" && x.fromId === r.id && x.toType === "person" && (!x.relationType || x.relationType === "betrifft"))).concat(r.personen);
       index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VORBILD_ZURUECK, recordId: r.id, details: "Angaben wie vorher.", ...(r.protokoll?.length ? { zurueckIds: r.protokoll } : {}) });
       n++;
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
+  });
+}
+
+/** Der erkannte Text einer Unterlage zum Vergleichen: der ganze, sonst der Auszug im Register. */
+export async function dokumentBetraegeText(handle: FileSystemDirectoryHandle, doc: Pick<LocalDocument, "id" | "volltext" | "textAuszug">): Promise<string> {
+  const v = doc.volltext ? await dokumentVolltext(handle, doc) : null; return v?.text || doc.textAuszug || "";
+}
+/** 2.28.145: Stand der Beträge VOR einer Änderung; `nachher` = was die Änderung hinterließ (hat es seitdem jemand geändert, bleibt das). */
+export type BetraegeRueck = { id: string; betraege: Betrag[] | null; notes: string | null; nachher: { betraege: Betrag[]; notes: string | null }; protokoll: string };
+/** Ein Schreiben für alle: `rechne` gibt die neuen Beträge (und die Notiz) einer Unterlage zurück, null = unverändert. */
+async function betraegeSchreiben(handle: FileSystemDirectoryHandle, ids: readonly string[], aktion: string, rechne: (d: LocalDocument, index: VaultIndex) => { betraege: Betrag[]; notes: string | null; text: string; /** geänderte Beträge (ohne = 1) */ zahl?: number } | null) {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), rueck: BetraegeRueck[] = [], jeId = new Map(index.documents.map((d) => [d.id, d])); let n = 0;
+    for (const id of new Set(ids)) {
+      const document = jeId.get(id), neu = document && rechne(document, index); if (!document || !neu) continue;
+      const vorher = { betraege: document.betraege?.length ? document.betraege : null, notes: document.notes }, eintrag = crypto.randomUUID();
+      if (neu.betraege.length) document.betraege = neu.betraege; else delete document.betraege;
+      document.notes = neu.notes; document.updatedAt = am;
+      index.auditLog.unshift({ id: eintrag, at: am, action: aktion, recordId: id, details: neu.text.slice(0, 900) });
+      n += neu.zahl ?? 1; rueck.push({ id, ...vorher, nachher: { betraege: neu.betraege, notes: neu.notes }, protokoll: eintrag });
+    }
+    if (rueck.length) await writeIndex(handle, index);
+    return { n, rueck };
+  });
+}
+/** Beträge einer Unterlage von Hand setzen (Stift in der Bibliothek). Geändertes trägt `quelle: "du"`; KI, Organizer und Nachrechnen lassen diese Unterlage danach in Ruhe. */
+export async function dokumentBetraegeSetzen(handle: FileSystemDirectoryHandle, id: string, liste: Betrag[]) {
+  return betraegeSchreiben(handle, [id], BETRAEGE_HAND, (d) => {
+    const alt = d.betraege || [], neu = vonHandMarkieren(alt, betraegeLesen(liste)); if (betraegeGleich(alt, neu)) return null;
+    return { betraege: neu, notes: notizMitBetraegen(d.notes, neu), text: `Beträge: „${betraegeZeile(alt)}“ → „${betraegeZeile(neu)}“ (von dir).` };
+  });
+}
+/** „Beträge nachrechnen“ › Übernehmen: nur die angehakten Vorschläge, nur wo noch der geprüfte Betrag steht und niemand von Hand eingegriffen hat. */
+export async function dokumenteBetraegeNachrechnen(handle: FileSystemDirectoryHandle, wahl: BetragVorschlag[]) {
+  let hand: { index: VaultIndex; ids: Set<string> } | null = null; const jeId = new Map<string, BetragVorschlag[]>(); for (const v of wahl) if (!v.nurHinweis && v.neu) jeId.set(v.id, [...(jeId.get(v.id) || []), v]);
+  return betraegeSchreiben(handle, [...jeId.keys()], BETRAEGE_NACHGERECHNET, (d, index) => {
+    if (hand?.index !== index) hand = { index, ids: betraegeVonHand(index.auditLog) }; if (hand.ids.has(d.id)) return null;
+    const v = jeId.get(d.id)!, alt = d.betraege || [], nurNotiz = alt.length ? undefined : v.find((x) => x.stelle === -1 && x.neu !== null), neu = betraegeLesen(nachgerechnet(alt, v));
+    const notes = nurNotiz ? notizBetragErsetzen(d.notes, nurNotiz.alt, nurNotiz.neu!) : notizMitBetraegen(d.notes, neu);
+    if (nurNotiz ? notes === d.notes : betraegeGleich(alt, neu)) return null;
+    return { betraege: neu, notes, zahl: nurNotiz ? 1 : alt.filter((b, i) => v.some((x) => x.stelle === i && x.alt === b.cent && b.quelle !== "du")).length, text: nurNotiz ? `Betrag in der Notiz: ${(nurNotiz.alt / 100).toFixed(2).replace(".", ",")} → ${(nurNotiz.neu! / 100).toFixed(2).replace(".", ",")} € (aus dem erkannten Text, bestätigt).` : `Beträge: „${betraegeZeile(alt)}“ → „${betraegeZeile(neu)}“ (aus dem erkannten Text, bestätigt).` };
+  });
+}
+/** „Rückgängig“: Beträge und Notiz wie vorher – nur, wo seitdem niemand etwas daran geändert hat. */
+export async function dokumenteBetraegeZurueck(handle: FileSystemDirectoryHandle, rueck: BetraegeRueck[]) {
+  const jeId = new Map(rueck.map((r) => [r.id, r]));
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(); let n = 0;
+    for (const document of index.documents) {
+      const r = jeId.get(document.id); if (!r || !betraegeGleich(document.betraege, r.nachher.betraege)) continue;
+      if (r.betraege) document.betraege = r.betraege; else delete document.betraege;
+      document.notes = document.notes === r.nachher.notes ? r.notes : r.betraege ? notizMitBetraegen(document.notes, r.betraege) : document.notes;
+      document.updatedAt = am; n++;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: BETRAEGE_ZURUECK, recordId: r.id, details: `Beträge wieder „${betraegeZeile(r.betraege)}“.`, zurueckIds: [r.protokoll] });
     }
     if (n) await writeIndex(handle, index);
     return n;
