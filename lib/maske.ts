@@ -1573,6 +1573,7 @@ export function listeMitTrenner(text: string): string[] {
       const namen = kopf.map(istName), andere = kopf.filter((_, k) => !namen[k]); if (!namen.some(Boolean)) continue;
       if (andere.some((x) => T_WARE.test(x)) || (andere.length > 0 && !andere.some((x) => T_ZAHL.test(x) || T_TEXT.test(x) || S_PERSOENLICH.test(x) || SPALTE.some(([re]) => re.test(x))))) continue; // „Name – Preis“ ist eine Warenliste
       const einzeln = andere.some((x) => S_PERSOENLICH.test(x)) || !kopf.some((x) => /^namen?$/i.test(x));
+      const dinge = !einzeln && andere.some((x) => /^(?:zählerstand|verbrauch|kosten|preis|fällig|kategorie|typ|art)$/i.test(x)), offen: string[] = []; // „Name – Verbrauch: Strom, Wasser“
       let treffer = 0, j = i + 1;
       for (let leer = 0; j < zeilen.length; j++) {
         const z = zeilen[j]; if (z === zeilen[i]) break; /* dieselbe Überschrift noch einmal: ab dort liest der nächste Durchgang */ if (!treffer && j - i > 500) break; /* 500 Zeilen ohne einen Namen: keine Personenliste */
@@ -1581,10 +1582,13 @@ export function listeMitTrenner(text: string): string[] {
         w.forEach((wert, k) => {
           if (!namen[k] || /[⟦\d]/.test(wert)) return;
           const rein = wert.replace(/^(?:[-*•][ \t]+|(?:Herrn?|Frau)[ \t]+)/u, "").replace(/[ \t]*\([^()]{0,40}\)$/u, ""), teile = rein.split(/,?[ \t]+/).filter(Boolean), gross = teile.filter((x) => !N_PARTIKEL.test(x));
-          if (!gross.length || gross.length > 6 || gross.some((x) => !wort.test(x)) || FIRMA_IN_ZEILE.test(rein) || istFeldwort(rein) || gross.some(kein) || (gross.length < 2 && (!einzeln || rein.length < 3))) return;
+          if (!gross.length || gross.length > 6 || gross.some((x) => !wort.test(x)) || FIRMA_IN_ZEILE.test(rein) || istFeldwort(rein) || gross.some(kein) || (gross.length < 2 && (rein.length < 3 || dinge))) return;
+          // nur ein Nachname unter „Name – Beitrag“: verdeckt; ein gewöhnliches Wort („Sommer“) dann, wenn die Liste sonst Namen nennt
+          if (gross.length < 2 && !einzeln && (alltagsFest(rein) || alsHauptwort(text, rein))) { offen.push(rein); return; }
           treffer++; aus.add(rein); if (/,/.test(rein)) for (const x of gross) if (x.length > 1) aus.add(x);
         });
       }
+      if (treffer >= offen.length) for (const x of offen) aus.add(x);
       if (treffer) { i = Math.max(i, j - 2); break; } // die gelesenen Zeilen nicht noch einmal als Überschrift ansehen
     }
   }
