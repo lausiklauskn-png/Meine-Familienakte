@@ -2,7 +2,8 @@
    „in den Farben von Familienakte“). Letztes Stylesheet (tools/wfpdf-app-patch.mjs); der Klon selbst ist byte-1:1.
    Workflow-PDF-Rot (#E0231B) → Petrol der Akte, Blau → Navy, Flächen und Linien wie app/globals.css.
    Ausgeblendet: Mycel-Leiste (Klaus: „Weglassen“), Installieren und ⟳ (gehören zur Akte, nicht zum Klon),
-   „Im Netz antworten“ (braucht den Mycel-Knoten). */
+   „Im Netz antworten“ (braucht den Mycel-Knoten), „Suche nach Bedeutung“ (Modul 03/04 liegen nicht im Klon, der Knopf endete in
+   „ging nicht“; ab Kern 1.2.18 stünde das Angebot unter jeder Suche – die Akte hat ihre eigene Bedeutungssuche). */
 :root{
   --rot:#087f7a;--rot-d:#0b3154;--rot-h:#e8f6f5;--blau:#164f7d;--blau-h:#edf5fb;
   --ink:#15283a;--ink2:#627181;--linie:#d8e2ea;--grund:#f2f7fa;--flaeche:#fff;--ok:#167249;
@@ -10,6 +11,7 @@
 }
 .kopf{border-bottom-color:#087f7a}
 .netzleiste,#btnInstall,#stInstall,#btnNeu,[data-netz-antworten]{display:none!important}
+#bedeutungLeiste,[data-bed-angebot],[data-bed-fehler]{display:none!important}
 .sprach-liste .wahl.on{outline-color:#087f7a}
 #bibMic.hoert{background:#087f7a}
 .fund.akt{border-color:#087f7a;box-shadow:0 0 0 3px rgba(8,127,122,.35)}
