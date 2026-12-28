@@ -5007,3 +5007,9 @@ html[data-arbeitet], html[data-arbeitet] * { cursor: progress; }
 .bereich-unterlagen { padding: .625rem; }
 .bereich-unterlagen > h3 { margin: .25rem 0; }
 .bereich-unterlagen .search-more { align-items: center; padding: .375rem 0 0; }
+
+/* 2.28.146 „Doppelte suchen“: das Fenster liegt unter der Vorschau (110), damit „Ansehen“ darüber aufgeht */
+.modal-backdrop.doppelte-unterlagen { z-index: 105; }
+.doppelte-zeile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .4rem; align-items: start; }
+.doppelte-zeile > span { display: grid; min-width: 0; justify-items: start; }
+.doppelte-zeile .text-link { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }

@@ -3790,6 +3790,13 @@ export async function vorbildUnterlagen(handle: FileSystemDirectoryHandle): Prom
   return unterlagenAusRegister(index.documents, index.relations, index.auditLog, (d) => dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]));
 }
 
+export type DoppelEintrag = { id: string; titel: string; bereich: string; datum: string | null; abgelegt: string; checksum: string | null; text: string | null; verknuepft: number };
+/** 2.28.146: Unterlagen für „Doppelte suchen“ – nur das Register, keine Datei wird gelesen. */
+export async function doppelteEintraege(handle: FileSystemDirectoryHandle): Promise<DoppelEintrag[]> {
+  const index = await readIndex(handle), n = new Map<string, number>(); for (const r of index.relations) for (const id of [r.fromType === "document" ? r.fromId : "", r.toType === "document" ? r.toId : ""]) if (id) n.set(id, (n.get(id) || 0) + 1);
+  return index.documents.filter((d) => !d.aussortiert).map((d) => ({ id: d.id, titel: d.titel || d.originalName, bereich: dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]), datum: d.documentDate || null, abgelegt: d.addedAt, checksum: d.checksum || null, text: d.textAuszug || null, verknuepft: n.get(d.id) || 0 }));
+}
+
 /** 2.28.141: Vorschläge für „Titel an das Schema anpassen (n)“ aus dem Register (nur lesen; Regeln in lib/titel-schema.ts). */
 export async function titelSchemaVorschlaege(handle: FileSystemDirectoryHandle): Promise<EinordnenVorschlag[]> {
   const index = await readIndex(handle);
