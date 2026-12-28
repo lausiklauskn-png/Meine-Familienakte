@@ -4,9 +4,9 @@
  * Gelesen wird mit dem gemeinsamen Betragsleser (lib/betraege.ts); gespeichert erst mit dem Formular darum herum.
  */
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Euro, Plus, X } from "lucide-react";
 import { InfoPopover } from "./ui-controls";
-import { BETRAEGE_MAX, BETRAG_ROLLEN, betraegeGleich, centAusText, rolleWort, type Betrag } from "../lib/betraege";
+import { BETRAEGE_MAX, BETRAG_ROLLEN, betraegeGleich, betragText, centAusText, rolleWort, type Betrag } from "../lib/betraege";
 import { notizBetrag, vonHandMarkieren } from "../lib/betraege-nachrechnen";
 import { textFunde } from "../lib/sortierkern/betraege";
 
@@ -23,7 +23,7 @@ export const betragZeilen = (l: readonly Betrag[]) => l.map(zeileAus);
 /** Zeilen → Beträge. Leere Zeilen zählen nicht; Unlesbares ist ein Fehler, nie ein geratener Betrag. */
 export function betraegeAusZeilen(zeilen: readonly BetragZeile[]): { liste: Betrag[]; fehler: string | null } {
   const liste: Betrag[] = [];
-  for (const z of zeilen) { if (!z.text.trim()) continue; const cent = centAusText(z.text); if (cent === null) return { liste: [], fehler: `Betrag „${z.text.trim().slice(0, 30)}“ bitte als Zahl eintragen, z. B. 1.250,00.` }; liste.push({ rolle: z.rolle, cent, ...(z.haupt ? { haupt: true } : {}) }); }
+  for (const z of zeilen) { if (!z.text.trim()) continue; const cent = centAusText(z.text); if (cent === null) return { liste: [], fehler: `Betrag „${z.text.trim().slice(0, 30)}“ bitte als Zahl mit Komma eintragen, z. B. 1.250,00.` }; liste.push({ rolle: z.rolle, cent, ...(z.haupt ? { haupt: true } : {}) }); }
   if (liste.length && !liste.some((b) => b.haupt)) liste[0].haupt = true;
   return { liste: [...liste.filter((b) => b.haupt), ...liste.filter((b) => !b.haupt)], fehler: null };
 }
@@ -33,8 +33,8 @@ export function betraegeGeaendert(start: readonly Betrag[], zeilen: readonly Bet
   return betraegeGleich(start, liste) ? null : vonHandMarkieren(start, liste);
 }
 
-export function BetraegeFeld({ zeilen, onZeilen, textLaden }: { zeilen: BetragZeile[]; onZeilen: (z: BetragZeile[]) => void; /** der erkannte Text der Unterlage */ textLaden?: () => Promise<string> | string }) {
-  const [text, setText] = useState<string | null>(null), [auf, setAuf] = useState(false);
+export function BetraegeFeld({ zeilen, onZeilen, textLaden, knapp = false }: { /** zuerst nur ein Knopf (Eingangszeile: die Karte bleibt am Handy kurz) */ knapp?: boolean; zeilen: BetragZeile[]; onZeilen: (z: BetragZeile[]) => void; /** der erkannte Text der Unterlage */ textLaden?: () => Promise<string> | string }) {
+  const [text, setText] = useState<string | null>(null), [auf, setAuf] = useState(false), [offen, setOffen] = useState(!knapp);
   const aktiv = useRef<string | null>(null), fokus = useRef<string | null>(null), kasten = useRef<HTMLFieldSetElement>(null);
   const setze = (key: string, mehr: Partial<BetragZeile>) => onZeilen(zeilen.map((z) => z.key === key ? { ...z, ...mehr } : mehr.haupt ? { ...z, haupt: false } : z));
   const dazu = (wert = "") => { const z = { key: `b${naechste++}`, rolle: zeilen.length ? "sonstiges" : "zu-zahlen", text: wert, haupt: !zeilen.length }; aktiv.current = z.key; onZeilen([...zeilen, z]);
@@ -47,6 +47,9 @@ export function BetraegeFeld({ zeilen, onZeilen, textLaden }: { zeilen: BetragZe
   const funde = useMemo(() => auf && text ? textFunde(text).slice() : [], [auf, text]), imText = useMemo(() => new Set(funde.map((f) => f.cent)), [funde]);
   const fehlt = (z: BetragZeile) => { if (!auf || !text) return false; const c = centAusText(z.text); return c !== null && !imText.has(c); };
   const rollen = (r: string) => [...new Set([r, ...Object.keys(BETRAG_ROLLEN)])];
+  const h = zeilen.find((z) => z.haupt), hc = h ? centAusText(h.text) : null;
+  const kurz = h ? `${hc ? betragText({ rolle: h.rolle, cent: hc }) : h.text}${zeilen.length > 1 ? ` + ${zeilen.length - 1}` : ""}` : "Betrag";
+  if (!offen) return <button type="button" className="button secondary symbol-handy" onClick={() => { setOffen(true); if (!zeilen.length) dazu(); }} title={h ? `Beträge ändern: ${kurz}` : "Betrag eintragen"} aria-label={h ? `Beträge ändern: ${kurz}` : "Betrag eintragen"} data-betraege-oeffnen><Euro size={15} aria-hidden="true"/><span className="knopf-wort">{kurz}</span></button>;
   return <fieldset className="betraege-feld" ref={kasten} data-betraege-feld>
     <legend><span>Beträge</span><InfoPopover label="Beträge erklären" text={"Der Punkt vorn markiert den Hauptbetrag. Er steht in der Liste und gilt für die Steuermappe als Vorschlag.\nWas du hier änderst, bleibt: Weder KI noch Datei-Organizer noch „Beträge nachrechnen“ überschreiben es."}/></legend>
     {zeilen.map((z) => <div key={z.key} className="betraege-zeile" data-betrag-zeile={z.key}>

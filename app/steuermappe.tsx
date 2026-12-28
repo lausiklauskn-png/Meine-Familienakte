@@ -45,7 +45,7 @@ export function SteuerDialog({ titel, start, vorschlag, personen, onSpeichern, o
   const [laeuft, setLaeuft] = useState(false); const [fehler, setFehler] = useState("");
   const jahre = useMemo(() => { const h = new Date().getFullYear(); const l = new Set([h + 1, h, h - 1, h - 2, h - 3, jahr]); return [...l].sort((a, b) => b - a); }, [jahr]);
   const tun = async (m: SteuerMerkmal | null) => { setLaeuft(true); setFehler(""); try { await onSpeichern(m); onZu(); } catch (e) { setFehler(e instanceof Error ? e.message : "Nicht gespeichert."); } finally { setLaeuft(false); } };
-  const speichern = () => { const c = centAus(betrag); if (betrag.trim() && c === null) { setFehler("Betrag bitte als Zahl, z. B. 42,90."); return; } void tun({ stand: "ja", jahr, kategorie, person: person || null, cent: c, absender: ja?.absender ?? vorschlag?.absender ?? null, am: new Date().toISOString(), uebergeben: ja?.uebergeben ?? null }); };
+  const speichern = () => { const c = centAus(betrag); if (betrag.trim() && c === null) { setFehler("Betrag bitte als Zahl mit Komma, z. B. 1.250,00."); return; } void tun({ stand: "ja", jahr, kategorie, person: person || null, cent: c, absender: ja?.absender ?? vorschlag?.absender ?? null, am: new Date().toISOString(), uebergeben: ja?.uebergeben ?? null }); };
   // B2 (HS2 10.12.2026): an der Kopfzeile verschiebbar wie das ✦-Fenster (Platz je Gerät gemerkt, Doppeltipp setzt zurück).
   const flug = useVerschiebbar<HTMLDivElement>("familienakte_steuer_fenster_lage_v1", { sichtbar: 72, sichtbarLinks: 120 });
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !laeuft) onZu(); }} onKeyDown={(e) => { if (e.key === "Escape") onZu(); }}>

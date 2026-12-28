@@ -4,7 +4,7 @@
  * Liefert, was für Familienakte und Haushaltsbuch zählt: Zeitraum, Brutto, Netto, Auszahlung, Steuern, Sozialversicherung,
  * Steuerklasse, Steuer-ID, SV-Nummer, Krankenkasse und die einzelnen Bezüge (Gehalt, Provision, Zuschläge …).
  */
-import { betragFunde } from "./betraege.ts";
+import { betragFunde, textFunde } from "./betraege.ts";
 export type GehaltPosten = { bezeichnung: string; betrag: string };
 export type Gehalt = {
   zeitraum?: string; brutto?: string; netto?: string; auszahlung?: string; lohnsteuer?: string; kirchensteuer?: string; soli?: string;
@@ -16,9 +16,10 @@ const MON = ["januar", "februar", "märz", "april", "mai", "juni", "juli", "augu
 // 0.4.64: der Betrag kommt immer aus dem EINEN Leser (lib/betraege.ts); was dort unsicher ist, bleibt hier leer
 const zeile = (t: string, wort: string) => {
   const re = new RegExp(`^\\s*(?:\\d{3,4}\\s+)?${wort}`, "i");
-  for (const z of t.split("\n")) {
-    const m = re.exec(z); if (!m) continue;
-    const f = betragFunde(z).find((x) => x.index >= m[0].length && !x.ohneCent); if (!f || !/^[^\d]{0,40}$/.test(z.slice(m[0].length, f.index))) continue;
+  const zeilen = t.split("\n"), alle = textFunde(t);
+  for (let i = 0; i < zeilen.length; i++) {
+    const z = zeilen[i], m = re.exec(z); if (!m) continue;
+    const f = alle.filter((x) => x.zeile === i).find((x) => x.index >= m[0].length && !x.ohneCent); if (!f || !/^[^\d]{0,40}$/.test(z.slice(m[0].length, f.index))) continue;
     return f.sicher ? f.text : undefined;
   }
   return undefined;

@@ -218,7 +218,8 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
         const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, gehalt), hb = liste.find((b) => b.rolle === haupt);
         d.betraege = liste;
         // Kontoauszug (2.28.131): der neue Saldo ist der Hauptbetrag, auch gegen eine „Summe …“, die der allgemeine Leser fand
-        const kontoHaupt = haupt === "saldo-neu" && d.felder.betrag?.quelle !== "du" && d.felder.betrag?.quelle !== "ki";
+        // 0.4.64: ebenso Nachzahlung und Erstattung einer Abrechnung („Gesamtkosten 2.612,48 … Nachzahlung 212,48“)
+        const kontoHaupt = (haupt === "saldo-neu" || !gehalt && (haupt === "nachzahlung" || haupt === "erstattung") && /abrechnung/i.test(d.felder.schriftstueck?.wert || "")) && d.felder.betrag?.quelle !== "du" && d.felder.betrag?.quelle !== "ki";
         if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt && centAus(d.felder.betrag?.wert) !== hb.cent)) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" });
         // 0.4.48 (Klaus' Dezember-Abrechnung: Betrag „-800,00 €“ aus den Netto-Abzügen): eine Gehaltsabrechnung hat nie einen negativen Hauptbetrag – ohne Auszahlung bleibt er unsicher
         const bc = centAus(d.felder.betrag?.wert);

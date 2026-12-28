@@ -1,15 +1,17 @@
 // 2.28.145 (Klaus 26.12.2026: ein vierstelliger Betrag ohne Tausenderpunkt verlor vorn eine Ziffer): EIN Betragsleser für alle Stellen der Akte, „Beträge nachrechnen“,
 // Schutz des von Hand Geänderten. Alle Beträge und Namen erfunden. `node … <alter Stand>` prüft einen anderen Ordner (muss dort rot sein).
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs"; import { resolve } from "node:path"; import { pathToFileURL } from "node:url";
-const wurzel = resolve(process.argv[2] || new URL("..", import.meta.url).pathname), lade = (p) => existsSync(`${wurzel}/${p}`) ? import(pathToFileURL(`${wurzel}/${p}`).href) : Promise.resolve({});
+import { existsSync } from "node:fs"; import path from "node:path"; import { fileURLToPath, pathToFileURL } from "node:url";
+// `fileURLToPath`, nie `.pathname` (Windows: „/D:/…“). Eine fehlende Datei zählt nur beim alten Stand als leer, sonst ist es ein Fehler.
+const hier = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), wurzel = process.argv[2] ? path.resolve(process.argv[2]) : hier;
+const lade = (p) => { const datei = path.join(wurzel, ...p.split("/")); return wurzel !== hier && !existsSync(datei) ? Promise.resolve({}) : import(pathToFileURL(datei).href); };
 const { centAusText, betraegeLesen, euro } = await lade("lib/betraege.ts"), { betragBrutto } = await lade("lib/betrag-brutto.ts"), { steuerVorschlag, SITUATION_START } = await lade("lib/steuermappe.ts"), kern = await lade("lib/sortierkern/betraege.ts");
 const { cent } = await lade("lib/ki-sortieren-eingang.ts"), { organizerAktualisierung } = await lade("lib/organizer-aktualisieren.ts"), N = await lade("lib/betraege-nachrechnen.ts");
 let gruen = 0, rot = 0; const probe = (t, f) => { try { f(); gruen++; console.log(`🟢 ${t}`); } catch (e) { rot++; console.log(`🔴 ${t}: ${String(e?.message || e).split("\n").slice(0, 3).join(" ")}`); } };
 
-const FAELLE = { "2718,45": 271845, "2.718,45": 271845, "2 718,45": 271845, "2\u00a0718,45": 271845, "2’718.45": 271845, "2718.45": 271845, "2,718.45": 271845, "2.718,45 €": 271845, "EUR 2718,45": 271845, "2.718,-": 271800, "12718,45": 1271845, "1.234.567,89": 123456789, "718,45": 71845, "0,99": 99, "2718": 271800 };
+const FAELLE = { "2718,45": 271845, "2.718,45": 271845, "2 718,45": 271845, "2\u00a0718,45": 271845, "2’718.45": 271845, "2718.45": 271845, "2,718.45": 271845, "2,718,45": 271845, "2.718.45": 271845, "2.718,45 €": 271845, "EUR 2718,45": 271845, "2.718,-": 271800, "12718,45": 1271845, "1.234.567,89": 123456789, "718,45": 71845, "0,99": 99, "2718": 271800 };
 probe("Ein Feld: jede Schreibweise ergibt denselben Betrag, nie nur das Ende der Zahl – Akte, KI-Plan und Sortier-Kern gleich", () => { for (const [t, c] of Object.entries(FAELLE)) { assert.equal(centAusText(t), c, `Akte „${t}“`); assert.equal(cent(t), c, `KI-Plan „${t}“`); assert.equal(kern.centAus(t), c, `Kern „${t}“`); } });
-probe("Von Hand: „12.50“ und „12,5“ gelten; „ca. 100“, zwei Zahlen, Datum und „l 718,45“ sind kein Betrag", () => { assert.equal(centAusText("12.50"), 1250); assert.equal(centAusText("12,5"), 1250); for (const t of ["ca. 100", "ca. 100 Euro", "12,00 / 13,00", "12.03.2026", "l 718,45", "718,455", "", "abc", null]) assert.equal(centAusText(t), null, String(t)); });
+probe("Von Hand: „12.50“ und „12,5“ gelten; „ca. 100“, zwei Zahlen, Datum und „l 718,45“ sind kein Betrag", () => { assert.equal(centAusText("12.50"), 1250); assert.equal(centAusText("12,5"), 1250); for (const t of ["ca. 100", "ca. 100 Euro", "12,00 / 13,00", "12.03.2026", "l 718,45", "718,455", "271845", "", "abc", null]) assert.equal(centAusText(t), null, String(t)); });
 probe("Rechnung im Text: Gesamtbetrag ohne Punkt, mit Punkt und mit Leerzeichen → 2.718,45", () => { for (const z of ["2718,45", "2.718,45", "2 718,45"]) { const b = betragBrutto(`Rechnung Nr. 7\nNettobetrag 2284,41 €\nMwSt 19 % 434,04 €\nGesamtbetrag ${z} €`); assert.equal(b?.cent, 271845, z); assert.match(b.wert, /^2.?718,45 €$/); } assert.equal(betragBrutto("Gesamtbetrag l.718,45 €")?.cent, 171845, "„l.“ ist eine gelesene 1"); });
 probe("Gehaltsabrechnung: Auszahlung 2718,45 → 2.718,45", () => assert.equal(betragBrutto("Gehaltsabrechnung Mai\nGesamtbrutto 4100,00 €\nAuszahlung 2718,45 €")?.cent, 271845));
 const steuer = (text, titel = "Rechnung Fachbuch") => steuerVorschlag({ titel, text, datum: "2025-05-02" }, SITUATION_START)?.cent;
@@ -27,6 +29,7 @@ probe("Abgeschnittener Betrag: 718,45 → 2.718,45, sicher, mit Rolle und Textst
 probe("Stimmt der Betrag, gibt es nichts zu tun; ohne Text oder ohne Beträge im Text auch nicht", () => { assert.deepEqual(N.unterlagePruefen(doc({ text: BRIEF("718,45") })), []); assert.deepEqual(N.unterlagePruefen(doc({ text: "" })), []); assert.deepEqual(N.unterlagePruefen(doc({ text: "Brief vom 02.03.2026 ohne Geld" })), []); });
 probe("Unsicheres ist nie vorab angehakt: „I 718,45“ und mehrere passende Beträge", () => {
   const a = N.unterlagePruefen(doc({ text: BRIEF("I 718,45") })); assert.equal(a.length, 1); assert.equal(a[0].sicher, false); assert.equal(a[0].neu, 171845);
+  for (const z of ["271845", "3 718,45"]) { const l = N.unterlagePruefen(doc({ text: BRIEF(z) })); assert.deepEqual([l.length, l[0].sicher], [1, false], z); assert.ok(l[0].grund.length > 10); }
   const b = N.unterlagePruefen(doc({ betraege: betraegeLesen([{ rolle: "sonstiges", cent: 71845, quelle: "ki" }]), text: "Angebot A 2718,45 EUR\nAngebot B 3718,45 EUR" })); assert.equal(b.length, 1); assert.equal(b[0].sicher, false); });
 probe("Von Hand Geändertes kommt nicht vor: `quelle: \"du\"` und Protokoll „Beträge geändert“ (Zurückgenommenes zählt nicht)", () => {
   assert.deepEqual(N.unterlagePruefen(doc({ betraege: [{ rolle: "erstattung", cent: 71845, quelle: "du", haupt: true }] })), []); assert.deepEqual(N.unterlagePruefen(doc({ vonHand: true })), []);

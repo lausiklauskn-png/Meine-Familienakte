@@ -1,5 +1,5 @@
 import type { Nummer, Wert } from "./typen.ts";
-import { betragFunde, centAus, rechenprobe, textFunde, type TextFund } from "./betraege.ts";
+import { beschriftung, betragFunde, centAus, ENDSUMME, NIE_HAUPT, rechenprobe, textFunde, ZAHLEN_DANACH, type TextFund } from "./betraege.ts";
 import { KATEGORIE_WOERTER, UNKLAR } from "./kategorien.ts";
 
 /**
@@ -607,9 +607,12 @@ export function erkenneFrist(text: string, dokumentDatum?: string, datumSicher =
 const bCent = (s: string) => centAus(s) ?? 0;
 const B_NICHT = /(netto|mwst|ust\b|umsatzsteuer|mehrwertsteuer|steuer\b|steuerbetrag|zwischen\s?summe|rabatt|skonto|nachlass|einzelpreis|e-?preis|stückpreis|je stück|pro stück|anzahlung|bereits bezahlt|abschlag(?:s)?zahlung erhalten|gutschrift)/i;
 /** Nur hinter diesen Wörtern zählen auch ganze Euro ohne Nachkommastellen. */
-const B_GANZ = /(?:zu zahlen(?:der betrag)?|zahlbetrag|endbetrag|rechnungsbetrag|gesamtbetrag(?! der)|offener betrag|noch zu zahlen)[^\d.]{0,20}$/i;
+const B_GANZ = new RegExp(`(?:(?:${ENDSUMME.source})(?! der)|offener betrag)[^\\d.]{0,20}$`, "iu");
+/** Beschriftung in der Zeile darüber: nur die Endsumme – „Netto | MwSt | Brutto“ über den Zahlen ist die Steuertabelle je Satz. */
+const B_KOPF = new RegExp(`${ENDSUMME.source}|offener betrag`, "iu");
 const B_RANG: RegExp[] = [
-  /(zu zahlen(?:der betrag)?|zahlbetrag|endbetrag|gesamtbetrag|rechnungsbetrag|bruttobetrag|gesamtsumme|brutto|offener betrag|noch zu zahlen)/i,
+  new RegExp(`${ENDSUMME.source}|bruttobetrag|offener betrag`, "iu"),
+  /brutto/i,
   /(gesamt|summe|total|betrag)/i,
 ];
 /** 2.28.124 (Klaus, feste Regel – Herkunft des Betrags, 124 Punkt 4a): bei Gehalts-/Lohnabrechnungen, Bezügemitteilungen und Brutto-Netto-Abrechnungen
@@ -661,7 +664,8 @@ export function betragLohn(text: string): Wert | undefined {
     const nur = (x?: string) => { if (!x) return 0; const b = betraege(x); return bCent(b[spalte(b.length)]); };
     const netto = nur(nettoZ), abz = betraege(zeilen[abzugIdx]).length ? nur(zeilen[abzugIdx]) : 0;
     const passt = !netto || !abz || Math.abs(netto - abz - cent) <= 100 || Math.abs(netto + abz - cent) <= 100;
-    const wert1 = w(`${wert} ${dm ? "DM" : "€"}`, passt && f.f.sicher, !f.f.sicher ? `Auszahlung „${z.slice(0, 40)}“ – ${f.f.grund}, bitte prüfen` : passt ? `Auszahlung unter den Netto-Be-/Abzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto ± Abzügen – bitte prüfen`);
+    const belegt = passt && !!netto && !!abz; // Netto ± Abzüge geht auf: das ist die Gegenprobe für einen unklaren Tausender
+    const wert1 = w(`${wert} ${dm ? "DM" : "€"}`, passt && (f.f.sicher || belegt), !f.f.sicher && !belegt ? `Auszahlung „${z.slice(0, 40)}“ – ${f.f.grund}, bitte prüfen` : passt ? `Auszahlung unter den Netto-Be-/Abzügen „${z.slice(0, 40)}“` : `Auszahlung unter den Nettoabzügen, passt nicht zu Netto ± Abzügen – bitte prüfen`);
     if (jahrblockAlt()) return wert1;
     kandidaten.push({ w: wert1, cent, zeile: z, i });
   }
@@ -720,16 +724,20 @@ export function erkenneBetrag(text: string): Wert | undefined {
   if (!text) return undefined;
   const lohn = betragLohn(text); if (lohn?.wert) return lohn;
   const ohneAusz = lohn && !lohn.wert ? lohn.grund : ""; // Gehaltsabrechnung ohne Auszahlung: was der allgemeine Leser findet, bleibt unsicher
-  const zeilen = text.replace(/\r/g, "").split("\n").map((z) => z.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const roh = text.replace(/\r/g, "").split("\n").filter((z) => z.trim()), zeilen = roh.map((z) => z.replace(/\s+/g, " ").trim());
+  const rohFunde: Record<number, TextFund[]> = {}; for (const f of textFunde(roh.join("\n"))) (rohFunde[f.zeile] ||= []).push(f);
   const kand: Array<{ wert: string; cent: number; vor: string; rang: number; idx: number; zweifel: string }> = [], jeZeile = new Map<number, TextFund[]>();
-  for (const f of textFunde(zeilen.join("\n"))) jeZeile.set(f.zeile, [...(jeZeile.get(f.zeile) || []), f]);
+  // breite Lücken („Pos. 6      100,00“) sind Spalten, nie ein Tausender: für den Leser bleiben sie erkennbar (gleiche Länge, gleiche Stellen)
+  for (const f of textFunde(roh.map((z) => z.trim().replace(/\s+/g, (x) => (x.length > 1 || x === "\t" ? "\u2003" : " "))).join("\n"))) jeZeile.set(f.zeile, [...(jeZeile.get(f.zeile) || []), f]);
   zeilen.forEach((z, idx) => {
     for (const m of jeZeile.get(idx) || []) {
-      const vor = z.slice(Math.max(0, m.index - 60), m.index);
+      const b = beschriftung(roh, rohFunde[idx] || [], (rohFunde[idx] || [])[(jeZeile.get(idx) || []).indexOf(m)] || m, idx);
+      const vor = b.darueber && B_KOPF.test(b.text) ? b.text : z.slice(Math.max(0, m.index - 60), m.index), nie = NIE_HAUPT.exec(b.text);
       const nachEuro = /^\s?(€|eur)/i.test(z.slice(m.ende)) || /(€|eur)\s*$/i.test(vor);
       if (!nachEuro && !B_RANG.some((r) => r.test(vor))) continue;
-      const nicht = B_NICHT.test(vor) && !B_RANG[0].test(vor.replace(/.*(netto|mwst|ust|steuer)/i, ""));
-      const rang = nicht ? 99 : B_RANG.findIndex((r) => r.test(vor));
+      const nicht = B_NICHT.test(vor) && !B_RANG.slice(0, 2).some((r) => r.test(vor.replace(/.*(netto|mwst|ust|steuer)/i, "")));
+      // Selbstbeteiligung, Versicherungssumme … direkt davor: nie der Betrag, außer dahinter steht noch ein Wort der Endsumme
+      const rang = nicht || nie && !B_RANG[0].test(b.text.slice(nie.index + nie[0].length)) ? 99 : ZAHLEN_DANACH.test(z.slice(m.ende)) ? 0 : B_RANG.findIndex((r) => r.test(vor));
       // 2.28.131: Vorzeichen am Betrag („120,00-“, „S/H“, „Soll/Haben“, „DR/CR“, „-120,00“) – Gutschriften und Belastungen mit Minus
       const minus = !(globalThis as { __vorzeichenAlt?: boolean }).__vorzeichenAlt && m.vz < 0;
       if (m.ohneCent && (nicht || !B_GANZ.test(vor))) continue; // „Versicherungssumme 5.000.000 €“ ist nicht der Betrag des Briefs
@@ -739,7 +747,8 @@ export function erkenneBetrag(text: string): Wert | undefined {
   const gut = kand.filter((k) => k.rang < 99 && k.cent > 0);
   if (!gut.length) return undefined;
   // bester Rang; bei Gleichstand der letzte (die Summe steht unten), ohne Wort davor der größte
-  const best = Math.min(...gut.map((k) => k.rang));
+  for (const k of gut) if (k.rang === 1 && /%/.test(zeilen[k.idx]) && /netto/i.test(zeilen[k.idx])) k.rang = B_RANG.length; // „7 % Netto … Brutto …“ = Steuertabelle je Satz: „Gesamt“ und „Summe“ gehen vor
+  const best = Math.min(...gut.map((k) => k.rang)); if (gut.some((k) => k.rang === best && !/Komma/.test(k.zweifel))) for (const k of gut) if (/Komma/.test(k.zweifel)) k.rang = 98; // eine Zahl ganz ohne Komma nur, wenn sonst nichts dasteht
   const wahl = best === 50 ? gut.filter((k) => k.rang === 50).sort((a, b) => b.cent - a.cent)[0] : gut.filter((k) => k.rang === best).sort((a, b) => b.idx - a.idx)[0];
   if (ohneAusz) return w(`${wahl.wert} €`, false, ohneAusz);
   if (wahl.zweifel) return w(`${wahl.wert} €`, false, `„${wahl.vor.trim().slice(-30)} ${wahl.wert}“ – ${wahl.zweifel}, bitte prüfen`);

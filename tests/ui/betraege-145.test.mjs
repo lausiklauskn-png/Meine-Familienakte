@@ -22,7 +22,7 @@ try {
       alt: await leg("Alte Notiz", "Art: Schreiben · Betrag: 718,45 € (rein) · eigener Satz", 0, brief("2718,45")), hand: await leg("Von Hand", "Art: Schreiben", 71845, brief("718,45")) };
   });
   const lage = (id) => page.evaluate(async (i) => { const f = window.__vaultFixture, h = await f.browserVault(), d = await f.readLocalVaultData(h), x = d.documents.find((y) => y.id === i); return { b: (x.betraege || []).map((y) => [y.rolle, y.cent, y.quelle, !!y.haupt]), notes: x.notes, steuer: x.steuer?.cent ?? null, protokoll: d.auditLog.filter((e) => e.recordId === i).map((e) => e.action) }; }, id);
-  const zeile = page.locator('[data-sammelzeile="betraege"]'), eintrag = (id, stelle = 0) => zeile.locator(`[data-sz-eintrag="${id}|${stelle}"]`);
+  const zeile = page.locator('[data-sammelzeile="betraege"]');
   const neuLaden = async () => { await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); };
 
   // ---------- der eine Hinweis nach dem Update ----------
@@ -83,13 +83,13 @@ try {
   // ---------- Eingang und Prüf-Fenster ----------
   await step("Eingangszeile und Prüf-Fenster: der an der Zeile eingetragene Betrag steht im Prüf-Fenster, ein weiterer kommt dazu, beide liegen in der Akte", async () => {
     await footer(page, "Eingang"); await page.locator(".central-intake input[type=file]:not([accept])").setInputFiles([{ name: "Probequittung.txt", mimeType: "text/plain", buffer: Buffer.from("Probeladen\nQuittung vom 05.03.2026\nzu zahlen 1034,20 EUR\ndarin MwSt 165,12 EUR\n") }]);
-    const z = page.locator(".intake-queue-item", { hasText: "Probequittung" }).first(); await z.locator(".badge:not(:has-text('läuft'))").first().waitFor(); const a = z.locator("[data-eingang-angaben]"); await a.waitFor();
+    const z = page.locator(".intake-queue-item", { hasText: "Probequittung" }).first(); await z.locator(".badge:not(:has-text('läuft'))").first().waitFor(); const a = z.locator("[data-eingang-angaben]"); await a.waitFor(); const knapp = await a.locator("[data-betrag-zeile]").count() === 0; await a.locator("[data-betraege-oeffnen]").click();
     await a.locator("[data-betraege-text-knopf]").click(); await a.locator('[data-betrag-im-text="103420"]').click(); await foto("eingang-1280"); await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(250); await a.scrollIntoViewIfNeeded(); await foto("eingang-360"); const breit = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); await page.setViewportSize({ width: 1280, height: 800 });
     await a.locator("[data-angaben-speichern]").click(); await z.locator("button", { hasText: "Zuordnung prüfen" }).click(); const d = page.locator(".intake-modal"), f = d.locator("[data-betraege-feld]"); await f.waitFor(); const start = await f.locator("[data-betrag-wert]").evaluateAll((l) => l.map((x) => x.value));
     await f.locator("[data-betrag-dazu]").click(); await page.keyboard.type("165,12"); await f.locator("[data-betrag-rolle]").nth(1).selectOption("mwst"); await f.scrollIntoViewIfNeeded(); await foto("pruef-fenster-1280");
     await d.locator("[data-intake-titel]").fill("Probequittung"); await d.locator("button[type=submit]").click(); await d.waitFor({ state: "detached", timeout: 60000 });
     const b = await wartenBis(page, async () => { const v = window.__vaultFixture, h = await v.browserVault(); return (await v.readLocalVaultData(h)).documents.find((x) => x.titel === "Probequittung")?.betraege || null; });
-    return soll(breit <= 0 && JSON.stringify(start) === '["1.034,20"]' && JSON.stringify(b.map((x) => [x.rolle, x.cent, x.quelle, !!x.haupt])) === JSON.stringify([["zu-zahlen", 103420, "du", true], ["mwst", 16512, "du", false]]), { breit, start, b });
+    return soll(knapp && breit <= 0 && JSON.stringify(start) === '["1.034,20"]' && JSON.stringify(b.map((x) => [x.rolle, x.cent, x.quelle, !!x.haupt])) === JSON.stringify([["zu-zahlen", 103420, "du", true], ["mwst", 16512, "du", false]]), { breit, start, b });
   });
 
   // ---------- viele Unterlagen ----------
