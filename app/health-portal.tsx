@@ -2478,7 +2478,8 @@ function HealthPortalContent() {
   const seitenAnschluss: SeitenAnschluss | null = vaultHandle ? {
     datei: (id) => readLocalDocumentFile(vaultHandle, id), oeffnen: (id) => void openDocument(id),
     seitenText: async (id) => { const d = localDocuments.find((x) => x.id === id); return d ? dokumentSeitenText(vaultHandle, d) : null; },
-    ordnen: (id, ordnung, rechne, texte) => dokumentSeitenOrdnen(vaultHandle, id, ordnung, rechne, texte),
+    // 2.28.147: ein offener Entwurf aus dem PDF-Arbeitsraum trägt die ganze PDF in der alten Reihenfolge – beim Speichern passten Seiten und Text nicht mehr
+    ordnen: async (id, ordnung, rechne, texte) => { const e = await entwurfLesen((await beginLocalPdfEdit(vaultHandle, id)).quelle).catch(() => null); if (e) throw new Error(`Zu „${e.name}“ gibt es noch ungespeicherte Änderungen (Entwurf). Bitte zuerst „Bearbeiten“ öffnen und speichern oder verwerfen.`); return dokumentSeitenOrdnen(vaultHandle, id, ordnung, rechne, texte); },
     fertig: async (text, rueck) => { await refreshLocal(vaultHandle); rueckAnbieten(text, async () => { const schief: string[] = []; for (const x of rueck) try { await dokumentSeitenZurueck(vaultHandle, x); } catch (e) { schief.push(e instanceof Error ? e.message : "nicht zurückgenommen"); } await refreshLocal(vaultHandle); if (schief.length) throw new Error(rueck.length === 1 ? schief[0] : `${schief.length} von ${rueck.length} nicht zurückgenommen: ${schief[0]}`); }); },
   } : null;
   const ordnenTun: OrdnenTun | null = vaultHandle ? {

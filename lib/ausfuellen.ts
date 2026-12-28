@@ -26,6 +26,13 @@ export type AusfuellInfo =
   | { stand: "offen" | "ausgefuellt"; felder: AusfuellFeld[]; seiten: AusfuellSeite[]; geaendertAm: string; ergebnisIds?: string[]; pdfFelder?: boolean }
   | { stand: "ergebnis"; ausId: string; modus: "fest" | "ausfuellbar"; geaendertAm: string };
 
+/** 2.28.147: Seiten umgeordnet – Felder und Seitenmaße ziehen mit. `ordnung[neu] = alt` wie in lib/seitenfolge.ts; passt die Zahl der Seiten nicht, bleiben Felder, deren Seite es gibt. */
+export const felderOrdnen = (felder: readonly AusfuellFeld[], ordnung: readonly number[]): AusfuellFeld[] => felder.map((f) => { const neu = ordnung.indexOf(f.page); return neu < 0 ? f : { ...f, page: neu }; });
+export function ausfuellenOrdnen<T extends AusfuellInfo | null | undefined>(info: T, ordnung: readonly number[]): T {
+  if (!info || !("felder" in info)) return info;
+  return { ...info, felder: felderOrdnen(info.felder, ordnung), seiten: info.seiten?.length === ordnung.length ? ordnung.map((i) => info.seiten[i]) : info.seiten };
+}
+
 export const STAND_MARKE: Record<AusfuellInfo["stand"], string> = { offen: "Muss noch ausgefüllt werden", ausgefuellt: "Ausgefüllt", ergebnis: "Ausgefüllte Fassung" };
 
 const norm = (s: string) => String(s || "").toLocaleLowerCase("de").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
