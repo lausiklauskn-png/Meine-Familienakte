@@ -1,12 +1,12 @@
 {
   "hinweis": "Byte-gleicher Klon von app/ des Datei-Organizers (ohne Discovery, Service Worker, Pseudonymisierer, eigenen Lesekern). Nur index.html trägt die Abweichung. Nachziehen mit node tools/organizer-app-nachziehen.mjs – nie von Hand. Familienakte-eigen: public/apps/fa-organizer-bruecke.js, public/apps/fa-organizer-thema.css.",
   "quelle": "lausiklauskn-png/Datei-Organizer",
-  "stand": "d357abee4d2fba595d5040884b5f8fe27c250c36",
+  "stand": "70454902671126ea45c55871186ceb2bee8fd9c2",
   "ordner": "public/apps/organizer",
-  "bytes": 19131820,
+  "bytes": 19140691,
   "abweichungen": {
     "index.html": {
-      "quelle": "16ff982e6ee9baea66b92d954614fb4df878b46d165a9ed14bed355fe51dc506",
+      "quelle": "7c1c5a723776498772323f60b221ceefe63f6d11c070c603b5399eeddf6265f5",
       "aenderungen": [
         "Brücke der Akte als erstes Skript",
         "Farben der Akte als letztes Stylesheet"
@@ -14,20 +14,20 @@
     }
   },
   "dateien": {
-    "assets/index-BpHce7i1.js": "c38f63589e8545d386151ecddb832847715bf9a22e8b4c4c258d798b043a5327",
     "assets/index-BrPlWvl2.css": "ec7cfc27dd50fb40629a37ce42300f40bed33fefcfb4d694c23503e27810d108",
+    "assets/index-gic9C5gw.js": "8eac8429477b48038eb299c9095f202c3ff3da58e320403aab57174b53295f8e",
     "assets/pdf-CcZYcL52.js": "8890445679c03e3ac6b2c4a42f63b6920a2efab9d76a1974e04fdca2ab86e455",
     "assets/pdf.worker.min-DgRcL-GR.js": "1636904ba68f5eb66103816b367b24254b507531d9f8c9602efb2a20a7247c26",
     "assets/pdf.worker.min-yatZIOMy.mjs": "1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36",
-    "assets/styles-B0afWMuW.js": "0367e408e206a7cf856c050773e79f4140357f6c2e38a18a6eff1a02c200795b",
     "assets/styles-DiaFE7Uz.css": "b6e85e80cadae6f5dda21773dba036465fc819937b43b871825c328ba90fac88",
+    "assets/styles-MnwBrhYy.js": "b2e9b07bd4666474a807721f0e2e014dbaa31446199fe2683418f547e9645b9f",
     "datenschutz.html": "80f0711672ca92097097f938e8e32ac7e23133092f4a67b8bad3f256e0d666c9",
     "favicon.svg": "d9a2c170a8e160010aa39e08d2a5eedf8e9f02599f8494e0f23f061f4af1f478",
     "icon-192.png": "d87dfe319c2da485218674abba0c819ee662d8f48e45be6e7eed819f3dfaf2b0",
     "icon-512.png": "8c35f3f8c204cb4db19b9459b38c920800dec86b87552a2377551240d621ca56",
     "icon-maskable-512.png": "ebc08ab3b9e8dc5cb7a57a79afd62ad75795b0811f7d72f19a2412fef89058f3",
     "icon-pro-192.png": "c68f087958332ffa5f0843b06e2713d34e315e5245c0240dddc84ae70d1ae985",
-    "index.html": "b38425bab7e56c822d4ff319035184b3febf0038c4b1e0cc955e4249fc47ba1b",
+    "index.html": "6ba4492aeb61912769b0ae73e3e6863144a431b5f1c2f025d6ec264414e38187",
     "landkarte.html": "f468951818f6160c5a007afa8cda344cf8e13040a2b81ff33bbae8cef54c2d8d",
     "manifest.webmanifest": "bfa49b72bc8bed1fda2fa2228b6654951b53cd61a90d352ef8545f07403600ca",
     "trennblatt-datei-organizer.pdf": "0679a5d2f9fc4fb0d50e9b204be8cea4ff46b532a99580c960a4d82911c42c76",
@@ -48,7 +48,7 @@
     "vendor/tesseract/tesseract.min.js.LICENSE.txt": "cdf963ced7d25a0f98901a547647b4d6e2dbe0197fd78c87a059a87b0e542fe2",
     "vendor/tesseract/worker.min.js": "576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d",
     "vendor/tesseract/worker.min.js.LICENSE.txt": "45f54171aeaa1d10c0c1a66f374b7bba1f02472b1487fbe892eec04f840002ac",
-    "version.json": "dc4650e559018da92670bde168a3ca3d7d47108735691aa332e9b6aba97b760e"
+    "version.json": "480a3b5d682aa249be100aae9de6f1942806b9b6ea802dcb790cb13dd621d7b0"
   },
   "lesekern": {
     "HERKUNFT.json": "5e2cdcaaa9ae002f0f56970782fedd9b95b7c14c46a4dba7e5e1c5ef35cb37b9",
