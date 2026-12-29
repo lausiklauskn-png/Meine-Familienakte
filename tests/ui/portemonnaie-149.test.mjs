@@ -1,7 +1,7 @@
 // Portemonnaie in der Familienakte (2.28.149): Knopf in der Kopfleiste, ganze Seite, × / Zurück / Esc, Anfangsstand, Buchung, Rückgängig, Bon (auch über den Eingang bei geschlossenem Fenster),
 // Kontoauszug, Maße mit „A··A“ 150 %, nichts davon in Suche und Listen der übrigen Akte, Kartenzahlungen der Bank-App (gestelltes Plugin). Alles erfunden. Fotos: FA_FOTOS=1.
 // GEGEN=1 das Fenster nimmt nicht die ganze Seite ein   GEGEN=2 wer die Leiste schon eingerichtet hat, bekommt den Knopf nicht   GEGEN=3 der Schattenbaum fehlt das Aussehen dieser App → je rot
-import { formularAuf, hin, klappAuf, reiterAuf } from "./portemonnaie-wege.mjs";
+import { formularAuf, reiterAuf } from "./portemonnaie-wege.mjs";
 import { mkdirSync } from "node:fs"; import path from "node:path";
 import { startApp, launchBrowser, ready, step, soll, summary, collectErrors, wartenBis, ROOT } from "./_harness.mjs";
 const GEGEN = process.env.GEGEN || "", FOTO = path.join(ROOT, "docs/vorschau/portemonnaie-149"); if (process.env.FA_FOTOS) mkdirSync(FOTO, { recursive: true });

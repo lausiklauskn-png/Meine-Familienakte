@@ -1,7 +1,7 @@
 // Portemonnaie der Familienakte (2.28.149): Handy und Tablet abgleichen, ganzer Weg über den echten Briefkasten des Servers (tests/briefkasten/, Repo Datei-Post), zwei Browser. Alles erfunden.
 // Der Rechenteil ist in der Privaten Akte geprüft (gleich-rechnen, abgleich-0975); hier geht es um den Anschluss: Internetschalter, Verbinden, beide Richtungen, Demo, getrennt von der Privaten Akte.
 // GEGEN=1 der Internetschalter gilt nicht   → rot
-import { formularAuf, hin, klappAuf, reiterAuf } from "./portemonnaie-wege.mjs";
+import { formularAuf, hin } from "./portemonnaie-wege.mjs";
 import { startApp, launchBrowser, ready, step, soll, summary, collectErrors, internetAn } from "./_harness.mjs"; import { briefkastenStarten } from "../briefkasten/server.mjs"; import { readFileSync } from "node:fs";
 const GEGEN = process.env.GEGEN || "", ZUGANG = "7K4M-P2QX-9TRB", app = await startApp(), S = await briefkastenStarten({ herkunft: new URL(app.base).origin, zugang: ZUGANG }), browser = await launchBrowser();
 const CODE = "Apfelbaum-2026", EINLADUNG = `Hallo, hier: ${S.adresse}/#einladung=${ZUGANG}&fuer=akten`;   /* die Einladung nennt den Server; er steht sonst nur nach drei Sekunden Druck auf die Überschrift da */

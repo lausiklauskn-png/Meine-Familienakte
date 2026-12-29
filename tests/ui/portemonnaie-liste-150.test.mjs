@@ -2,7 +2,7 @@
 // aus portemonnaie/klone/rezeptbuch in Node), dazwischen der echte Briefkasten des Servers (tests/briefkasten/). Alles erfunden, kein echtes Gerät. Das Zuordnen selbst prüft die Private Akte (liste-0977);
 // hier geht es um den Anschluss: verbinden, Bon, dazuschreiben, Internetschalter, eigener Merker je Akte, Demo.
 // GEGEN=1 der Internetschalter wird nicht genannt   → rot
-import { formularAuf, hin, klappAuf, reiterAuf } from "./portemonnaie-wege.mjs";
+import { hin } from "./portemonnaie-wege.mjs";
 import { startApp, launchBrowser, ready, step, soll, summary, collectErrors, internetAn } from "./_harness.mjs"; import { briefkastenStarten } from "../briefkasten/server.mjs"; import { abgleich } from "../../portemonnaie/klone/rezeptbuch/kern/abgleich/abgleich.mjs";
 const GEGEN = process.env.GEGEN || "", FOTOS = process.env.FOTOS, ZUGANG = "7K4M-P2QX-9TRB", app = await startApp(), S = await briefkastenStarten({ herkunft: new URL(app.base).origin, zugang: ZUGANG }), browser = await launchBrowser();
 // ---------- Mein Rezeptbuch, gestellt ----------
