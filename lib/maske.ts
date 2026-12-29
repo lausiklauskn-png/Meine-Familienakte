@@ -985,6 +985,20 @@ export function namenVorAnschrift(text: string): string[] {
 /** Postleitzahl und Ort als eigene Zeile. Der Ort kann schon verdeckt sein, wenn er aus einer anderen Unterlage in der Zuordnung steht (Fund Datei-Organizer 23.12.2026: dann blieb die
  *  Straße darüber lesbar). Schalter `__ortVerdecktAlt` = alter Stand. */
 const ortszeile = () => ((globalThis as { __ortVerdecktAlt?: boolean }).__ortVerdecktAlt ? /^\s*(?:D-)?\d{5}\s+\p{Lu}/u : /^\s*(?:D-)?\d{5}\s+[\p{Lu}⟦]/u);
+// ── 2.28.148 (Fund BookLedgerPro): Diagnosen nach ICD-10. „Diagnose: I10.90 G, E11.9“ verdeckte nur den ersten Code – das Zusatzkennzeichen mit Leerzeichen davor beendete die Liste.
+//    Hinter einer Beschriftung („Diagnosen“, „Dauerdiagnosen“, „ICD-10“ …) gilt jeder Code bis zur nächsten Leerzeile; ohne Beschriftung ein Code mit Punkt und Kennzeichen („F32.1 G“) immer,
+//    ein Code mit Punkt allein nur, wenn der Text von Krankheit handelt („Schraube M10.5“ bleibt lesbar). Schalter `__icdAlt` = alter Stand. ──
+const ICD_CODE = "[A-TV-Z][ ]?\\d{2}(?:[ ]?\\.[ ]?(?:\\d{1,2}|-))?[+*†!]?", ICD_KENN = "[ ]?[GVAZ](?:[ ]?[RLB])?(?![\\p{L}\\p{N}])";
+const ICD_LABEL = /(?<!\p{L})(?:ICD(?:[ -]?(?:9|10|11))?(?:[ -]?GM)?(?:-?(?:Codes?|Schlüssel|Nr\.?))?|(?:\p{L}+-?)?diagnosen?(?:-?(?:codes?|schlüssel|liste))?|DG\.|Diagn?\.|AU-?begründend\p{L}*|AU(?=[ ]?:)|Arbeitsunfähig\p{L}*)(?!\p{L})/giu;
+const KRANK = /(?<!\p{L})(?:diagnos|erkrank|krank|patient|arzt|ärzt|praxis|klinik|befund|behandl|therap|attest|arbeitsunfähig|leidet|psych|medizin|rezept|reha|pflegegrad|überweisung an)/iu;
+export function diagnoseCodes(text: string): string[] {
+  const aus = new Set<string>();
+  if ((globalThis as { __icdAlt?: boolean }).__icdAlt) { for (const m of text.matchAll(/(?:ICD(?:-10)?(?:-GM)?|Diagnosen?|Dg\.)\s*:?\s*((?:[A-TV-Z]\d{2}(?:\.\d{1,2})?[GVAZRLB]?\s*[,;]?\s*)+)/g)) for (const c of m[1].match(/[A-TV-Z]\d{2}(?:\.\d{1,2})?[GVAZRLB]?/g) || []) aus.add(c); return [...aus]; }
+  const code = new RegExp(`(?<![\\p{L}\\p{N}.⟦-])(${ICD_CODE})(${ICD_KENN})?(?![\\p{L}\\p{N}]|[.,]\\d)`, "gu"), nimm = (t: string, gut: (c: string, kenn: boolean) => boolean) => { for (const m of t.matchAll(code)) if (gut(m[1], !!m[2])) aus.add(m[1] + (/^\p{L}+/u.exec(m[2] || "")?.[0] || "")); }; // „I10.90G“ ist ein Wort
+  for (const m of text.matchAll(ICD_LABEL)) { const ab = (m.index || 0) + m[0].length, rest = text.slice(ab, ab + 1500), ende = rest.search(/\n[ \t]*\n(?![ \t]*[A-TV-Z]\d{2})/); nimm(ende < 0 ? rest : rest.slice(0, ende), () => true); }
+  const krank = KRANK.test(text); nimm(text, (c, kenn) => /\./.test(c) && (kenn || krank));
+  return [...aus];
+}
 export function maskeFunde(text: string): Fund[] {
   const out: Fund[] = [];
   const nimm = (re: RegExp, type: string, pruef?: (v: string) => boolean, gruppe = 0) => {
@@ -1136,9 +1150,7 @@ export function maskeFunde(text: string): Fund[] {
   for (const v of kennzeichenFunde(text)) out.push({ type: "KENNZEICHEN", value: v });
   for (const v of strassenSuchen(text)) out.push({ type: "ADRESSE", value: v.trim() });
   for (const re of [LECK_TEILE_AUS() ? STRASSE_ALT_RE : STRASSE_RE]) for (const m of text.matchAll(re)) { const v = m[0].trim(); if (/\d/.test(v)) out.push({ type: "ADRESSE", value: v }); }
-  for (const m of text.matchAll(/(?:ICD(?:-10)?(?:-GM)?|Diagnosen?|Dg\.)\s*:?\s*((?:[A-TV-Z]\d{2}(?:\.\d{1,2})?[GVAZRLB]?\s*[,;]?\s*)+)/g)) {
-    for (const c of m[1].match(/[A-TV-Z]\d{2}(?:\.\d{1,2})?[GVAZRLB]?/g) || []) out.push({ type: "ICD", value: c });
-  }
+  for (const v of diagnoseCodes(text)) out.push({ type: "ICD", value: v });
   return out;
 }
 
@@ -1354,7 +1366,9 @@ const FELD13_RE = (quelle: string) => new RegExp(`(?<![\\p{L}-])(?:${quelle})[ \
 function persoenlicheFelder(text: string): Array<{ type: string; value: string }> {
   const out: Array<{ type: string; value: string }> = [];
   for (const [label, type, muss] of FELD13) for (const m of text.matchAll(FELD13_RE(label.source))) {
-    const v = m[1].trim(); if (!muss.test(v) || /[⟦⟧]/.test(v) || istGewoehnlich(v) || FIRMA_IN_ZEILE.test(v) || istStopp(v.split(/\s+/)[0]) || /^(?:siehe|wie|unbekannt|keine?)\b/i.test(v)) continue;
+    let v = m[1].trim(); // 2.28.148: „Kundennummer: 4711882, Antwort bis 03.12.2026.“ – hinter dem Komma beginnt der Satz, nicht die Nummer
+    if ((type === "NUMMER" || type === "TELEFON") && !(globalThis as { __icdAlt?: boolean }).__icdAlt) { const k = v.match(/^([^,]*\d[^,]*),[ \t]*\p{L}{2}(.*)$/u); if (k && !/\d{4,}/.test(k[2].replace(/\d{1,2}\.\d{1,2}\.\d{2,4}/g, ""))) v = k[1].trim(); }
+    if (!muss.test(v) || /[⟦⟧]/.test(v) || istGewoehnlich(v) || FIRMA_IN_ZEILE.test(v) || istStopp(v.split(/\s+/)[0]) || /^(?:siehe|wie|unbekannt|keine?)\b/i.test(v)) continue;
     out.push({ type, value: v });
   }
   return out;

@@ -1,7 +1,7 @@
 // 2.28.148 (Fund Workflow PDF Pro): Nummern in Tabellenspalten („Name | Kundennummer“) und Firmen aus einem Wort („Otto“) mitten in oder vor einem Personennamen.
 // Alle Namen und Nummern erfunden. `--gegenprobe` schaltet den alten Stand ein, dann ROT.
 import { readFileSync } from "node:fs";
-if (process.argv.includes("--gegenprobe")) Object.assign(globalThis, { __spalteNrAlt: true, __stelleWortAlt: true, __firmaMittendrin: true });
+if (process.argv.includes("--gegenprobe")) Object.assign(globalThis, { __spalteNrAlt: true, __stelleWortAlt: true, __firmaMittendrin: true, __icdAlt: true });
 const f = {}; new Function("window", "self", "globalThis", readFileSync("public/native/25_pseudonym.js", "utf8"))(f, f, f);
 const p = f.SbkimPseudonym || globalThis.SbkimPseudonym, { maskieren, zurueckfuehren, ebnen } = await import("../lib/maske.ts"), { claudeTor } = await import("../lib/claude-tor.ts");
 let gruen = 0, rot = 0; const ok = (n, b, info = "") => { console.log(`${b ? "🟢" : "🔴"} ${n}${info ? ` – ${info}` : ""}`); if (b) gruen++; else rot++; };
@@ -26,4 +26,13 @@ for (const [firma, text, weg, bleibt] of [
   ok(`Firma „${firma}“: ${text.split("\n")[0]}`, !da.length && !fehlt.length && tor.zurueck(r.text, r.map).text === text, da.length ? `lesbar: ${da.join(", ")}` : fehlt.length ? `fehlt: ${fehlt.join(", ")}` : r.text.replace(/\n/g, " ⏎ ")); }
 { const r = maskieren(p, "Schreib Frau Otto, dass die Otto GmbH liefert.", { personen: [], stellen: [], nieVerdecken: ["Otto GmbH"] }).text; ok("Firma nur als „bleibt lesbar“ angegeben: „Frau Otto“ trotzdem verdeckt", !/Frau Otto/.test(r), r.replace(/\n/g, " ⏎ ")); }
 { const r = maskieren(p, "Frau Quendelin schreibt. Zoraya Quendelin grüßt.", { personen: [], stellen: [], nieVerdecken: ["Zoraya Quendelin"] }).text; ok("Ein freigegebener Name bleibt auch hinter „Frau“ lesbar", /Frau Quendelin schreibt/.test(r), r); }
+// Fund BookLedgerPro: von mehreren Diagnosen wurde nur die erste verdeckt
+{ const codes = ["I10.90", "E11.9", "F32.1", "M54.5", "J06.9", "Z96.6"], lesbar = [], schief = []; let zahl = 0;
+  for (const label of ["Diagnose: ", "Diagnosen:\n", "ICD-10: ", "Dauerdiagnosen: ", "Hauptdiagnose ", "AU-begründende Diagnose(n) ", "Arbeitsunfähig wegen "]) for (const kenn of ["", " G", "G", " G R", " V", " Z L"]) for (const t of [", ", "; ", " / ", "\n", " und ", " "]) {
+    const text = `Praxis am Wall\n\n${label}${codes.map((c) => c + kenn).join(t)}\n\nBitte vorlegen.`, r = maskieren(p, text, { personen: [], stellen: [] }); zahl++;
+    const da = codes.filter((c) => r.text.includes(c)); if (da.length) lesbar.push(`${label}${kenn}${JSON.stringify(t)}: ${da}`); if (zurueckfuehren(p, r.text, r.map).text !== ebnen(text)) schief.push(label + kenn + t); }
+  ok(`${zahl} Listen mit sechs Diagnosen: kein Code lesbar`, !lesbar.length, lesbar.slice(0, 3).join(" | ")); ok("Diagnosen: der Rückweg gibt den Text genau zurück", !schief.length, schief.slice(0, 3).join(" | "));
+  const h = (t) => maskieren(p, t, { personen: [], stellen: [] }).text; ok("Ein Code mit Kennzeichen ohne Beschriftung ist verdeckt („F32.1 G“)", !/F32/.test(h("Zusatz: F32.1 G, bitte beachten")));
+  ok("Schrauben, Autobahnen und Papiergrößen bleiben lesbar", ["M10.5", "A24", "E11", "M38"].every((x) => h("Artikel E11 Schraube M10.5, Autobahn A24, Größe M38").includes(x)));
+  ok("„Kundennummer: 4711882, Antwort bis …“: nur die Nummer ist verdeckt", /Antwort bis 03\.12\.2026/.test(h("Kundennummer: 4711882, Antwort bis 03.12.2026.")) && !/4711882/.test(h("Kundennummer: 4711882, Antwort bis 03.12.2026."))); }
 console.log(`\n${gruen} grün, ${rot} rot`); process.exit(rot ? 1 : 0);
