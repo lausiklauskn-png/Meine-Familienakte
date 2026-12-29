@@ -1,0 +1,264 @@
+# Erfundene Mitteilungen. ja = aufheben (dahinter der Laden, „-“: nur Java nimmt sie, keine Buchung, „*“: Laden egal), nein = verwerfen. Unsichtbares steht als \uXXXX. Gelesen von einkauf-rechnen.mjs und BankMeldungenTest.java.
+ja	Kartenzahlung autorisiert	12,34 EUR, MARKT BEISP, Musterstadt, 24.12.2026, 18:29	MARKT BEISP
+ja	Kartenzahlung autorisiert	1.234,56 EUR, H&M 123, Musterstadt, 23.12.2026	H&M 123
+ja	Bank	Sie haben 7,99 € bei Bäckerei Muster bezahlt.	Bäckerei Muster
+ja	Kreditkarte	Zahlung über 45.00 EUR an TANKE MUSTER am 24.12. autorisiert	TANKE MUSTER
+ja	Kartenzahlung	12,34 EUR, TANKSTELLE MUSTER, Musterstadt	TANKSTELLE MUSTER
+ja	Kartenzahlung	€ 3,20 KIOSK MUSTER · 18:20	KIOSK MUSTER
+ja	Kartenzahlung	5,00 EUR, dm, Musterstadt, 24.12.26	dm
+ja	Kartenzahlung	EUR 8,50 Parkhaus Mitte 24.12.2026	Parkhaus Mitte
+ja	Kartenzahlung	9,10 EUR	
+ja	Kartenzahlung bestätigt	19,99 EUR bei Buchladen Muster	Buchladen Muster
+ja	Kartenzahlung freigegeben	19,99 EUR bei Buchladen Muster	Buchladen Muster
+ja	Visa	Bezahlt: 23,40 EUR, Restaurant Muster	Restaurant Muster
+ja	Mastercard	Kartenumsatz 11,00 EUR, Stand 7 Wochenmarkt	Stand 7 Wochenmarkt
+ja	Card payment	12.34 EUR at MUSTER SHOP approved	*
+ja	Card purchase	You spent €8.50 at Muster Cafe	*
+ja	Card payment authorised	€8.50, Muster Cafe	Muster Cafe
+ja	Kartenzahlung	12,34 EUR, SUPERMARKT 4711, 12345 Musterstadt	SUPERMARKT
+ja	Kartenzahlung	12,34 EUR, MARKT MUSTER, Karte: 1234	MARKT MUSTER
+ja	Kartenzahlung	12,34 EUR, MARKT MUSTER, Karte **** 1234	MARKT MUSTER
+ja	Kartenzahlung	12,34 EUR, MARKT MUSTER, Kartennummer 4000 1234 5678 9010	MARKT MUSTER
+ja	Karten\u00adzahlung	12,34\u00a0EUR, MARKT\u202fMUSTER	MARKT MUSTER
+ja	Kartenzahlung	1２,３４ EUR, MARKT MUSTER	MARKT MUSTER
+ja	Kartenverfügung	50,00 EUR, Gartencenter Muster, 2026-12-24	Gartencenter Muster
+ja	Girocard	Mit Karte gezahlt: 4,20 EUR, Bäckerei Pinguin	Bäckerei Pinguin
+ja	Kartenzahlung	15,00 EUR, Botanischer Garten Muster	Botanischer Garten Muster
+ja	Kartenzahlung	15,00 EUR, Restaurant Tanja	Restaurant Tanja
+ja	Kartenzahlung	9,00 USD, SHOP	-
+nein	Bank	Ihre smsTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	483920 ist Ihre TAN für die Kartenzahlung 49,90 EUR
+nein	Kartenzahlung	Möchten Sie 49,90 EUR bei MUSTERSHOP autorisieren?
+nein	Kartenzahlung	49,90 EUR bei MUSTERSHOP. Bitte in der App bestätigen.
+nein	Kartenzahlung	49,90 EUR bei MUSTERSHOP in der App bestätigen
+nein	Kartenzahlung 49,90 EUR	Jetzt freigeben
+nein	Zahlung freigeben	Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP wartet auf Freigabe
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP noch nicht bestätigt
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP muss autorisiert werden
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP: 483920
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP 483920
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP: 4839
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP 483 920
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP 48-39-20
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP 4 8 3 9
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP 48392017
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP #4839
+nein	Kartenzahlung 483920	49,90 EUR, MUSTERSHOP
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP 48\u200b39\u200b20
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP ４８３９２０
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP ٤٨٣٩٢٠
+nein	Kartenzahlung	49,90 EUR, sms\u00adT\u00adAN 4839
+nein	Kartenzahlung	49,90 EUR, T-A-N 4839
+nein	Kartenzahlung	49,90 EUR MUSTERSHOP, Kontostand 1.234,56 EUR
+nein	Kontostand	Nach Kartenzahlung 1.234,56 EUR
+nein	Konto	Neuer Saldo nach Kartenzahlung: 1.234,56 EUR
+nein	Karte	Verfügbar: 500,00 EUR
+nein	Kreditkarte	Ihr Limit beträgt 500,00 EUR
+nein	Kartenzahlung abgelehnt	12,34 EUR, MARKT
+nein	Kartenzahlung	12,34 EUR, MARKT wurde nicht ausgeführt
+nein	Storno Kartenzahlung	12,34 EUR, MARKT
+nein	Gutschrift Kartenzahlung	12,34 EUR, MARKT
+nein	Rückerstattung	Kartenzahlung 12,34 EUR, MARKT
+nein	Konto	Bargeldauszahlung 50,00 EUR mit Karte
+nein	Neuigkeiten	Jetzt 50,00 EUR sichern mit Visa
+nein	Geldeingang	1.200,00 EUR Gehalt
+nein	Konto	Überweisung über 50,00 EUR bezahlt
+nein	Lastschrift	50,00 EUR, Debit
+nein	Kartenzahlung	12,34 EUR (13,50 USD), SHOP
+nein	Kartenzahlung	ohne Betrag bei SHOP
+nein	Nachricht	12,34 EUR bei SHOP
+nein	Kartenzahlung	18.30 Uhr, SHOP
+nein	Card payment	Approve 49.90 EUR at MUSTERSHOP
+nein	Card payment	Please confirm 49.90 EUR at MUSTERSHOP
+nein	Card payment	Your one-time passcode is 483920, 49.90 EUR
+nein	Card payment	49.90 EUR at MUSTERSHOP declined
+nein	Card payment	Available balance 49.90 EUR
+nein	Card payment	Tap to authorise 49.90 EUR
+nein	Card payment	49.90 EUR pending
+nein	Visa Secure	3-D Secure 49,90 EUR, MUSTERSHOP
+nein	Kartenzahlung	49,90 EUR, MUSTERSHOP xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+nein	Bank	pushTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, pushTAN 4839
+nein	Bank	pushTAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr pushTAN, Kartenzahlung 49,90 EUR
+nein	Bank	smsTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, smsTAN 4839
+nein	Bank	smsTAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr smsTAN, Kartenzahlung 49,90 EUR
+nein	Bank	SMS-TAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, SMS-TAN 4839
+nein	Bank	SMS-TAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr SMS-TAN, Kartenzahlung 49,90 EUR
+nein	Bank	mTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, mTAN 4839
+nein	Bank	mTAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr mTAN, Kartenzahlung 49,90 EUR
+nein	Bank	m-TAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, m-TAN 4839
+nein	Bank	m-TAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr m-TAN, Kartenzahlung 49,90 EUR
+nein	Bank	eTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, eTAN 4839
+nein	Bank	eTAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr eTAN, Kartenzahlung 49,90 EUR
+nein	Bank	photoTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, photoTAN 4839
+nein	Bank	photoTAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr photoTAN, Kartenzahlung 49,90 EUR
+nein	Bank	chipTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, chipTAN 4839
+nein	Bank	chipTAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr chipTAN, Kartenzahlung 49,90 EUR
+nein	Bank	appTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, appTAN 4839
+nein	Bank	appTAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr appTAN, Kartenzahlung 49,90 EUR
+nein	Bank	TAN-Nummer für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, TAN-Nummer 4839
+nein	Bank	TAN-Nummer483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr TAN-Nummer, Kartenzahlung 49,90 EUR
+nein	Bank	TANs für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, TANs 4839
+nein	Bank	TANs483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr TANs, Kartenzahlung 49,90 EUR
+nein	Bank	iTAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, iTAN 4839
+nein	Bank	iTAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr iTAN, Kartenzahlung 49,90 EUR
+nein	Bank	QR-TAN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, QR-TAN 4839
+nein	Bank	QR-TAN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr QR-TAN, Kartenzahlung 49,90 EUR
+nein	Bank	Bestätigungscode für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Bestätigungscode 4839
+nein	Bank	Bestätigungscode483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Bestätigungscode, Kartenzahlung 49,90 EUR
+nein	Bank	Freigabecode für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Freigabecode 4839
+nein	Bank	Freigabecode483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Freigabecode, Kartenzahlung 49,90 EUR
+nein	Bank	Sicherheitscode für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Sicherheitscode 4839
+nein	Bank	Sicherheitscode483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Sicherheitscode, Kartenzahlung 49,90 EUR
+nein	Bank	Code für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Code 4839
+nein	Bank	Code483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Code, Kartenzahlung 49,90 EUR
+nein	Bank	CODE für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, CODE 4839
+nein	Bank	CODE483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr CODE, Kartenzahlung 49,90 EUR
+nein	Bank	Zugangscode für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Zugangscode 4839
+nein	Bank	Zugangscode483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Zugangscode, Kartenzahlung 49,90 EUR
+nein	Bank	Prüfcode für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Prüfcode 4839
+nein	Bank	Prüfcode483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Prüfcode, Kartenzahlung 49,90 EUR
+nein	Bank	3D-Secure-Code für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, 3D-Secure-Code 4839
+nein	Bank	3D-Secure-Code483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr 3D-Secure-Code, Kartenzahlung 49,90 EUR
+nein	Bank	3D Secure für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, 3D Secure 4839
+nein	Bank	3D Secure483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr 3D Secure, Kartenzahlung 49,90 EUR
+nein	Bank	3-D Secure für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, 3-D Secure 4839
+nein	Bank	3-D Secure483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr 3-D Secure, Kartenzahlung 49,90 EUR
+nein	Bank	Einmalpasswort für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Einmalpasswort 4839
+nein	Bank	Einmalpasswort483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Einmalpasswort, Kartenzahlung 49,90 EUR
+nein	Bank	Einmal-Code für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Einmal-Code 4839
+nein	Bank	Einmal-Code483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Einmal-Code, Kartenzahlung 49,90 EUR
+nein	Bank	Einmalkennwort für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Einmalkennwort 4839
+nein	Bank	Einmalkennwort483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Einmalkennwort, Kartenzahlung 49,90 EUR
+nein	Bank	Passcode für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Passcode 4839
+nein	Bank	Passcode483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Passcode, Kartenzahlung 49,90 EUR
+nein	Bank	Passwort für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Passwort 4839
+nein	Bank	Passwort483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Passwort, Kartenzahlung 49,90 EUR
+nein	Bank	PIN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, PIN 4839
+nein	Bank	PIN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr PIN, Kartenzahlung 49,90 EUR
+nein	Bank	Karten-PIN für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Karten-PIN 4839
+nein	Bank	Karten-PIN483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Karten-PIN, Kartenzahlung 49,90 EUR
+nein	Bank	OTP für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, OTP 4839
+nein	Bank	OTP483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr OTP, Kartenzahlung 49,90 EUR
+nein	Bank	one-time code für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, one-time code 4839
+nein	Bank	one-time code483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr one-time code, Kartenzahlung 49,90 EUR
+nein	Bank	verification code für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, verification code 4839
+nein	Bank	verification code483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr verification code, Kartenzahlung 49,90 EUR
+nein	Bank	security code für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, security code 4839
+nein	Bank	security code483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr security code, Kartenzahlung 49,90 EUR
+nein	Bank	Kennwort für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Kennwort 4839
+nein	Bank	Kennwort483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Kennwort, Kartenzahlung 49,90 EUR
+nein	Bank	Geheimzahl für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Geheimzahl 4839
+nein	Bank	Geheimzahl483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Geheimzahl, Kartenzahlung 49,90 EUR
+nein	Bank	Bestaetigungscode für Kartenzahlung 49,90 EUR bei MUSTERSHOP: 483920
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP, Bestaetigungscode 4839
+nein	Bank	Bestaetigungscode483920 Kartenzahlung 49,90 EUR
+nein	Bank	483920 lautet Ihr Bestaetigungscode, Kartenzahlung 49,90 EUR
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP bestätigen
+nein	Bank	bestätigen: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP bestätigen Sie
+nein	Bank	bestätigen Sie: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP freigeben
+nein	Bank	freigeben: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP Freigabe nötig
+nein	Bank	Freigabe nötig: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP autorisieren
+nein	Bank	autorisieren: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP zur Freigabe
+nein	Bank	zur Freigabe: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP Freigabe erforderlich
+nein	Bank	Freigabe erforderlich: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP wartet auf Bestätigung
+nein	Bank	wartet auf Bestätigung: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP in der App prüfen?
+nein	Bank	in der App prüfen?: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP authorize
+nein	Bank	authorize: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP authorise
+nein	Bank	authorise: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP approve
+nein	Bank	approve: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP confirm
+nein	Bank	confirm: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP verify
+nein	Bank	verify: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP approval required
+nein	Bank	approval required: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP Anmeldung bestätigen
+nein	Bank	Anmeldung bestätigen: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP freizugeben
+nein	Bank	freizugeben: Kartenzahlung 49,90 EUR, MUSTERSHOP
+nein	Bank	Kartenzahlung 49,90 EUR, MUSTERSHOP zu autorisieren
+nein	Bank	zu autorisieren: Kartenzahlung 49,90 EUR, MUSTERSHOP

@@ -29,6 +29,8 @@ import { SicherungEinlesenDialog } from "./sicherung-einlesen";
 import { NotfallblattDialog, PapierkorbLeerenDialog, SicherungAnlegenDialog, SicherungErinnerung, SicherungPasswortDialog } from "./sicherung-dialoge";
 import { LaufwerkKarteWennEingerichtet, abgleichWaehlen } from "./laufwerk-karte";
 import { KopfKnopf, Kopfleiste } from "./kopfleiste";
+import { dateiAusgeben } from "./dateiausgabe";
+import { ohnePortemonnaie } from "../lib/portemonnaie-saetze";
 import { EINRICHTEN_NEU, EinrichtenLeiste, backupHeuteNichtSetzen, fensterSchliessen, istWindowsHuelle, useSchliessenFrage, zuletztGeaendert } from "./einrichten-leiste";
 import { backupNoetig, type TresorStand } from "../lib/einrichten";
 import { ORT_NEU_WAEHLEN, SICHERUNG_BEHEBEN, ZweiterOrtKarte, sicherungAmpelLesen, useZweiterOrtAuto, zweiterOrtNeuAnfordern } from "./zweiter-ort-karte";
@@ -143,7 +145,7 @@ import {
   Users, X, HardDrive, FolderInput, ChevronLeft, LockKeyhole, Usb, HelpCircle, History, Cloud, LifeBuoy, Mic,
   Copy, ExternalLink, MousePointerClick, ListTree, Camera, Video, NotebookPen, CircleHelp, Tags, FolderSearch, Eye, ListChecks, Save, Bot, 
   PenLine, CalendarDays, BellPlus, Check, Pencil, Share2, Trash2, Settings, EyeOff, Circle,
-  ScanText, Layers, Info } from "lucide-react";
+  ScanText, Layers, Info, Wallet } from "lucide-react";
 import { eigeneWahl, eigeneWahlMerken, mitEigenen, EIGENE_WAHL_EREIGNIS } from "./eigene-wahl";
 import { DictationButton, InfoPopover, InfoZeile, SuchFeld, VoiceInput, VoiceTextarea } from "./ui-controls";
 import { FormEvent, type ReactNode, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -278,6 +280,7 @@ const parkOffen = () => { try { return Number(sessionStorage.getItem(PARK_OFFEN)
 const parkOffenSetzen = (n: number) => { try { if (n) sessionStorage.setItem(PARK_OFFEN, String(n)); else sessionStorage.removeItem(PARK_OFFEN); } catch { /* dann nur diese Seite */ } };
 const KiMehrere = lazy(() => import("./ki-mehrere").then((m) => ({ default: m.KiMehrere })));
 const OrganizerSeite = lazy(() => import("./organizer-seite").then((m) => ({ default: m.OrganizerSeite })));
+const PortemonnaieSeite = lazy(() => import("./portemonnaie-seite")); // 2.28.149
 const WorkflowPdfSeite = lazy(() => import("./workflow-pdf-seite").then((m) => ({ default: m.WorkflowPdfSeite })));
 import type { WfpdfAblage } from "./workflow-pdf-seite";
 // Einzeldatei: dort gibt es den Klon nicht — „Dokument fotografieren“ behält den Scanner allein.
@@ -448,6 +451,7 @@ const topNavigation: Array<{
       { id: "documents", label: "Dokumentenbibliothek", detail: "Suchen, Neueste Dokumente und alle Dokumentbereiche" },
       // Bausitzung D (08.12.2026): Belege eines Steuerjahres sammeln und weitergeben.
       { id: "steuer", label: "Steuermappe", detail: "Belege eines Steuerjahres sammeln, an BookLedger oder als PDF + Tabelle" },
+      { id: "portemonnaie", label: "Portemonnaie", detail: "Haushaltsbuch: Bons, Einnahmen, Ausgaben, Konto, was gekauft wurde" }, // 2.28.149
       // Gerätetest 03.12.2026 Punkt 11: altes Pilotwerkzeug (2.27.2) – nur noch im Expertenmodus; alter Ordner → Datei-Organizer.
       ...(istExpertenModus() ? [{ id: "inventory" as const, label: "Bestand prüfen", detail: "Ausgewählte Test-, PC- oder OneDrive-Ordner kontrolliert analysieren" }] : []),
       { id: "inbox", label: "Eingang", detail: "PDF, Word, Fotos, Scans und E-Mails gemeinsam prüfen" },
@@ -477,7 +481,7 @@ const sectionLabels: Record<SectionId, string> = {
   overview: "Startseite", health: "Gesundheit & Arbeit", medical: "Diagnosen, AU & ICD-Codes",
   benefits: "Krankenkasse & Leistungen", work: "Arbeit & Arbeitgeber", assessment: "Anträge & Bescheide",
   correspondence: "Anfragen & Antworten", assistant: "Assistenz", family: "Familie & Personen", home: "Wohnen",
-  vehicles: "Fahrzeuge", purchases: "Käufe & Garantien", documents: "Dokumentenbibliothek", steuer: "Steuermappe", inventory: "Bestand prüfen", inbox: "Eingang",
+  vehicles: "Fahrzeuge", purchases: "Käufe & Garantien", documents: "Dokumentenbibliothek", steuer: "Steuermappe", portemonnaie: "Portemonnaie", inventory: "Bestand prüfen", inbox: "Eingang",
   reminders: KALENDER_SEITE_NAME, cockpit: VORGAENGE_NAME,
   memory: "Tagebuch",
   sources: "Unterlagen & Quellen", directory: "Gesamtes Verzeichnis",
@@ -910,7 +914,8 @@ function HealthPortalContent() {
     void Promise.all([import("./zweiter-ort").then((m) => m.zweiterOrtLesen()).catch(() => null), import("./laufwerk").then((m) => m.gemerkteLaufwerke()).catch(() => []), import("./pro-tresor").then((m) => m.akteFreigabeOrte()).catch(() => [])])
       .then(([z, l, n]) => annahmeBereicheSetzen(bereiche, [...n, z?.ort, ...l.map((x) => x.ort)].filter((o): o is string => typeof o === "string")));
   }, [localDocuments]);
-  const [familyRecords, setFamilyRecords] = useState<FamilyRecordUnion[]>([]);
+  const [familyRecords, setFamilyRecords] = useState<FamilyRecordUnion[]>([]); // ohne die Buchungen des Portemonnaies (lib/portemonnaie-saetze.ts)
+  const [haushaltsbuch, setHaushaltsbuch] = useState(false);
   const steuerPersonen = useMemo(() => familyRecords.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => ({ id: r.id, name: cockpitRecordLabel(r) })), [familyRecords]);
   const [familyRelations, setFamilyRelations] = useState<FamilyRelation[]>([]);
   // Bausitzung G (Punkt 2): offene Vorgänge und Vorschlag für „Zu welchem Vorgang?“ bei der Annahme aus dem Postfach.
@@ -1018,7 +1023,7 @@ function HealthPortalContent() {
     setAkteGeladen(true);
     setLetzteSicherung(data.letzteVollsicherung ?? null);
     setAktenBereicheStand(data.aktenBereiche);
-    setLocalDocuments(data.documents); setFamilyRecords(data.records); setFamilyRelations(data.relations); setMemoryDrafts(data.memoryDrafts); setLinkDecisions(data.linkDecisions); setInventoryItems(data.inventoryItems); setVaultAuditLog(data.auditLog);
+    setLocalDocuments(data.documents); const rest = ohnePortemonnaie(data.records, data.relations); setFamilyRecords(rest.records); setFamilyRelations(rest.relations); setHaushaltsbuch(rest.haushaltsbuch); setMemoryDrafts(data.memoryDrafts); setLinkDecisions(data.linkDecisions); setInventoryItems(data.inventoryItems); setVaultAuditLog(data.auditLog);
   };
 
   // S1 (HS 07.12.2026): eigene Bereiche und Unterpunkte gehören zur Akte – die offene Akte meldet Stand und Schreibweg an
@@ -2782,7 +2787,7 @@ function HealthPortalContent() {
           {demoActive() && <DemoKnopf gesperrt={demoGesperrt} verlassen={() => switchDemo(false)} zuruecksetzen={() => void demoZuruecksetzen()} loeschen={() => void demoLoeschen()} kopie={demoQuelleLesen(localStorage)?.art === "kopie"} uebernehmen={() => { try { sessionStorage.setItem(DEMO_UEBERNAHME_MERKER, "1"); } catch { /* ohne Merker kein Übernehmen */ } switchDemo(false); }}/>}
           <KalenderFragenHost vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={(n) => reportActivity(n)}/>
           <NotizFensterHost vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} onGespeichert={async (text) => { if (vaultHandle) await refreshLocal(vaultHandle); reportActivity({ kind: "success", text }); }} onFehler={(text) => reportActivity({ kind: "error", text })} onKalender={(tag) => go("reminders", undefined, kalenderZiel(tag))} onTagebuch={() => go("memory")}/>
-          <Kopfleiste abWerk={["erinnerung", "kalender", "ablegen", "organizer", "post", "netz", "schrift", "discovery"]} meldung={(text) => reportActivity({ kind: "info", text })}
+          <Kopfleiste abWerk={["erinnerung", "kalender", "ablegen", "organizer", "portemonnaie", "post", "netz", "schrift", "discovery"]} meldung={(text) => reportActivity({ kind: "info", text })}
             fest={<><span hidden className="pseudo-verdeckt"><PseudoKnopf/></span><PwaAktualisieren/></>}
             eintraege={[
               { id: "schrift", wort: "Schrift", knoten: <SchriftKnopf/> },
@@ -2793,6 +2798,7 @@ function HealthPortalContent() {
               { id: "erinnerung", wort: "Erinnerung", knoten: <NotizKnopf/> },
               { id: "kalender", wort: "Kalender", knoten: <button type="button" className="icon-button kalender-knopf-schalter" onClick={() => go("reminders", undefined, kalenderZiel())} title="Mein Kalender" aria-label="Mein Kalender" data-mein-kalender-knopf><CalendarDays size={18}/><span className="kopf-wort" aria-hidden="true">Kalender</span></button> },
               { id: "discovery", wort: "Discovery", knoten: <DiscoveryKnopf/> },
+              { id: "portemonnaie", wort: "Portemonnaie", knoten: <KopfKnopf icon={<Wallet size={18}/>} wort="Geld" titel="Portemonnaie – Haushaltsbuch mit Bons, Konto und Einkäufen" onClick={() => go("portemonnaie")} data-kl-knopf="portemonnaie"/> },
               { id: "tagebuch", wort: "Tagebuch", knoten: <KopfKnopf icon={<BookOpen size={18}/>} wort="Tagebuch" titel="Tagebucheintrag sprechen oder schreiben" onClick={() => eingabeOeffnen("tagebuch")} data-kl-knopf="tagebuch"/> },
               { id: "ki", wort: "Mit KI arbeiten", knoten: <KopfKnopf icon={<Sparkles size={18}/>} wort="Mit KI" titel="Mit KI arbeiten" onClick={() => openChatGPTEdit()} data-kl-knopf="ki"/> },
               { id: "drucken", wort: "Drucken", knoten: <KopfKnopf icon={<Printer size={18}/>} wort="Drucken" titel="Seite drucken" onClick={() => seiteDrucken()} data-kl-knopf="drucken"/> },
@@ -2876,6 +2882,10 @@ function HealthPortalContent() {
           onOpenDocument={openDocument} onBibliothek={() => go("documents")}
           ausgabe={vaultHandle ? { zip: (jahr, sit, ich) => mappeAlsZip(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich),
             ...(proTresorVerfuegbar() ? { bookledger: async (jahr: number, sit: Parameters<typeof mappeBauen>[2], ich: string | null) => { const t = await mappeAnBookLedger(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich); await refreshLocal(vaultHandle); return t; } } : {}) } : undefined}/>}
+        {/* 2.28.149: das Portemonnaie nimmt die ganze Seite ein; geschlossen zählt es neue Bons, sobald in der Akte ein Haushaltsbuch liegt. */}
+        {vaultHandle && akteGeladen && (active === "portemonnaie" || haushaltsbuch) && <Suspense fallback={null}>
+          <PortemonnaieSeite offen={active === "portemonnaie"} handle={vaultHandle} demo={demoActive()} dokumente={localDocuments} neuLaden={() => refreshLocal(vaultHandle)} oeffnen={(id) => void openDocument(id)}
+            melden={(text) => reportActivity({ kind: "info", text })} ausgeben={dateiAusgeben} schliessen={() => { if (navigation.canBack) navigation.back(); else go("overview"); }}/></Suspense>}
         {gegenFenster && vaultHandle && <GegenlesenFenster handle={vaultHandle} onZu={() => setGegenFenster(false)} onNachrechnen={() => setBetraegeLauf((n) => n + 1)} onListe={() => setGegenAuf((n) => n + 1)} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)}/>}
         {seitenFenster && seitenAnschluss && (seitenFenster.art === "eins" ? <SeitenOrdnenFenster unterlage={seitenFenster.liste[0]} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/> : <SeitenFolgeFenster modus={seitenFenster.art} unterlagen={seitenFenster.liste} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/>)}
         {ordnenMeldung && <OrdnenMeldung stand={ordnenMeldung} onZu={() => setOrdnenMeldung(null)}/>}

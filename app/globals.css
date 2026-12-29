@@ -5142,3 +5142,11 @@ body[data-zf-seite^="links"] .ziel-tafel { right: auto; left: 12px; }
 @media (min-width: 700px) { [data-sammelzeile="gegenlesen"] .vorbild-liste > li:has(> .betraege-vergleich) { display: grid; grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr); align-items: baseline; column-gap: 10px; }
   [data-sammelzeile="gegenlesen"] .betraege-vergleich { padding-left: 0; } [data-sammelzeile="gegenlesen"] .betraege-vergleich .text-link { margin-left: auto; } }
 [data-gegenlesen], .gegen-lauf { scroll-margin-top: 8rem; }
+
+/* 2.28.149 Portemonnaie (app/portemonnaie-seite.tsx): nimmt die ganze Seite ein, × oder Zurück schließt es. Innen gilt portemonnaie/thema.css (eigener Schattenbaum). Über Kopf (60) und
+   Menü (70), unter Rückfragen (80) und Vorschau (110). Der ✦ und der Griff der Seitenleiste lägen auf den Beträgen und sind so lange weg. */
+.pm-ort { position: fixed; inset: 0; z-index: 75; background: var(--canvas); }
+.pm-ort > .pm-wirt { height: 100%; }
+html.portemonnaie-offen { overflow: hidden; }
+html.portemonnaie-offen :is(.ki-fab, .seitenleiste, .kl-menue) { display: none; }
+@media print { .pm-ort { position: static; } html.portemonnaie-offen #root { display: none; } }

@@ -53,6 +53,11 @@
 
         </activity>
 
+        <!-- Portemonnaie (2.28.149): Kartenzahlungen aus den Mitteilungen der EINEN gewählten Bank-App. Ab Werk abgeschaltet; an erst in der Akte und danach in Android. -->
+        <service android:name=".BankMeldungDienst" android:enabled="false" android:exported="true" android:label="@string/bank_meldungen" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -104,6 +109,8 @@
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <!-- Portemonnaie: Bank-App wählen – die Apps vom Startbildschirm, statt aller installierten Pakete. -->
+        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
     </queries>
 </manifest>
