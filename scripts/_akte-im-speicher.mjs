@@ -10,12 +10,12 @@ globalThis.FileReader = class {
 };
 class Datei {
   constructor(name, dir) { this.kind = "file"; this.name = name; this.dir = dir; this.bytes = new Uint8Array(); }
-  async getFile() { return new File([this.bytes], this.name); }
+  async getFile() { return new File([this.bytes], this.name, globalThis.akteZeiten ? { lastModified: this.zeit ?? 0 } : undefined); }
   async createWritable() {
     if (globalThis.akteSchreibt?.()) throw new Error("TOT"); if (this.dir.fs.fail.delete(this.name)) throw new DOMException("Probe: Speicher voll", "QuotaExceededError");
     const parts = [];
     return { write: async (v) => parts.push(typeof v === "string" ? Buffer.from(v) : v instanceof Blob ? new Uint8Array(await v.arrayBuffer()) : v),
-      close: async () => { this.bytes = Buffer.concat(parts.map((p) => Buffer.from(p))); } };
+      close: async () => { this.bytes = Buffer.concat(parts.map((p) => Buffer.from(p))); this.zeit = Date.now(); } };
   }
 }
 class Ordner {

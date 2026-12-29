@@ -6,7 +6,7 @@ import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model
 import { lokaleFelder, lokalStand, zeitStand } from "../lib/kalender-einlesen";
 import { ANBIETER, KalenderFehler } from "./kalender-anbieter";
 import { dateiAusgeben } from "./dateiausgabe";
-import { updateLocalScheduleKalender } from "./local-vault";
+import { registerRettung, updateLocalScheduleKalender } from "./local-vault";
 
 export const KALENDER_EINST_SCHLUESSEL = "familienakte-kalender-v1";
 export type KalenderEinst = {
@@ -40,6 +40,8 @@ export type AbgleichErgebnis = { angelegt: number; geaendert: number; entfernt: 
  * gemeldet. Die Zuordnung wird danach in einem Schreibvorgang ins Register übernommen.
  */
 export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, records: FamilyRecordUnion[], relations: FamilyRelation[], einst: KalenderEinst): Promise<AbgleichErgebnis> {
+  // Fehlt im Verzeichnis etwas, ruht der Abgleich, bis zurückgeholt ist: sonst stünden Einträge im Kalender, deren Zuordnung hier niemand speichert
+  if (await registerRettung(handle)) return { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [] };
   const anbieter = ANBIETER[einst.anbieter];
   const ziel = { anbieter: einst.anbieter, kalenderId: einst.kalenderId };
   const plan = abgleichPlan(records, ziel, { vorgabe: einst.erinnerungen, relations });

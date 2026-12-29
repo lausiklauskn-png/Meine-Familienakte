@@ -10,7 +10,7 @@ import { bank, geld } from "../portemonnaie/src/bank.ts";
 import { istPdf, pdfZeilen, qrCodes, seitenWorte, textLesen } from "../portemonnaie/src/text-lesen.ts";
 import quellCss from "../portemonnaie/haushalt.css?inline";
 import themaCss from "../portemonnaie/thema.css?inline";
-import { getVaultSummary, type LocalDocument } from "./local-vault";
+import { getVaultSummary, rettungAbwarten, type LocalDocument } from "./local-vault";
 import { diktatMoeglich, diktatSitzung, type DiktatSitzung } from "./diktat";
 import { androidAktiv } from "./android-erkennung";
 import { geraetAktiv, sprechSprache, wahl } from "./spracherkennung";
@@ -83,5 +83,6 @@ function bauen(erst: PortemonnaieHuelle, kennung: string) {
 export type Portemonnaie = ReturnType<typeof bauen>;
 /** Das Portemonnaie zu dieser offenen Akte, oder null, wenn inzwischen schon wieder eine andere offen ist. */
 export async function portemonnaieFuer(handle: FileSystemDirectoryHandle, huelle: PortemonnaieHuelle): Promise<Portemonnaie | null> {
+  await rettungAbwarten(handle); // fehlt im Verzeichnis etwas, rechnet, liest und gleicht das Portemonnaie erst danach ab
   const { vaultId } = await getVaultSummary(handle); return await akteWechseln({ handle, kennung: vaultId }) ? bauen(huelle, vaultId) : null;
 }

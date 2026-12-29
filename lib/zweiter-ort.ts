@@ -24,11 +24,11 @@ export const AUTO_ABSTAND_MS = 24 * 60 * 60 * 1000;
 export const SICHERUNG_NAME = /^(Familienakte|Private-Akte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
 export const istSicherungsName = (name: string) => SICHERUNG_NAME.test(name);
 
-export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean; /** 2.28.144: welches Gerät schrieb – zwei Geräte können dieselbe Einrichtung (Passwort, Kennung) am selben Speicher haben */ geraet?: string; /** 2.28.144: Fingerabdruck der Unterlagen, deren Datei beim Sichern fehlte (fehlt das Feld: keine) */ fehlt?: string };
+export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** Zahl der Unterlagen in dieser Sicherung */ unterlagen?: number; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean; /** 2.28.144: welches Gerät schrieb – zwei Geräte können dieselbe Einrichtung (Passwort, Kennung) am selben Speicher haben */ geraet?: string; /** 2.28.144: Fingerabdruck der Unterlagen, deren Datei beim Sichern fehlte (fehlt das Feld: keine) */ fehlt?: string };
 
-export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; geraet?: string }): Marke {
+export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; geraet?: string; unterlagen?: number }): Marke {
   if (!/^[A-Za-z0-9-]{8,80}$/.test(a.kennung)) throw new Error("Ungültige Kennung des zweiten Orts.");
-  return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt, ...(a.geraet ? { geraet: a.geraet } : {}),
+  return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt, ...(a.geraet ? { geraet: a.geraet } : {}), ...(typeof a.unterlagen === "number" ? { unterlagen: a.unterlagen } : {}),
     hinweis: `Selbsttätige Sicherung ${BACKUP_NAMEN.derApp}. Die App räumt hier nur ihre eigenen älteren Sicherungen auf (gleiche Kennung).` };
 }
 
