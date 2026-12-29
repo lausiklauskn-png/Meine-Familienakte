@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BESTAND_EREIGNIS, dateienWort, geholtSatz, LEER_ERKLAERUNG, leerSatz, unterlagenWort } from "../lib/bestand";
-import { bestandBestaetigen, registerZurueckholen } from "./local-vault";
+import { BESTAND_EREIGNIS, dateienWort, geholtSatz, NACHTRAG_ERKLAERUNG, nachtragGeholtSatz, nachtragSatz, LEER_ERKLAERUNG, leerSatz, unterlagenWort } from "../lib/bestand";
+import { bestandBestaetigen, nachtragAufnehmen, nachtragLassen, nachtragPruefen, registerZurueckholen, type Nachtrag } from "./local-vault";
 import { speicherLeerPruefen, type GeraeteKopie, type LeerStand } from "./zweiter-ort";
 import { InfoPopover } from "./ui-controls";
 
@@ -14,7 +14,7 @@ export function useLeerStand(akte: FileSystemDirectoryHandle | null) {
 }
 const wann = (iso: string) => new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
 export function LeerHinweis({ stand, akte, busy, onFertig, onKopie, onAndere, onFehler }: { stand: LeerStand; akte: FileSystemDirectoryHandle; busy: boolean; onFertig: (text: string) => void | Promise<void>; onKopie: (k: GeraeteKopie) => void; onAndere: () => void; onFehler: (text: string) => void }) {
-  const [laeuft, setLaeuft] = useState(false), r = stand.rettung, k = stand.kopien[0], aus = busy || laeuft;
+  const [laeuft, setLaeuft] = useState(false), r = stand.rettung && (stand.rettung.stand || stand.rettung.dateien) ? stand.rettung : null, k = stand.kopien[0], aus = busy || laeuft;
   const tun = async (was: () => Promise<string>) => { setLaeuft(true); try { await onFertig(await was()); } catch (e) { onFehler(e instanceof Error ? e.message : "Das ging gerade nicht."); } finally { setLaeuft(false); } };
   const holen = () => tun(async () => { return geholtSatz(await registerZurueckholen(akte)); });
   const stimmt = () => tun(async () => { await bestandBestaetigen(akte); return "Gemerkt: So ist die Akte richtig."; });
@@ -28,5 +28,16 @@ export function LeerHinweis({ stand, akte, busy, onFertig, onKopie, onAndere, on
       <button type="button" className={`button ${r || k ? "secondary" : "primary"}`} disabled={aus} onClick={onAndere} data-leer-andere>{k ? "Andere Sicherung" : "Sicherung einlesen"}</button>
       <button type="button" className="text-button" disabled={aus} onClick={() => void stimmt()} data-leer-stimmt>Das stimmt so</button>
     </div>
+  </section>;
+}
+/** Einzelne Dateien ohne Eintrag: sieht ein paar Sekunden nach dem Öffnen im Hintergrund nach und sperrt nichts. */
+export function NachtragHinweis({ akte, busy, onFertig, onFehler }: { akte: FileSystemDirectoryHandle; busy: boolean; onFertig: (text: string) => void | Promise<void>; onFehler: (text: string) => void }) {
+  const [n, setN] = useState<Nachtrag | null>(null), [laeuft, setLaeuft] = useState(false);
+  useEffect(() => { let lebt = true; const uhr = window.setTimeout(() => void nachtragPruefen(akte).then((x) => { if (lebt) setN(x); }).catch(() => undefined), 5000); return () => { lebt = false; window.clearTimeout(uhr); }; }, [akte]);
+  if (!n) return null;
+  const nehmen = async () => { setLaeuft(true); try { const z = await nachtragAufnehmen(akte); setN(null); await onFertig(nachtragGeholtSatz(z)); } catch (e) { onFehler(e instanceof Error ? e.message : "Das ging gerade nicht."); } finally { setLaeuft(false); } };
+  return <section className="card leer-hinweis" role="status" data-nachtrag-hinweis>
+    <p className="ui-heading-help"><strong>{nachtragSatz(n)}</strong><InfoPopover label="Dateien ohne Eintrag erklären" text={NACHTRAG_ERKLAERUNG}/></p>
+    <div className="button-row"><button type="button" className="button primary" disabled={busy || laeuft} onClick={() => void nehmen()} data-nachtrag-nehmen>Aufnehmen</button><button type="button" className="text-button" disabled={laeuft} onClick={() => { setN(null); void nachtragLassen(akte); }} data-nachtrag-lassen>So lassen</button></div>
   </section>;
 }

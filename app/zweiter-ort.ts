@@ -11,7 +11,7 @@ import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { datentraegerLaden, ortText } from "./datentraeger";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { altePasst, bestandGelesen, bestandGilt, bestandVerloren, darfSelbstSichern, geschrumpft, zahlAusFingerabdruck, zurueckgeholt, type Bestand } from "../lib/bestand";
-import { bestandMerker, bestandSetzen, isBrowserVault, registerRettung, sicherungAnsehen, type RegisterRettung, fileChecksum, folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungEnthalten, sicherungNachpruefen, writeFullFamilyBackup, type SicherungsFortschritt } from "./local-vault";
+import { bestandMerker, bestandSetzen, isBrowserVault, registerRettung, rettungBelegeSetzen, sicherungAnsehen, type RegisterRettung, fileChecksum, folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungEnthalten, sicherungNachpruefen, writeFullFamilyBackup, type SicherungsFortschritt } from "./local-vault";
 import { fristAbgelaufen, mitFrist, NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
 import { BACKUP_ORDNER, festerBackupOrdner } from "../lib/backup-ordner";
 import { KOPF_DATEI } from "../lib/sicherung-krypto";
@@ -308,13 +308,18 @@ export async function geraeteKopien(): Promise<GeraeteKopie[]> {
   }
   return aus.sort((a, b) => b.erstellt.localeCompare(a.erstellt));
 }
+/** Lag hier schon etwas? Für Geräte ohne Merker: Zahl aus der letzten gelungenen Sicherung oder der Kopie auf dem Gerät (1 = ja, Zahl unbekannt). */
+rettungBelegeSetzen(async () => {
+  if (demoActive()) return 0; const z = await zweiterOrtLesen(), n = Math.max(0, ...[z?.letzteGelungen, z?.geraet?.letzte].map((l) => (l?.ok && zahlAusFingerabdruck(l.fingerabdruck)) || 0)); if (n) return n;
+  const k = (await geraeteKopien()).find((x) => x.unterlagen !== 0); return k ? k.unterlagen || 1 : 0;
+});
 export type LeerStand = { /** so viele waren es vorher; 0 = unbekannt */ vorher: number; jetzt: number; am: string; /** im Ordner der Akte liegt noch mehr, als das Verzeichnis kennt */ rettung: RegisterRettung | null; kopien: GeraeteKopie[] };
 /** Nach dem Öffnen, nur lesend: ist hier etwas verloren gegangen? null = nein. Belege: das Verzeichnis selbst (registerRettung), der Merker, die letzte gelungene Sicherung,
  *  eine Kopie auf dem Gerät (sie bleibt, wenn das System den Speicher der WebView räumt – auch für Geräte ohne Merker). */
 export async function speicherLeerPruefen(akte: FileSystemDirectoryHandle): Promise<LeerStand | null> {
   if (demoActive()) return null;
-  const eigen = isBrowserVault(akte), rettung = await registerRettung(akte, true);
-  if (rettung) return { vorher: Math.max(rettung.stand?.unterlagen || 0, eigen ? bestandMerker()?.verloren?.n || 0 : 0, rettung.jetzt), jetzt: rettung.jetzt, am: new Date().toISOString(), rettung, kopien: eigen ? await geraeteKopien() : [] };
+  const eigen = isBrowserVault(akte), rettung = await registerRettung(akte);
+  if (rettung) return { vorher: rettung.vorher, jetzt: rettung.jetzt, am: new Date().toISOString(), rettung, kopien: eigen ? await geraeteKopien() : [] };
   if (!eigen) return null;
   const jetzt = (await getVaultSummary(akte)).documentCount, am = new Date().toISOString();
   let b: Bestand | null = bestandSetzen((alt) => bestandGelesen(alt, jetzt, am));

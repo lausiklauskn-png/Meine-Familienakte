@@ -26,7 +26,7 @@ import { aktuelleGrenze, grenzeMessen, mbText } from "../lib/geraete-grenze";
 import { verkleinerbar } from "./verkleinern";
 import { programmBeilegen } from "./sicherung-programm";
 import { SicherungEinlesenDialog } from "./sicherung-einlesen";
-import { LeerHinweis, useLeerStand } from "./leer-hinweis";
+import { LeerHinweis, NachtragHinweis, useLeerStand } from "./leer-hinweis";
 import type { GeraeteKopie } from "./zweiter-ort";
 import { NotfallblattDialog, PapierkorbLeerenDialog, SicherungAnlegenDialog, SicherungErinnerung, SicherungPasswortDialog } from "./sicherung-dialoge";
 import { LaufwerkKarteWennEingerichtet, abgleichWaehlen } from "./laufwerk-karte";
@@ -2888,7 +2888,7 @@ function HealthPortalContent() {
           letzteSicherung={letzteSicherung} onSichern={() => { go("security"); runFullBackup(); }}
          schnell={{ mail: () => postfachZeigen(true), postfach: () => postfachZeigen(false), ki: () => openChatGPTEdit() }}
           eingangListe={centralIntakeQueue} onAktualisieren={() => jetztAktualisieren()}
-          einrichten={demoActive() ? null : <>{leer.stand && vaultHandle && <LeerHinweis stand={leer.stand} akte={vaultHandle} busy={vaultBusy} onKopie={(k) => void runKopieEinlesen(k)} onAndere={() => void runEinlesenProbe()} onFehler={(text) => setNotice({ kind: "error", text })} onFertig={async (text) => { setAkteFehler(null); await refreshLocal(); setNotice({ kind: "success", issue: "akte-lesen", text }); }}/>}<EinrichtenLeiste tresor={tresorStand} backupMoeglich={!!vaultHandle} letzteSicherung={letzteSicherung} geaendert={geaendertZuletzt} ziele={einrichtenZiele}/></>}/>}
+          einrichten={demoActive() ? null : <>{leer.stand && vaultHandle && <LeerHinweis stand={leer.stand} akte={vaultHandle} busy={vaultBusy} onKopie={(k) => void runKopieEinlesen(k)} onAndere={() => void runEinlesenProbe()} onFehler={(text) => setNotice({ kind: "error", text })} onFertig={async (text) => { setAkteFehler(null); await refreshLocal(); setNotice({ kind: "success", issue: "akte-lesen", text }); }}/>}{!leer.stand && vaultHandle && <NachtragHinweis akte={vaultHandle} busy={vaultBusy} onFehler={(text) => setNotice({ kind: "error", text })} onFertig={async (text) => { await refreshLocal(); setNotice({ kind: "success", text }); }}/>}<EinrichtenLeiste tresor={tresorStand} backupMoeglich={!!vaultHandle} letzteSicherung={letzteSicherung} geaendert={geaendertZuletzt} ziele={einrichtenZiele}/></>}/>}
         {!query && active === "health" && <HealthHub unterlagen={searchBeispiele ? null : bereichUnterlagen("health")} onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "steuer" && <SteuermappeSeite dokumente={localDocuments} personen={steuerPersonen}
           speichern={vaultHandle ? async (liste) => { await dokumentSteuerSetzen(vaultHandle, liste); await refreshLocal(vaultHandle); } : undefined}

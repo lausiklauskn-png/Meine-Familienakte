@@ -15,7 +15,7 @@ import { schemaVorschlaege } from "../lib/titel-schema.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
-import { BESTAND_EREIGNIS, BESTAND_MERKER, bestandGelesen, bestandGeschrieben, bestandGilt, bestandLesen, bestandVerloren, besterFund, dateienWort, geschrumpft, registerWeg, stammtAb, unterlagenWort, type Bestand, type RegisterFund } from "../lib/bestand.ts";
+import { BESTAND_EREIGNIS, BESTAND_MERKER, bestandGelesen, bestandGeschrieben, bestandGilt, bestandLesen, bestandVerloren, zurueckgeholt, besterFund, dateienWort, geschrumpft, registerWeg, stammtAb, unterlagenWort, type Bestand, type RegisterFund } from "../lib/bestand.ts";
 import { notizTeil } from "../lib/notiz-teil.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
@@ -644,6 +644,8 @@ async function existingVaultRoot(handle: FileSystemDirectoryHandle) {
   const rememberedDepth = rememberedRootDepth(handle);
   const rememberedCandidate = rememberedDepth === null ? null : inspected.find((candidate) => candidate.depth === rememberedDepth && !candidate.corrupted);
   if (rememberedCandidate) return rememberedCandidate.handle;
+  // 29.12.2026: ist das Register der gewählten Ebene gerade nicht da (unter Last kurz nicht lesbar), wird nie still auf eine andere Ebene gewechselt
+  if (rememberedDepth !== null && candidates[rememberedDepth] && !(globalThis as { __bestandAlt?: boolean }).__bestandAlt && !inspected.some((c) => c.depth === rememberedDepth)) { try { if (await registerGabEsSchon(await candidates[rememberedDepth].getDirectoryHandle("00_Register"))) return candidates[rememberedDepth]; } catch { /* diese Ebene hat keins */ } }
   const valid = inspected.filter((candidate) => !candidate.corrupted)
     .sort((a, b) => b.score - a.score || b.updatedAt - a.updatedAt || b.depth - a.depth);
   if (valid.length) { rememberRootDepth(handle, valid[0].depth); return valid[0].handle; }
@@ -911,9 +913,8 @@ function parseIndex(contents: string): VaultIndex {
   throw new VaultRegisterError("REGISTER_CORRUPTED", REGISTER_BESCHAEDIGT);
 }
 
-async function readExistingRegisterText(handle: FileSystemDirectoryHandle): Promise<string | null> {
-  const directory = await registerDir(handle);
-  return readExistingRegisterTextFromDirectory(directory);
+async function readExistingRegisterText(handle: FileSystemDirectoryHandle, geduld?: number): Promise<string | null> {
+  return registerDateiLesen(await registerDir(handle), (file) => file.text(), (text) => !!text, geduld);
 }
 
 /** 2.28.136 (CI-Fund, nachgestellt): während „Familienakte_Register.json“ ersetzt wird, fehlt die Datei für Millisekunden (NotFoundError) oder lässt sich nicht
@@ -923,15 +924,15 @@ async function readExistingRegisterText(handle: FileSystemDirectoryHandle): Prom
 async function readExistingRegisterTextFromDirectory(directory: FileSystemDirectoryHandle): Promise<string | null> {
   return registerDateiLesen(directory, (file) => file.text(), (text) => !!text);
 }
-async function registerDateiLesen<T>(directory: FileSystemDirectoryHandle, lesen: (file: File) => Promise<T>, gut: (x: T) => boolean): Promise<T | null> {
+async function registerDateiLesen<T>(directory: FileSystemDirectoryHandle, lesen: (file: File) => Promise<T>, gut: (x: T) => boolean, /** so oft wird gewartet; 0 = nur einmal nachsehen (es ist schon klar, dass es fehlt) */ geduld = LAGE === "offen" ? 0 : 7): Promise<T | null> {
   for (let versuch = 0; ; versuch++) {
     try {
       const file = await directory.getFileHandle("Familienakte_Register.json"), text = await lesen(await file.getFile());
       // allererstes Schreiben: die Datei ist angelegt, ihr Inhalt kommt erst beim Schließen – kurz warten statt „nicht lesbar“
-      if (gut(text) || versuch >= 7 || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt) return text;
+      if (gut(text) || versuch >= geduld || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt) return text;
       await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** versuch));
     } catch (error) {
-      const fehlt = isNotFoundError(error), letzter = versuch >= 7 || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt;
+      const fehlt = isNotFoundError(error), letzter = versuch >= geduld || (globalThis as { __registerFehltAlt?: boolean }).__registerFehltAlt;
       if (letzter || (!fehlt && fileSystemErrorName(error) !== "NotReadableError") || (fehlt && !await registerGabEsSchon(directory))) { if (fehlt) return null; throw error; }
       await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** versuch));
     }
@@ -944,7 +945,8 @@ async function registerGabEsSchon(directory: FileSystemDirectoryHandle): Promise
   return false;
 }
 
-const REGISTER_FEHLT = "Das Verzeichnis der Akte fehlt, deine Unterlagen liegen aber noch hier. Es wurde nichts geändert. Auf der Startseite kannst du den letzten Stand zurückholen.";
+const REGISTER_FEHLT = "Das Verzeichnis der Akte lässt sich gerade nicht lesen. Es wurde nichts geändert. Die App sieht von selbst noch einmal nach; fehlt es wirklich, kannst du auf der Startseite den letzten Stand zurückholen.";
+const REGISTER_WIEDER_DA = "Das Verzeichnis der Akte ist inzwischen wieder da. Es wurde nichts geändert.";
 const REGISTER_RETTUNG = "Hier liegen noch Unterlagen, die im Verzeichnis der Akte fehlen. Bis du auf der Startseite entschieden hast (zurückholen oder „Das stimmt so“), wird nichts geändert.";
 type FundMitStand = RegisterFund & { index: VaultIndex };
 /** Frühere Stände des Verzeichnisses: Registersicherungen und liegen gebliebene TEMP-Dateien (nur lesen). TEMP erst nach 15 s – vorher schreibt vielleicht gerade jemand. */
@@ -961,7 +963,7 @@ async function registerFunde(directory: FileSystemDirectoryHandle): Promise<Fund
   for (const n of ["Sicherungen", "Sicherungen-Umzug"]) { let o: FileSystemDirectoryHandle | null = null; try { o = await directory.getDirectoryHandle(n); } catch { /* gibt es nicht */ } if (o) await lesen(o, false); }
   return aus;
 }
-type LoseDatei = { pfad: string; bereich: string; name: string; handle: FileSystemFileHandle };
+type LoseDatei = { /** Prüfsumme, sobald gerechnet */ summe?: string; pfad: string; bereich: string; name: string; handle: FileSystemFileHandle };
 /** Dateien der Unterlagen, die kein Eintrag kennt. Volltexte, Scan-Bilder, Aussortiertes und „veränderte“ Zweitdateien zählen nicht, gerade Geschriebenes (2 min) auch nicht. */
 async function loseDateien(basis: FileSystemDirectoryHandle, index: VaultIndex | null): Promise<LoseDatei[]> {
   const bekannt = new Set<string>(), gehe = (x: unknown): void => { if (typeof x === "string") { if (x.includes("/")) bekannt.add(x.slice(x.lastIndexOf("/") + 1)); } else if (x && typeof x === "object") Object.values(x).forEach(gehe); };
@@ -979,23 +981,37 @@ async function loseDateien(basis: FileSystemDirectoryHandle, index: VaultIndex |
   }
   return aus;
 }
-/** Hier liegt mehr, als das Verzeichnis kennt. `stand`: der Stand zum Zurückholen; `dateien`: Dateien, die auch er nicht kennt. */
-export type RegisterRettung = { fehlt: boolean; jetzt: number; stand: RegisterFund | null; dateien: number };
-type RettungIntern = RegisterRettung & { basis: FileSystemDirectoryHandle; aktuell: VaultIndex | null; fund: FundMitStand | null; lose: LoseDatei[] };
+/** Hier liegt mehr, als das Verzeichnis kennt. `stand`: der Stand zum Zurückholen; `dateien`: Dateien, die auch er nicht kennt. `fehlt` ohne beides: der Speicher ist ganz leer (oder gerade nicht erreichbar). */
+export type RegisterRettung = { fehlt: boolean; jetzt: number; /** so viele waren es vorher; 0 = unbekannt */ vorher: number; stand: RegisterFund | null; dateien: number };
+type RettungIntern = RegisterRettung & { basis: FileSystemDirectoryHandle; aktuell: VaultIndex | null; fund: FundMitStand | null; lose: LoseDatei[]; /** Verzeichnisse aller früheren Stände */ alle: VaultIndex[] };
 /** Nur lesen, nichts schreiben. null = alles in Ordnung (oder wirklich eine neue Akte). */
 async function rettungPruefen(handle: FileSystemDirectoryHandle): Promise<RettungIntern | null> {
   if ((globalThis as { __bestandAlt?: boolean }).__bestandAlt) return null;
   const basis = await root(handle); let ordner: FileSystemDirectoryHandle; try { ordner = await basis.getDirectoryHandle("00_Register"); } catch (error) { if (isNotFoundError(error)) return null; throw error; }
-  const gelesen = await registerDateiLesen(ordner, async (file) => (file.size ? registerStand(file) : null), (x) => !!x); if (gelesen && !gelesen.index) return null; // beschädigt: eigene Meldung
+  const gelesen = await registerDateiLesen(ordner, async (file) => (file.size ? registerStand(file) : null), (x) => !!x, 0); if (gelesen && !gelesen.index) return null; // beschädigt: eigene Meldung
   const aktuell = gelesen?.index || null, jetzt = aktuell?.documents.length ?? 0, b = isBrowserVault(handle) ? bestandMerker() : null;
   if (aktuell && b && !b.verloren && b.n === jetzt) return null; // so stand es zuletzt da
-  const funde = (await registerFunde(ordner)).filter((f) => aktuell ? f.unterlagen > jetzt && !stammtAb(aktuell, f.index) : f.unterlagen || f.eintraege), fund = besterFund(funde);
+  // Gesperrt wird nur, wenn viel fehlt. Ist das Verzeichnis (z. B. aus einem älteren Backup) im Ganzen voll, bleibt die Akte frei; Einzelnes bietet `nachtragPruefen` an.
+  const staende = await registerFunde(ordner), funde = staende.filter((f) => aktuell ? geschrumpft(jetzt, f.unterlagen) && !stammtAb(aktuell, f.index) : f.unterlagen || f.eintraege), fund = besterFund(funde);
   const alle = await loseDateien(basis, aktuell); // was heute niemand kennt
-  if (!fund && (aktuell ? alle.length < 3 || alle.length * 2 <= jetzt : !alle.length)) return null;
+  if (!fund && !aktuell && !alle.length) { // gar nichts da: neu ist die Akte nur, wenn hier nie etwas war
+    const n = isBrowserVault(handle) ? b ? b.verloren?.n || b.n || (b.verloren ? 1 : 0) : await BELEGE.zahl().catch(() => 0) : 0;
+    return n ? { fehlt: true, jetzt: 0, stand: null, dateien: 0, vorher: b?.verloren?.n || b?.n || (n > 1 ? n : 0), basis, aktuell, fund: null, lose: [], alle: [] } : null;
+  }
+  if (!fund && aktuell && (alle.length < 3 || alle.length * 2 <= jetzt || (await nurNeue(alle, aktuell)).length * 2 <= jetzt)) return null;
   const lose = fund ? await loseDateien(basis, { ...fund.index, documents: [...fund.index.documents, ...(aktuell?.documents || [])] }) : alle;
   if (aktuell?.wenigerAm && (!fund || aktuell.wenigerAm > fund.am)) return null; // danach von Hand gelöscht oder „Das stimmt so“
-  if (isBrowserVault(handle)) bestandSetzen((alt) => bestandVerloren(alt, jetzt, Math.max(fund?.unterlagen || 0, alle.length), new Date().toISOString()));
-  return { fehlt: !aktuell, jetzt, stand: fund && { name: fund.name, unterlagen: fund.unterlagen, eintraege: fund.eintraege, am: fund.am }, dateien: lose.length, basis, aktuell, fund, lose };
+  return { fehlt: !aktuell, jetzt, vorher: Math.max(fund?.unterlagen || 0, alle.length, b?.verloren?.n || b?.n || 0), stand: fund && { name: fund.name, unterlagen: fund.unterlagen, eintraege: fund.eintraege, am: fund.am }, dateien: lose.length, basis, aktuell, fund, lose, alle: staende.map((f) => f.index) };
+}
+/** Weitere Belege, dass hier schon etwas lag, wenn der Merker noch fehlt (Einrichtung der Sicherung, Kopie auf dem Gerät) – kommen aus app/zweiter-ort.ts. */
+const BELEGE = { zahl: async (): Promise<number> => 0 };
+export function rettungBelegeSetzen(zahl: () => Promise<number>) { BELEGE.zahl = zahl; }
+/** Während „Sicherung einlesen“ in den leeren Speicher gilt die Akte als leer und darf geschrieben werden. */
+const EINLESEN = new WeakSet<FileSystemDirectoryHandle>();
+async function beimEinlesen<T>(aktiv: FileSystemDirectoryHandle, tun: () => Promise<T>, schreibt: boolean): Promise<T> {
+  const r = await rettungPruefen(aktiv); if (!r || (!r.fehlt && !schreibt)) return tun();
+  if (r.fehlt && (r.stand || r.dateien)) throw new Error("Auf dem Gerät liegen noch Unterlagen dieser Akte. Bitte zuerst auf der Startseite „Zurückholen“ wählen, danach ergänzt die Sicherung den Rest.");
+  EINLESEN.add(aktiv); try { return await tun(); } finally { EINLESEN.delete(aktiv); if (schreibt) { RETTUNG.delete(aktiv); await registerRettung(aktiv).catch(() => null); } }
 }
 const RETTUNG = new WeakMap<FileSystemDirectoryHandle, Promise<RegisterRettung | null>>();
 /** Schalter für alles, was von selbst läuft (Kalender, Portemonnaie-Abgleich, Mail, Tresor-Übernahme, Sicherung): „ungeklaert“ vom Laden an, „frei“ erst nach dem
@@ -1015,39 +1031,80 @@ export async function rettungAbwarten(handle?: FileSystemDirectoryHandle): Promi
 export function registerRettung(handle: FileSystemDirectoryHandle, neu = false): Promise<RegisterRettung | null> {
   let p = neu ? undefined : RETTUNG.get(handle);
   if (!p) {
-    p = rettungPruefen(handle).then((r) => r && { fehlt: r.fehlt, jetzt: r.jetzt, stand: r.stand, dateien: r.dateien }); RETTUNG.set(handle, p); const diese = p;
-    p.then((r) => { if (RETTUNG.get(handle) === diese) lageSetzen(r ? "offen" : "frei"); }, () => { if (RETTUNG.get(handle) === diese) RETTUNG.delete(handle); });
+    p = nachsehen(handle); RETTUNG.set(handle, p); const diese = p;
+    p.then((r) => { if (RETTUNG.get(handle) === diese) { lageSetzen(r ? "offen" : "frei"); if (r?.fehlt) spaeterNachsehen(handle, diese); } }, () => { if (RETTUNG.get(handle) === diese) RETTUNG.delete(handle); });
   }
   return p;
 }
-const MIME: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", txt: "text/plain", html: "text/html", eml: "message/rfc822", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
-/** „Zurückholen“: der letzte gute Stand kommt dazu, was seither entstand (z. B. Termine), bleibt. Dateien, die auch er nicht kennt, bekommen einen Eintrag an ihrem Platz.
- *  Es wird nichts verschoben und nichts gelöscht; auch Registersicherungen bleiben alle liegen. */
-export async function registerZurueckholen(handle: FileSystemDirectoryHandle): Promise<{ unterlagen: number; dateien: number; stand: string | null; /** Unterlagen, bei denen wieder das Original mit der ursprünglichen Seitenfolge gilt */ urspruenglich: number; /** Eintrag da, Datei weg */ ohneDatei: number }> {
-  if (!(await requestVaultPermission(handle))) throw new Error("Der Tresor wurde nicht freigegeben.");
-  const r = await rettungPruefen(handle); if (!r) { RETTUNG.delete(handle); throw new Error("Hier ist nichts mehr zurückzuholen."); }
-  const { aktuell, fund } = r, jetzt = new Date().toISOString(); let neu: VaultIndex;
-  if (!fund) neu = aktuell ? tiefKopie(aktuell) : emptyIndex();
-  else if (!aktuell) neu = tiefKopie(fund.index);
-  else {
-    const plan = abgleichPlanen(tiefKopie(aktuell) as unknown as AbgleichAkte, tiefKopie(fund.index) as unknown as AbgleichAkte);
-    const { akte } = abgleichAnwenden(plan, Object.fromEntries(plan.konflikte.map((k) => [k.schluessel, k.vorschlag])));
-    const leer = (x: unknown) => x === undefined || x === null || (typeof x === "object" && !Object.keys(x as object).length);
-    neu = tiefKopie({ ...fund.index, ...Object.fromEntries(Object.entries(aktuell).filter(([k, x]) => !leer(x) || leer(fund.index[k]))), ...akte }) as VaultIndex;
+/** Unter Last (eine andere App schreibt hunderte MB) kann das Verzeichnis kurz fehlen und kommt wieder. Darum erst nach rund 15 s als Verlust melden; so lange bleibt die Lage „ungeklaert“. */
+const RETTUNG_PAUSEN = [300, 1000, 2000, 4000, 8000];
+const pausen = () => (globalThis as { __rettungPausen?: number[] }).__rettungPausen || RETTUNG_PAUSEN;
+async function nachsehen(handle: FileSystemDirectoryHandle): Promise<RegisterRettung | null> {
+  for (let i = 0; ; i++) {
+    let r: RettungIntern | null = null, fehler: unknown = null;
+    try { r = await rettungPruefen(handle); } catch (error) { fehler = error; }
+    if (!fehler && !r) { if (isBrowserVault(handle) && bestandMerker()?.verloren) { const n = (await indexNurLesen(handle).catch(() => null))?.documents.length ?? 0; bestandSetzen((alt) => zurueckgeholt(alt, n) ? bestandGilt(alt, n, new Date().toISOString(), false) : alt); } return null; }
+    if ((fehler || r?.fehlt) && i < pausen().length) { await new Promise((ok) => setTimeout(ok, pausen()[i])); continue; }
+    if (fehler) throw fehler; const g = r!;
+    if (isBrowserVault(handle)) bestandSetzen((alt) => bestandVerloren(alt, g.jetzt, g.vorher, new Date().toISOString()));
+    return { fehlt: g.fehlt, jetzt: g.jetzt, vorher: g.vorher, stand: g.stand, dateien: g.dateien };
   }
-  const vorher = neu.documents.length, summen = new Set(neu.documents.flatMap((d) => [d.checksum, d.original?.checksum]).filter(Boolean)), lagerung = (await vaultIdentity(handle)).storageKind || "local"; let dateien = 0;
+}
+/** Solange nichts entschieden ist: weiter nachsehen. Ist das volle Verzeichnis wieder da, macht die App von selbst weiter. */
+function spaeterNachsehen(handle: FileSystemDirectoryHandle, diese: Promise<RegisterRettung | null>) {
+  const uhr = setTimeout(() => { if (RETTUNG.get(handle) !== diese) return; if (EINLESEN.has(handle)) { spaeterNachsehen(handle, diese); return; }
+    void rettungPruefen(handle).then((r) => { if (RETTUNG.get(handle) !== diese) return; if (r?.fehlt) spaeterNachsehen(handle, diese); else { RETTUNG.delete(handle); LAGE = "ungeklaert"; void registerRettung(handle).catch(() => undefined); } }, () => spaeterNachsehen(handle, diese)); }, Math.max(20, pausen().at(-1) ?? 0));
+  (uhr as unknown as { unref?: () => void }).unref?.();
+}
+const MIME: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", txt: "text/plain", html: "text/html", eml: "message/rfc822", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+/** Prüfsummen aller Dateien, die schon zu einer Unterlage gehören (gezeigte Fassung, Original, Datei vor dem Bereinigen). */
+const bekannteSummen = (index: VaultIndex) => new Set(index.documents.flatMap((d) => [d.checksum, d.original?.checksum, d.bereinigtVon, ...(d.storageLocations || []).map((l) => l.checksum)]).filter((x): x is string => !!x));
+/** Nur Dateien mit neuem Inhalt; was als Unterlage schon da ist (auch unter anderem Namen), zählt nie als fehlend. */
+async function nurNeue(lose: readonly LoseDatei[], index: VaultIndex | null): Promise<LoseDatei[]> {
+  const da = index ? bekannteSummen(index) : new Set<string>(), aus: LoseDatei[] = [];
+  for (const l of lose) { const s = await fileChecksum(await l.handle.getFile()); if (da.has(s)) continue; da.add(s); aus.push({ ...l, summe: s }); }
+  return aus;
+}
+/** Dateien ohne Eintrag bekommen einen – an ihrem Platz. Kennt ein früherer Stand die Datei, kommt dessen Eintrag samt Bezügen auf noch vorhandene Einträge; sonst bleibt, was Name, Ordner und Volltext sagen. */
+async function dateienAufnehmen(handle: FileSystemDirectoryHandle, basis: FileSystemDirectoryHandle, neu: VaultIndex, lose: readonly LoseDatei[], fruehere: readonly VaultIndex[], jetzt: string): Promise<{ dateien: number; mitEintrag: number }> {
+  const lagerung = (await vaultIdentity(handle)).storageKind || "local", kennung = new Set(neu.documents.map((d) => d.id)); let dateien = 0, mitEintrag = 0;
+  const alteEintraege = new Map<string, { d: LocalDocument; index: VaultIndex }>(); for (const index of [...fruehere].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))) for (const d of index.documents) alteEintraege.set(d.storedPath, { d, index });
   const texte = new Map<string, { id: string; pfad: string; datei: FileSystemFileHandle }>();
-  try { const o = await (await r.basis.getDirectoryHandle("01_Dokumente")).getDirectoryHandle("Volltext"); for await (const e of (o as DirectoryWithEntries).values()) { const id = /^([0-9a-f]{8}-[0-9a-f-]{27})(?:-[0-9a-f]{12})?\.json$/.exec(e.name)?.[1]; if (id && e.kind === "file") texte.set(id.slice(0, 8), { id, pfad: `${ROOT}/${VOLLTEXT_ORDNER}/${e.name}`, datei: e as FileSystemFileHandle }); } } catch { /* keine Volltexte */ }
-  for (const l of r.lose) {
-    const file = await l.handle.getFile(), checksum = await fileChecksum(file); if (summen.has(checksum)) continue; summen.add(checksum);
+  try { const o = await (await basis.getDirectoryHandle("01_Dokumente")).getDirectoryHandle("Volltext"); for await (const e of (o as DirectoryWithEntries).values()) { const id = /^([0-9a-f]{8}-[0-9a-f-]{27})(?:-[0-9a-f]{12})?\.json$/.exec(e.name)?.[1]; if (id && e.kind === "file") texte.set(id.slice(0, 8), { id, pfad: `${ROOT}/${VOLLTEXT_ORDNER}/${e.name}`, datei: e as FileSystemFileHandle }); } } catch { /* keine Volltexte */ }
+  for (const l of await nurNeue(lose, neu)) {
+    const file = await l.handle.getFile(), checksum = l.summe!, alt = alteEintraege.get(l.pfad);
+    if (alt && alt.d.checksum === checksum && !kennung.has(alt.d.id)) {
+      const d = tiefKopie(alt.d); delete d.aussortiert; neu.documents.push(d); kennung.add(d.id); dateien++; mitEintrag++;
+      const da = new Set([...neu.records.map((x) => x.id), ...kennung]), schon = new Set(neu.relations.map((x) => x.id));
+      for (const x of alt.index.relations) if (!schon.has(x.id) && (x.fromId === d.id || x.toId === d.id) && da.has(x.fromId) && da.has(x.toId)) neu.relations.push(tiefKopie(x));
+      continue;
+    }
     const [, tag, kurz, name] = /^(\d{4}-\d\d-\d\d)_([0-9a-f]{8})_(.+)$/.exec(l.name)!, text = texte.get(kurz), id = text?.id || `${kurz}${crypto.randomUUID().slice(8)}`;
-    if (neu.documents.some((d) => d.id === id)) continue;
+    if (kennung.has(id)) continue; kennung.add(id);
     const category = FAMILY_CATEGORIES.find((c) => clean(c) === l.bereich) || l.bereich, addedAt = new Date(file.lastModified || Date.now()).toISOString();
     const doc: LocalDocument = { id, originalName: name, category, documentDate: tag, mimeType: MIME[name.split(".").pop()!.toLowerCase()] || "application/octet-stream", sizeBytes: file.size, status: "hochgeladen", notes: "Nur die Datei war noch da: Titel, Datum und Zuordnung bitte prüfen.", addedAt, updatedAt: jetzt,
       storedPath: l.pfad, relativePath: l.pfad, storageType: lagerung, source: "Lokaler Tresor", checksum, storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType: lagerung, path: l.pfad, source: "Lokaler Tresor", checksum, fileSize: file.size, verifiedAt: jetzt }] };
     if (text) try { const v = volltextLesen(await (await text.datei.getFile()).text(), id); if (v) { doc.volltext = { pfad: text.pfad, zeichen: v.text.length, seiten: v.seiten.length, quelle: v.quelle, am: v.am }; doc.textAuszug = v.text.slice(0, TEXTAUSZUG_MAX); } } catch { /* ohne Volltext */ }
     neu.documents.push(doc); dateien++;
   }
+  return { dateien, mitEintrag };
+}
+/** „Zurückholen“: der letzte gute Stand kommt dazu, was seither entstand (z. B. Termine), bleibt. Dateien, die auch er nicht kennt, bekommen einen Eintrag an ihrem Platz.
+ *  Es wird nichts verschoben und nichts gelöscht; auch Registersicherungen bleiben alle liegen. */
+export async function registerZurueckholen(handle: FileSystemDirectoryHandle): Promise<{ unterlagen: number; dateien: number; stand: string | null; /** Unterlagen, bei denen wieder das Original mit der ursprünglichen Seitenfolge gilt */ urspruenglich: number; /** Eintrag da, Datei weg */ ohneDatei: number; /** das Verzeichnis war inzwischen wieder da, nichts wurde geschrieben */ wiederDa?: boolean }> {
+  if (!(await requestVaultPermission(handle))) throw new Error("Der Tresor wurde nicht freigegeben.");
+  const r = await rettungPruefen(handle); if (!r) { RETTUNG.delete(handle); await registerRettung(handle); return { unterlagen: 0, dateien: 0, stand: null, urspruenglich: 0, ohneDatei: 0, wiederDa: true }; } // von selbst wieder da
+  if (!r.fund && !r.lose.length) throw new Error("Auf dem Gerät liegt nichts mehr. Bitte eine Sicherung einlesen.");
+  const { aktuell, fund } = r, jetzt = new Date().toISOString(); let neu: VaultIndex;
+  if (!fund) neu = aktuell ? tiefKopie(aktuell) : emptyIndex();
+  else if (!aktuell) neu = tiefKopie(fund.index);
+  else {
+    const plan = abgleichPlanen(tiefKopie(aktuell) as unknown as AbgleichAkte, tiefKopie(fund.index) as unknown as AbgleichAkte);
+    const { akte } = abgleichAnwenden(plan, Object.fromEntries(plan.konflikte.map((k) => [k.schluessel, "hier" as const]))); // was seither von Hand geschah, gilt
+    const leer = (x: unknown) => x === undefined || x === null || (typeof x === "object" && !Object.keys(x as object).length);
+    neu = tiefKopie({ ...fund.index, ...Object.fromEntries(Object.entries(aktuell).filter(([k, x]) => !leer(x) || leer(fund.index[k]))), ...akte }) as VaultIndex;
+  }
+  const vorher = neu.documents.length, { dateien } = await dateienAufnehmen(handle, r.basis, neu, r.lose, r.alle, jetzt);
   // Eine App im Rahmen räumte bei leerem Verzeichnis PDFs mit geordneten Seiten weg; das Original bleibt immer. Dann gilt es wieder, mit seiner Seitenfolge.
   const schonDa = new Set((aktuell?.documents || []).map((d) => d.id)); let urspruenglich = 0, ohneDatei = 0;
   for (const d of neu.documents) {
@@ -1061,6 +1118,33 @@ export async function registerZurueckholen(handle: FileSystemDirectoryHandle): P
   if (isBrowserVault(handle)) bestandSetzen((alt) => bestandGilt(alt, neu.documents.length, new Date().toISOString(), false));
   RETTUNG.set(handle, Promise.resolve(null)); lageSetzen("frei");
   return { unterlagen: vorher - (aktuell?.documents.length ?? 0), dateien, stand: fund?.am || null, urspruenglich, ohneDatei };
+}
+/** Das Verzeichnis ist im Ganzen in Ordnung, aber einzelne Dateien haben keinen Eintrag – etwa was zwischen einem Backup und einem Verlust abgelegt wurde. Nur lesen; sperrt nichts.
+ *  Läuft nach dem Start im Hintergrund; dieselben Dateien werden nicht noch einmal gerechnet und nach „So lassen“ nicht noch einmal angeboten. */
+export type Nachtrag = { dateien: number; namen: string[] };
+const NACHTRAG_MERKER = "familienakte-nachtrag-v1";
+async function nachtragFunde(handle: FileSystemDirectoryHandle) {
+  const index = await indexNurLesen(handle); if (!index) return null; const basis = await root(handle), lose = await loseDateien(basis, index);
+  return { index, basis, lose, spur: lose.length ? await fileChecksum(new Blob([lose.map((l) => l.name).sort().join("\n")])) : "" };
+}
+export async function nachtragPruefen(handle: FileSystemDirectoryHandle): Promise<Nachtrag | null> {
+  if ((globalThis as { __bestandAlt?: boolean }).__bestandAlt || await registerRettung(handle)) return null; const f = await nachtragFunde(handle); if (!f?.lose.length) return null;
+  try { if (workspaceStorage.getItem(NACHTRAG_MERKER) === f.spur) return null; } catch { /* dann neu rechnen */ }
+  const neu = await nurNeue(f.lose, f.index); if (!neu.length) { nachtragMerken(f.spur); return null; }
+  return { dateien: neu.length, namen: neu.map((l) => l.name.slice(20)) };
+}
+function nachtragMerken(spur: string) { try { workspaceStorage.setItem(NACHTRAG_MERKER, spur); } catch { /* fragt dann noch einmal */ } }
+/** „So lassen“: nichts ändert sich, die Dateien bleiben liegen. */
+export async function nachtragLassen(handle: FileSystemDirectoryHandle) { const f = await nachtragFunde(handle); if (f) nachtragMerken(f.spur); }
+/** Nur die neuen Dateien kommen dazu; kein vorhandener Eintrag ändert sich. `mitEintrag`: so viele brachten Titel und Zuordnung aus einem früheren Stand mit. */
+export async function nachtragAufnehmen(handle: FileSystemDirectoryHandle): Promise<{ dateien: number; mitEintrag: number }> {
+  if (!(await requestVaultPermission(handle))) throw new Error("Der Tresor wurde nicht freigegeben.");
+  return beiKonfliktErneut(async () => {
+    const f = await nachtragFunde(handle); if (!f?.lose.length) return { dateien: 0, mitEintrag: 0 }; const neu = tiefKopie(f.index), jetzt = new Date().toISOString(), staende = (await registerFunde(await registerDir(handle))).map((x) => x.index);
+    const z = await dateienAufnehmen(handle, f.basis, neu, f.lose, staende, jetzt); if (!z.dateien) return z;
+    neu.auditLog.unshift({ id: crypto.randomUUID(), at: jetzt, action: "Dateien wieder aufgenommen", details: `${dateienWort(z.dateien)} ohne Eintrag${z.mitEintrag ? `, davon ${z.mitEintrag} mit Titel und Zuordnung aus einem früheren Stand` : ""}. Nichts anderes wurde geändert.` });
+    await writeIndex(handle, neu); return z;
+  });
 }
 /** „Das stimmt so“: was fehlt, soll fehlen. Fehlt das ganze Verzeichnis, beginnt jetzt ein neues; auch dann bleibt alles liegen. */
 export async function bestandBestaetigen(handle: FileSystemDirectoryHandle) {
@@ -1080,9 +1164,9 @@ async function indexNurLesen(handle: FileSystemDirectoryHandle): Promise<VaultIn
   const stand = await registerDateiLesen(await registerDir(handle), async (file) => (file.size ? registerStand(file) : null), (x) => !!x);
   if (stand && !stand.index) throw new VaultRegisterError("REGISTER_CORRUPTED", REGISTER_BESCHAEDIGT);
   if (!stand) {
-    const text = await readExistingRegisterText(handle); if (text !== null) return kennungenEindeutig(parseIndex(text));
+    const text = await readExistingRegisterText(handle, 0); if (text !== null) return kennungenEindeutig(parseIndex(text));
     // Kein Verzeichnis: neu ist die Akte nur, wenn auch sonst nichts daliegt
-    if (await rettungPruefen(handle)) throw new VaultRegisterError("REGISTER_FEHLT", REGISTER_FEHLT);
+    if (!EINLESEN.has(handle) && await rettungPruefen(handle)) throw new VaultRegisterError("REGISTER_FEHLT", REGISTER_FEHLT);
     return null;
   }
   return stand.index;
@@ -1165,6 +1249,8 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
   const vorhanden = await registerDateiLesen(await resolveDirectory(), async (file) => { const text = await file.text(); return { text, stand: text ? await registerStand(file, text) : null }; }, (x) => !!x.text);
   const existingText = vorhanden?.text ?? null, existing = vorhanden ? vorhanden.stand?.index || null : null;
   if (vorhanden && !existing) throw new VaultRegisterError("REGISTER_CORRUPTED", REGISTER_BESCHAEDIGT);
+  // „Zurückholen“ ging von einem fehlenden Verzeichnis aus, inzwischen ist es wieder da: nie überschreiben
+  if (existing && options?.rettung && options.revision === "beliebig") throw new VaultRegisterError("REGISTER_CONFLICT", REGISTER_WIEDER_DA);
   // Das Verzeichnis fehlt, daneben liegen aber frühere Stände: nie still neu beginnen
   if (!vorhanden && options?.revision !== "beliebig" && !options?.rettung && !(globalThis as { __bestandAlt?: boolean }).__bestandAlt && (await registerFunde(await resolveDirectory())).some((f) => f.unterlagen || f.eintraege)) throw new VaultRegisterError("REGISTER_FEHLT", REGISTER_FEHLT);
   // A3: Konflikt erkennen. Wer ein Register schreibt, das nicht vom aktuellen Stand abstammt (zweiter Tab, langer
@@ -1246,7 +1332,7 @@ function kurzErneut<T>(vorgang: () => Promise<T>): Promise<T> {
 async function writeIndex(handle: FileSystemDirectoryHandle, index: VaultIndex, options?: { preserveTimestamp?: boolean; diagnostics?: string[]; revision?: "beliebig"; rettung?: boolean }) {
   const resolvedRoot = await root(handle);
   // Vor dem ersten Schreiben: liegt hier mehr, als das Verzeichnis kennt? Dann schreibt nichts, bis zurückgeholt oder „Das stimmt so“ gewählt ist.
-  if (!options?.rettung && await registerRettung(handle)) throw new VaultRegisterError("REGISTER_RETTUNG", REGISTER_RETTUNG);
+  if (EINLESEN.has(handle)) options = { ...options, rettung: true }; else if (!options?.rettung && await registerRettung(handle)) throw new VaultRegisterError("REGISTER_RETTUNG", REGISTER_RETTUNG);
   const vorher = await writeIndexToRegisterDirectory(() => resolvedRoot.getDirectoryHandle("00_Register", { create: true }), index, options);
   if (isBrowserVault(handle)) bestandSetzen((alt) => bestandGeschrieben(alt, vorher, index.documents.length, new Date().toISOString()));
 }
@@ -5045,6 +5131,9 @@ async function dateiInAkte(ziel: FileSystemDirectoryHandle, eintrag: FamilyBacku
 /** Probe ohne Schreiben: liest Manifest, Register und jede Datei (bei Verschlüsselung entschlüsselt) und vergleicht die Prüfsummen.
  *  Verschlüsselt ohne passenden Zugang → Error("PASSWORT_FALSCH") bzw. ("PASSWORT_FEHLT"). */
 export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang, lauf: ProbenLauf = {}): Promise<EinleseProbe> {
+  return beimEinlesen(aktiv, () => sicherungProbenLauf(gewaehlt, aktiv, zugang, lauf), false);
+}
+async function sicherungProbenLauf(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, zugang?: SicherungsZugang, lauf: ProbenLauf = {}): Promise<EinleseProbe> {
   const funde = await sicherungenFinden(gewaehlt); let erste: EinleseProbe | null = null; const kaputt: string[] = [];
   // Ist die jüngste beschädigt, nimmt die Probe die nächstältere heile – und sagt es.
   for (const fund of funde) {
@@ -5060,6 +5149,9 @@ export async function sicherungProben(gewaehlt: FileSystemDirectoryHandle, aktiv
 /** Liest ein geprüftes Backup in die laufende Akte. Leere Akte: alles kopieren. Volle Akte: zusammenführen (Stufe A,
  *  Plan 08.11.) mit der Wahl je Konflikt. Überschreibt nie eine vorhandene Datei; bricht vor dem ersten Schreiben ab. */
 export async function sicherungEinlesen(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang, fortschritt?: (n: number, gesamt: number) => void, abbruch?: AbortSignal): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; schonHier?: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number; geheilt: number } }> {
+  return beimEinlesen(aktiv, () => sicherungEinlesenLauf(gewaehlt, aktiv, wahl, erwarteteRevision, zugang, fortschritt, abbruch), true);
+}
+async function sicherungEinlesenLauf(gewaehlt: FileSystemDirectoryHandle, aktiv: FileSystemDirectoryHandle, wahl: Record<string, AbgleichSeite> = {}, erwarteteRevision?: number, zugang?: SicherungsZugang, fortschritt?: (n: number, gesamt: number) => void, abbruch?: AbortSignal): Promise<EinleseProbe & { kopiert: number; zusammengefuehrt?: { neu: number; schonHier?: number; uebernommen: number; konflikteDort: number; dateienVorhanden: number; geheilt: number } }> {
   if (demoActive()) throw new Error("In der Demo wird keine Sicherung eingelesen. Bitte zuerst die Demo verlassen.");
   if (!(await requestVaultPermission(aktiv))) throw new Error("Der Tresor wurde nicht freigegeben.");
   const { probe, manifest, index, quelle } = await sicherungPruefen(await sicherungFinden(gewaehlt), aktiv, zugang, { abbruch });
