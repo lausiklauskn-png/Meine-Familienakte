@@ -10,6 +10,7 @@ import type { Pseudonymisierer } from "./ki-auftrag.ts";
 import { sortierAuftrag, planPruefen, firmenBleiben, firmenSchuetzen, echteLecks, lehrfall, type PlanEintrag, type Lehrfall } from "./sortierkern/ki-sortieren.ts";
 import { rueckwegPruefen } from "./pseudokern/rueckweg.ts";
 import { kernVorschlag } from "./sortier-vorschlag.ts";
+import { notizAusTeilen } from "./notiz-teil.ts";
 import { FAMILY_CATEGORIES } from "./family-categories.ts";
 import { sicherKuerzen } from "../stapel-werkzeug/kern/kuerzen.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege.ts";
@@ -136,7 +137,7 @@ const deutsch = (iso: string) => iso.split("-").reverse().join(".");
 /** Plan-Zeile → Vorschlag am Eingang, angezeigt im Prüf-Fenster wie die Vorschläge anderer Apps. */
 export function alsVorschlag(z: EingangPlanZeile, name: string, bereich = z.fach): UebergabeVorschlag {
   const frist = z.fristen.map((f) => `Frist ${deutsch(f.datum)}${f.was ? ` (${f.was})` : ""}`).join(" · ");
-  const hinweis = [z.zweitfach ? `auch: ${z.zweitfach}` : "", frist, z.begruendungEcht, `Sicherheit: ${z.sicher}`].filter(Boolean).join(" · ");
+  const hinweis = notizAusTeilen([z.zweitfach ? `auch: ${z.zweitfach}` : "", frist, z.begruendungEcht, `Sicherheit: ${z.sicher}`]);
   return { quelle: QUELLE_GROSSE_KI, name, lebensbereich: bereich, hinweis };
 }
 
@@ -164,8 +165,8 @@ export function kiAblage(p: Pseudonymisierer, z: EingangPlanZeile & { wahl: stri
   const betrifft = [...new Set((z.betrifft || []).filter((k) => k in a.map).map((k) => a.map[k]))];
   const vorgang = z.vorgangEcht || null;
   const fristen = z.fristen.map((f) => ({ title: `Frist: ${f.was ? echt(p, f.was, a.map) : name}`, dueAt: f.datum }));
-  const notiz = [`Von KI eingeordnet: ${z.wahl}`, z.art ? `Art: ${z.art}` : "", absender ? `Absender: ${absender}` : "", betrifft.length ? `Person: ${betrifft.join(", ")}` : "",
-    vorgang ? `Vorgang: ${vorgang}` : "", z.betrag ? `Betrag: ${z.betrag}${z.richtung ? ` (${z.richtung})` : ""}` : ""].filter(Boolean).join(" · ");
+  const notiz = notizAusTeilen([`Von KI eingeordnet: ${z.wahl}`, z.art ? `Art: ${z.art}` : "", absender ? `Absender: ${absender}` : "", betrifft.length ? `Person: ${betrifft.join(", ")}` : "",
+    vorgang ? `Vorgang: ${vorgang}` : "", z.betrag ? `Betrag: ${z.betrag}${z.richtung ? ` (${z.richtung})` : ""}` : ""]);
   return { bereich: z.wahl, art: z.art || null, absender, betrifft, vorgang, vorgangAnlegen: !!(vorgang && vorgangAnlegen), fristen, notiz };
 }
 

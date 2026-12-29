@@ -6,6 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
 import { ANNAHME_QUELLE, akteAbgelegt, akteAblegenLesen, akteHallo, annahmeSatz, herkunftNotiz, herkunftSatz, rueckwegAnker, type MailHerkunft } from "../lib/akte-annahme";
+import { notizAusTeilen } from "../lib/notiz-teil.ts";
+import type { Pseudonymisierer } from "../lib/ki-auftrag.ts";
+import { listeMitTrenner, maskieren } from "../lib/maske.ts";
 import type { UebergabeVorschlag } from "../lib/uebergabe-vorschlaege";
 import { lernZaehlen } from "./lern-zaehler";
 
@@ -23,6 +26,18 @@ export const MAIL_OEFFNEN = "familienakte:mail-oeffnen";
 /** Rückweg „Mail öffnen ›“: öffnet das Postfach an genau dieser Mail (die Hauptseite hört auf das Ereignis). */
 export function mailOeffnen(mail: MailHerkunft) { window.dispatchEvent(new CustomEvent(MAIL_OEFFNEN, { detail: mail })); }
 export type AnnahmeZusatz = Map<File, { vorschlag: UebergabeVorschlag; hinweis: string }>;
+
+/** 2.28.147: Das Postfach trägt eine ältere Maske. Die Akte nennt ihm die Namen, die ihre eigene im selben Text findet (Brücke `fa-pbmail-bruecke.js`); null = nicht möglich, dann geht
+ *  nichts hinaus. */
+export function maskeNamen(text: string): string[] | null {
+  const p = (window as unknown as { SbkimPseudonym?: Pseudonymisierer }).SbkimPseudonym; if (!p) return null;
+  try {
+    const namen = new Set(listeMitTrenner(text));
+    if (!text.includes("⟦")) for (const [k, w] of Object.entries(maskieren(p, text, { personen: [], stellen: [] }).map)) if (/^⟦(?:NAME|PERSON)-/.test(k)) namen.add(w);
+    return [...namen].filter((x) => x.length > 1);
+  } catch { return null; }
+}
+if (typeof window !== "undefined") (window as unknown as { faMaskeNamen?: typeof maskeNamen }).faMaskeNamen = maskeNamen;
 
 export const POSTFACH_ADRESSE = "apps/pb-mail/index.html";
 export const postfachDa = () => Boolean((window as unknown as { Capacitor?: { Plugins?: { ProMail?: unknown } } }).Capacitor?.Plugins?.ProMail);
@@ -100,7 +115,7 @@ export function PostfachRahmen({ onDateien, onClose, entwurf, oeffne }: { onDate
         catch (fehler) { const text = fehler instanceof Error ? fehler.message : "Die Übergabe war nicht lesbar."; setAnnahme(text); fenster?.postMessage(akteAbgelegt(kennung, false, text), location.origin); return; }
         const zusatz: AnnahmeZusatz = new Map(); const files: File[] = [];
         for (const t of paket.teile) {
-          const hinweis = [herkunftNotiz(t.mail), t.titel ? `Titel: ${t.titel}` : "", t.absender ? `Absender: ${t.absender}` : "", t.datum ? `Datum: ${t.datum.slice(0, 10)}` : "", t.notiz || ""].filter(Boolean).join(" · ");
+          const hinweis = [herkunftNotiz(t.mail), notizAusTeilen([t.titel ? `Titel: ${t.titel}` : "", t.absender ? `Absender: ${t.absender}` : "", t.datum ? `Datum: ${t.datum.slice(0, 10)}` : "", t.notiz || ""])].filter(Boolean).join(" · ");
           zusatz.set(t.datei, { vorschlag: { quelle: ANNAHME_QUELLE, name: t.name, ...(t.bereich ? { lebensbereich: t.bereich } : {}), ...(hinweis ? { hinweis } : {}), ...(t.mail ? { mail: t.mail } : {}) },
             hinweis: `Aus Private Brain Pro${t.mail ? ` (${herkunftSatz(t.mail)})` : ""}. Der Vorschlag gilt erst nach deiner Prüfung.` });
           files.push(t.datei);

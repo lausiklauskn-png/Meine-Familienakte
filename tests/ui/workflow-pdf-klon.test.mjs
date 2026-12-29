@@ -52,6 +52,11 @@ try {
     await klon.locator(".dok", { hasText: "Garantiebeleg" }).first().waitFor({ timeout: 30000 });
     return true;
   });
+  // „Suche nach Bedeutung“: Modul 03/04 liegen nicht im Klon. Ab Kern 1.2.18 steht das Angebot unter jeder Suche, hier endete es in „ging nicht“.
+  await klon.locator("#bibSuche").fill("Garantie");
+  await klon.waitForFunction(() => document.querySelector("#dokGitter [data-bed-angebot]"), null, { timeout: 15000 });
+  check(await klon.locator(".dok", { hasText: "Garantiebeleg" }).first().isVisible() && !(await klon.locator("[data-bed-angebot]").isVisible()) && !(await klon.locator("#bedeutungLeiste").isVisible()), "Suche im Klon findet das Dokument und bietet keine Bedeutungssuche an, die es hier nicht gibt");
+  await klon.locator("#bibSuche").fill("");
   const dbs = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
   check(dbs.includes("FamilienakteWFPDF1"), "Eigene Datenbank „FamilienakteWFPDF1“", dbs.join(", "));
   // „Stapel prüfen“ im Klon merkt sich Gelesenes in einer zweiten Datenbank: auch sie darf der Workflow-PDF-PWA nicht gehören

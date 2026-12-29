@@ -1,4 +1,4 @@
-/** Annahme aus Private Brain Pro (Klaus 04.12.2026: „Familienakte nimmt an wie die Private Akte“). Reiner Kern ohne Importe.
+/** Annahme aus Private Brain Pro (Klaus 04.12.2026: „Familienakte nimmt an wie die Private Akte“). Reiner Kern, nur `notiz-teil.ts` (auch rein).
  *
  *  Es gilt das Protokoll von Private Brain Pro (Zweig `claude/n2-arbeitstisch`, `docs/ARBEITSTISCH.md`, `assets/akte.js`):
  *    Rahmen → Akte   `akte-bereit`    { app: "private-brain", protokoll: 1 }                       beim Laden
@@ -9,6 +9,7 @@
  *  „Mail öffnen ›“ öffnet den Rahmen mit `#pb-mail=<JSON a,f,v,u,m>`. Über den Pro-Tresor tragen die Einträge der Begleitdatei
  *  `familienakte-uebergabe.json` dieselbe `herkunft` (dazu `titel`, `datum`).
  *  Die Familienakte legt nichts ungefragt ab: jede Datei wird ein eigener Eingang mit Vorschlag und Herkunft. */
+import { notizAusTeilen } from "./notiz-teil.ts";
 export const AKTE_NAME = "Familienakte";
 export const AKTE_KENNUNG = "familienakte";
 export const ANNAHME_QUELLE = "Private Brain Pro";
@@ -58,7 +59,7 @@ export function herkunftSatz(m: MailHerkunft | null | undefined): string {
   return ["aus Mail", von ? `von ${von}` : "", tag(m.datum) ? `, ${tag(m.datum)}` : ""].join(" ").replace(/ ,/g, ",").replace(/\s+/g, " ").trim();
 }
 /** Hinweis für die Notiz der Unterlage (bleibt, auch wenn die Mail später fehlt). */
-export const herkunftNotiz = (m: MailHerkunft | null | undefined) => m ? `${herkunftSatz(m).replace(/^aus/, "Aus")}${m.betreff ? ` · Betreff „${m.betreff}“` : ""}` : "";
+export const herkunftNotiz = (m: MailHerkunft | null | undefined) => m ? notizAusTeilen([herkunftSatz(m).replace(/^aus/, "Aus"), m.betreff ? `Betreff „${m.betreff}“` : ""]) : "";
 
 /** S12 (07.12.2026, wie die Private Akte `pa_herkunft_v1`, hier in den Daten der Unterlage): der Rückweg aus einer Notiz – nur wenn
  *  dort ein vollständiger Anker `#pb-mail=<JSON>` steht. Der Satz „Aus Mail von …“ allein reicht nicht (keine Kennung der Mail). */

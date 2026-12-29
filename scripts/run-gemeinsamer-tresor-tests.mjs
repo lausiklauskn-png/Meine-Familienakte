@@ -43,6 +43,6 @@ probe("Umzug der ganzen Akte bleibt ausgeblendet (Schalter aus, kein anderer Weg
   const umzug = readFileSync("app/akten-umzug.ts", "utf8"), karte = readFileSync("app/pro-tresor-anschluss.tsx", "utf8"); assert.ok(gesperrt(umzug, karte)); assert.ok(!/lösch/i.test(zeilen(umzug).join("\n")));
   assert.ok(!gesperrt(umzug, karte, !FREI)); assert.ok(!gesperrt(umzug.replace("if (!umzugSichtbar()) throw", "if (false) throw"), karte)); assert.ok(!gesperrt(umzug, karte.replace(": umzugSichtbar() && nichtGemeinsam", ": nichtGemeinsam")));
   assert.equal(verboten("app/x.tsx", "  const r = await akteInTresorUmziehen(handle, vonId, nachId);\n  await proUebergabeOrt.wirdArbeitsplatz(id);\n").length, 2);
-  for (const f of FREI ? ["2.28.144"] : ["2.28.144", "2.28.145", "2.28.146"]) assert.ok(!/umziehen|zieht die ganze Akte/i.test(readFileSync("lib/fassungen.ts", "utf8").split("\n").find((z) => z.includes(`fassung: "${f}"`)) || ""));
+  for (const f of FREI ? ["2.28.144"] : ["2.28.144", "2.28.145", "2.28.146", "2.28.147"]) assert.ok(!/umziehen|zieht die ganze Akte/i.test(readFileSync("lib/fassungen.ts", "utf8").split("\n").find((z) => z.includes(`fassung: "${f}"`)) || ""));
 });
 console.log(`Gemeinsamer Tresor: ${n} Proben grün`);

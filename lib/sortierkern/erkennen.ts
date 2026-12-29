@@ -1,5 +1,5 @@
 import type { Nummer, Wert } from "./typen.ts";
-import { beschriftung, betragFunde, centAus, ENDSUMME, NIE_HAUPT, rechenprobe, textFunde, ZAHLEN_DANACH, type TextFund } from "./betraege.ts";
+import { beschriftung, betragFunde, centAus, ENDSUMME, NIE_HAUPT, rechenprobe, textFunde, ZAHLEN_DANACH, zweiteEndsumme, zweiteLesart, type TextFund } from "./betraege.ts";
 import { KATEGORIE_WOERTER, UNKLAR } from "./kategorien.ts";
 
 /**
@@ -717,6 +717,7 @@ function lohnOhneNettoBlock(zeilen: string[], betraege: (z: string) => string[])
   }
   return w("", false, "Gehaltsabrechnung ohne Auszahlung oder Netto – Brutto und Jahreswerte sind nie der Betrag, bitte prüfen");
 }
+const NUR_NOT = /Komma|vielleicht eine Menge|vielleicht ein Verbrauch|Liter oder/;
 const jahrblockAlt = () => !!(globalThis as { __jahrblockAlt?: boolean }).__jahrblockAlt;
 /** Zeile mit Jahres-/kumulierten Werten („Aufgelaufene Jahreswerte“, „kumuliert“, „lfd. Jahr“, „Jahressumme“). */
 const JAHR_ZEILE = /(aufgelaufen|jahreswert|jahressumme|kumuliert|lfd\.?\s*jahr|seit\s+jahresbeginn)/i;
@@ -726,9 +727,10 @@ export function erkenneBetrag(text: string): Wert | undefined {
   const ohneAusz = lohn && !lohn.wert ? lohn.grund : ""; // Gehaltsabrechnung ohne Auszahlung: was der allgemeine Leser findet, bleibt unsicher
   const roh = text.replace(/\r/g, "").split("\n").filter((z) => z.trim()), zeilen = roh.map((z) => z.replace(/\s+/g, " ").trim());
   const rohFunde: Record<number, TextFund[]> = {}; for (const f of textFunde(roh.join("\n"))) (rohFunde[f.zeile] ||= []).push(f);
-  const kand: Array<{ wert: string; cent: number; vor: string; rang: number; idx: number; zweifel: string }> = [], jeZeile = new Map<number, TextFund[]>();
+  const kand: Array<{ wert: string; cent: number; vor: string; rang: number; idx: number; zweifel: string; fund: TextFund }> = [], jeZeile = new Map<number, TextFund[]>();
   // breite Lücken („Pos. 6      100,00“) sind Spalten, nie ein Tausender: für den Leser bleiben sie erkennbar (gleiche Länge, gleiche Stellen)
-  for (const f of textFunde(roh.map((z) => z.trim().replace(/\s+/g, (x) => (x.length > 1 || x === "\t" ? "\u2003" : " "))).join("\n"))) jeZeile.set(f.zeile, [...(jeZeile.get(f.zeile) || []), f]);
+  const spalten = roh.map((z) => z.trim().replace(/\s+/g, (x) => (x.length > 1 || x === "\t" ? "\u2003" : " "))).join("\n");
+  for (const f of textFunde(spalten)) jeZeile.set(f.zeile, [...(jeZeile.get(f.zeile) || []), f]);
   zeilen.forEach((z, idx) => {
     for (const m of jeZeile.get(idx) || []) {
       const b = beschriftung(roh, rohFunde[idx] || [], (rohFunde[idx] || [])[(jeZeile.get(idx) || []).indexOf(m)] || m, idx);
@@ -741,18 +743,19 @@ export function erkenneBetrag(text: string): Wert | undefined {
       // 2.28.131: Vorzeichen am Betrag („120,00-“, „S/H“, „Soll/Haben“, „DR/CR“, „-120,00“) – Gutschriften und Belastungen mit Minus
       const minus = !(globalThis as { __vorzeichenAlt?: boolean }).__vorzeichenAlt && m.vz < 0;
       if (m.ohneCent && (nicht || !B_GANZ.test(vor))) continue; // „Versicherungssumme 5.000.000 €“ ist nicht der Betrag des Briefs
-      kand.push({ wert: (minus ? "-" : "") + m.text, cent: m.cent, vor, rang: rang < 0 ? 50 : rang, idx, zweifel: m.sicher ? "" : m.grund || "unsicher gelesen" });
+      kand.push({ wert: (minus ? "-" : "") + m.text, cent: m.cent, vor, rang: rang < 0 ? 50 : rang, idx, zweifel: m.sicher ? "" : m.grund || "unsicher gelesen", fund: m });
     }
   });
   const gut = kand.filter((k) => k.rang < 99 && k.cent > 0);
   if (!gut.length) return undefined;
   // bester Rang; bei Gleichstand der letzte (die Summe steht unten), ohne Wort davor der größte
   for (const k of gut) if (k.rang === 1 && /%/.test(zeilen[k.idx]) && /netto/i.test(zeilen[k.idx])) k.rang = B_RANG.length; // „7 % Netto … Brutto …“ = Steuertabelle je Satz: „Gesamt“ und „Summe“ gehen vor
-  const best = Math.min(...gut.map((k) => k.rang)); if (gut.some((k) => k.rang === best && !/Komma/.test(k.zweifel))) for (const k of gut) if (/Komma/.test(k.zweifel)) k.rang = 98; // eine Zahl ganz ohne Komma nur, wenn sonst nichts dasteht
+  const best = Math.min(...gut.map((k) => k.rang)); if (gut.some((k) => k.rang === best && !NUR_NOT.test(k.zweifel))) for (const k of gut) if (NUR_NOT.test(k.zweifel)) k.rang = 98; // eine Zahl ganz ohne Komma und eine Menge nur, wenn sonst nichts dasteht
   const wahl = best === 50 ? gut.filter((k) => k.rang === 50).sort((a, b) => b.cent - a.cent)[0] : gut.filter((k) => k.rang === best).sort((a, b) => b.idx - a.idx)[0];
   if (ohneAusz) return w(`${wahl.wert} €`, false, ohneAusz);
   if (wahl.zweifel) return w(`${wahl.wert} €`, false, `„${wahl.vor.trim().slice(-30)} ${wahl.wert}“ – ${wahl.zweifel}, bitte prüfen`);
   const probe = rechenprobe(zeilen.join("\n")).get(wahl.cent); if (probe) return w(`${wahl.wert} €`, false, `„${wahl.vor.trim().slice(-30)} ${wahl.wert}“ – ${probe}, bitte prüfen`);
+  const zweit = best < 50 ? zweiteLesart(spalten, wahl.fund) || zweiteEndsumme(text, wahl.cent, wahl.vor) : ""; if (zweit) return w(`${wahl.wert} €`, false, `„${wahl.vor.trim().slice(-30)} ${wahl.wert}“ – ${zweit}, bitte prüfen`); // 0.4.65
   return w(`${wahl.wert} €`, best < 50, best === 50 ? "größter Betrag im Text (ohne Netto/MwSt)" : `„${wahl.vor.trim().slice(-30)} ${wahl.wert}“`);
 }
 

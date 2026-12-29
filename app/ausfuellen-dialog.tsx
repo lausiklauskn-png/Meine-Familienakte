@@ -186,7 +186,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
       try { const a = await ablage.lesen(); setSpeicher(speicherLesen(a.speicher)); setUnterschriften(a.unterschriften); } catch { /* ohne Ablage weiter */ }
       try {
         const arbeit = await leseDatei(); quelle.current = arbeit.quelle;
-        let entwurf = ausfuellEntwurfLesen(arbeit.quelle);
+        let entwurf = ausfuellEntwurfLesen(arbeit.quelle, undefined, dokument.seitenFolge);
         if (entwurf) {
           const wahl = await askChoice(`Entwurf vom ${new Date(entwurf.zeit).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr\nDu hast hier etwas eingetragen und noch nicht gespeichert.${entwurf.ohneUnterschrift ? "\nDie Unterschrift ist nicht im Entwurf. Bitte neu einsetzen." : ""}${entwurf.checksum !== arbeit.quelle.checksum ? "\nAchtung: Die Unterlage in der Akte wurde seitdem geändert." : ""}`,
             [{ id: "weiter", label: "Entwurf weiterbearbeiten" }, { id: "verwerfen", label: "Entwurf verwerfen" }], "Abbrechen");
@@ -202,7 +202,7 @@ export function AusfuellenDialog({ dokument, geschuetzt = false, leseDatei, pers
   // Jede Eingabe sofort als Entwurf auf dem Gerät: übersteht Schließen, Seitenwechsel, Neuladen und App-Ende.
   useEffect(() => {
     const q = quelle.current; if (!q || grund.current === null || vomScan.current) return;
-    try { if (offen()) ausfuellEntwurfSchreiben(q, felder); else ausfuellEntwurfLoeschen(q); entwurfFehler.current = false; }
+    try { if (offen()) ausfuellEntwurfSchreiben(q, felder, undefined, dokument.seitenFolge); else ausfuellEntwurfLoeschen(q); entwurfFehler.current = false; }
     catch { if (!entwurfFehler.current) onNotice({ kind: "error", text: "Der Entwurf lässt sich auf diesem Gerät nicht sichern (Speicher voll?). Bitte gleich speichern." }); entwurfFehler.current = true; }
   }, [felder]);
   const schliessen = async () => {

@@ -7,7 +7,7 @@ import { absenderName } from "./eml.ts";
 import { absenderWaehlen } from "./absenderwahl.ts";
 import { fristWaehlen } from "./fristwahl.ts";
 import { ausstellerIch, ichImAnschriftfeld, ichJetzt, istEigenerName, nameNah as nameGleich, personAbgleich } from "./ich.ts";
-import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, type Betrag, type BetragRolle } from "./betraege.ts";
+import { betraegeLesen, hauptRolle, centText, centAus, rolleAnzeige, ZWEI_LESARTEN, type Betrag, type BetragRolle } from "./betraege.ts";
 import { absenderAusGelerntem, lernregelAnwenden } from "./lernen.ts";
 import { artMitModell, bereichMitModell } from "./wortmodell.ts";
 import { nieFrist, BANKWORT, BUCHUNG, bankImKontoauszug, istKontoinhaber, kontoinhaber } from "./konto.ts";
@@ -216,11 +216,14 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
             for (const b of liste) if (b.rolle === "brutto" || b.rolle === "netto") { b.sicher = false; b.grund = "Netto passt nicht zu Brutto − Steuern − SV-Anteil – bitte prüfen"; }
         }
         const haupt = hauptRolle(d.felder.schriftstueck?.wert, liste, gehalt), hb = liste.find((b) => b.rolle === haupt);
+        // 0.4.65: derselbe Betrag, über den sich die beiden Leser nicht einig sind, wird durch seine Rolle nicht sicher („Summe Entgelte 29,20 / Auszahlungsbetrag 6.155,10“)
+        { const f = d.felder.betrag; if (hb && !gehalt && hb.sicher && f && !f.sicher && f.quelle === "regel" && f.grund?.includes(ZWEI_LESARTEN) && centAus(f.wert) === hb.cent) { hb.sicher = false; hb.grund = f.grund; } }
         d.betraege = liste;
         // Kontoauszug (2.28.131): der neue Saldo ist der Hauptbetrag, auch gegen eine „Summe …“, die der allgemeine Leser fand
         // 0.4.64: ebenso Nachzahlung und Erstattung einer Abrechnung („Gesamtkosten 2.612,48 … Nachzahlung 212,48“)
         const kontoHaupt = (haupt === "saldo-neu" || !gehalt && (haupt === "nachzahlung" || haupt === "erstattung") && /abrechnung/i.test(d.felder.schriftstueck?.wert || "")) && d.felder.betrag?.quelle !== "du" && d.felder.betrag?.quelle !== "ki";
-        if (hb && hb.sicher && (!d.felder.betrag?.sicher || kontoHaupt && centAus(d.felder.betrag?.wert) !== hb.cent)) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" });
+        const offen = haupt === "zu-zahlen" && d.felder.betrag?.quelle === "regel" && !!d.felder.betrag.grund?.includes(ZWEI_LESARTEN); // 0.4.65: uneins bleibt uneins
+        if (hb && hb.sicher && !offen && (!d.felder.betrag?.sicher || kontoHaupt && centAus(d.felder.betrag?.wert) !== hb.cent)) setze(d, "betrag", { wert: centText(hb.cent), sicher: true, grund: `${rolleAnzeige(hb.rolle)}: ${hb.grund || ""}`.trim(), quelle: "regel" });
         // 0.4.48 (Klaus' Dezember-Abrechnung: Betrag „-800,00 €“ aus den Netto-Abzügen): eine Gehaltsabrechnung hat nie einen negativen Hauptbetrag – ohne Auszahlung bleibt er unsicher
         const bc = centAus(d.felder.betrag?.wert);
         // 0.4.48 (Gerätefund Aug 2012: 9.000,00 €): ohne Auszahlung/Netto-Zeile ist der Betrag einer Gehaltsabrechnung nie sicher (Brutto/Jahreswert)

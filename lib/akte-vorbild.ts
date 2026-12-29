@@ -14,6 +14,7 @@ import { VORBILD_REGEL } from "./sortierkern/ki-sortieren.ts";
 import { erkenneNummern } from "./sortierkern/erkennen.ts";
 import { KOPF_ZEICHEN, siebe } from "./sortierkern/siebe.ts";
 import type { Datei, Nummer, Wert } from "./sortierkern/typen.ts";
+import { notizTeil } from "./notiz-teil.ts";
 
 export type AkteFeld = "absender" | "person" | "bereich" | "art";
 export const AKTE_FELDER: readonly AkteFeld[] = ["absender", "person", "bereich", "art"];
@@ -37,8 +38,16 @@ export type VorbildPlan = { feld: AkteFeld | "titel"; wert: string; kennung: str
 // ---------- Notiz-Marken der Akte („Absender: …“, „Dokumentart: …“, „FaWoGa: …“) ----------
 const marke = (label: string) => new RegExp(`(?:^|[·\\n])\\s*${label}:\\s*([^·\\n]+)`, "i");
 export const notizWert = (notes: string | null | undefined, label: string) => (notes && marke(label).exec(notes)?.[1]?.trim()) || null;
-/** Setzt bzw. ersetzt „Label: wert“ in der Notiz (erste Stelle); leerer Wert entfernt die Marke. */
-export function notizSetzen(notes: string | null | undefined, label: string, wert: string | null): string | null {
+/** Setzt bzw. ersetzt „Label: wert“ in der Notiz (erste Stelle); leerer Wert entfernt die Marke. Ersetzt wird nur, was `notizWert` liest:
+ *  bis zum „·“ oder Zeilenende (2.28.147 – vorher ging eigener Text in der Zeile darunter mit verloren). */
+export function notizSetzen(notes: string | null | undefined, label: string, roh: string | null): string | null {
+  const wert = roh && notizTeil(roh); // ein „·“ im Wert begänne sonst eine neue Angabe
+  const text = String(notes || ""), m = (globalThis as { __notizMarkeAlt?: boolean }).__notizMarkeAlt ? null : new RegExp(`(^|[·\\n])([^\\S\\n]*)${label}:[^\\S\\n]*([^·\\n]*)`, "i").exec(text);
+  if (m) {
+    const davor = text.slice(0, m.index), danach = text.slice(m.index + m[0].length), luft = /\s*$/.exec(m[3])![0];
+    const neu = wert ? `${davor}${m[1]}${m[2]}${label}: ${wert}${luft}${danach}` : m[1] === "·" && /^[·\n]|^$/.test(danach) ? davor + danach : davor + m[1] + danach;
+    return neu.split(" · ").map((t) => t.replace(/^[ \t]*·\s*/, "").trim()).filter(Boolean).join(" · ") || null;
+  }
   const teile = String(notes || "").split(" · ").map((t) => t.trim()).filter(Boolean);
   const re = new RegExp(`^${label}:\\s*`, "i"), i = teile.findIndex((t) => re.test(t));
   if (!wert) { if (i >= 0) teile.splice(i, 1); }

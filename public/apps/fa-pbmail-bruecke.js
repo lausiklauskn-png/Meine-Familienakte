@@ -46,6 +46,21 @@
     }, 300);
   })();
 
+  // 2.28.147: Beide KI-Wege des Postfachs („KI beim Schreiben“, „Was die KI sieht“) verdecken über Modul 25. Die Akte liest mit ihrer eigenen, neueren Maske mit
+  // (window.faMaskeNamen, app/postfach.tsx) und nennt die Namen, die dort fehlen, etwa aus einer Klassenliste. Ohne die Akte darüber wird nichts verdeckt
+  // ausgegeben, also geht auch nichts hinaus.
+  if (!window.__faMaskeNamenAus) {
+    let modul;
+    Object.defineProperty(window, 'SbkimPseudonym', { configurable: true, enumerable: true, get: () => modul, set: (p) => {
+      if (!p || typeof p.pseudonymize !== 'function') { modul = p; return; }
+      modul = Object.assign(Object.create(Object.getPrototypeOf(p)), p, { pseudonymize(text, wahl) {
+        const namen = oben && typeof oben.faMaskeNamen === 'function' ? oben.faMaskeNamen(String(text || '')) : null;
+        if (!namen) throw new Error('Die Angaben ließen sich nicht sicher verdecken.');
+        return p.pseudonymize(text, { ...(wahl || {}), values: [...((wahl && wahl.values) || []), ...namen] });
+      } });
+    } });
+  }
+
   // Was die Hauptseite von Private Brain sonst stellt – hier ohne Speicher.
   window.CATALOG = [];
   window.idbPut = async () => {};

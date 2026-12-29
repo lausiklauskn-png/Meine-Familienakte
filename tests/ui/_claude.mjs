@@ -25,11 +25,14 @@ export async function anthropicStellen(page) {
   const buch = { anfragen: [], drehbuch: () => antwort([text("ohne Drehbuch")]) };
   await page.route("https://api.anthropic.com/**", async (route) => {
     const req = route.request();
-    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "POST, OPTIONS" };
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, OPTIONS" };
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    // „Ist Anthropic zu erreichen?“ vor dem Gegenlesen: ohne Schlüssel und ohne Inhalt, zählt nicht als Anfrage
+    if (req.method() === "GET") { buch.nachgesehen = (buch.nachgesehen || 0) + 1; if (req.headers()["x-api-key"] || buch.netzAus) { buch.schluesselBeimNachsehen ||= !!req.headers()["x-api-key"]; return route.abort("internetdisconnected"); } return route.fulfill({ status: 401, headers: { ...cors, "content-type": "application/json" }, body: "{}" }); }
     const body = JSON.parse(req.postData() || "{}");
     buch.anfragen.push({ url: req.url(), kopf: req.headers(), body });
     const a = await buch.drehbuch(body, buch.anfragen.length); // darf warten (Probe „Claude rechnet“)
+    if (a.abriss) return route.abort("connectionreset");
     if (a.status) return route.fulfill({ status: a.status, headers: { ...cors, "content-type": "application/json" }, body: JSON.stringify(a.body) });
     return route.fulfill({ status: 200, headers: { ...cors, "content-type": "text/event-stream" }, body: strom(a) });
   });

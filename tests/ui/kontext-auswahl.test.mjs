@@ -32,9 +32,10 @@ try {
   // Seit 2.28.39 (Prüfbericht H2): der Vorschlag wird genannt, aber nicht vorbelegt; erst „Verknüpfen“ übernimmt ihn.
   check((await auswahl.inputValue()) === "" && /Gehört zum (Vorgang|Versicherungsfall) „.+“\?/.test(await titel()), "Vorschlag wird genannt, aber nicht vorbelegt", await titel());
   await modal.locator("[data-kontext-verknuepfen]").click();
-  await page.waitForTimeout(300);
-  const vorschlag = await auswahl.inputValue();
-  check(!!vorschlag && /Wird verknüpft mit „/.test(await titel()), "„Verknüpfen“ übernimmt den Vorschlag", await titel());
+  // 2.28.147: danach klappt der Kasten auf eine Zeile zusammen; „Anderen Vorgang wählen“ klappt ihn wieder auf
+  const zeile = modal.locator("[data-kontext-zeile] [data-kontext-stand]"), aufklappen = () => modal.locator("[data-kontext-anders]").click();
+  const zeileText = await zeile.innerText(); await aufklappen(); const vorschlag = await auswahl.inputValue();
+  check(!!vorschlag && /^Wird verknüpft mit „/.test(zeileText) && /Wird verknüpft mit „/.test(await titel()), "„Verknüpfen“ übernimmt den Vorschlag", zeileText);
   // Ein anderer Vorgang als der Vorschlag (welcher das ist, hängt vom gelesenen Text ab).
   const nebenkosten = await auswahl.locator("option").evaluateAll((os, v) => os.map((o) => o.value).find((x) => x && x !== v), vorschlag);
   await step("Anderen Vorgang wählen → Überschrift nennt die Wahl", async () => {
@@ -42,12 +43,11 @@ try {
     return /Wird verknüpft mit „/.test(await titel()) ? await titel() : false;
   });
   await step("„Verknüpfen“ behält die eigene Wahl (vorher: zurück auf den Vorschlag)", async () => {
-    await modal.locator("[data-kontext-verknuepfen]").click();
-    await page.waitForTimeout(300);
+    await modal.locator("[data-kontext-verknuepfen]").click(); await aufklappen();
     return (await auswahl.inputValue()) === nebenkosten;
   });
   await step("„Nicht verknüpfen“ bleibt leer (vorher: sofort wieder der Vorschlag)", async () => {
-    await modal.locator(".context-suggestion button", { hasText: "Nicht verknüpfen" }).click();
+    await modal.locator(".context-suggestion button", { hasText: "Nicht verknüpfen" }).click(); await aufklappen();
     await page.waitForTimeout(400);
     return (await auswahl.inputValue()) === "";
   });

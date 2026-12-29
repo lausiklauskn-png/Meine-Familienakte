@@ -8,6 +8,7 @@
 //     · Zeilenwechsel IM Titel (Text enthält einen harten Zeilenwechsel, der als zweite Zeile erscheint – aus B gemeldet)
 //   Gegenprobe: an einer behobenen Stelle den alten Stand (CSS) wieder herstellen → die Messung wird rot.
 // Aufruf mit RAHMEN_BERICHT=1 listet alle Funde statt nur zu zählen.
+import { vaultFixture } from "./_vault-fixture.mjs";
 import { startApp, launchBrowser, ready, step, summary, collectErrors, soll, menuEintrag } from "./_harness.mjs";
 
 const BREITEN = [320, 380, 640, 1000, 1280];
@@ -139,6 +140,10 @@ try {
   await seite("Kalender & Fristen", page, async () => { await menuEintrag(page, "Kalender & Fristen"); });
   // 2.28.143: „Mögliche Zusammenhänge“ ist zugeklappt – zum Messen aufklappen (die Zahl kommt nebenbei)
   const zusammenhaengeAuf = async () => { const k = page.locator('[data-zusammenhaenge-ansehen][aria-expanded="false"]'); await k.waitFor({ timeout: 15000 }).catch(() => undefined); if (await k.count()) await k.click(); };
+  // 2.28.147: ein Vorschlag braucht jetzt einen echten Grund – die Beispiele haben keinen offenen mehr, also zwei Unterlagen mit derselben Schadennummer (erfunden, langer Name)
+  await vaultFixture(page); await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), text = "Musterversicherung\nSchadennummer 4711-22/09\nSehr geehrte Damen und Herren,", neu = async (name) => (await f.saveLocalDocument(h, new File([name], name, { type: "text/plain" }), { category: "Archiv", documentDate: "2026-11-02", notes: "FaWoGa: Archiv", textAuszug: text })).id;
+    const id = await neu("Schadenmeldung.txt"); await neu("Haftpflichtschadenregulierungsbestaetigung_Musterversicherung.txt"); const i = await f.vaultInternalsForTests.readIndex(h), fall = i.records.find((r) => r.recordType === "case" && r.status === "offen"); i.relations = i.relations.filter((r) => r.fromId !== id); i.relations.push({ id: "probe-rahmen", fromType: "document", fromId: id, toType: "case", toId: fall.id, relationType: "gehört zu", createdAt: "2026-11-02T00:00:00Z", source: "Probe", notes: null }); await f.vaultInternalsForTests.writeIndex(h, i); });
+  await page.reload({ waitUntil: "networkidle" }); await ready(page);
   await seite("Vorgänge", page, async () => { await menuEintrag(page, "Vorgänge"); await zusammenhaengeAuf(); });
   // Bausitzung G (08.12.2026): Liste mit Auge und Auswahl, Arbeitsplatz eines Vorgangs, Fenster „Vorgang weitergeben“, Zusammen ansehen.
   const vgListe = async () => { await menuEintrag(page, "Vorgänge"); await page.locator("[data-vorgang-zeile]").first().waitFor(); };

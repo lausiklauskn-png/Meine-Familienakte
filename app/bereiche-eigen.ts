@@ -5,6 +5,7 @@
 // Eigene Bereiche sind dieselbe Liste wie die im Prüf-Fenster eingetippten Lebensbereiche (app/eigene-wahl.ts, Feld lifeArea):
 // ein neuer Bereich aus dem Datei-Organizer oder der KI bleibt ein eigener Lebensbereich wie bisher.
 import { useEffect, useState } from "react";
+import { notizTeil } from "../lib/notiz-teil.ts";
 import { unterpunktEntfernen, unterpunktSetzen } from "../lib/bibliothek-regal";
 import { aktenBereicheLesen, aktenBereicheZusammenfuehren, aktenBereichUmbenennen, LEERE_AKTEN_BEREICHE, type AktenBereiche, type Unterpunkt } from "../lib/akten-bereiche";
 
@@ -88,7 +89,7 @@ export async function unterpunktLoeschen(bereich: string, id: string) { await ae
 export const eigeneBereiche = () => aktuelleBereiche().eigene;
 /** Neuer eigener Lebensbereich (gleiche Liste wie im Prüf-Fenster). Gibt einen Fehlertext zurück oder null. */
 export async function eigenenBereichAnlegen(name: string, vorhanden: string[]): Promise<string | null> {
-  const clean = name.replace(/\s+/g, " ").trim().slice(0, 100);
+  const clean = notizTeil(name).replace(/\s+/g, " ").slice(0, 100);
   if (!clean) return "Bitte einen Namen eingeben.";
   if ([...vorhanden, ...eigeneBereiche()].some((v) => v.toLocaleLowerCase("de") === clean.toLocaleLowerCase("de"))) return `„${clean}“ gibt es schon.`;
   try { await aendern((alt) => alt.eigene.some((v) => v.toLocaleLowerCase("de") === clean.toLocaleLowerCase("de")) ? alt : { ...alt, eigene: [...alt.eigene, clean] }); return null; }
@@ -96,7 +97,7 @@ export async function eigenenBereichAnlegen(name: string, vorhanden: string[]): 
 }
 /** Für das Prüf-Fenster: still ergänzen (kein Fehlertext). */
 export function eigenenBereichMerken(name: string) {
-  const clean = name.replace(/\s+/g, " ").trim().slice(0, 100);
+  const clean = notizTeil(name).replace(/\s+/g, " ").slice(0, 100);
   if (!clean || eigeneBereiche().some((v) => v.toLocaleLowerCase("de") === clean.toLocaleLowerCase("de"))) return;
   void aendern((alt) => alt.eigene.some((v) => v.toLocaleLowerCase("de") === clean.toLocaleLowerCase("de")) ? alt : { ...alt, eigene: [...alt.eigene, clean] }).catch(() => { /* Meldung kommt beim Speichern der Unterlage */ });
 }

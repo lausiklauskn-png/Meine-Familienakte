@@ -17,6 +17,8 @@ const DATEIEN = ["typen.ts", "kategorien.ts", "erkennen.ts", "gehalt.ts", "eml.t
   "personen.ts",
   // „Person = du“ (ich.ts) und Beträge mit Rolle (betraege.ts) – vom Kern importiert (Datei-Organizer 2.28.125, DO #184–#186)
   "ich.ts", "betraege.ts",
+  // zweiter Betragsleser als Gegenprobe (aus BookLedgerPro, vom Kern importiert; Datei-Organizer 0.4.65, DO #259)
+  "blp-betrag.ts",
   // Abgleich mit schon Ausgefülltem (Vorbild) und Bank aus der Bankleitzahl (Datei-Organizer 2.28.130, DO #196, #197)
   "vorbild.ts", "blz.ts", "blz-daten.ts",
   // Titel wandern mit: Titelmuster aus einem umbenannten Brief (Datei-Organizer 2.28.131, DO #202)

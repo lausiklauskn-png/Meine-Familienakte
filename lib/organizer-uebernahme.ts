@@ -10,6 +10,7 @@ import { bereinigtVonLesen, fassungAlt, fassungVonLesen, herkunftLesen, organize
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { KiAblage } from "./ki-sortieren-eingang";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
+import { notizAusTeilen } from "./notiz-teil.ts";
 import { betraegeAusIndex, betraegeNotiz } from "./betraege.ts";
 
 export const ORGANIZER_INDEX = "organizer-index.json";
@@ -157,7 +158,7 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
     const vonDir = felder("von dir"), pruefen = felder("bitte prüfen");
     if (vonDir.length) teile.push(`Im Organizer von dir bestätigt: ${vonDir.join(", ")}`);
     if (pruefen.length) teile.push(`Dort noch unsicher: ${pruefen.join(", ")}`);
-    if (teile.length) vorschlag.hinweis = teile.join(" · ").slice(0, 1000);
+    if (teile.length) vorschlag.hinweis = notizAusTeilen(teile).slice(0, 1000);
     if (!vorschlag.lebensbereich && !vorschlag.dokumentart && !vorschlag.hinweis) return null;
     // Klaus 30.11.2026: im Organizer von dir (oder von der großen KI) bestätigt = fertig, direkt abgelegt. Abgelaufene Frist: nur ablegen,
     // keine offene Frist; kommende Frist mit Erinnerung. Unsicheres (ein Feld „bitte prüfen“, gesperrt, ohne Bereich) bleibt im Eingang.
@@ -168,8 +169,8 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
         betrifft: person && !["unbekannt", "allgemein"].includes(person) ? [person] : [], vorgang: vorgang || null, vorgangAnlegen: !!vorgang, ...(vorgang && (r.vorgangVon === "du" || r.vorgangVon === "ki") ? { vorgangVon: r.vorgangVon } : {}), quelle: ORGANIZER_ABLAGE_QUELLE, ...(!organizerHerkunftAlt() && herkunftLesen(r.herkunft) ? { herkunft: herkunftLesen(r.herkunft) } : {}), ...(!fassungAlt() && fassungVonLesen(r.fassungVon) ? { fassungVon: fassungVonLesen(r.fassungVon) } : {}), ...(bereinigtVonLesen(r.bereinigtVon) ? { bereinigtVon: bereinigtVonLesen(r.bereinigtVon) } : {}), ...(betraege.length ? { betraege } : {}),
         // S4: fest nur, wenn der Nutzer die Frist im Organizer selbst bestätigt hat; sonst „erkannt“ mit zweiter Lesung. Fundstelle aus gruende.frist.
         fristen: kommt ? [{ title: `Frist: ${art || f.name}`, dueAt: frist, reminderAt: erinnerungVor(frist, heute), zitat: plain(r.gruende && typeof r.gruende === "object" ? (r.gruende as Record<string, unknown>).frist : "", 200), vonDir: sicherheit.frist === "von dir" }] : [],
-        notiz: [`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
-          ...betragTeile, frist && !kommt ? `Frist war: ${datum(r.frist)}` : "", nummer ? `Archivnummer: ${nummer}` : ""].filter(Boolean).join(" · ") };
+        notiz: notizAusTeilen([`Im Datei-Organizer eingeordnet: ${vorschlag.lebensbereich}`, art ? `Art: ${art}` : "", absender && absender !== "unbekannt" ? `Absender: ${absender}` : "",
+          ...betragTeile, frist && !kommt ? `Frist war: ${datum(r.frist)}` : "", nummer ? `Archivnummer: ${nummer}` : ""]) };
     }
     // 2.28.121 A3 (Klaus 15.12.2026: „5× Noch nicht von dir bestätigt“ ohne zu sagen, was fehlt): der erste fehlende Punkt, verständlich.
     const offen = fertig ? undefined

@@ -39,8 +39,8 @@
     "public/sbkim/04_match.js": {
       "repo": "lausiklauskn-png/Sage-Protokol",
       "pfad": "src/modules/04_match.js",
-      "commit": "4ef40eb59d8bc5af2d688052225038ef38683b0d",
-      "sha256": "dd1d99af3f0e50327e8a102cefe6266bbdcf53c02251d5d1eccd5f294f0a9927",
+      "commit": "f3947f041f9106270ca3522d178fae44bc079026",
+      "sha256": "8238b702d0a40755a7009f53589d2f4be611b12662d83770c24ae60743f6aea3",
       "zweck": "SBKIM-Kanon (Mycel), Schublade familienakte"
     },
     "public/sbkim/05b_nostr_relay.js": {
