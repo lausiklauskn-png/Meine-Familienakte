@@ -72,7 +72,8 @@ const personForm = (t: string) => String(t || "").normalize("NFC").trim().replac
 export function eigenerCode(t: string): string | null { const s = String(t || "").normalize("NFC").replace(/[\s\-_.]/g, "").toLowerCase(); return s.length >= 10 && new Set(s).size >= 5 && !"01234567890123456789 abcdefghijklmnopqrstuvwxyz qwertzuiopasdfghjklyxcvbnm qwertyuiopasdfghjklzxcvbnm".includes(s) ? s : null; }
 export function codeVorschlag(): string { const z = "23456789abcdefghjkmnpqrstuvwxyz", aus: string[] = []; while (aus.length < 12) { const x = zufall(1)[0]!; if (x < 248) aus.push(z[x % 31]!); } return aus.join("").replace(/(.{4})(?=.)/g, "$1-"); }
 /** Private Akte und Familienakte leiten die Tür verschieden ab, damit derselbe Name und Code in beiden Apps nie zwei Haushaltsbücher mischt. Wer dazukommt, sucht zuerst die eigene Tür, dann die der anderen App
- *  (Klaus 29.12.2026: das Portemonnaie läuft in beiden parallel). Die eigene steht vorn. */
+ *  (Klaus 29.12.2026: das Portemonnaie läuft in beiden parallel). Die eigene steht vorn.
+ *  Gehört das Buch der anderen App, fragt die Oberfläche vorher (`andere`): sonst käme Privates still in eine Akte, die der Familie offensteht. */
 const TUEREN = ["familienakte|eigener-code", `${FORMAT}|eigener-code`];
 async function tuerSchluessel(person: string, code: string, salz = TUEREN[0]!): Promise<Uint8Array> { const k = await crypto.subtle.importKey("raw", enc.encode(`${personForm(person)}\n${code}`), "PBKDF2", false, ["deriveBits"]); return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salz), iterations: 600000 }, k, 256)); }
 /** Den langen Schlüssel hinter die Tür legen (neu oder wieder). */
@@ -147,11 +148,12 @@ export function abgleichBauen(haushalt: Haushalt) {
       await anlegen(geheim, name, false, hier ? { server: hier } : {}); if (t) { const a = (await laden())!; a.tuer = await hinterRiegel(a, t); await sichern(a); } return jetzt();
     },
     /** Weiteres Gerät: mit demselben Namen und demselben Code. `leeren` wie bei `beitreten`. */
-    async verbinden(eigen: { person: string; code: string }, name: string, leeren = false, server = ""): Promise<Lage> {
+    async verbinden(eigen: { person: string; code: string }, name: string, leeren = false, server = "", andere = false): Promise<Lage> {
       const c = codePruefen(eigen.person, eigen.code); if (await laden()) throw new Satz("Dieses Gerät ist schon verbunden."); ort = server; const hier = server === SERVER ? "" : server;
-      let teile: Record<string, number> | null = null, t!: Uint8Array, tb!: Bund;
-      for (const salz of TUEREN) { t = await tuerSchluessel(eigen.person, c, salz); tb = await bund(t); try { teile = (await antwort<{ teile: Record<string, number> }>(await ruf(`/tuer/${tb.fach}`, { kopf: mitFach(tb) }))).teile; break; } catch (e) { if (!(e instanceof Satz && (e.art === "fach" || e.art === "beendet"))) throw e; } }
+      let teile: Record<string, number> | null = null, t!: Uint8Array, tb!: Bund, tuer = "";
+      for (const salz of TUEREN) { t = await tuerSchluessel(eigen.person, c, salz); tb = await bund(t); try { teile = (await antwort<{ teile: Record<string, number> }>(await ruf(`/tuer/${tb.fach}`, { kopf: mitFach(tb) }))).teile; tuer = salz; break; } catch (e) { if (!(e instanceof Satz && (e.art === "fach" || e.art === "beendet"))) throw e; } }
       if (!teile) throw new Satz("Name oder Code stimmt nicht. Beides muss genauso sein wie auf dem ersten Gerät.", "fach");
+      const wessen = TUEREN.findIndex((x) => x === tuer); if (wessen > 0 && !andere) throw new Satz(TUEREN[wessen]!.startsWith("familienakte") ? "Unter diesem Namen und Code gibt es ein Portemonnaie aus der Familienakte. Damit verbinden? Dann sehen beide Apps dieselben Buchungen." : "Unter diesem Namen und Code gibt es ein Portemonnaie aus der Privaten Akte. Damit verbinden? Dann sehen beide Apps dieselben Buchungen.", "andere");
       const n = await teilName(tb, "schluessel"); if (!teile[n]) throw new Satz("Dein erstes Gerät war länger als eine Woche nicht da. Bitte dort das Portemonnaie öffnen, dann hier noch einmal.", "leer");
       const r = await ruf(`/tuer/${tb.fach}/teil/${n}`, { kopf: mitFach(tb) }); if (!r.ok) await antwort(r); const d = JSON.parse(await auspacken(tb, n, new Uint8Array(await r.arrayBuffer()))) as { v: number; geheim: string }; if (d.v !== 1 || !/^[0-9a-f]{64}$/.test(d.geheim)) throw new Satz("Das andere Gerät hat eine neuere Fassung. Bitte beide Geräte aktualisieren.");
       const mb = await bund(unhex(d.geheim)), { fern, kaputt, da } = await holen(mb, {}); if (!da.has(await teilName(mb, "kern"))) throw new Satz("Dein erstes Gerät war länger als eine Woche nicht da. Bitte dort das Portemonnaie öffnen und „Jetzt abgleichen“ antippen, dann hier noch einmal.", "leer"); if (kaputt.length) throw new Satz("Das Buch vom anderen Gerät war nicht ganz zu holen. Hier ist nichts geändert, bitte noch einmal verbinden.");
