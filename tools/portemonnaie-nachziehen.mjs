@@ -35,7 +35,7 @@ const ERSETZEN = {
   "src/haushalt.ts": [['quelle: "private-akte"', 'quelle: "familienakte"']],
   "src/text-lesen.ts": [['"klone/familienakte/public/apps/workflow-pdf/vendor/tesseract/"', '"apps/workflow-pdf/vendor/tesseract/"'], ['"vendor/dokument/native-ocr-schrift.js"', '"vendor/ocr-schrift/native-ocr-schrift.js"'], ['const TEXT_DB = "PrivateAkteText1"', 'const TEXT_DB = "FamilienakteText1"']],
   "src/pdf-ersatz.ts": [['"klone/familienakte/public/vendor/pdfjs"', '"vendor/pdfjs"']],
-  "haushalt.js": [["'pa_pm_fach'", "'fa_pm_fach'"], ["'pa_family_server'", "'fa_family_server'", 3], ["'pa_bank_meldung_konto'", "'fa_bank_meldung_konto'", 2], ["die Private Akte einschalten", "die Familienakte einschalten"], ["die Private Akte ausschalten", "die Familienakte ausschalten"], ["das Symbol der Privaten Akte drücken", "das Symbol der Familienakte drücken"],
+  "haushalt.js": [["'pa_pm_fach'", "'fa_pm_fach'"], ["'hb_zu'", "'fa_hb_zu'", 2], ["'pa_family_server'", "'fa_family_server'", 3], ["'pa_bank_meldung_konto'", "'fa_bank_meldung_konto'", 2], ["die Private Akte einschalten", "die Familienakte einschalten"], ["die Private Akte ausschalten", "die Familienakte ausschalten"], ["das Symbol der Privaten Akte drücken", "das Symbol der Familienakte drücken"],
     // Ohne Ziffern übergibt Mein Rezeptbuch die Liste nur an die Private Akte (Paketname und Signatur stehen dort fest)
     [" Sind beide Apps auf demselben Handy, geht es dort ohne Ziffern: „Portemonnaie auf diesem Handy“ antippen.", ""]],
 };
@@ -80,7 +80,7 @@ export { bank, geld };
 // ${HINWEIS("app.js und haushalt.js", "zusammengesetzt, Wortlaut bis auf die benannten Ersetzungen gleich")}
 /** \`huelle\`: was in der Quelle app.js mitbringt. \`document\` ist hier nur das Fenster des Portemonnaies, nie die ganze Seite. */
 export function portemonnaieBauen(huelle) {
-const { document, window, $, T, s, echt, esc, ic, toast, geben, echtLaden, fEcht, confirm, addEventListener, setInterval } = huelle, A = {};
+const { document, window, $, T, s, echt, esc, ic, toast, geben, echtLaden, fEcht, confirm, addEventListener, setInterval } = huelle, A = { sprache: () => huelle.spracheZeigen() };
 const stadtNeu = () => huelle.zeichnen(tippMerken, tippSetzen, portemonnaie);
 ${zeile(a, "const tagText = t =>", "app.js tagText")}${zeile(a, "const fehlerText = e =>", "app.js fehlerText")}${zeile(a, "const infoI = (t, wo) =>", "app.js infoI")}${tipp}
 ${kopf}
@@ -88,7 +88,7 @@ Object.assign(A, {
 ${tun}});
 document.addEventListener('submit', ev => { if (ev.target.dataset?.form === 'pm-konto') { ev.preventDefault(); pmKontoSpeichern(ev.target); } });
 ${ersetzen(text("haushalt.js"), ERSETZEN["haushalt.js"], "haushalt.js")}
-return { A, hb, pm, stadtNeu, hbBons, hbGleichen, oeffnen(){ pm.liste = null; hb.meldung = null; hb.form = null; hb.offen = null; stadtNeu(); } };
+return { A, hb, pm, stadtNeu, hbBons, hbGleichen, /** Alles zuklappen, Mikrofon aus */ zusammen: hbZusammen, oeffnen(){ hbZusammen(); pm.liste = null; hb.meldung = null; hb.form = null; hb.offen = null; stadtNeu(); } };
 }
 `); }
 

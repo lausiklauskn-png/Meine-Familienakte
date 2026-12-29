@@ -15,20 +15,21 @@ import {
 import { WHISPER_ORDNER, andereApps, entfernen, hfUrl, holen, paket, weiterNachStart } from "../lib/sprachkern/modellablage.mjs";
 import {
   APP_NAME, EREIGNIS, WEITER_SCHLUESSEL, ablageNativ, ablageWaehlen, aktuellerStand, bedeutungImApp, bedeutungInAblage, bedeutungTeilen,
-  mikro, srStand, wahl, wahlSetzen, windowsSapi, type SrStand,
+  SPRECH_SPRACHEN, mikro, sprechSprache, sprechSpracheSetzen, srStand, wahl, wahlSetzen, windowsSapi, type SrStand,
 } from "./spracherkennung";
 import { ANDROID_EREIGNIS, androidGewaehlt, androidKonstruktor, androidWaehlen } from "./android-erkennung";
 import { androidMoeglich } from "../lib/sprache/android-diktat";
 import { mikrofonSichern, mikrofonVorschalten, mikrofonWahl, mikrofone, type Mikrofon } from "../lib/sprache/mikrofon";
 
 const MODELL: Record<Stufe, string> = { klein: "Whisper base", mittel: "Whisper small", gross: "Whisper large-v3-turbo" };
-const SPRACHEN: Array<[string, string]> = [["de-DE", "Deutsch"], ["en-GB", "English"], ["ru-RU", "Русский"], ["tr-TR", "Türkçe"], ["pl-PL", "Polski"], ["uk-UA", "Українська"], ["ar-SA", "العربية"], ["fr-FR", "Français"], ["es-ES", "Español"], ["it-IT", "Italiano"], ["pt-PT", "Português"]];
+const SPRACHEN = SPRECH_SPRACHEN;
 const HILFE = "Welche Erkennung schreibt, was du ins Mikrofon sprichst.\n• „Auf dem Gerät“ wird wählbar, sobald eine Stufe (Klein, Mittel oder Groß) geladen ist.\n• Android (nur in der Android-App, dort ab Werk): Androids Erkennung ohne Fenster – hört, bis du noch einmal tippst, Pausen sind erlaubt, und nimmt das gewählte Mikrofon (auch Bluetooth).\n• Google (ab Werk im Browser): das heutige Mikrofon der App – in der Android-App das Sprachfenster von Android, im Browser die Erkennung von Google. Der Ton geht dafür an Google.\n• Windows (nur in der Windows-App): die Spracherkennung von Windows, ganz auf dem Gerät, hört nur das Standardmikrofon. Unter Windows ist „Auf dem Gerät“ meist deutlich besser und nimmt das gewählte Mikrofon.\n• Auf dem Gerät: ein Whisper-Modell rechnet in diesem Gerät, ohne Netz. Es wird einmal geladen (fester Stand, Prüfsumme). In den Arbeitsspeicher kommt es nur, wenn du sprichst; ist die App im Hintergrund, wird es freigegeben. Whisper rechnet nach dem Sprechen, je nach Gerät dauert das Sekunden bis über eine Minute. Ruhe geht nicht an das Modell, weil Whisper sonst Sätze erfindet.\n• Mittel ist empfohlen. Groß ist genauer, aber deutlich langsamer und braucht viel Speicher.\n• Testfeld: denselben Satz zweimal sprechen, einmal für Google, einmal für Whisper. Dort stehen nur gemessene Werte.";
 const ABLAGE_HILFE = "Gemeinsame Ablage für alle Pro-Apps (nur in der Android-App): Lege in der Ordnerwahl einen Ordner „KI-Modelle“ an (z. B. auf der SD-Karte) und wähle ihn. Alle Apps wählen denselben. Darin liegen „Whisper-Sprachmodelle“ und „Bedeutungsmodelle“ mit einer Notiz LIESMICH.txt. Vor jedem Download sieht die App dort nach; was schon da ist, wird ohne Download übernommen. Schon geladene Stufen ziehen beim Wählen aus dem Speicher der App um. Beim Deinstallieren bleibt der Ordner stehen, damit die anderen Apps das Modell behalten.";
 
 type Zeile = { weg: "google" | "android" | Stufe; text?: string; ms?: number | null; quote?: number; kerne?: number; hinten?: boolean; hinweis?: string };
 
 export function SpracherkennungKarte() {
+  const [sprich, setSprich] = useState(sprechSprache);
   const [s, setS] = useState<SrStand>(aktuellerStand());
   const [w, setW] = useState(wahl());
   const [laedt, setLaedt] = useState<{ stufe: Stufe | "ablage" | "bedeutung"; anteil: number; text: string } | null>(null);
@@ -167,6 +168,7 @@ export function SpracherkennungKarte() {
       {androidDa && <button type="button" className="chip" role="radio" aria-checked={w.weg !== "geraet" && androidJetzt} data-sr-weg="android" onClick={() => { setzen({ weg: "google" }); androidWaehlen(true); }}>Android</button>}
       <button type="button" className="chip" role="radio" aria-checked={w.weg === "geraet"} data-sr-weg="geraet" disabled={!irgendeine} title={irgendeine ? undefined : "Wird wählbar, sobald eine Stufe geladen ist"} onClick={() => setzen({ weg: "geraet", stufe: s.da[w.stufe] ? w.stufe : STUFEN_FOLGE.find((x) => s.da[x]) || "mittel" })}>Auf dem Gerät</button>
     </div>
+    <label className="sr-zeile sr-mikrofon" data-sr-sprich><strong>Ich spreche:</strong> <select value={sprich} onChange={(e) => { sprechSpracheSetzen(e.currentTarget.value); setSprich(e.currentTarget.value); }} aria-label="Ich spreche">{SPRECH_SPRACHEN.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
     <ul className="sr-stufen">
       {STUFEN_FOLGE.map((x) => {
         const u = speicherUrteil(x, gb), jetzt = w.weg === "geraet" && w.stufe === x, hier = laedt?.stufe === x, imOrdner = s.ablage.gewaehlt && s.ablage.von[x] !== undefined && s.da[x];

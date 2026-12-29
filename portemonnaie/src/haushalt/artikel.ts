@@ -5,8 +5,26 @@ import { leseBon } from "../../klone/rezeptbuch/kern/import/bon.mjs";
 /** n Name, a Anzahl, c Betrag der Zeile in Cent, m/e Menge und Einheit je Stück (oder das Gewicht), x kein Artikel (Pfand, Tüte, Rabatt) */
 export type Artikel = { n: string; a: number; c: number; m?: number; e?: string; x?: 1 };
 const MAX = 200;
-export function artikelLesen(text: string): Artikel[] {
-  const { posten } = leseBon(String(text || "").slice(0, 20000)) as { posten: Array<{ name: string; menge: number | null; einheit: string | null; preis: number; anzahl: number; nebenbei?: boolean }> };
+/* Leergut, Pfand und Abzüge (Klaus 29.12.2026: „Leergutrücknahme … meistens ein Minus“). Den Betrag der Buchung entscheidet immer die Endsumme (bon.ts); hier geht es darum, dass die Liste ihn auch erklärt.
+   Kassen drucken das Minus davor, dahinter („3,25-“) oder mit Abstand, das Leergut auf zwei Zeilen („13 x -0,25  -3,25“). Der Bon-Leser kennt nur „-3,25“ am Zeilenende, also bekommt er es so. */
+const ABZUG = /leergut|pfand|rabatt|nachlass|coupon|gutschein|bonus|rückgabe|rücknahme/i, LEERGUT = /leergut|(?:pfand|flaschen)\s?-?\s?(?:rück|bon)/i, P = "\\d{1,4}[.,]\\d{2}", HINTEN = "(?:\\s*(?:€|EUR))?(?:\\s+[A-D12*]{1,2})?\\s*$";
+const MINUS_HINTEN = new RegExp(`(${P})\\s?[-–−](${HINTEN})`, "i"), MINUS_FREI = new RegExp(`\\s[-–−]\\s*(?=${P}${HINTEN})`, "i"), ZAEHLT = new RegExp(`^\\s*\\d{1,3}\\s*(?:stk|st|stück)?\\s*[x×*]\\s*(-?)\\s?${P}\\s+(-?)(${P})${HINTEN}`, "i"), PREIS = new RegExp(`${P}-?${HINTEN}`, "i");
+function vorzeichen(text: string): string[] {
+  const aus: string[] = [];
+  for (const roh of text.split(/\r?\n/)) { let z = roh.replace(MINUS_HINTEN, "-$1$2"); if (ABZUG.test(z)) z = z.replace(MINUS_FREI, " -");
+    const n = ZAEHLT.exec(z), vor = aus[aus.length - 1] || ""; if (n && (n[1] || n[2]) && ABZUG.test(vor) && !PREIS.test(vor)) { aus[aus.length - 1] = `${vor.trim()} -${n[3]}`; continue; }
+    aus.push(ABZUG.test(z) ? z.replace(new RegExp(`\\s+\\d{1,3}\\s*[x×*]\\s*-?\\s?${P}(?=\\s+-?${P}${HINTEN})`, "i"), "") : z); }
+  return aus;
+}
+/** `cent`: die Endsumme, wenn bekannt. Damit klären sich zwei Fälle, aber nur, wenn danach alles genau aufgeht: Leergut ohne Minus gedruckt, und ein Abzug erst unter der ersten Summe. */
+export function artikelLesen(text: string, cent?: number | null): Artikel[] {
+  const zeilen = vorzeichen(String(text || "").slice(0, 20000)), l = lesen(zeilen.join("\n")); if (!cent || !l.length) return l; const rest = artikelRest(l, cent); if (!rest) return l;
+  const plus = l.filter((x) => x.x && x.c > 0 && LEERGUT.test(x.n)); if (plus.length && rest === -2 * plus.reduce((s, x) => s + x.c, 0)) return l.map((x) => (plus.includes(x) ? { ...x, c: -x.c } : x));
+  const ab = zeilen.findIndex((z) => /^\s*(?:summe|gesamt|total|zwischensumme)\b/i.test(z)), nach = ab < 0 ? [] : lesen(zeilen.slice(ab + 1).filter((z) => ABZUG.test(z)).join("\n")).filter((x) => x.c < 0);
+  return nach.length && rest === nach.reduce((s, x) => s + x.c, 0) ? [...l, ...nach].slice(0, MAX) : l;
+}
+function lesen(text: string): Artikel[] {
+  const { posten } = leseBon(text) as { posten: Array<{ name: string; menge: number | null; einheit: string | null; preis: number; anzahl: number; nebenbei?: boolean }> };
   return posten.filter((p) => p.preis != null && Number.isFinite(p.preis)).slice(0, MAX).map((p) => ({ n: String(p.name || "Ohne Namen").slice(0, 80), a: p.anzahl > 0 && p.anzahl < 1000 ? p.anzahl : 1, c: Math.round(p.preis * 100),
     ...(p.menge ? { m: p.menge, e: p.einheit || "" } : {}), ...(p.nebenbei ? { x: 1 as const } : {}) }));
 }

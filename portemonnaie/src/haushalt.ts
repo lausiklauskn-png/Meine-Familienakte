@@ -123,7 +123,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
   /** Liegen mehrere Bons in dieser Datei (Stapel aus dem Scanner, zwei nebeneinander)? Sonst null. */
   const stapelLesen = async (dok: string, f: File, schritt?: (seite: number, von: number) => void): Promise<Fund[] | null> => {
     const teile = blaetterTeilen(await o.seitenWorte(f, schritt)).map((t) => ({ ...t, bon: bonAuswerten(t.text, heuteTag()) })), bons = teile.filter((t) => t.bon.istBon); if (bons.length < 2) return null;
-    const aus: Fund[] = []; for (const [i, t] of bons.entries()) aus.push({ dok, teil: i + 1, seite: t.seite, bon: bons.filter((x) => x.seite === t.seite).length === 1 ? await mitCode(t.bon, f, t.seite) : t.bon, artikel: artikelLesen(t.text) }); return aus;
+    const aus: Fund[] = []; for (const [i, t] of bons.entries()) aus.push({ dok, teil: i + 1, seite: t.seite, bon: bons.filter((x) => x.seite === t.seite).length === 1 ? await mitCode(t.bon, f, t.seite) : t.bon, artikel: artikelLesen(t.text, t.bon.cent) }); return aus;
   };
   const grundVon = (b: Bon, bekannt: boolean, konten: number) => bekannt ? "Diesen Betrag gab es an dem Tag schon einmal." : b.rueckgabe ? "Das sieht nach einer Rückgabe aus." : b.zahlart === "gemischt" ? "Bar und Karte stehen beide darauf." : !b.zahlart ? "Wie bezahlt?" : b.grund === "bezahlt wurde ein anderer Betrag" ? "Bezahlt wurde ein anderer Betrag als die Summe."
     : b.grund.startsWith("Bon und Prüfcode") ? "Bon und Prüfcode nennen verschiedene Beträge." : b.zahlart === "karte" && konten > 1 ? "Mit welchem Konto bezahlt?" : !b.tag ? "Der Tag war nicht zu lesen." : "Stimmt der Betrag?";
@@ -189,7 +189,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     eintragen: async (e: { wo: string; cent: number; titel: string; am: string; fach?: string; wofuer?: string; stand?: Stand; bon?: File | null; bonText?: string; bonId?: string | null; regel?: string }) => {
       zahlung(e); let dok = e.bonId || null; // erst prüfen, dann den Bon ablegen
       if (e.bon) dok = (await saveLocalDocument(await browserVault(), e.bon, { category: BON_BEREICH, documentDate: e.am, notes: `Bon aus dem Portemonnaie – ${formatEuro(Math.abs(e.cent))}`, titel: `Bon ${text(e.titel) || "Einkauf"}`.slice(0, 200), textAuszug: e.bonText || null })).id;
-      return schreiben(e.cent > 0 ? "Einnahme eingetragen" : "Ausgabe eingetragen", ({ neu, verknuepfen, buch, buchungen }) => { const r = neu("payment", zahlung({ ...e, regel: e.regel || regelZu({ buch, buchungen }, e) }), "Portemonnaie"), a = e.bonText && e.cent < 0 ? artikelLesen(e.bonText) : []; if (a.length) r.data.artikel = a; if (dok) { verknuepfen(r.id, dok, "Beleg"); buch.gesehen[dok] = "ja"; } return { id: r.id, bon: dok }; });
+      return schreiben(e.cent > 0 ? "Einnahme eingetragen" : "Ausgabe eingetragen", ({ neu, verknuepfen, buch, buchungen }) => { const r = neu("payment", zahlung({ ...e, regel: e.regel || regelZu({ buch, buchungen }, e) }), "Portemonnaie"), a = e.bonText && e.cent < 0 ? artikelLesen(e.bonText, e.cent) : []; if (a.length) r.data.artikel = a; if (dok) { verknuepfen(r.id, dok, "Beleg"); buch.gesehen[dok] = "ja"; } return { id: r.id, bon: dok }; });
     },
     /** Geld abgehoben: Konto runter, Bargeld rauf – ein Schreiben, keine Ausgabe. */
     abheben: (cent: number, am: string, konto: string | null) => schreiben("Geld abgehoben", ({ neu }) => {
@@ -294,7 +294,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     }),
     // ---------- Bons ----------
     async bonLesen(f: File) { let t = /^text\//.test(f.type) ? await f.text() : ""; if (!t) { t = await o.pdfZeilen(f).catch(() => ""); if (t.replace(/\s/g, "").length < 20) t = (await o.textLesen(f)).text || ""; }
-      return { text: t, artikel: artikelLesen(t), bon: await mitCode(bonAuswerten(t, heuteTag()), /^text\//.test(f.type) ? null : f), stapel: !/^text\//.test(f.type) && stapelVerdacht(t) }; },
+      return { text: t, artikel: artikelLesen(t, bonAuswerten(t, heuteTag()).cent), bon: await mitCode(bonAuswerten(t, heuteTag()), /^text\//.test(f.type) ? null : f), stapel: !/^text\//.test(f.type) && stapelVerdacht(t) }; },
     bonAuswerten: (t: string) => bonAuswerten(t, heuteTag()), bonKlar,
     /** Bons, die seit dem Start auf irgendeinem Weg in die Akte kamen (Scan, Organizer, Datei hineingelegt), auch mehrere in einer Datei: Klares zählen, der Rest wird gefragt.
      *  `nur`: genau diese Unterlagen, auch ohne Anfangsstand (im Portemonnaie gewählt). `melde` sagt, was gerade gelesen wird. */
@@ -312,7 +312,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
           if (mehrere || (bild && bonVerdacht(roh))) f = await dateiVon(d.id).catch(() => null); if (bonVerdacht(roh)) t = await zeilenVon(d);
           if (mehrere && f) { const s = await stapelLesen(d.id, f, (n, von) => { if (von > 1) melde?.(`Bons werden gelesen, Seite ${n} von ${von}`); }).catch(() => null); if (s) { funde.push(...s); stapel.push(d.id); await weg(); continue; } }
           const bon = await mitCode(bonAuswerten(t, l.heute), f); if (!bon.istBon) { if (mehrere) kein.push(d.id); else keinBon.add(`${d.id}:${roh.length}`); continue; }
-          funde.push({ dok: d.id, seite: 1, bon, artikel: artikelLesen(t) }); if (funde.length >= 10) await weg();
+          funde.push({ dok: d.id, seite: 1, bon, artikel: artikelLesen(t, bon.cent) }); if (funde.length >= 10) await weg();
         }
         await weg();
       }
@@ -346,7 +346,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     async artikelNachtragen(n = 15): Promise<number> {
       const l = await H.lesen(), ohne = l.echte.filter((b) => b.bon && !b.teil && b.cent < 0 && !b.artikel); if (!ohne.length) return 0;
       const dok = new Map((await listLocalDocuments(await browserVault())).map((d) => [d.id, d])), aus = new Map<string, Artikel[]>();
-      for (const b of ohne.slice(0, n)) { const d = dok.get(b.bon!); aus.set(b.id, d ? artikelLesen(await zeilenVon(d)) : []); }
+      for (const b of ohne.slice(0, n)) { const d = dok.get(b.bon!); aus.set(b.id, d ? artikelLesen(await zeilenVon(d), b.cent) : []); }
       await schreiben("Artikel von Bons gelesen", ({ akte }) => { for (const r of akte.records) if (aus.has(r.id) && lebt(r) && !r.data.artikel) r.data.artikel = aus.get(r.id); }); return Math.max(0, ohne.length - n);
     },
     /** Artikel eines Einkaufs, von Hand berichtigt. Der Betrag der Buchung ändert sich dadurch nie. */

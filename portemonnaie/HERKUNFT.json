@@ -1,12 +1,12 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "bba3385bba9a37b08a6942eba6de3f091601d8e5",
+ "commit": "e7833c65c2acbea0cf2c65bfba3cd97d70a3f3cb",
  "stand": "2026-12-29",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
-  "src/haushalt/artikel.ts": "d690e8eba18a5a9d8cad5b134dc7f02e946e8ccb24599cb8254e3ad4ece7bb27",
-  "src/haushalt/blatt.ts": "560dd3b9fd0ffbab4a89f438f8b417875e4f833ea65001ea49168359b7ed9713",
-  "src/haushalt/bon.ts": "9378e36df2c3eaeeaf5edf4cf7784cefcc91e078eabdd3190eda0f6b33c6b623",
+  "src/haushalt/artikel.ts": "5496425d133677cc83db9d10664329ecdecfa766b0eda0ee789bbab51d3fd814",
+  "src/haushalt/blatt.ts": "c44110dd567a32d4a21e2b4882b153f86b86460420a1f1ce251018091daa058c",
+  "src/haushalt/bon.ts": "788e326d4264cf87fce6207e2b514de9e2b648f0ac3b90bdc7ee9ac7842f9a1a",
   "src/haushalt/code.ts": "96ddab28843b847c9e64f2ede8f8689a22fd49d7e40a52e5cf9263fb7bf9fa62",
   "src/haushalt/gleich-akte.ts": "1f2947346b8a4af47202ac85d88ea2fbd04e43b5e6d5d0ddfd3c14042e5b030f",
   "src/haushalt/gleich.ts": "241d5efe779decf45d59192580583f76a7c813da6dd5477d40ae489e5849ba9e",
@@ -15,9 +15,9 @@
   "src/haushalt/meldung.ts": "3a22e50e4fc5d318f7942d99ef26f47c6987ef75ecc51795dd546ccbff3020d7",
   "src/haushalt/rechnen.ts": "3a6dd7c05f03cbee2fdc8d2b406f42e5d2014b67ecc2dee8fb07d7ea29092933",
   "src/haushalt/regeln.ts": "dc5d13be6bd690c36e05e5743d2b0a6c96d3214e4f7a9b275e544b6d0dc3049b",
-  "src/haushalt.ts": "e325245eed43c138f424b9d67940433f92e0cce679da1df77a4d9ff369f64f40",
+  "src/haushalt.ts": "2bd2c958e6f48a5c9811926b752884336d30e52269081537e69dd174bf124348",
   "src/abgleich.ts": "dde181861b802c12549e1e2feccbd2afecd17013c56c69883fb95e2635b44fd5",
-  "src/einkaufsliste.ts": "c894c6d54c5dfe697fa015e95e862072413df276f1cfa9cb6086e361c97025bd",
+  "src/einkaufsliste.ts": "60e3125cb21a5fa3a0be635a66cafe5c181b34893d977d290052c8fcc1901be0",
   "src/text-lesen.ts": "fafe902c8497ec1bdbb72782748f8f6b7a08abc9a7cc8108fe4599f4f799a6be",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
   "src/merk-db.ts": "9692fd6dccfd19a0dd3b5d9c1cbf2b531b3628bf0616922eb0322274f6809b0c",
@@ -35,6 +35,7 @@
   "klone/rezeptbuch/kern/import/bon.mjs": "f422b2373d78a22f58e82e42ee5a4c3b9bcf4c30d6b20176c873917ae7506cc3",
   "klone/rezeptbuch/kern/modell/kosten.mjs": "abe73da8e3280224c9e31caa60f00fcbf6bd641e5e7ff72f19d749b957de50b4",
   "klone/rezeptbuch/kern/modell/einkauf.mjs": "46fa09ae2181cfabd8ab59424b4302750cdabbedf2516feb14b525b97efd8d4f",
+  "klone/rezeptbuch/kern/modell/einkauf-sprache.mjs": "843c5f552e6c01306be0d87b528755014d393be45c0208cded176ea3c765950a",
   "klone/rezeptbuch/kern/modell/warengruppen.mjs": "668839e24e2ce7052da008161392553892958d940ae9a209fc8b8af9c2e52d15",
   "klone/rezeptbuch/kern/modell/mengen.mjs": "46a3747054f6a8dcef02c4b8a3c8132ed6d7ac0576ec4c78d923157284a3001f",
   "klone/rezeptbuch/kern/modell/rezept.mjs": "0270cf8a8f26807164f7bde534417a2c4f85af3c2e7a0b13dca229dc16727d80",
@@ -45,7 +46,7 @@
   "klone/rezeptbuch/kern/abgleich/briefkasten.mjs": "79a32d04297296d8529ac69c2638e438e47118c566503fbc03cc3c51910e501a",
   "klone/rezeptbuch/kern/abgleich/gleich.mjs": "bf36747a041172c6fee7b8277df2272e057c311522a2aa37d9cd9a643f7872cd",
   "klone/rezeptbuch/kern/abgleich/kueche.mjs": "8f679b73490f861e2dba5979cc72cbc42f7a4c95cd29131dee0df9cd50195cf1",
-  "haushalt.css": "bdcb526bea4fa0f1cefb58c2cfa245850706f8de7ff7f1008e1f36cde6eae2fc",
+  "haushalt.css": "95c1ccf917c2cfd35190d883c5e991380a8a3a90010e3c830610ec71549eb59c",
   "public/vendor/jsqr/jsQR.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
   "public/vendor/jsqr/LICENSE": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
   "public/vendor/ocr-schrift/native-ocr-schrift.js": "b4b4d6f90a864abdc8186ed53ac832b2ee1627a03aafdef3e6234966917179b4",
@@ -59,6 +60,6 @@
   "tests/briefkasten/server.mjs": "dcf414b8ddbbfd15449a803fe1f00f8e515f158f9a112a689661cdec5bcee93c",
   "tests/briefkasten/HERKUNFT.json": "18a79198952892beff908ed2aa6c10e11df9c13826f78287413ccb485fbde666",
   "src/bank.ts": "077a9b4005c4dc50fcfa3c015212e1676e3dabaa03adce1d2bc7e20d788cdce3",
-  "oberflaeche.js": "2f14cbcb98c2c50d4f8eb715e30c67cc290083c2227d43f52eb1158cafbb663a"
+  "oberflaeche.js": "f07c19deb82a4d3222f76fe1e1c31c90016c5b7f23b45c19b3c7a011da565614"
  }
 }

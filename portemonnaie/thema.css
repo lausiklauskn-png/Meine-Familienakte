@@ -40,4 +40,8 @@ button:active,.knopf:active{translate:0 1px;filter:brightness(.92)}
 .hb-frage{background:var(--amber-soft)}.hb-datei{padding:.25rem}
 .fkopf:has([data-ort=geld])~#astinhalt{padding-bottom:0}
 #toast{position:fixed;left:50%;bottom:calc(1rem + var(--unten-frei,0px));translate:-50% 0;z-index:3;max-width:min(92vw,34rem);padding:.5rem .875rem;border-radius:10px;background:var(--navy);color:#fff;font-size:.8125rem;box-shadow:var(--shadow)}#toast:empty{display:none}
+/* Hinter ☰, einklappbare Listen und das Mikrofon der Einkaufsliste (2.28.150) */
+.hb-strich{display:inline-flex;align-items:center;gap:.25rem;height:var(--knopf-hoehe);padding:0 .375rem;color:var(--navy)}.hb-m-zeile{min-height:var(--zeile-hoehe);font-size:.875rem;color:var(--navy)}
+.suchknopf{display:grid;place-items:center;flex:none;width:var(--knopf-hoehe);height:var(--knopf-hoehe);border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--navy)}.suchknopf.an{border-color:var(--red);background:var(--red);color:#fff}
+.hb-bonreihe .knopf,.pm-form .reihe .knopf,.hb-m-karte .reihe .knopf{min-height:0;font-size:var(--knopf-schrift);padding:var(--knopf-pad)}.hb-liste-dazu{flex-wrap:nowrap}.hb-menue,.hb-klapp{background:var(--paper)}.hb-m-karte,.hb-m-zeile.auf{background:var(--teal-soft)}.hb-m-karte{padding:.375rem .625rem .5rem}.hb-bonreihe .knopf{flex:0 1 auto}.hb-bonreihe .hb-datei{width:var(--knopf-hoehe);height:var(--knopf-hoehe);color:var(--navy)}.hb-bonreihe{justify-content:center}
 @media print{.fkopf .rund,#toast{display:none}}

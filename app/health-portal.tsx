@@ -81,7 +81,7 @@ const QUELLE_GROSSE_KI = "große KI"; // = QUELLE_GROSSE_KI in lib/ki-sortieren-
 /** Sichtbar heißt die Herkunft „von KI“ (Klaus 29.11.2026), gespeichert bleibt QUELLE_GROSSE_KI. */
 const quelleSichtbar = (q: string) => (q === QUELLE_GROSSE_KI ? "von KI" : q);
 import { askChoice, askConfirm } from "./page-dialogs";
-import { EinstAbschnitt, useBedeutungZustand, useMaskeZustand, useProAppsZustand, useSpracheZustand, useTexterkennungZustand } from "./einstellungen-liste";
+import { EINST_OFFEN, EinstAbschnitt, useBedeutungZustand, useMaskeZustand, useProAppsZustand, useSpracheZustand, useTexterkennungZustand } from "./einstellungen-liste";
 import { entwuerfeAufraeumen, entwurfLesen, entwurfLoeschen } from "./wfpdf-entwurf";
 import type { WfpdfRaum } from "./workflow-pdf-seite";
 import { festerBackupOrdner, SPEICHER_HINWEIS, sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, zielAnzeige, type Sicherungsziel } from "./sicherungsziel";
@@ -2884,7 +2884,7 @@ function HealthPortalContent() {
             ...(proTresorVerfuegbar() ? { bookledger: async (jahr: number, sit: Parameters<typeof mappeBauen>[2], ich: string | null) => { const t = await mappeAnBookLedger(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich); await refreshLocal(vaultHandle); return t; } } : {}) } : undefined}/>}
         {/* 2.28.149: das Portemonnaie nimmt die ganze Seite ein; geschlossen zählt es neue Bons, sobald in der Akte ein Haushaltsbuch liegt. */}
         {(active === "portemonnaie" || (vaultHandle && haushaltsbuch)) && <Suspense fallback={null}>
-          <PortemonnaieSeite offen={active === "portemonnaie"} handle={vaultHandle} geladen={akteGeladen} demo={demoActive()} dokumente={akteGeladen ? localDocuments : null} neuLaden={() => refreshLocal()} oeffnen={(id) => void openDocument(id)} zumTresor={() => go("security")}
+          <PortemonnaieSeite offen={active === "portemonnaie"} handle={vaultHandle} geladen={akteGeladen} demo={demoActive()} dokumente={akteGeladen ? localDocuments : null} neuLaden={() => refreshLocal()} oeffnen={(id) => void openDocument(id)} zumTresor={() => go("security")} spracheZeigen={() => { try { localStorage.setItem(EINST_OFFEN, "sprache"); } catch { /* dann ist der Abschnitt zu */ } go("einstellungen"); }}
             melden={(text) => reportActivity({ kind: "info", text })} ausgeben={dateiAusgeben} schliessen={() => { if (navigation.canBack) navigation.back(); else go("overview"); }}/></Suspense>}
         {gegenFenster && vaultHandle && <GegenlesenFenster handle={vaultHandle} onZu={() => setGegenFenster(false)} onNachrechnen={() => setBetraegeLauf((n) => n + 1)} onListe={() => setGegenAuf((n) => n + 1)} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)}/>}
         {seitenFenster && seitenAnschluss && (seitenFenster.art === "eins" ? <SeitenOrdnenFenster unterlage={seitenFenster.liste[0]} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/> : <SeitenFolgeFenster modus={seitenFenster.art} unterlagen={seitenFenster.liste} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/>)}
