@@ -12,13 +12,13 @@ const probe = async (name, fn) => { try { await fn(); console.log(`🟢 ${name}`
 const brief = (n) => new File([`Erfundener Brief ${n}`], `Brief-${n}.txt`, { type: "text/plain" });
 const warten = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Alles, was daliegt, ist „von gestern“ – frisch Geschriebenes zählt sonst (richtig) nicht als Verlust. */
-const altern = (o) => { for (const e of o.inhalt.values()) e.kind === "directory" ? altern(e) : e.zeit = Date.now() - 864e5; };
+const altern = (o) => { for (const e of o.inhalt.values()) { if (e.kind === "directory") altern(e); else e.zeit = Date.now() - 864e5; } };
 const neueAkte = async (n, name = "Browser-Tresor") => { localStorage.removeItem("familienakte-bestand-v1"); const f = fs(name); await writeIndex(f.root, await readIndex(f.root)); for (let i = 1; i <= n; i++) { await vault.saveLocalDocument(f.root, brief(i), { category: "Sonstiges", documentDate: "2026-11-01", notes: null }); await warten(2); } altern(f.root); return f; };
 /** Neu gestartet: derselbe Ordner, ein neuer Griff – nichts im Arbeitsspeicher gemerkt. */
 const neuGestartet = (f) => { const g = fs(f.root.name); g.root.inhalt = f.root.inhalt; return g; };
 const termin = async (h, i) => { const x = await readIndex(h); x.records.push({ id: `task-${i}`, recordType: "task", status: "offen", createdAt: "2026-12-29T10:00:00.000Z", updatedAt: "2026-12-29T10:00:00.000Z", data: { title: `Erfundener Termin ${i}`, dueAt: "2099-01-05" } }); x.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Termin angelegt", details: "" }); await writeIndex(h, x); };
 const sicherungen = (f) => [...f.root.find(`${R}/Sicherungen`).inhalt.values()].map((x) => JSON.parse(Buffer.from(x.bytes).toString()).documents.length);
-const dateien = (f) => { const s = []; const lauf = (o, p) => { for (const e of o.inhalt.values()) e.kind === "directory" ? lauf(e, `${p}${e.name}/`) : s.push(p + e.name); }; lauf(f.root.find(`${W}/01_Dokumente`), ""); return s.sort(); };
+const dateien = (f) => { const s = []; const lauf = (o, p) => { for (const e of o.inhalt.values()) { if (e.kind === "directory") lauf(e, `${p}${e.name}/`); else s.push(p + e.name); } }; lauf(f.root.find(`${W}/01_Dokumente`), ""); return s.sort(); };
 const code = (p) => p.then(() => "ging", (e) => e.code || e.message);
 
 await probe("Verzeichnis fehlt: die Akte gilt nicht als neu, Lesen und Schreiben weisen ab, Registersicherungen und Dateien bleiben", async () => {
