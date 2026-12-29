@@ -580,7 +580,7 @@ const SPALTE: Array<[RegExp, string]> = [
   [/^(?:telefon(?:nummer|nr\.?)?|tel\.?|mobil(?:nummer)?|handy(?:nummer)?|rufnummer)$/i, "TELEFON"],
   [/^(?:steuer-?id|identifikationsnummer|versicherungs-?(?:nummer|nr\.?)|versicherten-?(?:nummer|nr\.?)|(?:sv|rv|kv)-?(?:nummer|nr\.?)|mitglieds-?(?:nummer|nr\.?)|personal-?(?:nummer|nr\.?)|pers\.-?nr\.?|konto(?:nummer)?|iban)$/i, "NUMMER"],
   // 29.12.2026 (Fund Workflow PDF Pro): „Name | Kundennummer“ – mit Doppelpunkt war die Nummer verdeckt, in der Spalte lesbar
-  ...((globalThis as { __spalteNrAlt?: boolean }).__spalteNrAlt ? [] : [[/^(?:(?:kunden|vertrags?|policen?|versicherungsschein|patienten|fall|akten|steuer|ausweis|personalausweis|pass|reisepass|führerschein|matrikel|zähler|karten|kreditkarten|melde|kinder?geld|bg|bedarfsgemeinschafts?|teilnehmer|bewerber|mieter|debitoren?|depot|schüler)[- ]?(?:nummer|nr\.?|no\.?)|aktenzeichen|geschäftszeichen|az\.?|kd\.?-?nr\.?|vers\.?-?nr\.?|kvnr|steuer-?idnr\.?|idnr\.?|steueridentifikationsnummer|kennzeichen|bic)$/i, "NUMMER"] as [RegExp, string]]),
+  ...((globalThis as { __spalteNrAlt?: boolean }).__spalteNrAlt ? [] : [[/^(?:(?:kunden|vertrags?|policen?|versicherungsschein|patienten|fall|akten|steuer|ausweis|personalausweis|pass|reisepass|führerschein|matrikel|zähler|karten|kreditkarten|melde|kinder?geld|bg|bedarfsgemeinschafts?|teilnehmer|bewerber|mieter|debitoren?|depot|schüler)[- ]?(?:nummer|nr\.?|no\.?)|aktenzeichen|geschäftszeichen|az\.?|kd\.?-?nr\.?|vers\.?-?nr\.?|kvnr|steuer-?idnr\.?|idnr\.?|steueridentifikationsnummer|bic)$/i, "NUMMER"] as [RegExp, string], [/^(?:(?:kfz-?|auto|amtliches )?kennzeichen)$/i, "KENNZEICHEN"] as [RegExp, string], [/^(?:icd(?:[ -]?(?:9|10|11))?(?:[ -]?gm)?(?:-?(?:codes?|schlüssel|nr\.?))?|(?:\p{L}+-?)?diagnosen?(?:-?(?:codes?|schlüssel))?)$/iu, "ICD"] as [RegExp, string]]),
 ];
 /** 2.28.139 (Fund Private Akte): Spalten auch mit „ · “, „ • “, „ – “ und „ / “ dazwischen. Schalter = alter Stand. */
 const TAB_PUNKT_ALT = () => !!(globalThis as { __tabPunktAlt?: boolean }).__tabPunktAlt;
@@ -1001,14 +1001,17 @@ const ortszeile = () => ((globalThis as { __ortVerdecktAlt?: boolean }).__ortVer
 // ── 2.28.148 (Fund BookLedgerPro): Diagnosen nach ICD-10. „Diagnose: I10.90 G, E11.9“ verdeckte nur den ersten Code – das Zusatzkennzeichen mit Leerzeichen davor beendete die Liste.
 //    Hinter einer Beschriftung („Diagnosen“, „Dauerdiagnosen“, „ICD-10“ …) gilt jeder Code bis zur nächsten Leerzeile; ohne Beschriftung ein Code mit Punkt und Kennzeichen („F32.1 G“) immer,
 //    ein Code mit Punkt allein nur, wenn der Text von Krankheit handelt („Schraube M10.5“ bleibt lesbar). Schalter `__icdAlt` = alter Stand. ──
-const ICD_CODE = "[A-TV-Z][ ]?\\d{2}(?:[ ]?\\.[ ]?(?:\\d{1,2}|-))?[+*†!]?", ICD_KENN = "[ ]?[GVAZ](?:[ ]?[RLB])?(?![\\p{L}\\p{N}])";
+const ICD_CODE = "[A-Z][ ]?\\d{2}(?:[ ]?\\.[ ]?(?:\\d{1,2}|-))?[+*†!]?", ICD_KENN = "[ ]?[GVAZ](?:[ ]?[RLB])?(?![\\p{L}\\p{N}])";
 const ICD_LABEL = /(?<!\p{L})(?:ICD(?:[ -]?(?:9|10|11))?(?:[ -]?GM)?(?:-?(?:Codes?|Schlüssel|Nr\.?))?|(?:\p{L}+-?)?diagnosen?(?:-?(?:codes?|schlüssel|liste))?|DG\.|Diagn?\.|AU-?begründend\p{L}*|AU(?=[ ]?:)|Arbeitsunfähig\p{L}*)(?!\p{L})/giu;
 const KRANK = /(?<!\p{L})(?:diagnos|erkrank|krank|patient|arzt|ärzt|praxis|klinik|befund|behandl|therap|attest|arbeitsunfähig|leidet|psych|medizin|rezept|reha|pflegegrad|überweisung an)/iu;
+const ICD_MUSTER = () => new RegExp(`(?<![\\p{L}\\p{N}.⟦-])(${ICD_CODE})(${ICD_KENN})?(?![\\p{L}\\p{N}]|[.,]\\d)`, "gu");
+/** Alle Codes einer Tabellenzelle unter „ICD-10“ oder „Diagnose“. */
+const icdCodes = (zelle: string): string[] => [...zelle.matchAll(ICD_MUSTER())].map((m) => m[1] + (/^\p{L}+/u.exec(m[2] || "")?.[0] || ""));
 export function diagnoseCodes(text: string): string[] {
   const aus = new Set<string>();
   if ((globalThis as { __icdAlt?: boolean }).__icdAlt) { for (const m of text.matchAll(/(?:ICD(?:-10)?(?:-GM)?|Diagnosen?|Dg\.)\s*:?\s*((?:[A-TV-Z]\d{2}(?:\.\d{1,2})?[GVAZRLB]?\s*[,;]?\s*)+)/g)) for (const c of m[1].match(/[A-TV-Z]\d{2}(?:\.\d{1,2})?[GVAZRLB]?/g) || []) aus.add(c); return [...aus]; }
-  const code = new RegExp(`(?<![\\p{L}\\p{N}.⟦-])(${ICD_CODE})(${ICD_KENN})?(?![\\p{L}\\p{N}]|[.,]\\d)`, "gu"), nimm = (t: string, gut: (c: string, kenn: boolean) => boolean) => { for (const m of t.matchAll(code)) if (gut(m[1], !!m[2])) aus.add(m[1] + (/^\p{L}+/u.exec(m[2] || "")?.[0] || "")); }; // „I10.90G“ ist ein Wort
-  for (const m of text.matchAll(ICD_LABEL)) { const ab = (m.index || 0) + m[0].length, rest = text.slice(ab, ab + 1500), ende = rest.search(/\n[ \t]*\n(?![ \t]*[A-TV-Z]\d{2})/); nimm(ende < 0 ? rest : rest.slice(0, ende), () => true); }
+  const code = ICD_MUSTER(), nimm = (t: string, gut: (c: string, kenn: boolean) => boolean) => { for (const m of t.matchAll(code)) if (gut(m[1], !!m[2])) aus.add(m[1] + (/^\p{L}+/u.exec(m[2] || "")?.[0] || "")); }; // „I10.90G“ ist ein Wort
+  for (const m of text.matchAll(ICD_LABEL)) { const ab = (m.index || 0) + m[0].length, rest = text.slice(ab, ab + 1500), ende = rest.search(/\n[ \t]*\n(?![ \t]*[A-Z]\d{2})/); nimm(ende < 0 ? rest : rest.slice(0, ende), () => true); }
   const krank = KRANK.test(text); nimm(text, (c, kenn) => /\./.test(c) && (kenn || krank));
   return [...aus];
 }
@@ -1427,7 +1430,7 @@ export function namenOhneAnrede(text: string): string[] {
         for (let k = i + 1; k < w.length && grosse < (spalten ? 1 : 2); k++) { if (!gross(w[k])) continue; if (w[k].split("-").some(keinNachname)) break; ende = k; grosse++; }
       } else if (gross(w[i]) && w[i + 1].includes("-") && gross(w[i + 1])) {
         const teile = [...w[i].split("-"), ...w[i + 1].split("-")];
-        if (w[i] !== "Bad" && (LECK_TEILE_AUS() || !GEBIET_WORT.test(w[i])) && teile.every((x) => x.length >= 3 && !sachwort(x) && !HAUPTWORT_ENDE.test(x)) && !/(?:isch|lich|ig|los|bar|sam|haft|sch|eut|ell|iv|al|när|end)(?:e|er|es|en|em)$/iu.test(w[i])) ende = i + 1;
+        if (w[i] !== "Bad" && !/^(?:kein|mein|dein|sein|ihr|unser|eur|dies|jed|all|welch|manch|solch)(?:e|er|es|en|em)?$/i.test(w[i]) /* „Keine Live-Abfrage“ */ && (LECK_TEILE_AUS() || !GEBIET_WORT.test(w[i])) && teile.every((x) => x.length >= 3 && !sachwort(x) && !HAUPTWORT_ENDE.test(x)) && !/(?:isch|lich|ig|los|bar|sam|haft|sch|eut|ell|iv|al|när|end)(?:e|er|es|en|em)$/iu.test(w[i])) ende = i + 1;
       }
       if (ende === i) continue;
       const folgt = w[ende + 1] ?? "";
@@ -1596,18 +1599,21 @@ const S_TITEL = new RegExp(`^[ \\t]*(?:\\p{L}*(?:klassen|schüler|teilnehmer|anw
 const S_SATZ = /[.!?]["“]?[ \t]*$|(?:(?<![\p{L}\d])\p{Ll}{2,}(?!\p{L})[^\p{L}]+){3}/u;
 // ── 2.28.148 (Funde aus PseudoDoc, Calculate, BookLedgerPro): Tabellen Zeile für Zeile. Leerzeilen unter der Überschrift und zwischen den Zeilen gehören zur Tabelle (so kommt Text aus PDF),
 //    jede neue Überschrift beginnt eine neue Tabelle, auch mit anderem Trennzeichen und mit dem Namen in einer hinteren Spalte. Ergänzt die älteren Leser. Schalter `__tabelleZeilenAlt`. ──
-const TL_TRENNER = [/\t+/, /\|/, /;/, /[ \t]+[·•∙–—/-][ \t]+/, /[ \t]+:[ \t]+/, /(?<!\d),|,(?!\d{2}(?!\d))/, /[ \t]{2,}/]; // das Komma in „12,00“ trennt nicht
+const TL_TRENNER = [/\t+/, /\|/, /;/, /[ \t]+[·•∙–—/-][ \t]+/, /[ \t]+:[ \t]+/, /(?<!\d),|,(?!\d{2}(?!\d))/, /[ \t]{2,}/, /:[ \t]+/]; // das Komma in „12,00“ trennt nicht
 const TL_NAME = /^(?:(?:vor|nach|familien|ruf|zu)?namen?|(?:nach|familien)?name[ ]?(?:,|\/|und)[ ]?vorname|vorname[ ]?(?:,|\/|und)[ ]?(?:nach|familien)?name|vor-?[ ]?(?:und|u\.|\/|&)[ ]?(?:nach|zu)name)$/i, TL_MENSCH = /^(?:vor|nach|familien|ruf|zu)name/i;
+/** Spalten neben „Vorname“/„Nachname“, die sonst auch Waren beschreiben. Nur diese Wörter: „Vorname | Jorin“ ist ein Formular, keine Überschrift. */
+const TL_SACHE = /^(?:(?:konfektions|schuh|trikot|hemd|t-shirt-?)?größe|trikot(?:nummer)?|farbe|motiv|schrift(?:art)?|text|verein|essen|menü|getränk|bus|sitz(?:platz)?|tisch|platz|(?:start|rücken)nummer|disziplin|bemerkung(?:en)?|hinweis|anmerkung|sprache|hobby|fach|team|punkte|zeit|ergebnis)$/i;
+const TL_ROLLE = new RegExp(`^${S_ROLLE}$`, "iu"), TL_DA = /name|mieter|patient|kund|schüler|kind|mitglied|teilnehm|bewohner|partner|person|mitarbeiter|versichert|beschäftigt|bewerber|spieler|leiter|gast|gäste|helfer|eltern|mutter|vater/i;
 const tlZellen = (z: string, t: RegExp) => { const c = z.trim().replace(/^(?:>[ \t]?)+/, "").replace(/^\|[ \t]*|[ \t]*\|$/g, "").split(t).map((x) => x.replace(/^["'„*_]+|["'“”*_:]+$/g, "").trim()); while (c.length > 1 && !c[c.length - 1]) c.pop(); return c; };
-/** Ist die Zeile eine Überschrift mit Namensspalte? Jede Zelle ein Spaltenwort; neben „Vorname“/„Nachname“ darf alles stehen („Vorname; Größe“). */
+/** Ist die Zeile eine Überschrift mit Namensspalte? Jede Zelle ein Spaltenwort; neben „Vorname“/„Nachname“ auch die aus `TL_SACHE` („Vorname; Größe“). */
 function tlKopf(z: string, t: RegExp): Array<string | null> | null {
-  if (z.length > 200 || /\d/.test(z) || !/name/i.test(z)) return null; const c = tlZellen(z, t); if (c.length < 2 || c.length > 12 || c.some((x) => !x || x.length > 40)) return null;
+  if (z.length > 200 || /\d/.test(z.replace(/icd[ -]?(?:9|10|11)/gi, "ICD")) || !TL_DA.test(z)) return null; const c = tlZellen(z, t); if (c.length < 2 || c.length > 12 || c.some((x) => !x || x.length > 40)) return null;
   const mensch = c.some((x) => TL_MENSCH.test(x)); let namen = 0;
-  const arten = c.map((x) => { const w = x.replace(/[ ]*\([^()]{0,40}\)$/, ""); if (TL_NAME.test(w)) { namen++; return "NAME"; } const a = SPALTE.find(([re]) => re.test(w))?.[1]; if (a) return a === "NAME" ? "" : a; return T_ZAHL.test(w) || T_TEXT.test(w) || S_PERSOENLICH.test(w) || (mensch && /^\p{Lu}[\p{L}.-]*$/u.test(w)) ? "" : null; });
+  const arten = c.map((x) => { const w = x.replace(/[ ]*\([^()]{0,40}\)$/, ""); const a = SPALTE.find(([re]) => re.test(w))?.[1]; if (TL_NAME.test(w) || TL_ROLLE.test(w) || a === "NAME") { namen++; return "NAME"; } if (a) return a; return T_ZAHL.test(w) || T_TEXT.test(w) || S_PERSOENLICH.test(w) || (mensch && TL_SACHE.test(w)) ? "" : null; });
   return namen && arten.every((a) => a !== null) && (mensch || !c.some((x) => T_WARE.test(x) || S_DING.test(x))) ? arten : null;
 }
 export function tabellenLesen(text: string): Array<{ art: string; wert: string }> {
-  const out: Array<{ art: string; wert: string }> = []; if (M14_AUS() || (globalThis as { __tabelleZeilenAlt?: boolean }).__tabelleZeilenAlt || !/name/i.test(text)) return out;
+  const out: Array<{ art: string; wert: string }> = []; if (M14_AUS() || (globalThis as { __tabelleZeilenAlt?: boolean }).__tabelleZeilenAlt || !TL_DA.test(text)) return out;
   const zeilen = text.split("\n"), wort = /^\p{Lu}[\p{L}\p{M}.'’-]*$/u, kopfVon = (z: string) => { for (const t of TL_TRENNER) if (t.test(z)) { const a = tlKopf(z, t); if (a) return { a, t }; } return null; };
   for (let i = 0; i + 1 < zeilen.length; i++) {
     const k = kopfVon(zeilen[i]); if (!k) continue; const roh = tlZellen(zeilen[i], k.t), sicher = roh.some((x) => TL_MENSCH.test(x) || S_PERSOENLICH.test(x)) || k.a.some((a) => a && a !== "NAME"), allein: string[] = []; let paar = 0, j = i + 1;
@@ -1615,6 +1621,7 @@ export function tabellenLesen(text: string): Array<{ art: string; wert: string }
       const z = zeilen[j]; if (!z.trim()) { if (++leer > 2) break; continue; } if (/^[\s|:+=–—-]+$/.test(z)) continue; if (z.length > 600 || kopfVon(z)) break;
       const c = tlZellen(z, k.t); if (c.length !== k.a.length && !(c.length > 1 && c.length === k.a.length - 1)) { if (++fremd > 1 || leer || S_SATZ.test(z)) break; continue; } leer = 0; fremd = 0;
       c.forEach((x, n) => { const a = k.a[n]; if (!a || !x || /⟦/.test(x)) return;
+        if (a === "ICD") { for (const v of icdCodes(x)) out.push({ art: a, wert: v }); return; }
         if (a !== "NAME") { if (/\d/.test(x) || ((a === "GEBURTSORT" || a === "ORT" || a === "ADRESSE") && /\p{L}{2}/u.test(x) && !nurBeschriftung(x))) out.push({ art: a, wert: x }); return; }
         const kurz = x.replace(/^\d{1,3}[.)][ ]*/, "").replace(/^(?:Herrn?|Frau)[ ]+/, "").replace(/[ ]*\([^()]{0,40}\)$/, ""), w = kurz.split(/,?[ \t]+/).filter((y) => y && !N_PARTIKEL.test(y));
         if (!w.length || w.length > 6 || w.some((y) => !wort.test(y.replace(/,$/, ""))) || FIRMA_IN_ZEILE.test(kurz) || istFeldwort(kurz)) return;
@@ -1633,14 +1640,15 @@ export function namenListen(text: string): string[] {
   const zeilen = text.replace(/^[ \t]*(?:>[ \t]?)+/gm, "").split("\n"), wort = /^\p{Lu}[\p{L}\p{M}.'’-]*,?$/u, kein = (x: string) => { const y = x.replace(/[.,]$/, ""); return sachwort(y) || FELD_KEIN_NAME.test(y) || HAUPTWORT_ENDE.test(y) || KZ_NICHT.has(y); };
   for (let i = 0; i + 1 < zeilen.length; i++) {
     const h = zeilen[i]; if (h.length > 80 || !h.trim()) continue; const stark = NL_KOPF.test(h) || S_TITEL.test(h); if (!stark && !/\p{L}[^:]*:[ \t]*$/u.test(h)) continue;
-    const da: string[][] = []; let fremd = 0, vorname = false;
+    const da: string[][] = [], PUNKT = /^[ \t]*(?:[-–—*•·▪☐☑✓]|\d{1,3}[.)])/u; let fremd = 0, vorname = false, punkte = false;
     for (let j = i + 1, leer = 0; j < zeilen.length && da.length < 2000; j++) {
-      const z = zeilen[j]; if (!z.trim()) { if (++leer > 1) break; continue; } if (leer && da.length && !/^[ \t]*(?:[-–—*•·▪☐☑✓]|\d{1,3}[.)])/u.test(z)) break; leer = 0;
+      const z = zeilen[j]; if (!z.trim()) { if (++leer > 1) break; continue; } const punkt = PUNKT.test(z); if (da.length && !punkt && (leer || punkte)) break; leer = 0; punkte ||= punkt; // eine Liste mit Zeichen endet mit der ersten Zeile ohne
       const rein = z.trim().replace(/^(?:(?:[-–—*•·▪☐☑✓]|\d{1,3}[.)])[ \t]*)+/u, "").replace(/^(?:Herrn?|Frau)[ ]+/, "").replace(/[ \t]*\([^()]{0,40}\)$/u, "").replace(/[,;][ \t]*$/, ""), w = rein.split(/[ \t]+/), gross = w.filter((x) => !N_PARTIKEL.test(x));
       if (/[⟦\d:]/.test(rein) || gross.length < 2 || gross.length > 4 || gross.some((x) => !wort.test(x) || kein(x)) || FIRMA_IN_ZEILE.test(rein) || istFeldwort(rein)) { if (!stark || ++fremd > 1) { if (!stark) fremd++; break; } continue; }
       if (gross.some((x) => VORNAMEN.has(x.replace(/[.,]$/, "").toLocaleLowerCase("de")))) vorname = true; da.push([rein, ...gross.map((x) => x.replace(/,$/, ""))]);
     }
     if (!da.length || (!stark && (fremd || da.length < 2 || !vorname))) continue;
+    if (!vorname && !/namen?(?!\p{L})/iu.test(h) && da.every((x) => /(?:e|en|er|es)$/.test(x[1]))) continue; // „Mannschaft:⏎Blaue Trikots⏎Weiße Hosen“
     for (const [ganz, ...teile] of da) { if (!vorname && teile.every((x) => alltagsFest(x) || alsHauptwort(text, x))) continue; aus.add(ganz); if (/,/.test(ganz)) for (const x of teile) if (x.length > 1) aus.add(x); }
   }
   for (const m of text.matchAll(/(?<!\p{L})(?:an|für|von|bei|Empfänger:?|c\/o|z\.[ ]?Hd\.|zu Händen)[ ]+(?:Herrn?[ ]|Frau[ ])?(\p{Lu}[\p{L}'’-]+(?:[ ](?:von|van|de|der|den|zu|ten|ter))*(?:[ ]\p{Lu}[\p{L}'’-]+){1,2}),[ ]*(?=(?:\p{Lu}|\d)[^\n,;:]{2,40}[ ]\d{1,4}[ ]?[a-z]?(?![\p{L}\d]))/gu)) if (!FIRMA_IN_ZEILE.test(m[1]) && !m[1].split(" ").some((x) => !N_PARTIKEL.test(x) && kein(x))) aus.add(m[1]);
@@ -1660,6 +1668,8 @@ export function spaltenWoerter(text: string): Set<string> {
       break;
     }
   }
+  // auch jede Überschrift, die der Tabellenleser erkennt („Mieter⇥Kundennummer“)
+  if (TL_DA.test(text)) for (const z of text.split("\n")) for (const t of TL_TRENNER) if (t.test(z) && tlKopf(z, t)) { for (const x of tlZellen(z, t)) if (!new RegExp(`(?<!\\p{L})(?:Herrn?|Frau|Familie|Eheleute)\\s+(?:\\p{Lu}[\\p{L}.-]*\\s+){0,2}${esc(x)}(?!\\p{L})`, "u").test(text)) { aus.add(x.toLowerCase()); aus.add(x.toLowerCase().replace(/\.$/, "")); } break; }
   return aus;
 }
 export function listeMitTrenner(text: string): string[] {
@@ -1940,7 +1950,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   const firmaNie = new Set([...stellen, ...(profil.nieVerdecken || []).filter((x) => FIRMA_IN_ZEILE.test(x))].map((x) => x.trim().toLowerCase())), hinterAnrede = (x: string) => !(globalThis as { __stelleWortAlt?: boolean }).__stelleWortAlt && new RegExp(`(?<!\\p{L})(?:Herrn?|Frau|Fräulein|Familie|Eheleute)\\s+(?:(?:Dr|Prof|Dipl|med|Ing|jur)\\.(?:-Ing\\.)?\\s*)*${esc(x)}(?!\\p{L})`, "iu").test(text);
   const nieWoerter = new Set([...nie].filter((n) => n.includes(" ")).flatMap((n) => { const w = n.split(/\s+/).filter((x) => x.length >= 3); return firmaNie.has(n) ? w.filter((x) => !hinterAnrede(x)) : w; }));
   // „darf bleiben“ gilt für jede Namensquelle (Runde 3: „Zahnarztpraxis Kiesel“ als Stelle der Akte – „Kiesel“ bleibt lesbar).
-  const spalten = spaltenWoerter(text);
+  const spalten = spaltenWoerter(text), ausTabellen = tabellenLesen(text).filter((x) => x.art !== "NAME"); // gelesen, solange die Überschriften noch dastehen
   const bleibtLesbar = (w: string) => { const k = w.trim().toLowerCase(); return nie.has(k) || spalten.has(k) || (!H3_AUS() && (nieWoerter.has(k) || k.split(/[\s,]+/).every((x) => nie.has(x) || nieWoerter.has(x)))); };
   // 2.28.138 (Fund Datei-Organizer): ein „Wort“ ab 300 Zeichen ist kein lesbarer Text – als Ganzes verdeckt (als NUMMER, nie als Name), bevor es in Muster eingesetzt wird („Ab-Ab-…“,
   // 21 000 Zeichen, sprengte sie: „Stack overflow“). Der längste Doppelname und die längste Anschrift bleiben weit darunter.
@@ -2104,6 +2114,7 @@ function geebnetMaskieren(p: Pseudonymisierer, text: string, profil: MaskeProfil
   // F1 (Runde 7): Plural/Genitiv eines Namens („Bei den Brinkholms“, „Sandmoors Hund“) mit verdecken
   if (!H8_AUS()) for (const n of [...namen]) { const w = n.value.trim(); if (/^\p{Lu}\p{Ll}{3,}$/u.test(w) && text.includes(`${w}s`) && new RegExp(`(?<![\\p{L}])${w}s(?![\\p{L}])`, "u").test(text)) namen.push({ value: `${w}s`, type: n.type }); }
   for (const f of inFeldern) if (!bleibtLesbar(f.value)) funde.push(f);
+  for (const x of ausTabellen) if (!bleibtLesbar(x.wert)) funde.push({ type: x.art, value: x.wert });
   for (const v of rollen.nummern) if (!bleibtLesbar(v) && !funde.some((f) => f.value.includes(v))) funde.push({ type: "NUMMER", value: v });
   for (const v of nummerStellen(text, [...profil.personen, ...(profil.zusatz || []), ...Object.values(map)])) if (!bleibtLesbar(v)) funde.push({ type: "NUMMER", value: v });
   // jeden Wert nur einmal (der erste gilt, wie bisher): Modul 25 sucht jeden im ganzen Text – tausend gleiche Funde rechneten tausendmal (2.28.139)
