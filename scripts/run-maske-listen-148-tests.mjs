@@ -20,7 +20,9 @@ ok("Warenliste bleibt lesbar", maskieren(p, "Artikel | Anzahl | Preis\nBohrer | 
 for (const [firma, text, weg, bleibt] of [
   ["Otto", "Herr Otto Quendelin ruft an.", ["Quendelin"], []], ["Otto", "Sehr geehrter Herr Ottokar Quendelin,", ["Ottokar", "Quendelin"], []], ["Otto", "Frau Dr. Otto schreibt.", ["Otto"], []],
   ["Kreis", "Frau Kreisler ruft an.", ["Kreisler"], []], ["Art", "Name | Art\nMara Testfeld | Mieter\n\nHerr Arthur Quendelin ruft an.\nIhr Ansprechpartner: Frau Osterloh", ["Testfeld", "Arthur", "Quendelin", "Osterloh"], ["Ansprechpartner"]],
+  ["Otto GmbH", "Schreib Frau Otto und Herrn Otto Quellmann, dass die Otto GmbH liefert.", ["Frau Otto", "Quellmann"], ["Otto GmbH liefert"]], ["Hausverwaltung Pustelblume GmbH", "Frau Pustelblume schreibt für die Hausverwaltung Pustelblume GmbH.", ["Frau Pustelblume"], ["Hausverwaltung Pustelblume GmbH"]],
   ["Otto", "Rechnung von Otto vom 03.04.2026", [], ["Otto"]], ["Stadtwerke Nordheim", "STADTWERKE NORDHEIM\nAbschlag der Stadtwerke Nordheim", [], ["STADTWERKE NORDHEIM", "Stadtwerke Nordheim"]]]) {
   const tor = claudeTor(p, { personen: [], stellen: [firma] }), r = tor.verdecken(text, {}), da = weg.filter((x) => r.text.includes(x)), fehlt = bleibt.filter((x) => !r.text.includes(x));
   ok(`Firma „${firma}“: ${text.split("\n")[0]}`, !da.length && !fehlt.length && tor.zurueck(r.text, r.map).text === text, da.length ? `lesbar: ${da.join(", ")}` : fehlt.length ? `fehlt: ${fehlt.join(", ")}` : r.text.replace(/\n/g, " ⏎ ")); }
+{ const r = maskieren(p, "Frau Quendelin schreibt. Zoraya Quendelin grüßt.", { personen: [], stellen: [], nieVerdecken: ["Zoraya Quendelin"] }).text; ok("Ein freigegebener Name bleibt auch hinter „Frau“ lesbar", /Frau Quendelin schreibt/.test(r), r); }
 console.log(`\n${gruen} grün, ${rot} rot`); process.exit(rot ? 1 : 0);
