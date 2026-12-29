@@ -4,4 +4,5 @@
     <string name="title_activity_main">Familienakte Pro</string>
     <string name="package_name">de.familyprojekt.familienakte</string>
     <string name="custom_url_scheme">de.familyprojekt.familienakte</string>
+    <string name="bank_meldungen">Familienakte: Kartenzahlungen</string>
 </resources>

@@ -13,6 +13,7 @@ export async function menueRouten(page, { oeffnen } = {}) {
   const schliessen = async () => {
     // Vollbild-Werkzeuge (Datei-Organizer) erst verlassen
     const ozu = page.locator("[data-organizer-zurueck]"); if (await ozu.count()) { await ozu.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 10000 }); }
+    const pzu = page.locator("[data-pm-ort] button[aria-label='Portemonnaie schließen']"); if (await page.locator("[data-pm-ort]").count()) { await pzu.first().click(); await page.locator("[data-pm-ort]").waitFor({ state: "detached", timeout: 10000 }); } // 2.28.149
     for (let i = 0; i < 4 && await page.locator(".modal-backdrop").count(); i++) {
       const zu = page.locator('.modal-backdrop button:is([aria-label*="chließen"], [aria-label*="bbrechen"])').or(page.locator(".modal-backdrop button", { hasText: /^(Abbrechen|Schließen|Fertig)$/ })).first();
       if (await zu.count()) await zu.click({ timeout: 3000 }).catch(() => {}); else await page.keyboard.press("Escape");
@@ -30,6 +31,7 @@ export async function menueRouten(page, { oeffnen } = {}) {
       await page.locator(".mega-menu button:visible").nth(j).click();
       await page.waitForTimeout(250);
       if (/Organizer/.test(punkte[j])) await page.locator("[data-organizer-seite]").waitFor({ timeout: 10000 }).catch(() => {});
+      if (/^Portemonnaie/.test(punkte[j])) await page.locator("[data-pm-ort] [data-portemonnaie]").waitFor({ timeout: 10000 });
       const s = await seite();
       routen.push({ bereich: bereiche[i], punkt: punkte[j], ziel: s.dialog ? "Fenster" : `${s.pfad} | ${s.h1}` });
       await schliessen();

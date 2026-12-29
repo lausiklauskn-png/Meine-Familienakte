@@ -14,8 +14,11 @@ const MERKER = "familienakte-kopfleiste-v1";
 /** Kästen der Startseite → Eintrag der Leiste. */
 const AUS_KASTEN: Record<string, string> = { kal: "fristen", mail: "post", eingang: "eingang", unt: "unterlagen" };
 
-const lesen = (): string[] | null => { try { const v = JSON.parse(localStorage.getItem(MERKER) || "null"); return v && Array.isArray(v.reihe) ? v.reihe.map(String) : null; } catch { return null; } };
-const schreiben = (r: string[] | null) => { try { if (r) localStorage.setItem(MERKER, JSON.stringify({ reihe: r })); else localStorage.removeItem(MERKER); } catch { /* gilt bis zum Neuladen */ } };
+/** Neu dazugekommene Knöpfe, die ab Werk oben stehen: wer die Leiste schon selbst eingerichtet hat, bekommt sie EINMAL hinten dazu (Klaus 29.12.2026: Portemonnaie „oben in der Menüleiste“).
+ *  Zieht man sie ins Menü, bleiben sie dort – jede eigene Änderung merkt sich `neu`. */
+const NEU = ["portemonnaie"];
+const lesen = (): string[] | null => { try { const v = JSON.parse(localStorage.getItem(MERKER) || "null"); if (!v || !Array.isArray(v.reihe)) return null; const r = v.reihe.map(String) as string[]; return [...r, ...NEU.filter((id) => !r.includes(id) && !(Array.isArray(v.neu) && v.neu.includes(id)))]; } catch { return null; } };
+const schreiben = (r: string[] | null) => { try { if (r) localStorage.setItem(MERKER, JSON.stringify({ reihe: r, neu: NEU })); else localStorage.removeItem(MERKER); } catch { /* gilt bis zum Neuladen */ } };
 
 export function Kopfleiste({ eintraege, abWerk, fest, meldung }: { eintraege: KopfEintrag[]; abWerk: string[]; /** Bleibt immer in der Leiste (vor ⋯). */ fest?: ReactNode; meldung?: (text: string) => void }) {
   const bekannt = new Map(eintraege.map((e) => [e.id, e]));

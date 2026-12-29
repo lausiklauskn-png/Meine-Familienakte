@@ -1,3 +1,4 @@
+import { istPortemonnaieSatz } from "../lib/portemonnaie-saetze";
 import { dokumentVolltext, fileChecksum, getVaultSummary, inventoryTextHint, readLocalDocumentFile, readLocalVaultData } from "./local-vault";
 import { loadPdfJs } from "./file-viewer";
 import { cockpitRecordLabel } from "../lib/family-cockpit";
@@ -61,7 +62,7 @@ export async function readMeaningCorpus(handle: FileSystemDirectoryHandle, check
     documents.push(opt.faul ? { id, stand: await standVon(document), laden, bereich } : { id, text: await laden(), bereich });
     check(); targets.set(id, { targetId: document.id, section: sensitive ? "health" : "documents", title: protectedFamilyLabel({ label: document.originalName, category: document.category, notes: document.notes }) });
   }
-  for (const record of data.records) {
+  for (const record of data.records) { if (istPortemonnaieSatz(record)) continue; // Buchungen und Konten gehören nur ins Portemonnaie
     check(); const title = cockpitRecordLabel(record), content = JSON.stringify(record.data), id = "r:" + record.id;
     const sensitive = isSensitiveHealthText(title, record.source, record.notes, content);
     if (content.length > 300000) partial++;
