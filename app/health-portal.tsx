@@ -94,7 +94,7 @@ import { Arbeitszeichen } from "./arbeitszeichen";
 import { arbeitBeginnt, nebenbei, ohneZeichen } from "@/lib/arbeit";
 import { fristSammlerAnbinden, terminStandSetzen } from "./frist-sammler";
 import { ErkanntMarke, fristBestaetigenOeffnen, FristenBestaetigen } from "./fristen-bestaetigen";
-import { fristBestaetigen } from "./local-vault";
+import { fristBestaetigen, registerRettung, rettungAbwarten } from "./local-vault";
 import { ankunftLesen, ankunftVerbinden, eingangAufFristenLesen, unterlageAufFristenLesen } from "./fristen-ankunft";
 import { postfachAufFristenLesen, postfachHeuteGeprueft } from "./postfach-fristen";
 import { mailGeraet } from "./claude-mail";
@@ -1015,7 +1015,8 @@ function HealthPortalContent() {
   // 2.28.39: Erinnerungen, die zu einer Aufgabe gehören, einmal in diese umziehen (Sicherung vorher); ein Fehler hält den Start nicht auf.
   const erinnerungenUmziehenLeise = async (handle: FileSystemDirectoryHandle) => {
     try { const n = await erinnerungenInAufgabenUmziehen(handle, kalenderEinstLesen()?.erinnerungen || ERINNERUNG_VORGABE); if (n) setNotice({ kind: "info", text: `${n} Erinnerung${n === 1 ? "" : "en"} stehen jetzt direkt in ihrer Aufgabe oder Frist. Vorher wurde eine Sicherung des Registers angelegt.` }); }
-    catch (error) { console.error("Umzug der Erinnerungen", error); }
+    catch (error) { // fehlt der Akte gerade etwas, wartet auch dieser Umzug, bis das geklärt ist
+      if (/^REGISTER_(?:FEHLT|RETTUNG)$/.test(String((error as { code?: string })?.code))) void rettungAbwarten(handle).then(() => erinnerungenUmziehenLeise(handle)).catch(() => undefined); else console.error("Umzug der Erinnerungen", error); }
   };
   const [aktenBereicheStand, setAktenBereicheStand] = useState<AktenBereiche | null>(null);
   // Runde 3 der Prüfung (M2): erst wenn die Daten der Akte geladen sind, gilt ihr Profil – vorher „nicht geprüft“, nichts senden.
@@ -1036,7 +1037,7 @@ function HealthPortalContent() {
     void akteAnbinden(aktenBereicheStand, (f) => aktenBereicheSpeichern(h, f), async (alt, neu) => {
       await bereichInAkteUmbenennen(h, alt, neu, [...FAMILY_CATEGORIES]);
       const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(h)); if (aktuell) applyLocalData(data); return data.aktenBereiche;
-    });
+    }, async () => !(await registerRettung(h)));
   }, [vaultHandle, aktenBereicheStand]);
   const refreshLocal = async (handle = vaultHandle, kind: "onedrive" | "local" = oneDriveHandle ? "onedrive" : "local") => {
     // (Lesungen der Akte: nur die zuletzt gestartete gilt – siehe akteLesung)
@@ -1048,7 +1049,7 @@ function HealthPortalContent() {
       if (aktuell) applyLocalData(data);
     }
   };
-  const leer = useLeerStand(vaultHandle);
+  const leer = useLeerStand(vaultHandle, () => refreshLocal());
   // 2.28.143: bis die Akte gelesen ist, steht „Lädt …“ am Logo und „…“ statt einer falschen 0 im Startkasten
   const [startLaeuft, setStartLaeuft] = useState(true);
   useEffect(() => {

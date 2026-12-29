@@ -3,6 +3,8 @@
 //    gleich danach wird einmal gesichert und zurückgelesen.
 // 2. Ein „nicht erreichbar“ aus einer älteren Fassung (ohne Marke) ist ein ruhiger Hinweis, nicht rot.
 // 3. Kein Backup im Backup: ein Ordner, der selbst ein Backup ist, wird gleich nach der Wahl erklärt abgewiesen (vor jeder Passwortfrage).
+// 2.28.151: „Andere SSD“ ist hier ein eigener, leerer Datenträger (vorher zeigte der gestellte Speicher bei jeder Wahl denselben Inhalt; dann gilt jetzt zu Recht die Sicherung, die dort schon liegt).
+// Geprüft wird darum am neuen Datenträger selbst, dass sofort gesichert wird.
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { ordnerStub } from "./_ordner-stub.mjs";
@@ -75,16 +77,16 @@ try {
   });
   await step("„Anderen Speicher wählen“: nur der Ort wechselt – kein Passwort, kein neues Notfallblatt; Kennung, Kopf und Schlüssel bleiben; gleich gesichert und grün", async () => {
     const gesichertVorher = vorher.letzteGelungen?.ordner;
-    await page.evaluate(() => { window.__ordner.naechsterName = "Andere SSD"; });
+    await page.evaluate(() => { window.__ordner.trennen["Andere SSD"] = "N"; window.__ordner.naechsterName = "Andere SSD"; });
     await karte.locator("[data-zweiter-ort-anderer]").click();
     await warteMeldung(/mit deinem bisherigen Passwort und Notfallblatt/);
     await page.waitForFunction(() => /Andere SSD/.test(document.querySelector("[data-sicherung-wohin]")?.textContent || "") && document.querySelector("[data-sicherung-karte]")?.getAttribute("data-ampel") === "gut", null, { timeout: 60000 });
     await warteMeldung(/✓ gesichert \d\d:\d\d, \d+ Dateien geprüft – „Andere SSD › Familienakte_Backup“/);
     const z = await einstellungLesen();
     const blatt = await page.locator("[data-notfallblatt]").count();
-    const neueSicherung = await page.evaluate((o) => Boolean(o) && window.__ordner.ordner.has(`R|Familienakte_Backup/${o}`), z.letzteGelungen?.ordner || "");
+    const neueSicherung = await page.evaluate((o) => Boolean(o) && window.__ordner.ordner.has(`N|Familienakte_Backup/${o}`) && [...window.__ordner.dateien.keys()].filter((k) => k.startsWith(`N|Familienakte_Backup/${o}/Dateien/`)).length > 5, z.letzteGelungen?.ordner || "");
     return soll(z.name === "Andere SSD" && z.kennung === vorher.kennung && JSON.stringify(z.kopf) === JSON.stringify(vorher.kopf) && z.schluessel === vorher.schluessel && z.verschluesselt && z.fest
-      && await passwortDa() === 0 && blatt === 0 && neueSicherung && z.letzteGelungen?.ok && z.letzteGelungen.ordner !== gesichertVorher, { name: z.name, gleicheKennung: z.kennung === vorher.kennung, pw: await passwortDa(), blatt, neueSicherung, gesichertVorher, z: await zustand() });
+      && await passwortDa() === 0 && blatt === 0 && neueSicherung && z.letzteGelungen?.ok && Date.parse(z.letzteGelungen.zeit) > Date.parse(vorher.letzteGelungen.zeit), { name: z.name, gleicheKennung: z.kennung === vorher.kennung, pw: await passwortDa(), blatt, neueSicherung, gesichertVorher, z: await zustand() });
   });
   await step("Alter Fehlschlag „nicht erreichbar“ ohne Marke (Fassung vor 2.28.102): ruhiger Hinweis statt Rot, „Beheben“-Rot bleibt aus", async () => {
     await einstellung("z.letzte = { zeit: new Date().toISOString(), ordner: '', ok: false, fingerabdruck: 'alt', grund: '„Andere SSD“ ist gerade nicht erreichbar (Stick, SD-Karte oder Netz nicht da, oder die Freigabe fehlt). Die Sicherung auf dem Gerät läuft trotzdem.' }; delete z.letzte.nichtErreichbar;");

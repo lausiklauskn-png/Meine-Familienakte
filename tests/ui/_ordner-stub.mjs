@@ -6,14 +6,16 @@ export const ordnerStub = (plattform = "android") => `(() => {
   const fehler = (code) => Object.assign(new Error(code), { code });
   // Wie am Gerät: jede Wahl zeigt auf denselben Speicher (SD-Karte); nur die Kennung ist neu.
   // 2.28.65: der App-Ordner „sicherungen“ (Sicherungen auf dem Gerät) ist ein eigener Speicher „G“.
-  const k = (t, p) => (t === 'INTERN-sicherungen' ? 'G|' : 'R|') + p;
+  // 29.12.2026: S.trennen = { 'Andere SSD': 'N' } – dieser Speicher ist ein eigener Datenträger mit eigenem Inhalt (sonst zeigt jede Wahl auf denselben).
+  S.trennen = {}; const traeger = new Map(), merkTraeger = (t, name) => { S.trennen[name] ? traeger.set(t, S.trennen[name]) : traeger.delete(t); };
+  const k = (t, p) => (t === 'INTERN-sicherungen' ? 'G|' : (traeger.get(t) || 'R') + '|') + p;
   const eltern = (p) => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
   const pruefe = (p) => { if (p && p.split('/').some((x) => !x || x === '.' || x === '..' || /[\\\\:]/.test(x))) throw fehler('FA_PFAD_UNGUELTIG'); };
   const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
   const unb64 = (t) => { const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
   const hex = async (u) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', u))].map((x) => x.toString(16).padStart(2, '0')).join('');
   const P = {
-    async ordnerWaehlen({ titel }) { S.gewaehlt.push(titel); if (S.abbrechen) return { cancelled: true }; const t = S.festerToken || 'T' + (++S.n); S.ordner.add(k(t, '')); S.letzter = t; return { token: t, name: S.naechsterName }; },
+    async ordnerWaehlen({ titel }) { S.gewaehlt.push(titel); if (S.abbrechen) return { cancelled: true }; const t = S.festerToken || 'T' + (++S.n); merkTraeger(t, S.naechsterName); S.ordner.add(k(t, '')); S.letzter = t; return { token: t, name: S.naechsterName }; },
     async ordnerListe({ token, pfad }) {
       pruefe(pfad); if (!S.ordner.has(k(token, pfad))) throw fehler(S.ordner.has(k(token, '')) ? 'FA_NICHT_GEFUNDEN' : 'FA_ORDNER_NICHT_ERREICHBAR');
       const vor = k(token, pfad ? pfad + '/' : ''), out = [];
@@ -42,7 +44,7 @@ export const ordnerStub = (plattform = "android") => `(() => {
     // Stufe C: Ort merken/öffnen und Laufwerke absuchen; S.angesteckt = false stellt eine abgezogene Festplatte dar.
     async ordnerIntern({ name }) { const t = 'INTERN-' + name; S.ordner.add(k(t, '')); return { token: t, name, pfad: '/data/' + name }; },
     async ordnerMerken({ token }) { if (!S.ordner.has(k(token, ''))) throw fehler('FA_ORDNER_NICHT_ERREICHBAR'); S.gemerkt.add('ORT:' + S.naechsterName); return { ort: S.naechsterOrt || 'ORT:' + S.naechsterName }; },
-    async ordnerOeffnen({ ort }) { if (!S.angesteckt || !String(ort).startsWith('ORT:')) return { erreichbar: false, grund: 'FA_ORDNER_NICHT_ERREICHBAR' }; const t = S.festerToken || 'T' + (++S.n); S.ordner.add(k(t, '')); return { erreichbar: true, token: t, name: ort.slice(4) }; },
+    async ordnerOeffnen({ ort }) { if (!S.angesteckt || !String(ort).startsWith('ORT:')) return { erreichbar: false, grund: 'FA_ORDNER_NICHT_ERREICHBAR' }; const t = S.festerToken || 'T' + (++S.n); merkTraeger(t, ort.slice(4)); S.ordner.add(k(t, '')); return { erreichbar: true, token: t, name: ort.slice(4) }; },
     async laufwerkeSuchen({ datei }) { const u = S.angesteckt ? S.dateien.get(k('R', datei)) : null; return { treffer: u ? [{ ort: 'ORT:' + S.naechsterName, name: S.naechsterName, inhalt: new TextDecoder().decode(u) }] : [] }; },
   };
   if (${JSON.stringify(plattform)} === 'android') P.programmBeilegen = async ({ token, pfad }) => { const u = new TextEncoder().encode('erfundene APK'); const name = 'Familienakte-Pro-2.28.34.apk'; S.dateien.set(k(token, pfad ? pfad + '/' + name : name), u); return { name, groesse: u.length, sha256: await hex(u), fassung: '2.28.34' }; };

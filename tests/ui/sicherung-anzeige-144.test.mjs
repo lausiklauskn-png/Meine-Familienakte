@@ -1,6 +1,8 @@
 // 2.28.144 (Klaus 25.12.2026): „Sicherung läuft …“ zeigt, wie viel geschafft ist (Dateien, Menge, Restzeit, echter Balken), am Ende „✓ gesichert 09:58, n Dateien geprüft“;
 // jeder Ort nennt zuerst den Datenträger, wie Android ihn nennt, dann den Ordner; Akte und Sicherung auf demselben Datenträger → deutlicher Satz; die Tresor-Karte sagt,
 // wenn sie noch nicht der gemeinsame Tresor ist. Gestellte Hülle, erfundene Kennungen.
+// 2.28.151: Eine unveränderte Kopie auf dem Gerät wird nicht noch einmal geschrieben (so gewollt, Tablet 29.12.2026: Kreislauf bei vollem Speicher). Darum ändert sich hier vor jeder Sicherung etwas; den unveränderten Fall prüft ein eigener Schritt.
+// „Speicher gewechselt“ zeigt seither auf einen wirklich anderen Datenträger: derselbe Speicher neu gewählt behält jetzt seine Sicherung (Probe leer-hinweis H).
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { ordnerStub } from "./_ordner-stub.mjs";
@@ -59,7 +61,8 @@ try {
   const q = await ctx.newPage(); q.setDefaultTimeout(30000); 
   await q.goto(app.base, { waitUntil: "networkidle" }); await ready(q); await footer(q, "Tresor & Backup"); const k2 = q.locator("[data-sicherung-karte]"); await k2.waitFor();
   const t2 = async (s) => (await q.locator(s).first().innerText()).replace(/\s+/g, " ").trim();
-  const sichern = async () => { await k2.locator("[data-zweiter-ort-jetzt]").click(); };
+  const aendern = async (P) => { if (!await P.evaluate(() => !!window.__vaultFixture)) await vaultFixture(P); await P.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), p = (await f.readLocalVaultData(h)).records.find((r) => r.recordType === "person"); window.__geaendert = (window.__geaendert || 0) + 1; await f.updateLocalPersonContact(h, p.id, { telefon: `0170 000${window.__geaendert}` }); }); }; // an der Beispielfamilie: etwas Eigenes nähme die Beispiele aus der Sicherung
+  const nurSichern = async () => { await k2.locator("[data-zweiter-ort-jetzt]").click(); }, sichern = async () => { await aendern(q); await k2.locator("[data-zweiter-ort-jetzt]").click(); };
   const fertigGeworden = () => q.waitForFunction(() => !document.querySelector("[data-sicherung-stand]") && !document.querySelector("[data-sicherung-karte] [role=progressbar]"), null, { timeout: 120000 });
   const lage = () => q.evaluate(() => { const S = window.__ordner, sich = (v) => [...S.ordner].filter((o) => o.startsWith(v) && /Familienakte_Vollsicherung_[^/|]+$/.test(o)), d = new TextDecoder(), halb = (o) => /"fertig":\s*false/.test(d.decode(S.dateien.get(`${o}/Zweiter_Ort.json`) || new Uint8Array())); const r = sich("R|"), g = sich("G|"); return { ssd: r.length, ssdHalb: r.filter(halb).length, geraet: g.length, geraetHalb: g.filter(halb).length, namen: [...r, ...g] }; });
   await q.evaluate(() => { const F = window.Capacitor.Plugins.FamilyFolders, S = window.__ordner, weg = () => Object.assign(new Error("FA_ORDNER_NICHT_ERREICHBAR"), { code: "FA_ORDNER_NICHT_ERREICHBAR" });
@@ -71,6 +74,12 @@ try {
   await step("Erste Sicherung mit beiden Schritten: danach auf SSD und Gerät je genau eine, Größe der Kopien steht da", async () => {
     await sichern(); await q.waitForFunction(() => /✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 120000 }); await fertigGeworden(); await q.locator("[data-kopien-geraet]").waitFor();
     const l = await lage(), kopien = await t2("[data-kopien-geraet]"); return soll(l.ssd === 1 && l.geraet === 1 && !l.ssdHalb && !l.geraetHalb && /Kopien auf diesem Gerät: [\d,]+ (KB|MB|GB)/.test(kopien), { l, kopien }) && kopien;
+  });
+  await step("2.28.151 nichts geändert, noch einmal „Jetzt sichern“: neu auf der SSD, die Kopie auf dem Gerät bleibt unberührt, und die Meldung sagt, dass sie schon aktuell ist; ist die SSD nicht da, auch", async () => {
+    const g = () => q.evaluate(() => { const S = window.__ordner, d = new TextDecoder(); return [...S.dateien].filter(([k]) => /^G\|.*Zweiter_Ort\.json$/.test(k)).map(([k, u]) => k + JSON.parse(d.decode(u)).erstellt).join(); }), vor = await g();
+    await nurSichern(); await q.waitForFunction(() => /Auf dem Gerät: schon aktuell/.test(document.body.innerText), null, { timeout: 60000 }); await fertigGeworden(); const l = await lage(); if (await g() !== vor || l.ssd !== 1 || l.geraet !== 1) return soll(false, { l });
+    await q.evaluate(() => { window.__ordner.angesteckt = false; }); await nurSichern(); await q.waitForFunction(() => !document.querySelector("[data-zweiter-ort-jetzt]")?.disabled && /nicht eingesteckt/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 60000 }); await q.evaluate(() => { window.__ordner.angesteckt = true; });
+    const t = await q.evaluate(() => document.body.innerText), z = await t2("[data-zweiter-ort-zustand]"); await sichern(); await q.waitForFunction(() => /✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || ""), null, { timeout: 60000 }); await fertigGeworden(); return soll(!/Die Sicherung auf dem Gerät läuft trotzdem/.test(t) && /Auf dem Gerät ist gesichert/.test(z), { z }) && z;
   });
   const gut = (await lage()).namen;
   await step("SSD fällt mitten im Schreiben weg: sofort (noch während der Kopie auf dem Gerät) steht der Satz da, danach bleibt er rot; die letzte gute Sicherung bleibt", async () => {
@@ -93,7 +102,7 @@ try {
       if (was === "weg") { window.__originale.set(d.id, await (await (await o.getFileHandle(name)).getFile()).arrayBuffer()); await o.removeEntry(name); } else { const w = await (await o.getFileHandle(name, { create: true })).createWritable(); await w.write(window.__originale.get(d.id)); await w.close(); } }
     return docs.map((d) => d.titel || d.originalName); }, was);
   const laufen = async () => { await sichern(); await q.waitForFunction(() => document.querySelector("[data-sicherung-stand]"), null, { timeout: 5000 }).catch(() => {}); await fertigGeworden(); await q.waitForTimeout(400); };
-  const marken = () => q.evaluate(() => { const S = window.__ordner, d = new TextDecoder(); return [...S.dateien].filter(([k]) => /^R\|.*Zweiter_Ort\.json$/.test(k)).map(([k, u]) => ({ ordner: k.slice(0, -17), ...JSON.parse(d.decode(u)) })); });
+  const marken = (wo = "R") => q.evaluate((wo) => { const S = window.__ordner, d = new TextDecoder(); return [...S.dateien].filter(([k]) => k.startsWith(`${wo}|`) && k.endsWith("Zweiter_Ort.json")).map(([k, u]) => ({ ordner: k.slice(0, -17), ...JSON.parse(d.decode(u)) })); }, wo);
   const vollR = async () => (await lage()).namen.filter((n) => n.startsWith("R|"));
   await step("Zwei Dateien der Akte fehlen: Sicherung ist nicht grün, nennt Zahl und Namen, die vollständige ältere bleibt auf SSD und Gerät liegen; ein weiterer Lauf häuft nichts an", async () => {
     const [alt] = await vollR(), namen = await datei("weg"); await laufen(); const satz = await t2("[data-zweiter-ort-zustand]"), stufe = await k2.getAttribute("data-ampel"), titel = await t2("[data-sicherung-titel]"), l1 = await lage(), meldung = (await q.locator(".global-activity-row.activity-error").allInnerTexts()).join(" ");
@@ -114,17 +123,17 @@ try {
     await register(text); await q.waitForFunction(() => /^✓ Deine Akte ist sicher/.test(document.querySelector("[data-zweiter-ort-zustand]")?.textContent || "")); return soll(/^✓/.test(vorher) && stufe === "hinweis" && !/✓/.test(satz), { vorher, satz, stufe }) && satz;
   });
   // ---- Funde der Privaten Akte 25.12. ----
-  const einst = (f, a) => q.evaluate(async ([f, a]) => { const db = await new Promise((j, n) => { const o = indexedDB.open(window.__lwDb); o.onsuccess = () => j(o.result); o.onerror = () => n(o.error); }); const tx = db.transaction("handles", "readwrite"), s = tx.objectStore("handles"); const z = await new Promise((j) => { const g = s.get("zweiter-ort-einstellung"); g.onsuccess = () => j(g.result); }); if (f === "wechsel") s.put({ ...z, angelegt: a, letzte: null, letzteGelungen: null }, "zweiter-ort-einstellung"); await new Promise((j) => { tx.oncomplete = j; }); db.close(); return { kennung: z.kennung, letzte: z.letzte, gelungen: z.letzteGelungen, angelegt: z.angelegt }; }, [f, a]);
+  const einst = (f, a) => q.evaluate(async ([f, a]) => { const db = await new Promise((j, n) => { const o = indexedDB.open(window.__lwDb); o.onsuccess = () => j(o.result); o.onerror = () => n(o.error); }); const tx = db.transaction("handles", "readwrite"), s = tx.objectStore("handles"); const z = await new Promise((j) => { const g = s.get("zweiter-ort-einstellung"); g.onsuccess = () => j(g.result); }); if (f === "wechsel") s.put({ ...z, ...a, letzte: null, letzteGelungen: null }, "zweiter-ort-einstellung"); await new Promise((j) => { tx.oncomplete = j; }); db.close(); return { kennung: z.kennung, letzte: z.letzte, gelungen: z.letzteGelungen, angelegt: z.angelegt, ort: z.ort, name: z.name }; }, [f, a]);
   await q.evaluate((n) => { window.__lwDb = n; }, "FamilienakteLaufwerk1");
   await step("Speicher während des Laufs gewechselt: das Ergebnis des alten Laufs steht nie am neuen, dort wird gleich selbst gesichert", async () => {
     await q.evaluate(() => { window.__langsam = 60; }); await sichern();
     // CI-Fund #491 (29.12.2026): hier kam nach dem Tipp 30 s lang kein Stand, ohne Hinweis warum. Scheitert es wieder, steht die Lage im Fehler.
     await q.waitForFunction(() => /^[1-9]\d* von/.test(document.querySelector("[data-sicherung-stand]")?.innerText || "")).catch(async (e) => {
       throw new Error(`${e.message.split("\n")[0]} · Lage ${JSON.stringify(await q.evaluate(() => { const b = document.querySelector("[data-zweiter-ort-jetzt]"); return { zustand: document.querySelector("[data-zweiter-ort-zustand]")?.textContent?.slice(0, 160), stand: document.querySelector("[data-sicherung-stand]")?.textContent, knopf: b && [b.textContent, b.disabled], zeilen: [...document.querySelectorAll(".global-activity-row")].map((z) => z.textContent.slice(0, 120)) }; }))}`); });
-    const seit = new Date().toISOString(); await einst("wechsel", seit); await fertigGeworden(); const gleich = await einst("lesen"); await q.evaluate(() => { window.__langsam = 0; });
-    if (gleich.gelungen && !(await marken()).some((m) => m.fertig && m.erstellt > seit)) return soll(false, { falschGruen: gleich });
+    const seit = new Date().toISOString(), davor = await einst("lesen"); await q.evaluate(() => { window.__ordner.trennen["Andere SSD"] = "N"; }); await einst("wechsel", { angelegt: seit, ort: "ORT:Andere SSD", name: "Andere SSD" }); await fertigGeworden(); const gleich = await einst("lesen"); await q.evaluate(() => { window.__langsam = 0; });
+    if (gleich.gelungen && !(await marken("N")).some((m) => m.fertig && m.erstellt > seit)) return soll(false, { falschGruen: gleich });
     let z; for (let i = 0; i < 60; i++) { z = await einst("lesen"); if (z.gelungen) break; await q.waitForTimeout(500); } await fertigGeworden();
-    const m = await marken(); return soll(z.gelungen?.ok && z.angelegt === seit && m.some((x) => x.fertig && x.erstellt > seit), { z, m }) && "erst leer, dann eigene Sicherung am neuen Speicher";
+    const m = await marken("N"); await einst("wechsel", { angelegt: davor.angelegt, ort: davor.ort, name: davor.name }); return soll(z.gelungen?.ok && z.angelegt === seit && m.some((x) => x.fertig && x.erstellt > seit), { z, m }) && "erst leer, dann eigene Sicherung am neuen Speicher";
   });
   await step("Zwei Fenster: nur eines sichert, das andere sagt es", async () => {
     const zweites = await ctx.newPage(); await zweites.goto(app.base, { waitUntil: "networkidle" }); await ready(zweites); await footer(zweites, "Tresor & Backup"); await zweites.locator("[data-zweiter-ort-jetzt]").waitFor();

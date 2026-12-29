@@ -5,9 +5,11 @@
  *  Registersicherungen, obwohl die Dateien noch dalagen.
  *
  *  Darum merkt sich die App außerhalb dieses Speichers (localStorage), wie viele Unterlagen zuletzt da waren. Weniger durch eigenes Löschen ist gewollt
- *  (`weniger`), weniger ohne Schreiben ist ein Verlust (`verloren`). Solange `verloren` steht, sichert bei stark geschrumpfter Akte nichts von selbst, und
- *  keine Sicherung von davor wird entfernt – bis zurückgeholt oder „Das stimmt so“. Nur Zahlen und Zeiten, nie Titel. */
-export type Bestand = { n: number; am: string; /** seit wann gezählt wird */ seit: string; /** zuletzt von Hand weniger geworden */ weniger?: string; verloren?: { n: number; am: string } };
+ *  (`geloescht`, mit Zahl und Zeit – es entschuldigt nur genau so viele), weniger ohne Schreiben ist ein Verlust (`verloren`). `verloren` steht, bis die frühere
+ *  Zahl wieder erreicht ist oder „Das stimmt so“ gewählt wurde. `davor` bleibt auch danach: eine Sicherung aus der Zeit vor dem Verlust geht nur weg, wenn ihr
+ *  Inhalt nachweislich in der neuen steckt (unabhängige Prüfung 29.12.2026: 6 von 9 eingelesen, die SSD-Sicherung mit 10 wurde am nächsten Tag durch 6 ersetzt).
+ *  Nur Zahlen und Zeiten, nie Titel. */
+export type Bestand = { n: number; am: string; /** seit wann gezählt wird */ seit: string; /** von Hand gelöscht: wann, wie viele */ geloescht?: { am: string; n: number }[]; /** „Das stimmt so“ */ stimmt?: string; verloren?: { n: number; am: string }; /** Zeitpunkt des letzten Verlusts, auch wenn alles wieder da ist */ davor?: string };
 export const BESTAND_MERKER = "familienakte-bestand-v1";
 export const BESTAND_EREIGNIS = "familienakte:bestand";
 
@@ -24,32 +26,38 @@ export function bestandGelesen(alt: Bestand | null, jetzt: number, am: string): 
   if (geschrumpft(jetzt, alt.n)) return bestandVerloren(alt, jetzt, alt.n, am);
   return alt.n === jetzt ? alt : { ...alt, n: jetzt, am };
 }
+/** Seit diesem Zeitpunkt von Hand gelöschte Unterlagen. */
+export const geloeschtSeit = (b: Bestand | null, seit: string) => (b?.geloescht || []).reduce((s, x) => x.am > seit ? s + x.n : s, 0);
+/** Höchstens 60 Einträge; ältere werden zusammengelegt, auf den früheren Zeitpunkt – so zählt eher zu wenig als zu viel als gewollt. */
+const loeschungDazu = (alt: Bestand["geloescht"], am: string, n: number) => { const l = [...(alt || []), { am, n }]; while (l.length > 60) l.splice(0, 2, { am: l[0].am, n: l[0].n + l[1].n }); return l; };
 /** Das Verzeichnis wurde geschrieben: `vorher` stand darin (0 = es gab keins), `nachher` steht jetzt darin. */
 export function bestandGeschrieben(alt: Bestand | null, vorher: number, nachher: number, am: string): Bestand {
   const basis: Bestand = bestandGelesen(alt, vorher, am) || { n: nachher, am, seit: am };
-  return { ...basis, n: nachher, am, ...(nachher < vorher ? { weniger: am } : {}) };
+  if (nachher >= vorher) return { ...basis, n: nachher, am };
+  const weg = vorher - nachher; return { ...basis, n: nachher, am, geloescht: loeschungDazu(basis.geloescht, am, weg), ...(basis.verloren ? { verloren: { ...basis.verloren, n: Math.max(0, basis.verloren.n - weg) } } : {}) };
 }
-/** „Das stimmt so“ (`gewollt`) oder zurückgeholt: der heutige Stand gilt. */
-export function bestandGilt(alt: Bestand | null, jetzt: number, am: string, gewollt: boolean): Bestand {
-  const { verloren: _weg, ...rest } = alt || { n: jetzt, am, seit: am }; void _weg; return { ...rest, n: jetzt, am, ...(gewollt ? { weniger: am } : {}) };
+/** „Das stimmt so“: der heutige Stand gilt, was davor war, zählt nicht mehr. */
+export const bestandStimmt = (alt: Bestand | null, jetzt: number, am: string): Bestand => ({ n: jetzt, am, seit: alt?.seit || am, stimmt: am });
+/** Nach dem Zurückholen oder Einlesen: ist die frühere Zahl wieder erreicht, ist der Hinweis erledigt; sonst steht weiter da, was fehlt. */
+export function bestandZurueck(alt: Bestand | null, jetzt: number, am: string): Bestand {
+  if (!alt?.verloren || !jetzt || jetzt < alt.verloren.n) return { ...(alt || { am, seit: am }), n: jetzt, am };
+  const { verloren, ...rest } = alt; return { ...rest, n: jetzt, am, davor: verloren.am };
 }
-/** Nach dem Einlesen: ist (fast) alles wieder da, ist der Verlust erledigt. */
-export const zurueckgeholt = (b: Bestand | null, jetzt: number) => !!b?.verloren && !geschrumpft(jetzt, b.verloren.n) && jetzt > 0;
+/** Wie viele Unterlagen heute da sein müssten, gemessen an einem früheren Stand (`n` am `am`): ohne das, was seither von Hand gelöscht wurde. */
+export const erwartet = (b: Bestand | null, n: number | null | undefined, am: string, /** laut Protokoll der Akte seither gelöscht – für Geräte, die noch nicht mitzählten */ lautProtokoll = 0) => b?.stimmt && b.stimmt > am ? 0 : Math.max(0, (n || 0) - Math.max(geloeschtSeit(b, am), lautProtokoll));
 
-/** Darf die App von selbst sichern? `zuletzt`: Unterlagen in der letzten gelungenen Sicherung (null = unbekannt). */
-export const darfSelbstSichern = (jetzt: number, b: Bestand | null, zuletzt: number | null) => {
-  if (b?.verloren && (jetzt === 0 || geschrumpft(jetzt, b.verloren.n))) return false;
-  return !geschrumpft(jetzt, zuletzt) || !!(b?.weniger && !b.verloren);
-};
-/** Darf eine ältere Sicherung weg, nachdem eine neue mit `neu` Unterlagen geprüft ist? `alt`: Unterlagen in der älteren (null = unbekannt).
- *  Was vor einem Verlust entstand, bleibt immer. Enthält die ältere mehr, darf sie nur weg, wenn danach von Hand gelöscht wurde. */
-export function altePasst(a: { neu: number; alt: number | null; altErstellt: string; bestand: Bestand | null }): boolean {
-  const b = a.bestand;
-  if (b?.verloren && !(a.altErstellt > b.verloren.am)) return false;
-  if (a.alt === null) return a.neu > 0;
-  if (b?.weniger && b.weniger > a.altErstellt) return true;
-  return b && b.seit <= a.altErstellt ? a.neu >= a.alt : !geschrumpft(a.neu, a.alt);
+/** Darf die App von selbst sichern? `erwartetN`: so viele müssten es gemessen an der letzten gelungenen Sicherung sein (siehe `erwartet`; null = unbekannt). */
+export const darfSelbstSichern = (jetzt: number, b: Bestand | null, erwartetN: number | null) => !(b?.verloren && (jetzt === 0 || geschrumpft(jetzt, b.verloren.n))) && !geschrumpft(jetzt, erwartetN);
+/** Darf eine ältere Sicherung weg, nachdem eine neue mit `neu` Unterlagen geprüft ist – allein nach den Zahlen? `alt`: Unterlagen in der älteren (null = unbekannt).
+ *  Nein heißt: nur, wenn ihr Inhalt nachweislich in der neuen steckt (`sicherungAufgehoben`). Nach einem Verlust sagen Zahlen nichts mehr. */
+export function altePasst(a: { neu: number; alt: number | null; altErstellt: string; bestand: Bestand | null; lautProtokoll?: number }): boolean {
+  const b = a.bestand, verlust = [b?.verloren?.am, b?.davor].filter((x): x is string => !!x).sort().pop();
+  if (verlust && !(a.altErstellt > verlust)) return false; // „Das stimmt so“ nimmt den Verlust aus dem Merker
+  if (b?.stimmt && b.stimmt > a.altErstellt) return true;
+  return a.alt !== null && a.neu >= erwartet(b, a.alt, a.altErstellt, a.lautProtokoll);
 }
+/** Die vollste zuerst: nach Unterlagen, kennt eine ihre Zahl nicht, nach Dateien; bei gleicher Zahl die jüngere. */
+export const vollste = (a: { unterlagen: number | null; dateien: number | null; erstellt: string }, b: typeof a): number => (a.unterlagen !== null && b.unterlagen !== null ? a.unterlagen - b.unterlagen : (a.dateien ?? 0) - (b.dateien ?? 0)) || a.erstellt.localeCompare(b.erstellt);
 /** Zahl der Unterlagen aus dem Fingerabdruck einer Sicherung („Zeit|Unterlagen|Einträge“). */
 export const zahlAusFingerabdruck = (f: string | null | undefined): number | null => { const t = (f || "").split("|")[1], n = Number(t); return t && Number.isInteger(n) ? n : null; };
 

@@ -79,7 +79,7 @@ try {
   });
   for (const alt of [false, true]) await step(alt ? "Gegenprobe alter Stand (__registerFehltAlt): in der Lücke ist die Akte leer bzw. nicht lesbar" : "Registerdatei fehlt für einen Augenblick (wird gerade ersetzt): die Liste bleibt voll; ein neuer Ordner ist sofort leer", async () => {
     const { ctx, page } = await seite(false); await page.evaluate((a) => { window.__registerFehltAlt = a; }, alt); const r = await luecke(page); await ctx.close();
-    return soll(r.voll > 0 && r.neu === 0 && r.neuMs < 500 && (alt ? r.NotFoundError === 0 && r.NotReadableError === "NotReadableError" && typeof r.leer === "string" : r.NotFoundError === r.voll && r.NotReadableError === r.voll && r.leer === r.voll), r) && JSON.stringify(r);
+    return soll(r.voll > 0 && r.neu === 0 && r.neuMs < 500 && (alt ? r.NotFoundError === "VaultRegisterError" /* 2.28.151: bis dahin „0 Unterlagen“; ein Verzeichnis, das fehlt, obwohl es da war, ist jetzt ein Fehler und nie eine leere Akte */ && r.NotReadableError === "NotReadableError" && typeof r.leer === "string" : r.NotFoundError === r.voll && r.NotReadableError === r.voll && r.leer === r.voll), r) && JSON.stringify(r);
   });
 } catch (e) { fail("Ablauf", String(e?.message || e)); }
 finally { await browser.close(); await app.stop(); }

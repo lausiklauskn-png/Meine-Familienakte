@@ -208,4 +208,11 @@ gruen("Zustand in einer Zeile");
   assert.deepEqual(z.schonDort([{ name: "a", marke: m() }, { name: "b", marke: m({ erstellt: "2026-12-29T21:02:00Z" }) }, { name: "fremd", marke: null }], a).map((x) => x.name), ["b", "a"]); assert.equal(z.markeBauen({ kennung: "erfunden-0001", ziel: "zweit", erstellt: "x", appVersion: "p", verschluesselt: true, stand: "s1" }).stand, "s1");
   gruen("Derselbe Speicher neu gewählt: nur eine fertige, vollständige Sicherung dieses Geräts, dieser Einrichtung und dieses Stands zählt");
 }
+{
+  const J = Date.parse("2026-12-29T21:00:00Z"), vor = (t) => ({ zeit: new Date(J - t * 864e5).toISOString(), ordner: "x", ok: true, fingerabdruck: "f" }), e = (o) => ({ eingerichtet: true, name: "SSD", letzte: vor(1), letzteGelungen: vor(1), jetzt: J, ...o });
+  assert.equal(z.sicherungsAmpel(e({ unterbrochen: true, letzte: vor(20), letzteGelungen: vor(20) })).stufe, "rot"); assert.match(z.sicherungsAmpel(e({ unterbrochen: true, letzte: vor(20), letzteGelungen: vor(20) })).satz, /^Seit 20 Tagen nicht gesichert\. Die letzte Sicherung wurde unterbrochen · Jetzt sichern$/); assert.equal(z.sicherungsAmpel(e({ unterbrochen: true, letzte: null, letzteGelungen: null, angelegt: vor(20).zeit })).stufe, "rot");
+  const weg = { ...vor(0), ok: false, nichtErreichbar: true }; assert.deepEqual(z.sicherungsAmpel(e({ unterbrochen: true, letzte: weg, letzteGelungen: vor(20) })), z.sicherungsAmpel(e({ letzte: weg, letzteGelungen: vor(20) })), "ein vorhandenes Rot bleibt, wie es ist"); assert.equal(z.sicherungsAmpel(e({ unterbrochen: true, letzte: { ...weg, ausgefallen: true } })).stufe, "rot"); assert.equal(z.sicherungsAmpel(e({ unterbrochen: true })).stufe, "hinweis");
+  const p = z.sicherungsAmpel(e({ pausiert: true })); assert.equal(p.stufe, "hinweis"); assert.match(p.satz, /viel weniger Unterlagen als in der letzten Sicherung/); assert.equal(z.sicherungsAmpel(e({ pausiert: true, letzte: vor(9), letzteGelungen: vor(9) })).stufe, "rot");
+  gruen("„Unterbrochen“ und „sichert nicht von selbst“ sind ruhig, überdecken aber nie ein Rot und werden nach sieben Tagen selbst rot");
+}
 console.log(`\n${n} Gruppen grün.`);

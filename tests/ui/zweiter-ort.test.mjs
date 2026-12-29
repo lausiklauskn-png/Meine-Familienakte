@@ -1,5 +1,6 @@
 // 2.28.65: Auto-Backup (Android-App gestellt): Blöcke, Einrichten mit Passwort und Notfallblatt,
 // Aufbewahrung (dort 1, Gerät 2), fremde Ordner bleiben, Abbruch lässt die alte heil, nicht erreichbarer Ort.
+// 2.28.151: Eine unveränderte Kopie auf dem Gerät wird nicht noch einmal geschrieben (so gewollt, Tablet 29.12.2026: Kreislauf bei vollem Speicher). Darum ändert sich hier vor jeder Sicherung etwas; den unveränderten Fall prüft ein eigener Schritt.
 import { vaultFixture } from "./_vault-fixture.mjs";
 import { capacitorStub } from "./_capacitor-stub.mjs";
 import { ordnerStub } from "./_ordner-stub.mjs";
@@ -54,7 +55,8 @@ try {
     await blatt.waitFor({ state: "detached" }); return true;
   });
   await page.evaluate(() => { const S = window.__ordner, u = new TextEncoder().encode("fremd"); S.ordner.add("R|Fotos"); S.dateien.set("R|Fotos/urlaub.jpg", u); S.ordner.add("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z"); S.dateien.set("R|Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z/Vollsicherung_Manifest.json", u); S.ordner.add("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z"); S.dateien.set("R|Familienakte_Backup/Familienakte_Vollsicherung_2019-01-01T00-00-00-000Z/Vollsicherung_Manifest.json", u); });
-  const jetzt = async () => { await karte.locator("[data-zweiter-ort-jetzt]").click(); await page.waitForFunction(() => document.querySelector("[data-zweiter-ort-jetzt]")?.hasAttribute("disabled"), null, { timeout: 5000 }).catch(() => {}); await page.waitForFunction(() => !document.querySelector("[data-zweiter-ort-jetzt]")?.hasAttribute("disabled"), null, { timeout: 60000 }); await page.waitForTimeout(300); };
+  const aendern = async (P) => { if (!await P.evaluate(() => !!window.__vaultFixture)) await vaultFixture(P); await P.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), p = (await f.readLocalVaultData(h)).records.find((r) => r.recordType === "person"); window.__geaendert = (window.__geaendert || 0) + 1; await f.updateLocalPersonContact(h, p.id, { telefon: `0170 000${window.__geaendert}` }); }); }; // an der Beispielfamilie: etwas Eigenes nähme die Beispiele aus der Sicherung
+  const jetzt = async (geaendert = true) => { if (geaendert) await aendern(page); await karte.locator("[data-zweiter-ort-jetzt]").click(); await page.waitForFunction(() => document.querySelector("[data-zweiter-ort-jetzt]")?.hasAttribute("disabled"), null, { timeout: 5000 }).catch(() => {}); await page.waitForFunction(() => !document.querySelector("[data-zweiter-ort-jetzt]")?.hasAttribute("disabled"), null, { timeout: 60000 }); await page.waitForTimeout(300); };
   await step("Zweimal „Jetzt sichern“: dort und auf dem Gerät genau eine (2.28.144, HS-WPP: Hauptspeicher fast voll), jeweils die neueste; fremde Ordner bleiben", async () => {
     const vorher = await stand(); await jetzt(); await jetzt();
     const s = await stand();
@@ -63,6 +65,7 @@ try {
     const alt = vorher.erstelltR.filter(Boolean), neu = s.erstelltR.filter(Boolean);
     return soll(s.R.length === 3 && s.fest && s.R.includes("Familienakte_Vollsicherung_2020-01-01T00-00-00-000Z") && neu.length === 1 && !alt.includes(neu[0]) && s.G.length === 1 && s.erstelltG[0] > vorher.erstelltG.at(-1) && s.fremd, s) && `dort ${s.R.length - 2} eigene + 2 fremde, Gerät ${s.G.length}`;
   });
+  await step("2.28.151: nichts geändert → dort neu, die Kopie auf dem Gerät bleibt dieselbe", async () => { const vorher = await stand(); await jetzt(false); const s = await stand(); return soll(s.G.length === 1 && s.erstelltG[0] === vorher.erstelltG[0] && s.erstelltR.filter(Boolean)[0] > vorher.erstelltR.filter(Boolean)[0], { vorher, s }); });
   await step("Gegenprobe Abbruch: scheitert das Schreiben am zweiten Ort, bleibt die alte Sicherung dort heil und es kommt eine Fehlermeldung", async () => {
     const vorher = await stand();
     await page.evaluate(() => { window.__ordner.fertigScheitert = "R|Familienakte_Backup/Familienakte_Vollsicherung_" + new Date().getFullYear(); });

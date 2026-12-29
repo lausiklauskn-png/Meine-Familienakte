@@ -64,7 +64,7 @@ try {
     return soll(!!sicherung, "keine Sicherung");
   });
   await step("Akte leeren (wie Neuinstallation) → Backup einlesen → „Sport & Hobby“ und „Garten“ sind wieder da", async () => {
-    await page.evaluate(async () => { const f = window.__vaultFixture; await (await navigator.storage.getDirectory()).removeEntry(f.BROWSER_VAULT_NAME, { recursive: true }); });
+    await page.evaluate(async () => { const f = window.__vaultFixture; await (await navigator.storage.getDirectory()).removeEntry(f.BROWSER_VAULT_NAME, { recursive: true }); localStorage.removeItem("familienakte-bestand-v1"); /* 2.28.151: eine Neuinstallation nimmt auch den Merker mit. Mit Merker „fehlt“ das Verzeichnis, statt leer zu sein; das Einlesen in diesem Fall prüft sicherung-einlesen */ });
     await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version", { timeout: 120000 }); await vaultFixture(page);
     await page.evaluate((d) => window.__ordnerEinsetzen(d, "T2"), sicherung);
     const leer = await register(); if (leer.bereiche.eigene.length || leer.docs.length) throw new Error(`nicht leer: ${JSON.stringify(leer.bereiche)}`);

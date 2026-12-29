@@ -3,18 +3,20 @@ import { BESTAND_EREIGNIS, dateienWort, geholtSatz, NACHTRAG_ERKLAERUNG, nachtra
 import { bestandBestaetigen, nachtragAufnehmen, nachtragLassen, nachtragPruefen, registerZurueckholen, type Nachtrag } from "./local-vault";
 import { platzHinweisHeute, speicherLeerPruefen, type GeraeteKopie, type LeerStand } from "./zweiter-ort";
 import { InfoPopover } from "./ui-controls";
+import { sperrKnopf } from "./gesperrt";
 
 /** Leerer Speicher (29.12.2026): sagt ruhig, was fehlt, statt „0“ zu zeigen, und holt es zurück – aus dem Ordner der Akte selbst, aus der Sicherung auf dem
  *  Gerät oder aus einer anderen. Nachgesehen wird nur lesend; geschrieben wird erst nach einem Tipp. */
-export function useLeerStand(akte: FileSystemDirectoryHandle | null) {
-  const [stand, setStand] = useState<LeerStand | null>(null); const lauf = useRef(0);
-  const neu = useCallback(async () => { const l = ++lauf.current; const s = akte ? await speicherLeerPruefen(akte).catch(() => null) : null; if (l === lauf.current) setStand(s); }, [akte]);
+export function useLeerStand(akte: FileSystemDirectoryHandle | null, /** ist nichts mehr offen: erst neu lesen, dann den Hinweis wegnehmen – sonst stünde dazwischen „0 Unterlagen“ da */ neuLesen?: () => Promise<unknown>) {
+  const [stand, setStand] = useState<LeerStand | null>(null); const lauf = useRef(0), da = useRef(false), lesen = useRef(neuLesen); lesen.current = neuLesen;
+  const neu = useCallback(async () => { const l = ++lauf.current; const s = akte ? await speicherLeerPruefen(akte).catch(() => null) : null; if (l !== lauf.current) return; if (!s && da.current) await lesen.current?.().catch(() => undefined); if (l !== lauf.current) return; da.current = !!s; setStand(s); }, [akte]);
   useEffect(() => { void neu(); const h = () => void neu(); window.addEventListener(BESTAND_EREIGNIS, h); return () => { lauf.current++; window.removeEventListener(BESTAND_EREIGNIS, h); }; }, [neu]);
   return { stand, neu };
 }
+const WARTE = { grund: "Einen Moment, es läuft noch etwas an der Akte." };
 const wann = (iso: string) => new Date(iso).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" });
 export function LeerHinweis({ stand, akte, busy, onFertig, onKopie, onAndere, onFehler }: { stand: LeerStand; akte: FileSystemDirectoryHandle; busy: boolean; onFertig: (text: string) => void | Promise<void>; onKopie: (k: GeraeteKopie) => void; onAndere: () => void; onFehler: (text: string) => void }) {
-  const [laeuft, setLaeuft] = useState(false), r = stand.rettung && (stand.rettung.stand || stand.rettung.dateien) ? stand.rettung : null, k = stand.kopien[0], aus = busy || laeuft;
+  const [laeuft, setLaeuft] = useState(false), r = stand.rettung && (stand.rettung.stand || stand.rettung.dateien) ? stand.rettung : null, k = stand.kopien[0], warte = (busy || laeuft) && WARTE;
   const tun = async (was: () => Promise<string>) => { setLaeuft(true); try { await onFertig(await was()); } catch (e) { onFehler(e instanceof Error ? e.message : "Das ging gerade nicht."); } finally { setLaeuft(false); } };
   const holen = () => tun(async () => { return geholtSatz(await registerZurueckholen(akte)); });
   const stimmt = () => tun(async () => { await bestandBestaetigen(akte); return "Gemerkt: So ist die Akte richtig."; });
@@ -23,10 +25,10 @@ export function LeerHinweis({ stand, akte, busy, onFertig, onKopie, onAndere, on
     <p className="ui-heading-help"><strong>{leerSatz(stand.vorher, stand.jetzt)}</strong><InfoPopover label="Leeren Speicher erklären" text={LEER_ERKLAERUNG}/></p>
     {r && <p data-leer-da>Auf dem Gerät liegen noch: {inhalt}.</p>}
     <div className="button-row">
-      {r && <button type="button" className="button primary" disabled={aus} onClick={() => void holen()} data-leer-holen>{laeuft ? "Holt zurück …" : "Zurückholen"}</button>}
-      {k && <button type="button" className={`button ${r ? "secondary" : "primary"}`} disabled={aus} onClick={() => onKopie(k)} data-leer-kopie>Sicherung auf diesem Gerät vom {wann(k.erstellt)}{k.unterlagen !== null ? ` · ${unterlagenWort(k.unterlagen)}` : k.dateien !== null ? ` · ${dateienWort(k.dateien)}` : ""}</button>}
-      <button type="button" className={`button ${r || k ? "secondary" : "primary"}`} disabled={aus} onClick={onAndere} data-leer-andere>{k ? "Andere Sicherung" : "Sicherung einlesen"}</button>
-      <button type="button" className="text-button" disabled={aus} onClick={() => void stimmt()} data-leer-stimmt>Das stimmt so</button>
+      {r && <button type="button" className="button primary" {...sperrKnopf(warte, () => void holen())} data-leer-holen>{laeuft ? "Holt zurück …" : "Zurückholen"}</button>}
+      {k && <button type="button" className={`button ${r ? "secondary" : "primary"}`} {...sperrKnopf(warte, () => onKopie(k))} data-leer-kopie>{k.wo ? `Sicherung auf „${k.wo}“` : "Sicherung auf diesem Gerät"} vom {wann(k.erstellt)}{k.unterlagen !== null ? ` · ${unterlagenWort(k.unterlagen)}` : k.dateien !== null ? ` · ${dateienWort(k.dateien)}` : ""}</button>}
+      <button type="button" className={`button ${r || k ? "secondary" : "primary"}`} {...sperrKnopf(warte, onAndere)} data-leer-andere>{k ? "Andere Sicherung" : "Sicherung einlesen"}</button>
+      <button type="button" className="text-button" {...sperrKnopf(warte, () => void stimmt())} data-leer-stimmt>Das stimmt so</button>
     </div>
   </section>;
 }
@@ -38,7 +40,7 @@ export function NachtragHinweis({ akte, busy, onFertig, onFehler }: { akte: File
   const nehmen = async () => { setLaeuft(true); try { const z = await nachtragAufnehmen(akte); setN(null); await onFertig(nachtragGeholtSatz(z)); } catch (e) { onFehler(e instanceof Error ? e.message : "Das ging gerade nicht."); } finally { setLaeuft(false); } };
   return <section className="card leer-hinweis" role="status" data-nachtrag-hinweis>
     <p className="ui-heading-help"><strong>{nachtragSatz(n)}</strong><InfoPopover label="Dateien ohne Eintrag erklären" text={NACHTRAG_ERKLAERUNG}/></p>
-    <div className="button-row"><button type="button" className="button primary" disabled={busy || laeuft} onClick={() => void nehmen()} data-nachtrag-nehmen>Aufnehmen</button><button type="button" className="text-button" disabled={laeuft} onClick={() => { setN(null); void nachtragLassen(akte); }} data-nachtrag-lassen>So lassen</button></div>
+    <div className="button-row"><button type="button" className="button primary" {...sperrKnopf((busy || laeuft) && WARTE, () => void nehmen())} data-nachtrag-nehmen>Aufnehmen</button><button type="button" className="text-button" {...sperrKnopf(laeuft && WARTE, () => { setN(null); void nachtragLassen(akte); })} data-nachtrag-lassen>So lassen</button></div>
   </section>;
 }
 /** Wenig Platz auf dem Gerät: ein ruhiger Satz, einmal am Tag. */
