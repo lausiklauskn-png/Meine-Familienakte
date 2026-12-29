@@ -6,6 +6,7 @@
 //  - Zusammengeführt wird in src/haushalt/gleich.ts, ins Register geschrieben in src/haushalt.ts (`abgleichen`).
 import { fest, mischen, wert, type Heft } from "./haushalt/gleich.ts";
 import { teilVonDing } from "./haushalt/gleich-akte.ts";
+import { akteKennung } from "../anschluss.ts";
 
 export const SERVER = "https://dateien.family-projekt.de";
 const DB = "FamilienakteAbgleich1", FORMAT = "private-akte-abgleich-1", enc = new TextEncoder(), dec = new TextDecoder();
@@ -22,7 +23,7 @@ class Satz extends Error { constructor(text: string, readonly art = "") { super(
 // ---------- Ablage auf dem Gerät ----------
 const db = () => new Promise<IDBDatabase>((ja, nein) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore("a"); r.onsuccess = () => ja(r.result); r.onerror = () => nein(r.error); });
 async function tx<T>(art: IDBTransactionMode, tun: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> { const d = await db(); try { return await new Promise<T>((ja, nein) => { const t = d.transaction("a", art), r = tun(t.objectStore("a")); t.oncomplete = () => ja(r.result); t.onerror = t.onabort = () => nein(t.error); }); } finally { d.close(); } }
-const laden = () => tx<Ablage | undefined>("readonly", (s) => s.get("jetzt")), sichern = (a: Ablage) => tx("readwrite", (s) => s.put(a, "jetzt")), vergessen = () => tx("readwrite", (s) => s.delete("jetzt"));
+const laden = () => tx<Ablage | undefined>("readonly", (s) => s.get(akteKennung())), sichern = (a: Ablage) => tx("readwrite", (s) => s.put(a, akteKennung())), vergessen = () => tx("readwrite", (s) => s.delete(akteKennung()));
 
 // ---------- Schlüssel ----------
 const hkdf = async (geheim: Uint8Array, wozu: string, bytes = 32) => new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: enc.encode(FORMAT), info: enc.encode(wozu) }, await crypto.subtle.importKey("raw", geheim as BufferSource, "HKDF", false, ["deriveBits"]), bytes * 8));

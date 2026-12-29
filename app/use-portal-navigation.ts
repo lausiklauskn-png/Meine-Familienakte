@@ -22,7 +22,7 @@ const STATE_KEY = "familienakteNavigation";
 export function usePortalNavigation(sections: Record<SectionId, string>) {
   const initial = (): PortalView => {
     const hash = window.location.hash.slice(1);
-    const section = Object.hasOwn(sections, hash) ? hash as SectionId : "overview";
+    const section = Object.hasOwn(sections, hash) && hash !== "portemonnaie" ? hash as SectionId : "overview"; // das Portemonnaie deckt alles ab: nach einem Neustart läge nichts darunter, wohin „Zurück“ führt
     return { section, targetId: null, query: "", library: { area: "", query: "" } };
   };
   const [view, setView] = useState<PortalView>(initial);
@@ -173,7 +173,7 @@ export function usePortalNavigation(sections: Record<SectionId, string>) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !event.ctrlKey || event.altKey || event.metaKey || event.key.toLowerCase() !== "z") return;
-      const target = event.target;
+      const target = event.composedPath()[0]; // auch im Schattenbaum des Portemonnaies das wirkliche Feld
       if (target instanceof Element && target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"],[role="dialog"],.modal')) return;
       if (document.querySelector('[role="dialog"],.modal')) return;
       if (event.shiftKey ? position.index < position.last : position.index > 0) {

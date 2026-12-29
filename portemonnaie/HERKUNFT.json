@@ -14,8 +14,8 @@
   "src/haushalt/meldung.ts": "3a22e50e4fc5d318f7942d99ef26f47c6987ef75ecc51795dd546ccbff3020d7",
   "src/haushalt/rechnen.ts": "3a6dd7c05f03cbee2fdc8d2b406f42e5d2014b67ecc2dee8fb07d7ea29092933",
   "src/haushalt/regeln.ts": "dc5d13be6bd690c36e05e5743d2b0a6c96d3214e4f7a9b275e544b6d0dc3049b",
-  "src/haushalt.ts": "8eed3b147bc6e56f5c05d94c6720c3f4da11ad3a0e87050f5838a1ee0e0e3f21",
-  "src/abgleich.ts": "2ea10eb1f391ee2667751ae4a4cbfc63a52c18ec98e5ff6ba31b9b7ea1231d2b",
+  "src/haushalt.ts": "381715fa05f7fc3931b44a90cc5a79adb3175843323404885b8b7986791b5e1d",
+  "src/abgleich.ts": "510d5921f61bb799065e48888762743148891b04fc1fdcc1d8b1a98422376171",
   "src/text-lesen.ts": "fafe902c8497ec1bdbb72782748f8f6b7a08abc9a7cc8108fe4599f4f799a6be",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
   "src/merk-db.ts": "9692fd6dccfd19a0dd3b5d9c1cbf2b531b3628bf0616922eb0322274f6809b0c",
@@ -46,6 +46,6 @@
   "tests/briefkasten/server.mjs": "f85562beeffd89b957b86e8831d51b0e25768e3fb1c9d7d05fe8f780fa28c939",
   "tests/briefkasten/HERKUNFT.json": "c840e227ce7640eef5771150e5388a208c4d7b39eed12496f69c2a52bc104d09",
   "src/bank.ts": "077a9b4005c4dc50fcfa3c015212e1676e3dabaa03adce1d2bc7e20d788cdce3",
-  "oberflaeche.js": "69e7a086a6720a660edf947ea5b49d8e7a88288aef668916b1bc4b53ab2db502"
+  "oberflaeche.js": "704a97f469fe50264a3d33a5263a789fa25ba915ad5b94047b4e14582af3a616"
  }
 }

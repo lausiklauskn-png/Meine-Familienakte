@@ -24,10 +24,13 @@ const ersetzen = (t, paare, wozu) => { for (const [a, b, mal = 1] of paare) { co
 
 /** Eigener Merker und eigener Zugang zum Server: das Portemonnaie der Privaten Akte verbindet sich hier nie von selbst (im Browser teilen sich beide Apps die Adresse). */
 const ERSETZEN = {
-  "src/abgleich.ts": [['const DB = "PrivateAkteAbgleich1"', 'const DB = "FamilienakteAbgleich1"'], ['l.request("pa-abgleich", tun)', 'l.request("fa-abgleich", tun)']],
+  "src/abgleich.ts": [['const DB = "PrivateAkteAbgleich1"', 'const DB = "FamilienakteAbgleich1"'], ['l.request("pa-abgleich", tun)', 'l.request("fa-abgleich", tun)'],
+    // Je Akte ein eigener Zugang (Ordner, OneDrive, Speicher der App): sonst mischte er beim Wechsel zwei Akten
+    ['s.get("jetzt")', 's.get(akteKennung())'], ['s.put(a, "jetzt")', 's.put(a, akteKennung())'], ['s.delete("jetzt")', 's.delete(akteKennung())'], ['import { teilVonDing } from "./haushalt/gleich-akte.ts";', 'import { teilVonDing } from "./haushalt/gleich-akte.ts";\nimport { akteKennung } from "../anschluss.ts";']],
+  "src/haushalt.ts": [['quelle: "private-akte"', 'quelle: "familienakte"']],
   "src/text-lesen.ts": [['"klone/familienakte/public/apps/workflow-pdf/vendor/tesseract/"', '"apps/workflow-pdf/vendor/tesseract/"'], ['"vendor/dokument/native-ocr-schrift.js"', '"vendor/ocr-schrift/native-ocr-schrift.js"'], ['const TEXT_DB = "PrivateAkteText1"', 'const TEXT_DB = "FamilienakteText1"']],
   "src/pdf-ersatz.ts": [['"klone/familienakte/public/vendor/pdfjs"', '"vendor/pdfjs"']],
-  "haushalt.js": [["'pa_pm_fach'", "'fa_pm_fach'"], ["'pa_bank_meldung_konto'", "'fa_bank_meldung_konto'", 2], ["die Private Akte einschalten", "die Familienakte einschalten"], ["die Private Akte ausschalten", "die Familienakte ausschalten"]],
+  "haushalt.js": [["'pa_pm_fach'", "'fa_pm_fach'"], ["'pa_bank_meldung_konto'", "'fa_bank_meldung_konto'", 2], ["die Private Akte einschalten", "die Familienakte einschalten"], ["die Private Akte ausschalten", "die Familienakte ausschalten"], ["das Symbol der Privaten Akte drücken", "das Symbol der Familienakte drücken"]],
 };
 const HINWEIS = (p, was) => `Aus lausiklauskn-png/Private-Akte ${p} (${was}). Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs; Pin: portemonnaie/HERKUNFT.json.`;
 const aus = {}, legen = (p, b) => { aus[p] = Buffer.isBuffer(b) ? b : Buffer.from(b, "utf8"); };

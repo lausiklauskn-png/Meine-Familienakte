@@ -1,4 +1,4 @@
-// @ts-nocheck – Aus lausiklauskn-png/Private-Akte src/haushalt.ts (Wortlaut gleich). Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs; Pin: portemonnaie/HERKUNFT.json.
+// @ts-nocheck – Aus lausiklauskn-png/Private-Akte src/haushalt.ts (bis auf die benannten Ersetzungen gleich). Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs; Pin: portemonnaie/HERKUNFT.json.
 // Haushaltsbuch im Portemonnaie (Runde 1, 0.9.69, Klaus 24.12.2026): Anbindung an den Tresor. Gerechnet wird in src/haushalt/ (rein, ohne App-Namen).
 //  - Buchungen bleiben, was sie seit 0.7.0/0.8.0 sind: Datensätze `payment` (Merkmal `portemonnaie` = Bargeld, `bank` = Konto). Neu und freiwillig am Datensatz:
 //    `fach`, `stand` (vorgemerkt/bestaetigt), `regel`, `vielleicht`, `gebucht` (Buchungstag der Bank), `paar` (beide Hälften einer Abhebung). Alles aus älteren Fassungen gilt unverändert weiter.
@@ -387,7 +387,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
       const vor = letzterTag(monatPlus(monat, -1)), fach = (wo: string, start: number) => { const a = l.buch.anker[wo] || [];
         return { anfangCent: standAm(l.echte, wo, a, vor, start), posten: [...l.echte.filter((b) => b.wo === wo && monatVon(b.am) === monat).map((b) => ({ id: b.id, datum: b.am, cent: Math.abs(b.cent), richtung: b.cent > 0 ? "ein" : "aus", text: b.titel, gegen: b.gegen, wofuer: b.wofuer, beleg: mitBon(b) ? "Bon in der Akte" : "", ...(wo === BAR ? { vomKonto: b.umbuchung } : { zurKasse: b.umbuchung }) })),
           ...nichtZugeordnet(l.echte, wo, a).filter((r) => monatVon(r.am) === monat).map((r) => ({ id: `rest-${r.am}`, datum: r.am, cent: Math.abs(r.cent), richtung: r.cent > 0 ? "ein" : "aus", text: "Nicht zugeordnet (Stand nachgetragen)" }))] }; };
-      return baueMonatsdatei({ monat, quelle: "private-akte", faecher: [{ fach: "bargeld", name: "Bargeld", ...fach(BAR, 0) }, ...l.konten.map((k) => ({ fach: "bank", name: k.name, bank: k.bank, iban: k.iban, ...fach(k.id, k.anfangCent) }))] });
+      return baueMonatsdatei({ monat, quelle: "familienakte", faecher: [{ fach: "bargeld", name: "Bargeld", ...fach(BAR, 0) }, ...l.konten.map((k) => ({ fach: "bank", name: k.name, bank: k.bank, iban: k.iban, ...fach(k.id, k.anfangCent) }))] });
     },
     monatsdateiName,
     /** Alles Gekaufte des Monats als Tabelle, eine Zeile je Posten. */

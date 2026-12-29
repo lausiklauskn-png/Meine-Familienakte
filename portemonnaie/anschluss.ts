@@ -1,8 +1,24 @@
 // Anschluss des Portemonnaies an die Familienakte (2.28.149): welcher Tresor offen ist, Schreiben ohne Verlust, Internetschalter. Der Rechenkern und die Oberfläche kommen
 // mit Pin aus der Privaten Akte (portemonnaie/HERKUNFT.json); hier steht nur, was in beiden Apps verschieden ist.
-let tresor: FileSystemDirectoryHandle | null = null;
-export const tresorSetzen = (h: FileSystemDirectoryHandle | null) => { tresor = h; };
-export async function offenerTresor(): Promise<FileSystemDirectoryHandle> { if (!tresor) throw new Error("Die Akte ist noch nicht geöffnet."); return tresor; }
+//
+// ⛔ Regel: das Portemonnaie gehört zu EINER offenen Akte. Wechselt sie (Ordner, OneDrive, Sperren, Demo), ist es erst einen Augenblick ohne Akte: was noch läuft, bricht beim nächsten Zugriff ab,
+// und erst wenn alles Laufende zu Ende ist, gilt die neue. Sonst landete eine Buchung aus der einen Akte in der anderen (Fund der unabhängigen Prüfung, 29.12.2026).
+export type OffeneAkte = { handle: FileSystemDirectoryHandle; /** bleibende Kennung der Akte: Abgleich und Bank-Mitteilungen gehören zu ihr */ kennung: string };
+let akte: OffeneAkte | null = null, wechsel = 0; const laufend = new Set<Promise<unknown>>();
+export const KEINE_AKTE = "Die Akte ist gerade nicht geöffnet.";
+const offen = () => { if (!akte) throw new Error(KEINE_AKTE); return akte; };
+export async function offenerTresor(): Promise<FileSystemDirectoryHandle> { return offen().handle; }
+export const akteKennung = () => offen().kennung;
+/** Jeder Aufruf des Portemonnaies, der schreiben oder lesen kann, zählt als laufend, bis er fertig ist. */
+export function laufen<T>(r: T): T { if (r && typeof (r as unknown as Promise<unknown>).then === "function") { const p = Promise.resolve(r as unknown as Promise<unknown>).catch(() => undefined); laufend.add(p); void p.then(() => laufend.delete(p)); } return r; }
+/** Wechselt die Akte (oder schließt sie mit `null`). Wahr, wenn die neue gilt; falsch, wenn inzwischen schon wieder eine andere verlangt ist. */
+export async function akteWechseln(neu: OffeneAkte | null): Promise<boolean> {
+  const ich = ++wechsel; akte = null; if (!neu) return true;
+  while (laufend.size) await Promise.all([...laufend]);
+  // Der Abgleich hängt an seine Runde manchmal von selbst eine zweite an; auch die ist vorher zu Ende
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks; if (locks) await Promise.race([locks.request("fa-abgleich", () => undefined), new Promise((r) => setTimeout(r, 35000))]);
+  if (ich !== wechsel) return false; akte = neu; return true;
+}
 
 /** Wie in der Quelle: abgewiesen heißt „nichts geschrieben“ – neu lesen und noch einmal, zusammen höchstens rund 9 Sekunden. */
 const erneutBar = (e: unknown) => /während des Abgleichs verändert|zwischenzeitlich (?:von einem anderen Vorgang )?(?:oder einem zweiten Fenster )?geändert|NotReadableError|could not be read/i.test(e instanceof Error ? `${e.name} ${e.message}` : String(e));
@@ -23,5 +39,5 @@ type Lage = { an: boolean; fehler: string };
 type Abgleich = { lage: () => Promise<Lage>; jetzt: () => Promise<Lage>; beginnen: (...a: never[]) => Promise<unknown>; einladen: (...a: never[]) => Promise<unknown>; beitreten: (...a: never[]) => Promise<unknown>; beenden: (alle: boolean) => Promise<unknown> };
 export function nurMitInternet<A extends Abgleich>(a: A): A {
   const erst = <F extends (...x: never[]) => Promise<unknown>>(tun: F) => (async (...x: never[]) => { if (internetAus()) throw new Error(INTERNET_AUS); return tun(...x); }) as unknown as F;
-  return { ...a, jetzt: async () => { if (!internetAus()) return a.jetzt(); const l = await a.lage(); return l.an ? { ...l, fehler: INTERNET_AUS } : l; }, beginnen: erst(a.beginnen), einladen: erst(a.einladen), beitreten: erst(a.beitreten), beenden: erst(a.beenden) };
+  return { ...a, jetzt: async () => { if (!internetAus()) return a.jetzt(); const l = await a.lage(); if (!l.an) return l; const aus = { ...l, fehler: INTERNET_AUS }; globalThis.dispatchEvent?.(new CustomEvent("privateakte:abgeglichen", { detail: { ...aus, neu: 0, anders: false } })); return aus; } /* die Karte bleibt zu sehen */, beginnen: erst(a.beginnen), einladen: erst(a.einladen), beitreten: erst(a.beitreten), beenden: erst(a.beenden) };
 }
