@@ -9,6 +9,8 @@ import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.BySelector;
+import androidx.test.uiautomator.StaleObjectException;
 import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
@@ -50,9 +52,12 @@ public final class TresorBefundProductTest {
     private static Eintrag brief(ProTresorAdapter p, int n) throws Exception {
         return p.uebergabeSenden(Fach.PRIVATE_AKTE_APP, "brief-" + n, "dok-" + n, "", "Brief " + n + ".pdf", "application/pdf", new ByteArrayInputStream(("Erfundener Brief " + n).getBytes(StandardCharsets.UTF_8)));
     }
-    private void passwort(String wort) {
-        UiObject2 fenster = geraet.wait(Until.findObject(By.res("android:id/custom").hasDescendant(By.clazz(EditText.class))), 20000); assertNotNull("Passwort-Fenster", fenster); // nicht die Suchfelder der Web-Ansicht
-        fenster.findObject(By.clazz(EditText.class)).setText(wort); UiObject2 knopf = geraet.findObject(By.res("android:id/button1")); assertNotNull(knopf); knopf.click();
+    private void passwort(String wort) throws Exception {
+        // CI-Fund #491 (29.12.2026): zwischen Finden des Fensters und des Feldes baut Android das Fenster beim zweiten Versuch neu auf – darum Feld samt Fenster suchen und bei „veraltet“ noch einmal.
+        BySelector feld = By.clazz(EditText.class).hasAncestor(By.res("android:id/custom")); // nicht die Suchfelder der Web-Ansicht
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); boolean drin = false;
+        while (!drin && System.nanoTime() < ende) try { UiObject2 f = geraet.wait(Until.findObject(feld), 2000); if (f != null) { f.setText(wort); drin = true; } } catch (StaleObjectException neu) { Thread.sleep(200); }
+        assertTrue("Passwort-Fenster", drin); UiObject2 knopf = geraet.findObject(By.res("android:id/button1")); assertNotNull(knopf); knopf.click();
     }
 
     @Test public void halbesVerzeichnisGehtAufWirdGezeigtUndNichtsKommtDoppelt() throws Exception {
