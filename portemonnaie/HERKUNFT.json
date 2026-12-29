@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "ba0b7e53a1ec98230ff4d7993043e4d72736306f",
+ "commit": "7317f7b02fd8f615a40bc4b88bbb10f296395d82",
  "stand": "2026-12-29",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
