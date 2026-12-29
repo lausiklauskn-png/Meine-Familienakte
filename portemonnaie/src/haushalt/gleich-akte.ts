@@ -51,6 +51,12 @@ export function flachAus(records: Satz[], relations: Bezug[], buch: Buch, heft: 
   return aus;
 }
 
+/** „Neu anfangen“ zurücknehmen: das Alte kommt wieder, und was inzwischen dazukam (vom anderen Gerät oder hier), bleibt daneben stehen. */
+export function neuanfangZurueck(buch: Buch & { gesehen: Record<string, unknown>; offen: Record<string, unknown> }, alt: { regelmaessig: Regel[]; weg: string[]; anker: Record<string, Anker[]>; start: Buch["start"]; gesehen: Record<string, unknown>; offen: Record<string, unknown> }): void {
+  const da = new Set(alt.regelmaessig.map((x) => x.id)); buch.regelmaessig = [...alt.regelmaessig, ...buch.regelmaessig.filter((x) => !da.has(x.id))]; buch.weg = [...new Set([...alt.weg, ...buch.weg])]; buch.start = alt.start || buch.start;
+  buch.anker = Object.fromEntries([...new Set([...Object.keys(alt.anker), ...Object.keys(buch.anker)])].map((wo) => [wo, [...new Map([...(alt.anker[wo] || []), ...(buch.anker[wo] || [])].map((a) => [a.zeit, a])).values()].sort((x, y) => x.zeit.localeCompare(y.zeit))]));
+  buch.gesehen = { ...alt.gesehen, ...buch.gesehen }; buch.offen = { ...Object.fromEntries(Object.entries(alt.offen).filter(([k]) => !buch.gesehen[k])), ...buch.offen };
+}
 type Hilfe = { akte: { records: Satz[]; relations: Bezug[] }; buch: Buch; jetzt: string; neu: (art: "payment" | "object", data: Record<string, unknown>, source: string) => Satz; verknuepfen: (von: string, dok: string, wort: string) => void };
 /** Das zusammengeführte Heft in das Register dieses Geräts. Angefasst wird nur, was abweicht. Gibt die neu dazugekommenen Buchungen zurück. */
 export function anwenden({ akte, buch, jetzt, neu, verknuepfen }: Hilfe, heft: Heft, flach: Flach): string[] {

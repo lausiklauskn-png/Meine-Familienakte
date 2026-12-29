@@ -17,7 +17,7 @@ import { blaetterTeilen, type Blatt } from "./haushalt/blatt.ts";
 import { meldungLesen, nochmal, zurMeldung, type Roh } from "./haushalt/meldung.ts";
 import { bonMitCode, codeLesen } from "./haushalt/code.ts";
 import { merken as heftMerken, mischen, zwillinge, type Heft } from "./haushalt/gleich.ts";
-import { aendertHier, anwenden, flachAus, gidFehlt, gidSetzen, neueGid } from "./haushalt/gleich-akte.ts";
+import { aendertHier, anwenden, flachAus, gidFehlt, gidSetzen, neuanfangZurueck, neueGid } from "./haushalt/gleich-akte.ts";
 
 type Satz = { id: string; recordType: string; status: string; createdAt: string; updatedAt: string; source?: string | null; data: Record<string, unknown> };
 type Bezug = { id: string; fromType: string; fromId: string; toType: string; toId: string; relationType: string; source: string | null; notes: string | null; createdAt: string };
@@ -349,6 +349,8 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
       await schreiben("Artikel von Bons gelesen", ({ akte }) => { for (const r of akte.records) if (aus.has(r.id) && lebt(r) && !r.data.artikel) r.data.artikel = aus.get(r.id); }); return Math.max(0, ohne.length - n);
     },
     /** Artikel eines Einkaufs, von Hand berichtigt. Der Betrag der Buchung ändert sich dadurch nie. */
+    /** Einen herausgenommenen Artikel wieder an seinen Platz. Nur dieser eine: was sonst an der Liste geändert wurde, bleibt. */
+    artikelZurueck: (id: string, nr: number, a: Artikel) => schreiben("Artikel zurückgeholt", ({ satz }) => { const r = satz(id), l = alsArtikel(r.data.artikel); l.splice(Math.min(nr, l.length), 0, ...alsArtikel([a])); r.data.artikel = l; }),
     artikelSetzen: (id: string, l: Artikel[]) => schreiben("Artikel geändert", ({ satz }) => { satz(id).data.artikel = alsArtikel(l); }),
     /** So heißt die Ware künftig in der Liste, auch auf späteren Bons. Leer = wieder wie auf dem Bon. */
     wareNennen: (alt: string, neu: string) => schreiben("Ware benannt", ({ buch }) => { const k = artikelSchluessel(alt), n = text(neu, 60); if (!k) return;
@@ -381,7 +383,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     // ---------- Neu anfangen, hinaus ----------
     /** Leert Buchungen, Stände und Regelmäßiges. Fächer und Gelerntes bleiben, Bons und Auszüge bleiben in der Akte. Gibt zurück, was für „Rückgängig“ nötig ist. */
     neuAnfangen: () => schreiben("Portemonnaie neu angefangen", leerMachen),
-    neuAnfangenZurueck: (z: { ids: string[]; alt: Pick<Buch, "regelmaessig" | "weg" | "anker" | "start" | "gesehen" | "offen"> }) => schreiben("Neuanfang zurückgenommen", ({ akte, buch, jetzt }) => { for (const r of akte.records) if (z.ids.includes(r.id)) { r.status = "aktiv"; r.updatedAt = jetzt; } Object.assign(buch, z.alt); }),
+    neuAnfangenZurueck: (z: { ids: string[]; alt: Pick<Buch, "regelmaessig" | "weg" | "anker" | "start" | "gesehen" | "offen"> }) => schreiben("Neuanfang zurückgenommen", ({ akte, buch, jetzt }) => { for (const r of akte.records) if (z.ids.includes(r.id)) { r.status = "aktiv"; r.updatedAt = jetzt; } neuanfangZurueck(buch as never, z.alt as never); }),
     /** Monatsdatei für BookLedgerPro (Fassung 1). Geschätztes geht nie hinaus; ein nachgetragener Stand steht als eigener Posten darin, damit Anfang und Ende aufgehen. */
     monatsdatei(l: Lesung, monat: string) {
       const vor = letzterTag(monatPlus(monat, -1)), fach = (wo: string, start: number) => { const a = l.buch.anker[wo] || [];

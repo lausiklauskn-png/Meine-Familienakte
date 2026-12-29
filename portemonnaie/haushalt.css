@@ -42,3 +42,4 @@
 .fkopf:has([data-ort=geld])~#astinhalt{max-width:860px;margin-left:auto;margin-right:auto}.fkopf:has([data-ort=geld])~.astnav{display:none}
 .fenster.ast .fkopf:has([data-ort=geld]){margin-bottom:4px;padding-top:5px;padding-bottom:5px}.fkopf:has([data-ort=geld]) h2{font-size:16px}.fkopf:has([data-ort=geld]) .rund{width:32px;height:32px}
 .hb-ziffern{font-size:34px;font-weight:700;letter-spacing:.22em;text-align:center;margin:6px 0;font-variant-numeric:tabular-nums;color:var(--ink)}#hb-gleich .reihe{flex-wrap:wrap}#hb-gleich>.pa-info{display:inline-block}.hb-worte{display:flex;flex-wrap:wrap;gap:0 10px;margin:0 -6px -4px}
+.hb-lz{display:flex;align-items:center;gap:6px;min-height:28px}.hb-lz .pa-info{display:inline-block;margin:0}.hb-lz .hb-wort{margin-left:auto;padding:2px 4px}[data-hb-druck]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
