@@ -4,8 +4,8 @@ import { capacitorStub } from "./_capacitor-stub.mjs";
 import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors } from "./_harness.mjs";
 
 const app = await startApp(), browser = await launchBrowser();
-const BRIEF = "Hallo,\nanbei die Liste zum Ausflug:\n\nName – Klasse\nZoraya Quendelin – 3a\nTjorven Ahlquist – 3a\n\n> Nachname, Vorname, Klasse\n> Osterwick, Kelvyn, 4b\n\nPreis 12,00 € je Kind.";
-const NAMEN = ["Zoraya", "Quendelin", "Tjorven", "Ahlquist", "Osterwick", "Kelvyn"];
+const BRIEF = "Hallo,\nanbei die Liste zum Ausflug:\n\nName – Klasse\nZoraya Quendelin – 3a\nTjorven Ahlquist – 3a\n\n> Nachname, Vorname, Klasse\n> Osterwick, Kelvyn, 4b\n\nDiagnosen: I10.90 G, E11.9 G\n\nName | Kundennummer\nOle Sandmoor | 85728997\n\nPreis 12,00 € je Kind.";
+const NAMEN = ["Zoraya", "Quendelin", "Tjorven", "Ahlquist", "Osterwick", "Kelvyn", "I10.90", "E11.9", "85728997"];
 async function postfach(alt) {
   const context = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" });
   await context.addInitScript(capacitorStub); if (alt) await context.addInitScript(() => { window.__faMaskeNamenAus = true; });

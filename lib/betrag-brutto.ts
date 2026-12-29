@@ -12,6 +12,8 @@ export type Brutto = { wert: string; cent: number; grund: string; sicher: boolea
 const davor = (zeile: string, f: TextFund) => zeile.slice(0, f.index).replace(/\s+/g, " ").trimStart().slice(-60);
 /** Wörter vor einem Betrag, die ihn ausschließen: Netto, Steuer, Zwischensumme, Rabatt, Einzelpreis, Menge … */
 const NICHT = /(netto|mwst|ust\b|umsatzsteuer|mehrwertsteuer|steuer\b|steuerbetrag|zwischen\s?summe|rabatt|skonto|nachlass|einzelpreis|e-?preis|stückpreis|je stück|pro stück|anzahlung|bereits bezahlt|abschlag(?:s)?zahlung erhalten|gutschrift)/i;
+/** Was ein Beleg nach der ersten Summe noch abzieht. */
+const ABZUG = /(rabatt|gutschein|gutschrift|nachlass|leergut|pfand|coupon|bonus|guthaben|anzahlung|abschlag|abzüglich)/i;
 /** Je früher in der Liste, desto eher der zu zahlende Betrag (Rangfolge). */
 const RANG: RegExp[] = [
   /(zu zahlen(?:der betrag)?|zahlbetrag|endbetrag|gesamtbetrag|rechnungsbetrag|bruttobetrag|gesamtsumme|brutto|offener betrag|noch zu zahlen)/i,
@@ -43,6 +45,13 @@ export function betragBrutto(text: string): Brutto | null {
   if (!gut.length) return null;
   // bester Rang; bei Gleichstand der letzte (die Summe steht unten), bei Rang 50 (ohne Wort) der größte
   const best = Math.min(...gut.map((k) => k.rang)), da = gut.filter((k) => k.rang === best);
-  const wahl = best === 50 ? da.sort((a, b) => b.f.cent - a.f.cent)[0] : da.sort((a, b) => b.f.zeile - a.f.zeile)[0];
+  let wahl = best === 50 ? da.sort((a, b) => b.f.cent - a.f.cent)[0] : da.sort((a, b) => b.f.zeile - a.f.zeile)[0];
+  // 2.28.148: „Brutto 50,00 / Gutschein 5,00- / Summe 45,00“ – zieht der Beleg darunter selbst etwas ab und nennt eine kleinere Summe, gilt diese. Nur, wenn die Rechnung
+  // auf den Cent aufgeht; Skonto nicht (das ist ein Angebot, kein Abzug). Gegenprobe-Schalter `__abzugAlt`.
+  if (best < 50 && !(globalThis as { __abzugAlt?: boolean }).__abzugAlt) for (const k of [...gut].sort((a, b) => b.f.zeile - a.f.zeile)) {
+    if (k.rang === 50 || k.f.zeile <= wahl.f.zeile || k.f.cent >= wahl.f.cent) continue;
+    const abzug = funde.filter((x) => x.zeile > wahl.f.zeile && x.zeile < k.f.zeile && ABZUG.test(zeilen[x.zeile]) && !/skonto/i.test(zeilen[x.zeile]));
+    if (abzug.length && abzug.reduce((n, x) => n + Math.abs(x.cent), 0) === wahl.f.cent - k.f.cent) { wahl = k; break; }
+  }
   return { wert: `${wahl.f.text} €`, cent: wahl.f.cent, grund: best === 50 ? "größter Betrag (ohne Netto/MwSt)" : `„${wahl.vor.trim().slice(-30)} ${wahl.f.text}“`, sicher: best < 50 && wahl.f.sicher, ...(wahl.f.sicher ? {} : { unklar: true as const }) };
 }

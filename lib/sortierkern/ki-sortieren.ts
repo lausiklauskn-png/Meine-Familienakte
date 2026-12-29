@@ -281,13 +281,19 @@ export function firmenBleiben(absender: ReadonlyArray<string | undefined | null>
  *  Vorher werden die Firmen zu ⟦Fn⟧ (ohne Bindestrich: die Maske hält Text mit drei Platzhaltern „⟦X-n⟧“ sonst für schon
  *  pseudonymisiert und ließe ihn ganz stehen), danach (`zurueck`) wieder zum Namen. Gilt für alle Texte eines Auftrags gleich. */
 export function firmenSchuetzen(firmen: readonly string[]): { schuetzen: (t: string) => string; zurueck: (t: string) => string } {
+  const alt = !!(globalThis as { __firmaMittendrin?: boolean }).__firmaMittendrin; // Gegenprobe
   const liste = [...new Set(firmen.filter((f) => f.length >= 3))].sort((a, b) => b.length - a.length);
-  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = liste.length ? new RegExp(liste.map(esc).join("|"), "gi") : null;
-  const nr = new Map(liste.map((f, i) => [f.toLowerCase(), i + 1]));
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), W = "[\\p{L}\\p{M}\\p{N}]";
+  // Nur als ganzes Wort (29.12.2026, Fund Workflow PDF Pro): die Firma „Otto“ machte sonst „Ottokar“ lesbar und aus „Ansprechpartner“ mit „Art“ „AnsprechpArtner“
+  const muster = liste.map((f) => (alt ? esc(f) : `${/^[\p{L}\p{M}\p{N}]/u.test(f) ? `(?<!${W})` : ""}${esc(f)}${/[\p{L}\p{M}\p{N}]$/u.test(f) ? `(?!${W})` : ""}`)).join("|");
+  // Hinter einer Anrede steht ein Mensch, keine Firma („Herr Otto Quendelin“): sonst zerreißt der Merker den Namen, und der Nachname bleibt lesbar
+  const re = liste.length ? new RegExp(alt ? muster : `(?<!(?<!${W})(?:Herrn?|Frau|Fräulein|Familie|Eheleute)[ \\t]+(?:(?:Dr|Prof|Dipl|med|Ing|jur)\\.(?:-Ing\\.)?[ \\t]*)*)(?:${muster})`, alt ? "gi" : "giu") : null;
+  // Jede Schreibweise bekommt ihre eigene Nummer, damit `zurueck` den Text zeichengleich herstellt („STADTWERKE“ bleibt groß)
+  const formen = [...liste], nr = new Map(liste.map((f, i) => [alt ? f.toLowerCase() : f, i + 1]));
+  const nummer = (m: string) => { const k = alt ? m.toLowerCase() : m; if (!nr.has(k)) { formen.push(m); nr.set(k, formen.length); } return nr.get(k); };
   return {
-    schuetzen: (t) => (re ? t.replace(re, (m) => `⟦F${nr.get(m.toLowerCase())}⟧`) : t),
-    zurueck: (t) => t.replace(/⟦F(\d+)⟧/g, (m, n) => liste[+n - 1] ?? m),
+    schuetzen: (t) => (re ? t.replace(re, (m) => `⟦F${nummer(m)}⟧`) : t),
+    zurueck: (t) => t.replace(/⟦F(\d+)⟧/g, (m, n) => formen[+n - 1] ?? m),
   };
 }
 

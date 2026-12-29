@@ -1,8 +1,8 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "d357abee4d2fba595d5040884b5f8fe27c250c36",
- "stand": "2026-12-28",
+ "commit": "9ddb975083594c73dee48d052d5110206b101038",
+ "stand": "2026-12-29",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
   "typen.ts": "bd49bffe1875d6120163899a6e38f2d735d1e29049100c9db0cf2a6fc1d01836",
@@ -21,7 +21,7 @@
   "fristwahl.ts": "5f4e339f68bfdab1da53e9b9898351b38ed5bcef44a3c9d6bacfce81cd6411ab",
   "fristwahl-daten.ts": "46ea4609f7c20ab759553e7898a3f543210e56be57588175299e55d1f50aae97",
   "htmltext.ts": "d56cde6580d29e10a03839fc99cda7b19460e04d518f9bbc1fc830c7fbb49822",
-  "ki-sortieren.ts": "27a2c8354c66998a7f810e025a63afa975a9a0bff3708710d1a83fc73183c269",
+  "ki-sortieren.ts": "234570c8cf0cc3d133f61c280a8b8b0ce42b82a3205823cbc74b3103f5436721",
   "lehrmodell.ts": "038df2574879a0c4ebe061e1aa4b5672152e7a13082c8075b9e1dce49e20c75c",
   "personen.ts": "44c87bdda3107b2b8173ae3a19c61f1330d6b230f95be0400349c78965918204",
   "ich.ts": "84bdab3f15713c39cfbb98c6f1568f118f61bbc940cbae557abe725b0581f4d4",
