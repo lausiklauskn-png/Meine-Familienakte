@@ -198,6 +198,7 @@ await probe("Tresor-Abgleich: Pro-Originale nur bei entsperrtem passendem Tresor
   assert.equal(r.changed.length, 1, "veränderte Pro-Bytes werden gemeldet");
 });
 await probe("Selbstanalyse-Schutz bleibt, produktive Meldung verordnet keinen „SOFTWARE TESTORDNER“", async () => {
+  localStorage.removeItem("familienakte-bestand-v1"); // ein anderes, neues Gerät: sonst gälte der leere Speicher (richtig) als Verlust
   const f = fs("Browser-Tresor"); await writeIndex(f.root, await readIndex(f.root));
   f.root.queryPermission = async () => "granted"; f.root.isSameEntry = async (o) => o === f.root;
   const fehler = await vault.scanInventoryFolder({ source: f.root, register: f.root }).then(() => null, (e) => e);

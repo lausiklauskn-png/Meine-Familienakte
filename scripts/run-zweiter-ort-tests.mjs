@@ -155,8 +155,8 @@ gruen("Zustand in einer Zeile");
   assert.deepEqual(z.aufraeumen([halb(eben), fertig(c)], K, name(c), 1, [eben], J), [name(eben)], "von hier begonnen → sofort");
   assert.deepEqual(z.aufraeumen([halb(a, "99999999-0000-0000-0000-000000000000"), fertig(c)], K, name(c), 1, [a], J), [], "fremde Einrichtung nie");
   assert.equal(z.juengsteEinrichtung([halb(c), fertig(a)])?.name, name(a)); assert.equal(z.juengsteEinrichtung([halb(c)]), null);
-  assert.ok(z.platzReicht(null, 5e9) && z.platzReicht(5e9, 2e9) && !z.platzReicht(5e9, 3.5e9));
-  gruen("Halbfertige: nie als Einrichtung erkannt, nie statt einer guten behalten, eigene sofort und ältere nach einer Stunde entfernt; Platz mit 2 GB Reserve");
+  assert.ok(z.platzReicht(null, 5e9) && z.platzReicht(7e9, 2e9) && !z.platzReicht(7e9, 2.1e9));
+  gruen("Halbfertige: nie als Einrichtung erkannt, nie statt einer guten behalten, eigene sofort und ältere nach einer Stunde entfernt; Platz mit 5 GB Reserve");
 }
 {
   const e = { kennung: K, ort: "a", name: "SSD", angelegt: a }, v = (geraet, x = {}) => ({ name: name(a), marke: { ...m(a), ...(geraet ? { geraet } : {}), ...x } });
@@ -180,5 +180,12 @@ gruen("Zustand in einer Zeile");
   gruen("Fehlen Originale, bleibt jede ältere Sicherung – außer ihr fehlten genau dieselben");
   const n0 = z.sicherungsAmpel({ ...e, stand: null }); assert.equal(n0.stufe, "hinweis"); assert.match(n0.satz, /konnte nicht geprüft werden/); assert.ok(!/✓|sicher –/.test(n0.satz));
   gruen("Heutiger Stand nicht lesbar: nicht grün, sondern „konnte nicht geprüft werden“ (Gegenprobe: mit lesbarem Stand grün)");
+}
+{
+  // 29.12.2026: knapper Hauptspeicher – 700 MB Kopie passte nach der alten Regel, brachte das Gerät aber unter die Schwelle, bei der Android den Speicher der App räumt.
+  assert.equal(z.PLATZ_RESERVE, 5e9); assert.ok(!z.platzReicht(2.8e9, 0.7e9), "knappster Augenblick: alte und neue Kopie liegen zugleich da"); assert.ok(z.platzReicht(5.7e9, 0.7e9) && !z.platzReicht(5.69e9, 0.7e9));
+  assert.match(z.platzHinweis(1.94e9, null, "2026-12-29"), /^Auf diesem Gerät sind nur noch 1,9 GB frei\. Bitte Platz schaffen, sonst kann Android Daten der App löschen\.$/);
+  assert.equal(z.platzHinweis(1.9e9, "2026-12-29", "2026-12-29"), null); assert.ok(z.platzHinweis(1.9e9, "2026-12-28", "2026-12-29")); assert.equal(z.platzHinweis(5e9, null, "x"), null); assert.equal(z.platzHinweis(null, null, "x"), null);
+  gruen("Wenig Platz: 5 GB Reserve auch im knappsten Augenblick; Hinweis unter 5 GB, einmal am Tag, nie wenn nicht messbar");
 }
 console.log(`\n${n} Gruppen grün.`);

@@ -1164,10 +1164,13 @@ async function indexNurLesen(handle: FileSystemDirectoryHandle): Promise<VaultIn
   const stand = await registerDateiLesen(await registerDir(handle), async (file) => (file.size ? registerStand(file) : null), (x) => !!x);
   if (stand && !stand.index) throw new VaultRegisterError("REGISTER_CORRUPTED", REGISTER_BESCHAEDIGT);
   if (!stand) {
-    const text = await readExistingRegisterText(handle, 0); if (text !== null) return kennungenEindeutig(parseIndex(text));
-    // Kein Verzeichnis: neu ist die Akte nur, wenn auch sonst nichts daliegt
-    if (!EINLESEN.has(handle) && await rettungPruefen(handle)) throw new VaultRegisterError("REGISTER_FEHLT", REGISTER_FEHLT);
-    return null;
+    // Kein Verzeichnis: neu ist die Akte nur, wenn auch sonst nichts daliegt. Schreibt es gerade jemand (zweites Fenster), kommt es gleich – bis zu gut einer Sekunde Geduld.
+    for (let versuch = 0; ; versuch++) {
+      const text = await readExistingRegisterText(handle, 0); if (text) return kennungenEindeutig(parseIndex(text));
+      if (EINLESEN.has(handle) || !await rettungPruefen(handle)) return null;
+      if (LAGE === "offen" || versuch >= 7) throw new VaultRegisterError("REGISTER_FEHLT", REGISTER_FEHLT);
+      await new Promise((ok) => setTimeout(ok, 10 * 2 ** versuch));
+    }
   }
   return stand.index;
 }

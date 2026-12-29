@@ -12,8 +12,12 @@ export const MARKE_FORMAT = "familienakte-zweiter-ort";
 /** 2.28.144 (Hauptspeicher mit 123 von 128 GB voll): auch auf dem Gerät nur die neueste. Beim Schreiben liegen kurz zwei da – erst schreiben und prüfen, dann die alte löschen. */
 export const BEHALTEN = { zweit: 1, geraet: 1 } as const;
 /** So viel muss nach der Kopie auf dem Gerät noch frei bleiben, sonst entfällt sie (die auf dem gewählten Speicher zählt). */
-export const PLATZ_RESERVE = 2e9;
+/** 29.12.2026: 5 GB statt 2. Android darf den Speicher einer WebView räumen, wenn weniger als rund 2 GB frei sind – die eigene Kopie darf das Gerät nie in diese Nähe bringen.
+ *  `frei` wird gemessen, solange die alte Kopie noch daliegt; `frei - brauche` ist also der knappste Augenblick (alte UND neue Kopie da), nicht erst der Stand nach dem Aufräumen. */
+export const PLATZ_RESERVE = 5e9;
 export const platzReicht = (frei: number | null, brauche: number) => frei === null || frei - brauche >= PLATZ_RESERVE;
+/** Ruhiger Hinweis auf der Startseite, höchstens einmal am Tag; null = genug frei oder nicht messbar. */
+export const platzHinweis = (frei: number | null, zuletzt: string | null, heute: string): string | null => frei === null || frei >= PLATZ_RESERVE || zuletzt === heute ? null : `Auf diesem Gerät sind nur noch ${(frei / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 })} GB frei. Bitte Platz schaffen, sonst kann Android Daten der App löschen.`;
 /** Halbfertige Sicherungen (Marke `fertig: false`) dieser Einrichtung gehen beim nächsten gelungenen Lauf – frühestens nach dieser Zeit, falls ein anderes Gerät gerade schreibt. */
 export const HALBFERTIG_MS = 60 * 60 * 1000;
 export type Ziel = keyof typeof BEHALTEN;

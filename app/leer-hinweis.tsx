@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BESTAND_EREIGNIS, dateienWort, geholtSatz, NACHTRAG_ERKLAERUNG, nachtragGeholtSatz, nachtragSatz, LEER_ERKLAERUNG, leerSatz, unterlagenWort } from "../lib/bestand";
 import { bestandBestaetigen, nachtragAufnehmen, nachtragLassen, nachtragPruefen, registerZurueckholen, type Nachtrag } from "./local-vault";
-import { speicherLeerPruefen, type GeraeteKopie, type LeerStand } from "./zweiter-ort";
+import { platzHinweisHeute, speicherLeerPruefen, type GeraeteKopie, type LeerStand } from "./zweiter-ort";
 import { InfoPopover } from "./ui-controls";
 
 /** Leerer Speicher (29.12.2026): sagt ruhig, was fehlt, statt „0“ zu zeigen, und holt es zurück – aus dem Ordner der Akte selbst, aus der Sicherung auf dem
@@ -40,4 +40,10 @@ export function NachtragHinweis({ akte, busy, onFertig, onFehler }: { akte: File
     <p className="ui-heading-help"><strong>{nachtragSatz(n)}</strong><InfoPopover label="Dateien ohne Eintrag erklären" text={NACHTRAG_ERKLAERUNG}/></p>
     <div className="button-row"><button type="button" className="button primary" disabled={busy || laeuft} onClick={() => void nehmen()} data-nachtrag-nehmen>Aufnehmen</button><button type="button" className="text-button" disabled={laeuft} onClick={() => { setN(null); void nachtragLassen(akte); }} data-nachtrag-lassen>So lassen</button></div>
   </section>;
+}
+/** Wenig Platz auf dem Gerät: ein ruhiger Satz, einmal am Tag. */
+export function PlatzHinweis() {
+  const [satz, setSatz] = useState<string | null>(null);
+  useEffect(() => { let lebt = true; void platzHinweisHeute().then((s) => { if (lebt && s) setSatz(s); }).catch(() => undefined); return () => { lebt = false; }; }, []);
+  return satz && <section className="card leer-hinweis platz-hinweis" role="status" data-platz-hinweis><p>{satz}</p><button type="button" className="icon-button" aria-label="Ausblenden" title="Ausblenden" onClick={() => setSatz(null)} data-platz-zu>×</button></section>;
 }

@@ -5,13 +5,13 @@
  *  Danach von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und auf Knopf. Jede Sicherung ist eine gewöhnliche
  *  Backup mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) seit 2.28.144 auch nur eine. Schlüssel und Ort merkt sich nur dieses Gerät. */
-import { BACKUP_IM_BACKUP, BEHALTEN, bleibtWegenFehlender, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, gleicheEinrichtung, halbfertigDarfWeg, HALBFERTIG_MS, platzReicht, vonDiesemGeraet, seitSicherung, istSicherungsName, jetztFaellig, markeBauen, markeLesen, juengsteEinrichtung, type Letzte, type SeitSicherung, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
+import { BACKUP_IM_BACKUP, BEHALTEN, bleibtWegenFehlender, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, gleicheEinrichtung, halbfertigDarfWeg, HALBFERTIG_MS, platzReicht, platzHinweis, vonDiesemGeraet, seitSicherung, istSicherungsName, jetztFaellig, markeBauen, markeLesen, juengsteEinrichtung, type Letzte, type SeitSicherung, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
 import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { datentraegerLaden, ortText } from "./datentraeger";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { altePasst, bestandGelesen, bestandGilt, bestandVerloren, darfSelbstSichern, geschrumpft, zahlAusFingerabdruck, zurueckgeholt, type Bestand } from "../lib/bestand";
-import { bestandMerker, bestandSetzen, isBrowserVault, registerRettung, rettungBelegeSetzen, sicherungAnsehen, type RegisterRettung, fileChecksum, folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungEnthalten, sicherungNachpruefen, writeFullFamilyBackup, type SicherungsFortschritt } from "./local-vault";
+import { androidApp, bestandMerker, bestandSetzen, isBrowserVault, registerRettung, rettungBelegeSetzen, sicherungAnsehen, type RegisterRettung, fileChecksum, folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungEnthalten, sicherungNachpruefen, writeFullFamilyBackup, type SicherungsFortschritt } from "./local-vault";
 import { fristAbgelaufen, mitFrist, NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
 import { BACKUP_ORDNER, festerBackupOrdner } from "../lib/backup-ordner";
 import { KOPF_DATEI } from "../lib/sicherung-krypto";
@@ -234,6 +234,12 @@ async function freierPlatz(): Promise<number | null> {
   if (p) { try { const r = await p.speicherplatz?.(); return typeof r?.frei === "number" ? r.frei : null; } catch { return null; } }
   try { const e = await navigator.storage?.estimate?.(); return e?.quota ? e.quota - (e.usage || 0) : null; } catch { return null; }
 }
+const PLATZ_MERKER = "familienakte-platz-hinweis-v1";
+/** Nur in der Android-App (dort räumt das System): Satz für heute oder null. Einmal gezeigt, kommt er erst morgen wieder. */
+export async function platzHinweisHeute(): Promise<string | null> {
+  if (!androidApp()) return null; const heute = new Date().toLocaleDateString("sv-SE"); let zuletzt: string | null = null; try { zuletzt = localStorage.getItem(PLATZ_MERKER); } catch { /* dann zeigen */ }
+  const satz = platzHinweis(await freierPlatz(), zuletzt, heute); if (satz) try { localStorage.setItem(PLATZ_MERKER, heute); } catch { /* kommt dann öfter */ } return satz;
+}
 /** Wie viel die Sicherungen auf diesem Gerät belegen (Bytes); null = keine oder nicht lesbar. */
 export async function geraeteKopienBytes(): Promise<number | null> {
   const summe = async (o: FileSystemDirectoryHandle): Promise<number> => { let n = 0; for await (const e of (o as DirIter).values()) n += e.kind === "directory" ? await summe(e as FileSystemDirectoryHandle) : (await (e as FileSystemFileHandle).getFile()).size; return n; };
@@ -419,7 +425,8 @@ async function sichernLauf(akte: FileSystemDirectoryHandle, appVersion: string, 
     let gewechselt = false;
     const ablegen = async (geraet?: ZweiterOrt["geraet"]) => { const aktuell = await zweiterOrtLesen(), l = letzte(); if (!aktuell || !gleicheEinrichtung(z, aktuell)) { gewechselt = Boolean(aktuell); if (aktuell && geraet) await merken({ ...aktuell, geraet }); return; } await merken({ ...aktuell, letzte: l, letzteGelungen: l!.ok ? l : aktuell.letzteGelungen, ...(geraet ? { geraet } : {}) }); };
     // Schritt 1 steht sofort fest und wird gemerkt – auch wenn die App während der Kopie auf dem Gerät geschlossen wird.
-    await ablegen(); if (!zweit.ok) { try { o.zielFehlt?.(zweit, wohin); } catch { /* nur Anzeige */ } if (o.auto) vorgangMelden({ id: "auto-backup", name: "Auto-Backup", text: `${wohin}: ${zweit.grund || "nicht gelungen"}` }); }
+    await ablegen(); window.dispatchEvent(new Event("familienakte:zweiter-ort")); // die Karte sagt sofort „gesichert“, nicht erst nach der Kopie auf dem Gerät
+    if (!zweit.ok) { try { o.zielFehlt?.(zweit, wohin); } catch { /* nur Anzeige */ } if (o.auto) vorgangMelden({ id: "auto-backup", name: "Auto-Backup", text: `${wohin}: ${zweit.grund || "nicht gelungen"}` }); }
     const go = await geraeteOrdner().catch(() => null), frei = go ? await freierPlatz() : null;
     const brauche = groesse || daten.documents.reduce((n, d) => n + (d.sizeBytes || 0), 0);
     const geraet: LaufErgebnis["geraet"] = dienst.signal.aborted ? { ok: false, ausgelassen: true, entfernt: 0, grund: `${KOPIE_GERAET} ausgelassen: angehalten.` } : !go ? { ok: false, entfernt: 0, grund: "Kein App-Speicher für Sicherungen auf diesem Gerät." }
