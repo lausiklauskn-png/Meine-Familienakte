@@ -29,17 +29,22 @@ const ERSETZEN = {
     ['`${FORMAT}|eigener-code`', '"familienakte|eigener-code"'],
     // Je Akte ein eigener Zugang (Ordner, OneDrive, Speicher der App): sonst mischte er beim Wechsel zwei Akten
     ['s.get("jetzt")', 's.get(akteKennung())'], ['s.put(a, "jetzt")', 's.put(a, akteKennung())'], ['s.delete("jetzt")', 's.delete(akteKennung())'], ['import { teilVonDing } from "./haushalt/gleich-akte.ts";', 'import { teilVonDing } from "./haushalt/gleich-akte.ts";\nimport { akteKennung } from "../anschluss.ts";']],
+  // Je Akte eine eigene Verbindung zur Einkaufsliste: das Exemplar bekommt die Kennung seiner Akte (app/portemonnaie.ts)
+  "src/einkaufsliste.ts": [['const DB = "PrivateAkteEinkaufsliste1"', 'const DB = "FamilienakteEinkaufsliste1"'], ['export function einkaufslisteBauen(lernen: (neu: Gelernt) => Promise<unknown>) {', 'export function einkaufslisteBauen(lernen: (neu: Gelernt) => Promise<unknown>, akte: string) {'],
+    ['merkOeffnen(DB, FACH)', 'merkOeffnen(`${DB}|${akte}`, FACH)'], ['sperre: "pa-einkaufsliste"', 'sperre: `fa-einkaufsliste|${akte}`']],
   "src/haushalt.ts": [['quelle: "private-akte"', 'quelle: "familienakte"']],
   "src/text-lesen.ts": [['"klone/familienakte/public/apps/workflow-pdf/vendor/tesseract/"', '"apps/workflow-pdf/vendor/tesseract/"'], ['"vendor/dokument/native-ocr-schrift.js"', '"vendor/ocr-schrift/native-ocr-schrift.js"'], ['const TEXT_DB = "PrivateAkteText1"', 'const TEXT_DB = "FamilienakteText1"']],
   "src/pdf-ersatz.ts": [['"klone/familienakte/public/vendor/pdfjs"', '"vendor/pdfjs"']],
-  "haushalt.js": [["'pa_pm_fach'", "'fa_pm_fach'"], ["'pa_family_server'", "'fa_family_server'", 3], ["'pa_bank_meldung_konto'", "'fa_bank_meldung_konto'", 2], ["die Private Akte einschalten", "die Familienakte einschalten"], ["die Private Akte ausschalten", "die Familienakte ausschalten"], ["das Symbol der Privaten Akte drücken", "das Symbol der Familienakte drücken"]],
+  "haushalt.js": [["'pa_pm_fach'", "'fa_pm_fach'"], ["'pa_family_server'", "'fa_family_server'", 3], ["'pa_bank_meldung_konto'", "'fa_bank_meldung_konto'", 2], ["die Private Akte einschalten", "die Familienakte einschalten"], ["die Private Akte ausschalten", "die Familienakte ausschalten"], ["das Symbol der Privaten Akte drücken", "das Symbol der Familienakte drücken"],
+    // Ohne Ziffern übergibt Mein Rezeptbuch die Liste nur an die Private Akte (Paketname und Signatur stehen dort fest)
+    [" Sind beide Apps auf demselben Handy, geht es dort ohne Ziffern: „Portemonnaie auf diesem Handy“ antippen.", ""]],
 };
 const HINWEIS = (p, was) => `Aus lausiklauskn-png/Private-Akte ${p} (${was}). Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs; Pin: portemonnaie/HERKUNFT.json.`;
 const aus = {}, legen = (p, b) => { aus[p] = Buffer.isBuffer(b) ? b : Buffer.from(b, "utf8"); };
 const ts = (p) => legen(p, `// @ts-nocheck – ${HINWEIS(p, ERSETZEN[p] ? "bis auf die benannten Ersetzungen gleich" : "Wortlaut gleich")}\n${ersetzen(text(p), ERSETZEN[p] || [], p)}`);
 
 for (const p of git("ls-tree", "--name-only", commit, "src/haushalt/").toString().trim().split("\n")) ts(p);
-for (const p of ["src/haushalt.ts", "src/abgleich.ts", "src/text-lesen.ts", "src/pdf-ersatz.ts", "src/merk-db.ts"]) ts(p);
+for (const p of ["src/haushalt.ts", "src/abgleich.ts", "src/einkaufsliste.ts", "src/text-lesen.ts", "src/pdf-ersatz.ts", "src/merk-db.ts"]) ts(p);
 for (const k of ["bookledger", "rezeptbuch"]) for (const d of JSON.parse(text(`klone/${k}.herkunft.json`)).auswahl) legen(`klone/${k}/${d}`, lies(`klone/${k}/${d}`));
 legen("haushalt.css", lies("haushalt.css"));
 for (const d of ["jsQR.js", "LICENSE"]) legen(`public/vendor/jsqr/${d}`, lies(`vendor/jsqr/${d}`));

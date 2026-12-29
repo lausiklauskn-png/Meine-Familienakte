@@ -23,7 +23,8 @@ type Satz = { id: string; recordType: string; status: string; createdAt: string;
 type Bezug = { id: string; fromType: string; fromId: string; toType: string; toId: string; relationType: string; source: string | null; notes: string | null; createdAt: string };
 type Akte = { records: Satz[]; relations: Bezug[]; sequences: never };
 export type Buch = { id: string | null; faecher: Fach[]; gelernt: Record<string, string>; regelmaessig: Regel[]; weg: string[]; anker: Record<string, Anker[]>; start: { am: string; zeit: string } | null; gesehen: Record<string, string>;
-  /** Gelesene Bons, zu denen noch eine Frage offen ist (0.9.70). Schlüssel: Unterlage, im Stapel „Unterlage#Nummer“. */ offen: Record<string, Offen>; /** So nennt der Nutzer eine Ware: Name vom Bon → sein Name */ namen: Record<string, string> };
+  /** Gelesene Bons, zu denen noch eine Frage offen ist (0.9.70). Schlüssel: Unterlage, im Stapel „Unterlage#Nummer“. */ offen: Record<string, Offen>; /** So nennt der Nutzer eine Ware: Name vom Bon → sein Name */ namen: Record<string, string>;
+  /** Bon und Einkaufsliste (0.9.77): „Name auf dem Bon|Zeile der Liste“ → ja oder nein */ liste: Record<string, string> };
 type Offen = { bon: Bon; titel: string; grund: string; artikel: Artikel[]; seite: number; teil?: number };
 type KontoKurz = { id: string; bank: string; name: string; iban: string; anfangCent: number; anfangAm: string };
 type Zeile = { valuta: string; buchung?: string; betragCent: number; richtung: string; zweck: string; gegen: string };
@@ -43,14 +44,14 @@ export function centLesen(eingabe: string): number | null {
   const c = Math.round(Number(/^\d+\.\d{1,2}$/.test(z) ? z : z.replace(/\./g, "").replace(",", ".")) * 100); return Number.isSafeInteger(c) ? (neg ? -c : c) : null;
 }
 
-const leeresBuch = (): Buch => ({ id: null, faecher: FAECHER_START.map((f) => ({ ...f })), gelernt: {}, regelmaessig: [], weg: [], anker: {}, start: null, gesehen: {}, offen: {}, namen: {} });
+const leeresBuch = (): Buch => ({ id: null, faecher: FAECHER_START.map((f) => ({ ...f })), gelernt: {}, regelmaessig: [], weg: [], anker: {}, start: null, gesehen: {}, offen: {}, namen: {}, liste: {} });
 const lebt = (r: Satz) => r.status !== "archiviert";
 function buchAus(records: Satz[]): Buch {
   const r = records.find((x) => x.recordType === "object" && lebt(x) && x.data.haushaltsbuch), b = leeresBuch(); if (!r) return b;
   const d = structuredClone(r.data) as Partial<Buch>;
-  return { id: r.id, faecher: Array.isArray(d.faecher) && d.faecher.length ? d.faecher : b.faecher, gelernt: d.gelernt || {}, regelmaessig: d.regelmaessig || [], weg: d.weg || [], anker: d.anker || {}, start: d.start || null, gesehen: d.gesehen || {}, offen: d.offen || {}, namen: d.namen || {} };
+  return { id: r.id, faecher: Array.isArray(d.faecher) && d.faecher.length ? d.faecher : b.faecher, gelernt: d.gelernt || {}, regelmaessig: d.regelmaessig || [], weg: d.weg || [], anker: d.anker || {}, start: d.start || null, gesehen: d.gesehen || {}, offen: d.offen || {}, namen: d.namen || {}, liste: d.liste || {} };
 }
-const buchDaten = (b: Buch) => ({ title: "Haushaltsbuch", haushaltsbuch: true, faecher: b.faecher, gelernt: b.gelernt, regelmaessig: b.regelmaessig, weg: b.weg, anker: b.anker, start: b.start, gesehen: b.gesehen, offen: b.offen, namen: b.namen });
+const buchDaten = (b: Buch) => ({ title: "Haushaltsbuch", haushaltsbuch: true, faecher: b.faecher, gelernt: b.gelernt, regelmaessig: b.regelmaessig, weg: b.weg, anker: b.anker, start: b.start, gesehen: b.gesehen, offen: b.offen, namen: b.namen, ...(Object.keys(b.liste).length ? { liste: b.liste } : {}) });
 /** Buchung mit dem, was auf dem Bon stand. `teil`/`seite`: der wievielte Bon in einem Stapel. */
 export type Einkauf = Buchung & { artikel?: Artikel[]; seite?: number; teil?: number; /** von der Bank-App gemeldet */ meldung?: boolean; /** Der Bon liegt auf dem anderen Gerät */ bonFern?: boolean };
 const mitBon = (b: Einkauf) => !!(b.bon || b.bonFern);
@@ -356,6 +357,8 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     wareNennen: (alt: string, neu: string) => schreiben("Ware benannt", ({ buch }) => { const k = artikelSchluessel(alt), n = text(neu, 60); if (!k) return;
       for (const [v, z] of Object.entries(buch.namen)) if (artikelSchluessel(z) === k) { if (n) buch.namen[v] = n; else delete buch.namen[v]; }
       if (n && artikelSchluessel(n) !== k) buch.namen[k] = n; else if (n && n !== alt) buch.namen[k] = n; else delete buch.namen[k]; }),
+    /** Bestätigt oder verneint: dieser Artikel ist diese Zeile der Einkaufsliste. `null` vergisst es wieder. */
+    listeLernen: (neu: Record<string, string | null>) => schreiben("Artikel der Einkaufsliste zugeordnet", ({ buch }) => { for (const [k, w] of Object.entries(neu)) if (w) buch.liste[k] = w; else delete buch.liste[k]; }),
     waren: (l: Lesung, monat: string | null) => waren(l.echte.filter((b) => !b.umbuchung), l.buch.namen, (b) => !monat || monatVon(b.am) === monat),
     artikelRest, stueckpreis, artikelSchluessel,
     /** Bon aus dem Portemonnaie ablegen; dieselbe Datei liegt nur einmal in der Akte. */

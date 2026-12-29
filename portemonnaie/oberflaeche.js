@@ -171,7 +171,7 @@ const hbOrtWahl = (an, name = 'wo') => `<select class="feld" name="${name}" aria
 async function hbLaden(){ hb.l = await H().lesen(); }
 /* Nach jeder Änderung: neu lesen, neu zeichnen. Eine Meldung mit Knöpfen (Rückgängig, Immer so) steht oben im Portemonnaie, bis die nächste kommt. */
 async function hbTun(arbeit, meldung, knoepfe){
-  try { const r = await arbeit(); hbGleichen(false); await pmLaden(false); hb.meldung = meldung ? { text: typeof meldung === 'function' ? meldung(r) : meldung, knoepfe: (typeof knoepfe === 'function' ? knoepfe(r) : knoepfe) || [] } : null; stadtNeu(); hbInsBild(); return r; }
+  try { const r = await arbeit(); hbGleichen(false); await pmLaden(false); hb.meldung = meldung ? { text: typeof meldung === 'function' ? meldung(r) : meldung, knoepfe: (typeof knoepfe === 'function' ? knoepfe(r) : knoepfe) || [] } : null; stadtNeu(); hbInsBild(); if (hb.li?.l?.an) void hbListe(); return r; }
   catch (e) { toast(fehlerText(e)); return null; }
 }
 const hbInsBild = () => { const m = hb.meldung && document.querySelector('#hb-meldung'); if (m) { const r = m.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) m.scrollIntoView({block:'center'}); } };
@@ -186,7 +186,7 @@ async function hbBons(nur){
     if (r.gezaehlt.length) { const n = r.gezaehlt, t = n.length === 1 ? `Bon gezählt: ${n[0].titel}, ${hbEuro(-n[0].cent)}.` : `${n.length} Bons gezählt, zusammen ${hbEuro(-n.reduce((a, x) => a + x.cent, 0))}.`;
       if (s.offen === 'geld') { await pmLaden(false); hb.meldung = { text:t, knoepfe:[hbRueck(n.map(x => x.id))] }; } else toast(t); }
     if (s.offen === 'geld') { if (r.gezaehlt.length || JSON.stringify(hb.fragen) !== alt) stadtNeu(); } else { const e = document.querySelector('.ak-z[data-k=geld] em'); if (e && hb.fragen.length) e.textContent = hb.fragen.length === 1 ? '1 Frage' : hb.fragen.length + ' Fragen'; }
-    if (gemeldet || r.gezaehlt.length) hbGleichen(false); if (!hb.nachgetragen) { hb.nachgetragen = true; void hbArtikelNach(); }
+    if (gemeldet || r.gezaehlt.length) hbGleichen(false); void hbListe(); if (!hb.nachgetragen) { hb.nachgetragen = true; void hbArtikelNach(); }
   } catch { /* beim nächsten Öffnen wieder */ } finally { hb.prueft = false; hbLauf(''); }
   return r;
 }
@@ -275,6 +275,52 @@ addEventListener('privateakte:abgeglichen', async ev => { const d = ev.detail; h
   else if (s.offen === 'geld' && hb.tab === 'konto' && !hb.gl.schritt) stadtNeu(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) hbGleichen(); }); addEventListener('online', () => hbGleichen()); setInterval(() => { if (!document.hidden) hbGleichen(); }, 60000);
 
+/* ---------- Bon hakt die Einkaufsliste ab (0.9.77; src/einkaufsliste.ts, Zuordnung src/haushalt/liste.ts) ---------- */
+const EL = () => T()?.einkaufsliste;
+const HB_LISTE_INFO = 'Die Liste kommt aus Mein Rezeptbuch. Liest die Akte einen Bon, hakt sie ab, was darauf steht. Ist sie nicht sicher, fragt sie und merkt sich die Antwort. Du kannst hier auch etwas dazuschreiben. Läden, Beträge und Bons gehen nie dorthin. Es läuft verschlüsselt über den Server von Family-Projekt, solange die Akte offen ist.';
+const hbListeNeu = (teil = {}, ueberall) => { hb.li = { ...hb.li, ...teil }; if (s.offen === 'geld' && (ueberall || hb.tab === 'konto' || hb.tab === 'einkaeufe')) stadtNeu(); };
+function hbListeKarte(){
+  const g = hb.li; if (!EL() || !g?.l) return ''; const karte = x => `<div class="karte hb-karte" id="hb-liste">${`<b>Einkaufsliste abhaken</b>${infoI(HB_LISTE_INFO, 'liste')}`}${x}</div>`, zu = '<button class="knopf hell" type="button" data-a="hb-liste-zu">Abbrechen</button>';
+  if (g.schritt === 'warten') return karte(`<p data-hb-liste="warten">Verbinde …</p><div class="reihe" style="margin:0">${zu}</div>`);
+  if (g.schritt === 'pruefen') return karte(`<p style="margin:4px 0">Steht in Mein Rezeptbuch dieselbe Zahl?</p><p class="hb-ziffern" data-hb-pruefzahl>${esc(g.zahl)}</p><div class="reihe" style="margin:0"><button class="knopf pm-knopf" data-a="hb-liste-ja">Ja, dieselbe</button><button class="knopf hell" data-a="hb-liste-nein">Nein</button></div>`);
+  if (g.schritt === 'zahl') return karte(`<form class="felder hb-klein" data-form="hb-liste-zahl"><label>Vier Ziffern aus Mein Rezeptbuch${infoI('In Mein Rezeptbuch: Einstellungen › Sichern › „Mit anderen Geräten abgleichen“ › „Weiteres Gerät“ › „Nur die Einkaufsliste“.', 'liste-zahl')}<input class="feld" name="z" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000"></label><div class="reihe" style="margin:0"><button class="knopf pm-knopf" type="submit">Verbinden</button>${zu}</div></form>`);
+  if (!g.l.an) return karte('<div class="reihe" style="margin:6px 0 0"><button class="knopf pm-knopf" data-a="hb-liste-dazu">Mit Mein Rezeptbuch verbinden</button></div>');
+  return karte(`<p style="margin:4px 0" data-hb-liste="${g.l.fehler ? 'fehler' : 'an'}">Verbunden, ${hbZahlWort(g.l.offen.length, 'Sache', 'Sachen')} offen.<br><small style="color:${g.l.fehler ? 'var(--red)' : 'var(--muted)'}">${g.l.fehler ? esc(g.l.fehler) : ''}${g.l.zuletzt ? `${g.l.fehler ? ' Zuletzt' : 'Abgeglichen'} ${hbUhr(g.l.zuletzt)}.` : ''}</small></p><div class="hb-worte"><button class="hb-wort" data-a="hb-liste-jetzt">Jetzt abgleichen</button><button class="hb-wort" data-a="hb-liste-ende">Beenden</button></div>`);
+}
+/* Unter „Einkäufe“: eine Zeile, ein Tipp zeigt, was noch offen ist */
+const hbListeZeile = () => { const l = hb.li?.l; if (!l?.an) return ''; const auf = hb.li.auf !== false; return `<button class="hb-liste-zeile" data-a="hb-liste-auf" aria-expanded="${auf}"><span>Einkaufsliste</span><span>${l.offen.length ? `${l.offen.length} offen` : 'alles da'}</span></button>${auf && l.offen.length ? `<p class="hb-liste-offen" data-hb-liste-offen>${l.offen.map(x => esc(x.menge ? `${x.menge} ${x.name}` : x.name)).join(' · ')}</p>` : ''}${auf ? '<form class="reihe hb-liste-dazu" data-form="hb-liste-neu"><input class="feld" name="t" maxlength="120" placeholder="Was fehlt noch?" aria-label="Auf die Einkaufsliste schreiben" autocomplete="off" enterkeyhint="done"><button class="chip" type="submit">Dazu</button></form>' : ''}`; };
+function hbListeFrage(){
+  const f = hb.li?.fragen || []; if (!f.length || hb.fragen.length) return ''; const l = f.slice(0, 8), an = hb.li.an || {};
+  return `<div class="karte hb-frage hb-liste-frage" data-hb-frage="liste"><b>Einkaufsliste: ist es das?</b>${l.map((x, i) => `<label class="hb-haken"><input type="checkbox" data-hb-liste-an="${i}" ${(an[i] ?? x.an) ? 'checked' : ''}><span>${esc(x.menge ? `${x.menge} ${x.name}` : x.name)} <small>Bon: ${esc(x.artikel)}${x.knapp ? `, nur ${esc(x.knapp)}` : ''}</small></span></label>`).join('')}<div class="hb-worte"><button class="hb-wort" data-a="hb-liste-antwort">Fertig</button></div></div>`;
+}
+/* Neue Bons gegen die Liste halten: nach jedem Bon, beim Öffnen des Portemonnaies, wenn das Netz wiederkommt. Nie zweimal zugleich. */
+let hbListeLauf = null, hbListeNochmal = false;
+async function hbListe(still){
+  if (!EL()) return; if (hbListeLauf) { hbListeNochmal = true; return hbListeLauf; }
+  return hbListeLauf = (async () => { try {
+    const l0 = await EL().lage(); if (!l0.an) { if (!hb.li?.l || hb.li.l.an) hbListeNeu({ l:l0, fragen:[] }); return; } if (!hb.li?.l) hb.li = { ...hb.li, l:l0 };
+    const r = await EL().pruefen(await H().lesen()); while (hb.liest || hb.prueft) await new Promise(ja => setTimeout(ja, 150)); /* erst sagt der Bon, was er ist */ if (r.lage.an && !(await EL().lage()).an) return; /* inzwischen abgemeldet */ const alt = JSON.stringify([hb.li?.fragen, hb.li?.l]); if (JSON.stringify(hb.li?.fragen) !== JSON.stringify(r.fragen)) hb.li = { ...hb.li, an:{} }; hb.li = { ...hb.li, l:r.lage, fragen:r.fragen };
+    if (r.ab.length) { const t = `Einkaufsliste: ${r.ab.length > 3 ? `${r.ab.length} Sachen` : r.ab.map(x => x.name).join(', ')} abgehakt.`, k = { wort:'Haken zurück', tun:() => hbListeZurueck(r.ab.map(x => x.schluessel)) };
+      if (s.offen === 'geld') { hb.meldung = hb.meldung ? { text:`${hb.meldung.text} ${t}`, knoepfe:[...hb.meldung.knoepfe, k] } : { text:t, knoepfe:[k] }; stadtNeu(); hbInsBild(); } else if (!still) toast(t); }
+    else if (JSON.stringify([hb.li.fragen, hb.li.l]) !== alt && s.offen === 'geld' && !document.activeElement?.closest?.('#fensterort form')) stadtNeu();
+  } catch { /* beim nächsten Mal */ } finally { hbListeLauf = null; if (hbListeNochmal) { hbListeNochmal = false; void hbListe(still); } } })();
+}
+async function hbListeZurueck(schluessel, gelernt = []){ try { if (gelernt.length) await H().listeLernen(Object.fromEntries(gelernt.map(k => [k, null]))); const l = await EL().zurueck(schluessel); hb.meldung = { text:'Steht wieder offen auf der Liste.', knoepfe:[] }; hbListeNeu({ l }, true); } catch (e) { toast(fehlerText(e)); } }
+document.addEventListener('change', ev => { const i = ev.target.dataset?.hbListeAn; if (i !== undefined) hb.li.an = { ...hb.li.an, [i]:ev.target.checked }; });
+/* Verbinden ohne Ziffern (Klaus 29.12.2026, 0.9.78): Mein Rezeptbuch auf demselben Handy hat seine Einkaufsliste herübergereicht (Android, ListeAnnehmen). Hier ein „Ja“, dann läuft es wie mit den vier Ziffern. */
+async function hbAngebot(){
+  let a; try { a = await window.Capacitor.Plugins.PaListe.holen(); } catch { return; } if (!a?.liste) return;
+  for (let i = 0; i < 300 && (echt.liste === null || !EL()); i++) await new Promise(ja => setTimeout(ja, 200)); if (!EL()) return;
+  try { const da = await EL().kennt(a); if (da === 'gleich') { toast('Die Einkaufsliste ist schon verbunden.'); return void hbListe(); }
+    if (!await PAFrage('Einkaufsliste verbinden?', `Dein Portemonnaie hakt dann in Mein Rezeptbuch ab, was auf dem Bon steht.${da ? ' Die bisherige Verbindung endet.' : ''}`)) return;
+    const l = await EL().uebernehmen(a, 'Portemonnaie', await H().lesen()); hb.li = { l }; toast(l.fehler || `Verbunden, ${hbZahlWort(l.offen.length, 'Sache', 'Sachen')} offen.`);
+    if (!$('rahmenort').innerHTML && !window.PADok?.offen && (!$('fensterort').innerHTML || s.offen === 'geld')) { hb.tab = 'einkaeufe'; fStadt('geld'); await pmLaden(); }
+  } catch (e) { toast(fehlerText(e)); }
+}
+/* Dreifach nachgesehen (Ereignis, Zurückkehren, Start): abgeholt wird das Angebot trotzdem nur einmal */
+if (window.Capacitor?.isNativePlatform?.() && window.Capacitor.Plugins?.PaListe) { window.Capacitor.Plugins.PaListe.addListener?.('da', () => void hbAngebot()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void hbAngebot(); }); setTimeout(hbAngebot); }
+addEventListener('online', () => { if (hb.li?.l?.an) void hbListe(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden && hb.li?.l?.an) void hbListe(true); });
+
 /* ---------- Ansicht ---------- */
 function hbAnsicht(){
   const b = H().blick(hb.l, pm.monat), hatWas = hb.l.echte.length || hb.l.buch.start;
@@ -283,11 +329,11 @@ function hbAnsicht(){
   return kopf + `<div class="karte hb-oben"><div class="hb-zahlen"><span>Eingenommen<b id="hb-ein">${hbEuro(b.ein)}</b></span><span>Ausgegeben<b id="hb-aus">${hbEuro(b.aus)}</b></span><span>Übrig<b id="hb-uebrig">${hbEuro(b.uebrig)}</b></span></div>
     <div class="hb-staende">${b.staende.map(x => `<button data-a="hb-stand" data-wo="${esc(x.id)}" aria-expanded="${hb.form === 'stand:' + x.id}"><span>${esc(x.name)}</span> <b ${x.id === 'bar' ? 'id="pm-rest"' : `data-hb-konto="${esc(x.id)}"`}>${hbEuro(x.cent)}</b>${x.geschaetzt ? ' <span class="marke2 m-arbeit">geschätzt</span>' : x.bestaetigtAm ? ` <small>Auszug vom ${hbTagKurz(x.bestaetigtAm)}</small>` : ''}${x.vorgemerkt ? ` <small>davon vorgemerkt ${hbEuro(Math.abs(x.vorgemerkt))}</small>` : ''}</button>`).join('')}</div>
     ${b.rest.map(r => `<p class="hb-rest" data-hb-rest="${esc(r.wo)}">Nicht zugeordnet (${esc(r.name)}): ${hbVor(r.cent)}</p>`).join('')}${hb.form?.startsWith('stand:') ? hbStandForm(hb.form.slice(6), b) : ''}</div>
-   <p class="hb-lauf" id="hb-lauf" role="status" ${hb.lauf ? '' : 'hidden'}>${hb.lauf ? esc(hb.lauf) + ' …' : ''}</p>${hbMeldung()}${!hb.l.buch.start ? hbStartKarte(true) : ''}${hbFrage()}
+   <p class="hb-lauf" id="hb-lauf" role="status" ${hb.lauf ? '' : 'hidden'}>${hb.lauf ? esc(hb.lauf) + ' …' : ''}</p>${hbMeldung()}${!hb.l.buch.start ? hbStartKarte(true) : ''}${hbFrage()}${hbListeFrage()}
    <div class="reiter pm-faecher" role="tablist">${[['uebersicht', 'Übersicht'], ['buchungen', 'Buchungen'], ['einkaeufe', 'Einkäufe'], ['konto', 'Konto']].map(([t, n]) => `<button class="chip ${hb.tab === t ? 'an' : ''}" role="tab" aria-selected="${hb.tab === t}" data-a="pm-fach" data-f="${t}">${n}</button>`).join('')}</div>
-   ${hb.tab === 'buchungen' ? hbBuchungen(b) : hb.tab === 'einkaeufe' ? hbEinkaeufe() : hb.tab === 'konto' ? pmBank() + hbBankKarte() + hbGleichKarte() + hbWeg() : hbUebersicht(b)}`;
+   ${hb.tab === 'buchungen' ? hbBuchungen(b) : hb.tab === 'einkaeufe' ? hbEinkaeufe() : hb.tab === 'konto' ? pmBank() + hbBankKarte() + hbGleichKarte() + hbListeKarte() + hbWeg() : hbUebersicht(b)}`;
 }
-const hbMeldung = () => hb.meldung ? `<div class="hb-meldung" id="hb-meldung" role="status"><span>${esc(hb.meldung.text)}</span>${hb.meldung.knoepfe.map((k, i) => `<button class="hb-wort" data-a="hb-m" data-i="${i}">${esc(k.wort)}</button>`).join('')}<button class="hb-x" data-a="hb-m-zu" aria-label="Meldung schließen">${ic('zu')}</button></div>` : '';
+const hbMeldung = () => hb.meldung ? `<div class="hb-meldung ${hb.meldung.knoepfe.length > 1 ? 'zwei' : ''}" id="hb-meldung" role="status"><span>${esc(hb.meldung.text)}</span>${hb.meldung.knoepfe.map((k, i) => `<button class="hb-wort" data-a="hb-m" data-i="${i}">${esc(k.wort)}</button>`).join('')}<button class="hb-x" data-a="hb-m-zu" aria-label="Meldung schließen">${ic('zu')}</button></div>` : '';
 function hbStartKarte(spaeter){
   if (spaeter && hb.form !== 'start') return `<button class="knopf pm-knopf voll" data-a="hb-form" data-f="start">Anfangsstand eingeben</button>`;
   return `<form class="karte felder hb-start" data-form="hb-start"><b>${spaeter ? 'Was ist gerade da?' : 'Womit fängst du an?'}</b><span class="lesestand" style="margin:0">Ungefähr reicht. Du kannst es jederzeit ändern.</span>
@@ -337,14 +383,17 @@ function hbRegelForm(r){ const konto = hb.l.konten[0]?.id || 'bar';
     <div class="reihe" style="margin:0"><button class="knopf pm-knopf" name="art" value="aus" style="flex:1">− Ausgabe</button><button class="knopf pm-knopf" name="art" value="ein" style="flex:1">+ Einnahme</button>${r ? `<button class="knopf hell" type="button" data-a="hb-regel-weg" data-id="${esc(r.id)}">Beenden</button>` : ''}<button class="knopf hell" type="button" data-a="hb-form" data-f="">Abbrechen</button></div></form>`; }
 
 /* ---------- Buchungen ---------- */
-function hbBuchungen(){
-  const l = hb.l.alle.filter(b => b.am.slice(0, 7) === pm.monat).reverse(), heute = hb.l.heute, v = hb.bonLesung, konto = v?.zahlart === 'karte' ? (hb.l.konten.length > 1 ? '' : hb.l.konten[0]?.id) : 'bar';
-  return `<label class="knopf pm-knopf voll" for="pm-bon">${ic('kamera')} ${hb.liest ? 'Bon wird gelesen …' : 'Bon fotografieren'}</label><label class="hb-datei" for="pm-bon-datei">oder Datei wählen</label>
-   <form class="felder pm-form" data-form="posten">${hb.bon ? `<p class="lesestand" id="pm-bonzeile" style="margin:0">Bon: ${esc(hb.bon.name)}${v && v.cent ? ' · erkannt ' + hbEuro(v.cent) : ' · kein Betrag erkannt'}. Bitte prüfen. <button type="button" class="knopf hell klein" data-a="pm-bon-weg">Bon weg</button></p>` : ''}
+function hbPostenForm(){
+  const heute = hb.l.heute, v = hb.bonLesung, konto = v?.zahlart === 'karte' ? (hb.l.konten.length > 1 ? '' : hb.l.konten[0]?.id) : 'bar';
+  return `<form class="felder pm-form" data-form="posten">${hb.bon ? `<p class="lesestand" id="pm-bonzeile" style="margin:0">Bon: ${esc(hb.bon.name)}${v && v.cent ? ' · erkannt ' + hbEuro(v.cent) : ' · kein Betrag erkannt'}. Bitte prüfen. <button type="button" class="knopf hell klein" data-a="pm-bon-weg">Bon weg</button></p>` : ''}
     <div class="hb-zwei"><input class="feld" name="t" placeholder="Wo oder was?" aria-label="Wo oder was" value="${hb.bon ? esc(v?.laden || 'Einkauf') : ''}" autocomplete="off"><input class="feld" name="b" inputmode="decimal" placeholder="Betrag" aria-label="Betrag" autocomplete="off" value="${v?.cent ? esc(hbZahl(v.cent)) : ''}">
      <input class="feld" type="date" name="am" value="${v?.tag || (pm.monat === heute.slice(0, 7) ? heute : pm.monat + '-01')}" aria-label="Tag">${hbOrtWahl(konto ?? 'bar')}
      <select class="feld" name="fach" aria-label="Fach"><option value="">Fach von selbst</option>${hbFaecher().map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select></div>
-    <div class="reihe" style="margin:0"><button class="knopf pm-knopf" name="art" value="aus" style="flex:1">− Ausgabe</button><button class="knopf pm-knopf" name="art" value="ein" style="flex:1">+ Einnahme</button><button class="knopf pm-knopf" name="art" value="ab" style="flex:1">Abgehoben</button></div></form>
+    <div class="reihe" style="margin:0"><button class="knopf pm-knopf" name="art" value="aus" style="flex:1">− Ausgabe</button><button class="knopf pm-knopf" name="art" value="ein" style="flex:1">+ Einnahme</button><button class="knopf pm-knopf" name="art" value="ab" style="flex:1">Abgehoben</button></div></form>`;
+}
+function hbBuchungen(){
+  const l = hb.l.alle.filter(b => b.am.slice(0, 7) === pm.monat).reverse();
+  return `<label class="knopf pm-knopf voll" for="pm-bon">${ic('kamera')} ${hb.liest ? 'Bon wird gelesen …' : 'Bon fotografieren'}</label><label class="hb-datei" for="pm-bon-datei">oder Datei wählen</label>${hbPostenForm()}
    <div class="liste" id="pm-liste" style="margin-top:12px">${l.map(hbZeile).join('') || '<p class="leer">Noch nichts in diesem Monat.</p>'}</div>`;
 }
 const HB_STAND = {vorgemerkt:['m-arbeit', 'vorgemerkt'], bestaetigt:['m-ok', 'bestätigt'], geschaetzt:['m-arbeit', 'geschätzt']};
@@ -363,7 +412,7 @@ const hbMenge = x => x.e === 'g' && x.m && x.a === 1 ? `${String(x.m).replace('.
 function hbArtikelListe(b){
   if (b.cent >= 0 || b.umbuchung || b.erzeugt || (!b.bon && !b.bonFern && !b.artikel?.length)) return ''; const l = b.artikel || [], rest = H().artikelRest(l, b.cent), form = (x, nr) => `<form class="felder hb-klein" data-form="hb-artikel" data-id="${esc(b.id)}" data-nr="${nr}"><div class="hb-drei"><label>Was?<input class="feld" name="n" maxlength="80" autocomplete="off" value="${esc(x?.n || '')}"></label><label>Anzahl<input class="feld" name="a" inputmode="decimal" autocomplete="off" value="${x ? String(x.a).replace('.', ',') : 1}"></label><label>Zusammen<input class="feld" name="b" inputmode="decimal" autocomplete="off" value="${x ? esc(hbZahl(x.c)) : rest > 0 ? esc(hbZahl(rest)) : ''}"></label></div>
     <div class="reihe" style="margin:0"><button class="knopf pm-knopf" type="submit" style="flex:1">Speichern</button>${x ? `<button class="knopf hell" type="button" data-a="hb-artikel-weg" data-id="${esc(b.id)}" data-nr="${nr}">Weg</button>` : ''}<button class="knopf hell" type="button" data-a="hb-artikel" data-k="">Abbrechen</button></div></form>`;
-  return `<div class="hb-innen hb-artikel"><b>Gekauft</b>${l.map((x, nr) => { const k = `${b.id}:${nr}`; return `<button class="hb-posten ${x.x ? 'neben' : ''}" data-a="hb-artikel" data-k="${esc(k)}" aria-expanded="${hb.artikel === k}"><span>${hbMenge(x) ? `<small>${hbMenge(x)}</small> ` : ''}${esc(x.n)}</span><span class="hb-cent">${hbEuro(x.c)}</span></button>${hb.artikel === k ? form(x, nr) : ''}`; }).join('')}
+  return `<div class="hb-innen hb-artikel"><b>Gekauft</b>${l.map((x, nr) => { const k = `${b.id}:${nr}`; return `<button class="hb-posten ${x.x ? 'neben' : ''}" data-a="hb-artikel" data-k="${esc(k)}" aria-expanded="${hb.artikel === k}"><span>${hbMenge(x) ? `<small>${hbMenge(x)}</small> ` : ''}${esc(x.n)}${EL()?.getroffen(b.id, x.n) ? ' <small data-hb-auf-liste>✓ Liste</small>' : ''}</span><span class="hb-cent">${hbEuro(x.c)}</span></button>${hb.artikel === k ? form(x, nr) : ''}`; }).join('')}
     ${l.length && rest ? `<p class="hb-rest" data-hb-offen>${rest > 0 ? 'Nicht gelesen' : 'Zu viel gelesen'}: ${hbEuro(Math.abs(rest))}</p>` : ''}${hb.artikel === b.id + ':neu' ? form(null, 'neu') : `<button class="knopf hell klein" data-a="hb-artikel" data-k="${esc(b.id)}:neu">${ic('plus')} Artikel</button>`}</div>`;
 }
 function hbWarenListe(){
@@ -378,7 +427,8 @@ function hbWareAuf(x){
     ${preise.slice(0, 30).map(k => `<button class="hb-posten" data-a="hb-zum-kauf" data-id="${esc(k.buchung)}" data-am="${k.am}"><span>${tagText(k.am)} · ${esc(k.laden)}${hbMenge(k) || k.p?.je === 'kg' ? ` <small>${hbMenge(k)}${k.p ? `, ${hbEuro(k.p.cent)} je ${k.p.je}` : ''}</small>` : ''}</span><span class="hb-cent">${hbEuro(k.c)}</span></button>`).join('')}
     <form class="reihe" data-form="hb-ware" data-name="${esc(x.name)}" style="margin:6px 0 0"><input class="feld" name="n" maxlength="60" autocomplete="off" aria-label="So soll es in der Liste heißen" value="${esc(x.name)}" style="flex:1"><button class="knopf hell" type="submit">So nennen</button></form></div>`;
 }
-const hbEinkaeufe = () => `<div class="reihe hb-such"><input class="feld" id="hb-suche" type="search" placeholder="Was suchst du?" aria-label="In allen Einkäufen suchen" value="${esc(hb.such)}" autocomplete="off"><button class="chip" data-a="hb-sort" aria-label="Reihenfolge ändern">${hb.sort === 'name' ? 'A bis Z' : 'Nach Betrag'}</button></div>
+/* Klaus 29.12.2026: Bon fotografieren und sehen, was auf der Liste noch offen ist, auf derselben Seite. Ist am Bon etwas unklar, steht das Formular gleich hier. */
+const hbEinkaeufe = () => `<div class="reihe hb-bonreihe"><label class="knopf pm-knopf" for="pm-bon">${ic('kamera')} ${hb.liest ? 'Bon wird gelesen …' : 'Bon fotografieren'}</label><label class="hb-datei" for="pm-bon-datei">Datei wählen</label></div>${hb.bon && !hb.liest ? hbPostenForm() : ''}${hbListeZeile()}<div class="reihe hb-such"><input class="feld" id="hb-suche" type="search" placeholder="Was suchst du?" aria-label="In allen Einkäufen suchen" value="${esc(hb.such)}" autocomplete="off"><button class="chip" data-a="hb-sort" aria-label="Reihenfolge ändern">${hb.sort === 'name' ? 'A bis Z' : 'Nach Betrag'}</button></div>
   <div class="liste" id="hb-waren">${hbWarenListe()}</div><button class="knopf hell klein" style="margin-top:12px" data-a="hb-waren-tabelle">Liste als Tabelle</button>`;
 const hbWeg = () => `<div class="karte" style="margin-top:12px"><b>Weg nach außen</b><p style="font-size:13px;color:var(--muted);margin:4px 0 10px">Der Monat geht als Datei an BookLedgerPro.${pm.gegeben[pm.monat] ? ` <span class="marke2 m-ok">${MONATE[+pm.monat.slice(5, 7) - 1]} übergeben</span>` : ''}</p>
   <div class="reihe" style="margin:0"><button class="knopf pm-knopf" style="flex:2" data-a="an-bookledger">${ic('hinaus')} An BookLedgerPro geben</button><button class="knopf pm-knopf" style="flex:1" data-a="pm-tabelle">Als Tabelle</button></div></div>
@@ -388,6 +438,11 @@ const hbWeg = () => `<div class="karte" style="margin-top:12px"><b>Weg nach auß
 const hbFormZu = f => { f.dataset.fertig = '1'; hb.form = null; };
 const hbImmer = (laden, fach) => H().schluessel(laden) ? [{ wort:'Ja, immer', tun:() => hbTun(() => H().lernen(laden, fach), `Gemerkt: „${laden}“ kommt künftig in „${hbFachName(fach)}“.`) }] : [];
 Object.assign(A, {
+  'hb-liste-dazu': () => { hbListeNeu({ schritt:'zahl' }); $('fensterort').querySelector('[data-form=hb-liste-zahl] .feld')?.focus(); }, 'hb-liste-zu': () => { EL().abbrechen(); hb.liAntwort?.(false); hbListeNeu({ schritt:null }); },
+  'hb-liste-ja': () => hb.liAntwort?.(true), 'hb-liste-nein': () => hb.liAntwort?.(false), 'hb-liste-jetzt': () => hbListe(), 'hb-liste-auf': () => hbListeNeu({ auf:hb.li.auf === false }),
+  'hb-liste-ende': async () => { try { const l = await EL().beenden(); hb.li = { l }; hb.meldung = { text:'Einkaufsliste abgemeldet. In Mein Rezeptbuch bleibt sie.', knoepfe:[] }; stadtNeu(); } catch (e) { toast(fehlerText(e)); } },
+  'hb-liste-antwort': async () => { const f = hb.li.fragen.slice(0, 8), ja = [...document.querySelectorAll('[data-hb-liste-an]')].filter(e => e.checked).map(e => +e.dataset.hbListeAn); if (hb.li.sendet) return; hb.li.sendet = true;
+    try { const r = await EL().antworten(f, ja); hb.li = { ...hb.li, sendet:false, an:{}, fragen:hb.li.fragen.slice(8), l:await EL().lage() }; await pmLaden(false); hbGleichen(false); hb.meldung = { text:ja.length ? `Abgehakt: ${[...new Set(ja.map(i => f[i].name))].join(', ')}. Beim nächsten Mal von selbst.` : 'Gemerkt, danach fragt die Akte nicht mehr.', knoepfe:[{ wort:'Rückgängig', tun:() => hbListeZurueck(r.schluessel, r.gelernt) }] }; stadtNeu(); } catch (e) { hb.li.sendet = false; toast(fehlerText(e)); } },
   'hb-form': e => { tippFertig($('fensterort')); hb.form = e.dataset.f || null; if (hb.form === 'ohne-start') { hb.ohneStart = true; hb.form = null; } stadtNeu(); $('fensterort').querySelector('form.hb-klein .feld,form.hb-start .feld')?.focus({preventScroll:true}); },
   'hb-stand': e => { const f = 'stand:' + e.dataset.wo; tippFertig($('fensterort')); hb.form = hb.form === f ? null : f; stadtNeu(); $('fensterort').querySelector('.hb-stand .feld')?.focus(); },
   'hb-m': e => { const k = hb.meldung?.knoepfe[+e.dataset.i]; hb.meldung = null; if (k) k.tun(); }, 'hb-m-zu': () => { hb.meldung = null; stadtNeu(); },
@@ -423,6 +478,11 @@ Object.assign(A, {
 });
 document.addEventListener('submit', ev => { const f = ev.target, art = ev.submitter?.value, form = f.dataset?.form || ''; if (form !== 'posten' && !form.startsWith('hb-')) return;
   const betrag = (e, leer) => { const t = e.value.trim(); if (!t && leer) return null; const c = H().cent(t); if (c === null) { toast('Bitte einen Betrag eintragen, zum Beispiel 12,50.'); e.focus(); return undefined; } return c; };
+  if (form === 'hb-liste-neu') { const t = f.t.value.trim(); if (!t) return f.t.focus(); if (hb.li.schreibt) return; hb.li.schreibt = true; f.t.value = '';
+    EL().dazu(t).then(async r => { const l = await EL().lage(); hb.li = { ...hb.li, l, schreibt:false }; hb.meldung = r.schon ? { text:`„${r.schon}“ steht schon auf der Liste.`, knoepfe:[] } : { text:`Auf der Einkaufsliste: ${t}.${l.fehler ? ' Geht hinaus, sobald das Netz da ist.' : ''}`, knoepfe:[{ wort:'Rückgängig', tun:async () => { try { hbListeNeu({ l:await EL().dazuZurueck(r.id) }, true); } catch (e) { toast(fehlerText(e)); } } }] };
+      stadtNeu(); $('fensterort').querySelector('[data-form=hb-liste-neu] .feld')?.focus({preventScroll:true}); }, e => { hb.li.schreibt = false; f.t.value = f.t.value || t; toast(fehlerText(e)); }); return; }
+  if (form === 'hb-liste-zahl') { const z = f.z.value.trim(); if (!/^\d{4}$/.test(z)) { f.z.focus(); return toast('Bitte die vier Ziffern aus Mein Rezeptbuch eingeben.'); } f.dataset.fertig = '1'; hbListeNeu({ schritt:'warten' });
+    H().lesen().then(l => EL().verbinden(z, 'Portemonnaie', zahl => new Promise(ja => { hb.liAntwort = ok => { hb.liAntwort = null; hbListeNeu({ schritt:ok ? 'warten' : null }); ja(ok); }; hbListeNeu({ schritt:'pruefen', zahl }); }), l)).then(l => { hbListeNeu({ schritt:null, fragen:[], ...(l ? { l } : {}) }); }, e => { hbListeNeu({ schritt:null }); toast(fehlerText(e)); }); return; }
   if (['hb-gleich-code', 'hb-gleich-dazu', 'hb-gleich-eigen'].includes(form)) { hbGleichMerken(); const server = hbServer(f), c = f.c?.value, n = f.n?.value, eigen = { person:f.p.value, code:f.k.value };
     if (form === 'hb-gleich-code' && !G().zugangLesen(c)) { f.c.focus(); return toast('Bitte die ganze Einladung einfügen. Der Zugangscode darin hat zwölf Zeichen, zum Beispiel 7K4M-P2QX-9TRB.'); } if (server === null) { f.s.focus(); return toast('Bitte die Adresse deines Servers eingeben. Sie beginnt mit https://'); }
     if (!eigen.person.trim()) { f.p.focus(); return toast('Bitte deinen Namen eingeben.'); } if (!G().eigenerCode(eigen.code)) { f.k.focus(); return toast(form === 'hb-gleich-dazu' ? 'Dein Code hat mindestens zehn Zeichen. Er steht so auf deinem ersten Gerät.' : 'Dein Code braucht mindestens zehn Zeichen, keine einfache Reihe. „Vorschlag“ hilft.'); }

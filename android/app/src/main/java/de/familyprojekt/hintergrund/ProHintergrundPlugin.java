@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
@@ -34,6 +35,9 @@ public class ProHintergrundPlugin extends Plugin {
     static ProHintergrundPlugin aktuell;
     static final String VORLIEBEN = "pro_hintergrund", GEFRAGT = "mitteilung_gefragt";
 
+    /** Die App ist zu: die WebView gibt es gleich nicht mehr. Was noch in der Warteschlange steht, fasst sie nicht mehr an (sonst Absturz). */
+    private boolean geschlossen;
+
     @Override public void load() { aktuell = this; }
 
     @PluginMethod public void beginnen(PluginCall call) {
@@ -41,6 +45,7 @@ public class ProHintergrundPlugin extends Plugin {
         if (id == null || id.isEmpty()) { call.reject("id fehlt", "INVALID_INPUT"); return; }
         Context ctx = getContext().getApplicationContext();
         MAIN.post(() -> {
+            if (geschlossen) return; // niemand rechnet mehr: kein Dienst, keine Mitteilung
             AUFGABEN.put(id, new String[] { titel, text, "0", "0" });
             boolean geschuetzt = true;
             try { ContextCompat.startForegroundService(ctx, new Intent(ctx, ProHintergrundDienst.class)); }
@@ -111,10 +116,10 @@ public class ProHintergrundPlugin extends Plugin {
 
     /** WebView nicht abwerten, solange etwas läuft (sonst kann Android den Darstellungsprozess im Hintergrund beenden). */
     void vorrang(boolean hoch) {
-        if (Build.VERSION.SDK_INT < 26 || getBridge() == null) return;
+        if (geschlossen || Build.VERSION.SDK_INT < 26 || getBridge() == null) return;
         WebView w = getBridge().getWebView(); if (w == null) return;
-        w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !hoch);
-        sichtbarHalten(w, hoch);
+        try { w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, !hoch); sichtbarHalten(w, hoch); }
+        catch (RuntimeException zerstoert) { Log.w("ProHintergrund", "WebView nicht mehr da", zerstoert); } // nur eine Hilfe, nie ein Grund abzustürzen
     }
 
     /** Ist das Fenster fünf Minuten verdeckt, friert die WebView die Seite samt Arbeitern ein: auch mit Dienst und wachem Prozessor stand
@@ -127,7 +132,7 @@ public class ProHintergrundPlugin extends Plugin {
                 @Override protected void onWindowVisibilityChanged(int sichtbar) {
                     super.onWindowVisibilityChanged(sichtbar);
                     // Erst nach der WebView antworten, die dieselbe Meldung im selben Zug bekommt.
-                    if (sichtbar != VISIBLE) MAIN.post(() -> { if (!AUFGABEN.isEmpty()) w.dispatchWindowVisibilityChanged(VISIBLE); });
+                    if (sichtbar != VISIBLE) MAIN.post(() -> { if (geschlossen) return; if (!AUFGABEN.isEmpty()) w.dispatchWindowVisibilityChanged(VISIBLE); });
                 }
             };
             melder.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -136,5 +141,5 @@ public class ProHintergrundPlugin extends Plugin {
         if (w.getWindowVisibility() != View.VISIBLE) w.dispatchWindowVisibilityChanged(halten ? View.VISIBLE : w.getWindowVisibility());
     }
 
-    @Override protected void handleOnDestroy() { if (aktuell == this) aktuell = null; }
+    @Override protected void handleOnDestroy() { geschlossen = true; if (aktuell == this) aktuell = null; }
 }

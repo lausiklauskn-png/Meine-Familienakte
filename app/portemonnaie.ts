@@ -2,9 +2,10 @@
 // (portemonnaie/thema.css). Es lebt in einem eigenen Schattenbaum: die Klassen der Quelle (.knopf, .karte, .zeile …) und die Regeln dieser App kommen sich nicht ins Gehege.
 // Ein Exemplar je offener Akte: wechselt sie, wird das alte stillgelegt und ein neues gebaut (portemonnaie/anschluss.ts). Gebaut wird es erst, wenn man das Portemonnaie öffnet oder wenn in der Akte schon ein Haushaltsbuch liegt (dann zählt es neue Bons auch bei geschlossenem Fenster).
 import { portemonnaieBauen } from "../portemonnaie/oberflaeche.js";
-import { akteWechseln, KEINE_AKTE, laufen, nurMitInternet, registerErneut, sperre } from "../portemonnaie/anschluss.ts";
+import { akteWechseln, KEINE_AKTE, laufen, listeMitInternet, nurMitInternet, registerErneut, sperre } from "../portemonnaie/anschluss.ts";
 import { haushaltBauen } from "../portemonnaie/src/haushalt.ts";
 import { abgleichBauen } from "../portemonnaie/src/abgleich.ts";
+import { einkaufslisteBauen } from "../portemonnaie/src/einkaufsliste.ts";
 import { bank, geld } from "../portemonnaie/src/bank.ts";
 import { istPdf, pdfZeilen, qrCodes, seitenWorte, textLesen } from "../portemonnaie/src/text-lesen.ts";
 import quellCss from "../portemonnaie/haushalt.css?inline";
@@ -53,7 +54,7 @@ function bauen(erst: PortemonnaieHuelle, kennung: string) {
   const dokument = { get hidden() { return document.hidden; }, get activeElement() { return baum.activeElement; }, createElement: (n: string) => document.createElement(n), querySelector: (q: string) => baum.querySelector(q), querySelectorAll: (q: string) => baum.querySelectorAll(q),
     addEventListener: (art: string, tun: EventListener, wie?: boolean) => (art === "visibilitychange" ? document : baum).addEventListener(art, tun, { capture: !!wie, signal: ende.signal }) };
   const haushalt = haushaltBauen({ sperre, registerErneut, konten: () => bank.konten(), textLesen: bisHalt(textLesen), pdfZeilen: bisHalt((f: File) => istPdf(f) ? pdfZeilen(f) : Promise.resolve("")), seitenWorte: bisHalt(seitenWorte), qrCodes: bisHalt(qrCodes) });
-  const abgleich = nurMitInternet(abgleichBauen(haushalt)), teile = { geld, bank: { ...gezaehlt(bank), DATUMSFORMEN: bank.DATUMSFORMEN, lesen: bisHalt(bank.lesen) }, haushalt: gezaehlt(haushalt), abgleich: h.demo ? null : gezaehlt(abgleich) }; // die Demo gleicht nie ab
+  const abgleich = nurMitInternet(abgleichBauen(haushalt)), einkaufsliste = listeMitInternet(einkaufslisteBauen((neu) => haushalt.listeLernen(neu), kennung)), teile = { geld, bank: { ...gezaehlt(bank), DATUMSFORMEN: bank.DATUMSFORMEN, lesen: bisHalt(bank.lesen) }, haushalt: gezaehlt(haushalt), abgleich: h.demo ? null : gezaehlt(abgleich), einkaufsliste: h.demo ? null : gezaehlt(einkaufsliste) }; // die Demo gleicht nie ab und hat keine Einkaufsliste
   const pm = portemonnaieBauen({ document: dokument, window: { get Capacitor() { return still ? undefined : bank$; } }, $, T: () => still ? null : teile, s, echt: { get liste() { return h.dokumente; }, pmZahl: 0 }, esc, ic, toast, confirm: (t: string) => window.confirm(t), addEventListener: (art: string, tun: EventListener) => window.addEventListener(art, tun, { signal: ende.signal }), setInterval: (tun: () => void, ms: number) => { uhren.push(window.setInterval(tun, ms)); },
     geben: (blob: Blob, name: string) => h.ausgeben(new File([blob], name, { type: blob.type })), echtLaden: () => h.neuLaden(), fEcht: (id: string) => h.oeffnen(id),
     zeichnen: (merken: (o: Element) => unknown, setzen: (o: Element, m: unknown) => void, ansicht: () => string) => { if (!s.offen || still) return; const ort = $("fensterort")!, m = merken(ort); ort.innerHTML = ansicht(); setzen(ort, m); } });
@@ -66,7 +67,7 @@ function bauen(erst: PortemonnaieHuelle, kennung: string) {
     auf() { s.offen = "geld"; pm.oeffnen(); const f = $("astinhalt")!.parentElement!; f.scrollTop = 0; f.focus({ preventScroll: true }); },
     /** Zurück ins Fenster, wenn die Tabulatortaste es verlässt (dahinter liegt die verdeckte Seite) */ fokus() { $("astinhalt")!.parentElement!.focus({ preventScroll: true }); },
     /** Die Akte ist zu oder eine andere: nichts läuft mehr, nichts zeichnet mehr. */
-    stilllegen() { if (still) return; still = true; s.offen = null; abgleich.abbrechen(); ende.abort(); uhren.forEach((u) => window.clearInterval(u)); wirt.remove(); },
+    stilllegen() { if (still) return; still = true; s.offen = null; abgleich.abbrechen(); einkaufsliste.abbrechen(); ende.abort(); uhren.forEach((u) => window.clearInterval(u)); wirt.remove(); },
     zu() { s.offen = null; $("toast")!.textContent = ""; $("fensterort")!.innerHTML = ""; },
     /** Neue Unterlagen durchsehen: Bons zählen, auch wenn das Fenster zu ist */
     bons: () => pm.hbBons(),

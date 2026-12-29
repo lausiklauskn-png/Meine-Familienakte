@@ -319,23 +319,23 @@
     "public/native/pro-hintergrund.js": {
       "repo": "lausiklauskn-png/Privat-Brain-Pro",
       "pfad": "native/pro-hintergrund.js",
-      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
+      "commit": "7c09f89cef3beb7bf6a3dd6441e048640891a897",
       "sha256": "4bf1893211d3942845654bf419163be0c33dc18f027db3b4229ba8ac019d5589",
-      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 11): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
     },
     "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java": {
       "repo": "lausiklauskn-png/Privat-Brain-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundPlugin.java",
-      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
-      "sha256": "2eef3e4eff52ae7ca6e22d078a15e48a60f90f344c63f6ccf987fe311ca7326f",
-      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
+      "commit": "7c09f89cef3beb7bf6a3dd6441e048640891a897",
+      "sha256": "bf421a8efe9b8c084dbc8994ec7e9e31c6963a6f5d3f6bba8c781c8e223ede10",
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 11): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
     },
     "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java": {
       "repo": "lausiklauskn-png/Privat-Brain-Pro",
       "pfad": "android/app/src/main/java/de/familyprojekt/hintergrund/ProHintergrundDienst.java",
-      "commit": "2e4a5093b91b19a3b8e2d9e7c2f9f3209ad51a2d",
-      "sha256": "2b5e0a898a54821523f2557823c42c3111b253284a581e5e2ed6f84e0df9d629",
-      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 9): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
+      "commit": "7c09f89cef3beb7bf6a3dd6441e048640891a897",
+      "sha256": "216278e42edc2abe31a3a585294351e9e4831c0163541c57716741088fbf349a",
+      "zweck": "Hintergrundaufgabe der Pro-Apps (Bausteine Fassung 11): Sicherung und Übergabe laufen bei dunklem Bildschirm weiter"
     },
     "android/app/src/main/java/de/familyprojekt/tresor/AppAufruf.java": {
       "repo": "lausiklauskn-png/Workflow-PDF-Pro",
