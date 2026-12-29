@@ -11,7 +11,7 @@ import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { datentraegerLaden, ortText } from "./datentraeger";
 import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { altePasst, bestandGelesen, bestandVerloren, bestandZurueck, darfSelbstSichern, erwartet, geschrumpft, vollste, zahlAusFingerabdruck, type Bestand } from "../lib/bestand";
-import { androidApp, bestandMerker, bestandSetzen, geloeschtLautProtokoll, sicherungAufgehoben, type LocalVaultData, isBrowserVault, registerRettung, rettungBelegeSetzen, sicherungAnsehen, type RegisterRettung, fileChecksum, folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungEnthalten, sicherungNachpruefen, writeFullFamilyBackup, type SicherungsFortschritt } from "./local-vault";
+import { androidApp, bestandMerker, bestandSetzen, geloeschtLautProtokoll, sicherungAufgehoben, standGewechselt, type LocalVaultData, isBrowserVault, registerRettung, rettungBelegeSetzen, sicherungAnsehen, type RegisterRettung, fileChecksum, folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungEnthalten, sicherungNachpruefen, writeFullFamilyBackup, type SicherungsFortschritt } from "./local-vault";
 import { fristAbgelaufen, mitFrist, NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
 import { BACKUP_ORDNER, festerBackupOrdner } from "../lib/backup-ordner";
 import { KOPF_DATEI } from "../lib/sicherung-krypto";
@@ -300,7 +300,7 @@ async function alteDarfWeg(ordner: FileSystemDirectoryHandle, v: Vorhanden, z: Z
   if ((globalThis as { __bestandAlt?: boolean }).__bestandAlt) return true;
   const letzte = [z.letzteGelungen, z.geraet?.letzte].find((l) => l?.ok && l.ordner === v.name);
   const alt = v.marke?.unterlagen ?? zahlAusFingerabdruck(letzte?.fingerabdruck) ?? await ordner.getDirectoryHandle(v.name).then(sicherungAnsehen).then((f) => f?.unterlagen ?? null).catch(() => null);
-  return altePasst({ neu: v.marke?.unterlagen === undefined && gesamt !== undefined ? gesamt : neu, alt, altErstellt: v.marke?.erstellt || "", bestand: imAppSpeicher ? bestandMerker() : null, lautProtokoll: geloeschtLautProtokoll(log, v.marke?.erstellt || "") });
+  return altePasst({ neu: v.marke?.unterlagen === undefined && gesamt !== undefined ? gesamt : neu, alt, altErstellt: v.marke?.erstellt || "", bestand: imAppSpeicher ? bestandMerker() : null, lautProtokoll: geloeschtLautProtokoll(log, v.marke?.erstellt || ""), gewechselt: standGewechselt(log) });
 }
 export type GeraeteKopie = { name: string; erstellt: string; dateien: number | null; unterlagen: number | null; verschluesselt: boolean; ordner: FileSystemDirectoryHandle; /** Name des Speichers; fehlt er, liegt sie auf dem Gerät */ wo?: string };
 /** Vollständige Sicherungen im App-Ordner dieses Geräts, die jüngste zuerst. Braucht keine Einrichtung: nur, was dort liegt. */
@@ -319,13 +319,13 @@ rettungBelegeSetzen(async () => {
   if (demoActive()) return 0; const z = await zweiterOrtLesen(), n = Math.max(0, ...[z?.letzteGelungen, z?.geraet?.letzte].map((l) => (l?.ok && zahlAusFingerabdruck(l.fingerabdruck)) || 0)); if (n) return n;
   const k = (await geraeteKopien()).find((x) => x.unterlagen !== 0); return k ? k.unterlagen || 1 : 0;
 });
-export type LeerStand = { /** so viele waren es vorher; 0 = unbekannt */ vorher: number; jetzt: number; am: string; /** im Ordner der Akte liegt noch mehr, als das Verzeichnis kennt */ rettung: RegisterRettung | null; kopien: GeraeteKopie[] };
+export type LeerStand = { /** so viele waren es vorher; 0 = unbekannt */ vorher: number; jetzt: number; am: string; /** im Ordner der Akte liegt noch mehr, als das Verzeichnis kennt */ rettung: RegisterRettung | null; kopien: GeraeteKopie[]; /** der gewählte Speicher ist gerade nicht da: dort liegt vielleicht eine neuere Sicherung */ speicherFehlt?: string | null };
 /** Nach dem Öffnen, nur lesend: ist hier etwas verloren gegangen? null = nein. Belege: das Verzeichnis selbst (registerRettung), der Merker, die letzte gelungene Sicherung,
  *  eine Kopie auf dem Gerät (sie bleibt, wenn das System den Speicher der WebView räumt – auch für Geräte ohne Merker). */
 export async function speicherLeerPruefen(akte: FileSystemDirectoryHandle): Promise<LeerStand | null> {
   if (demoActive()) return null;
   const eigen = isBrowserVault(akte), rettung = await registerRettung(akte);
-  if (rettung) return { vorher: rettung.vorher, jetzt: rettung.jetzt, am: new Date().toISOString(), rettung, kopien: eigen ? await sicherungenZumHolen() : [] };
+  if (rettung) return { vorher: rettung.vorher, jetzt: rettung.jetzt, am: new Date().toISOString(), rettung, ...(eigen ? await zumHolen() : { kopien: [] }) };
   if (!eigen) return null;
   if (OHNE_BEFUND.has(akte) && bestandMerker() && !bestandMerker()!.verloren) return null; // schon nachgesehen; jedes Schreiben führt den Merker selbst nach
   const { documents, auditLog: log } = await readLocalVaultData(akte), jetzt = documents.length, am = new Date().toISOString();
@@ -338,9 +338,14 @@ export async function speicherLeerPruefen(akte: FileSystemDirectoryHandle): Prom
     if (geschrumpft(jetzt, n) || k) b = bestandSetzen((alt) => bestandVerloren(alt, jetzt, n || k?.unterlagen || 0, am));
   }
   if (!b?.verloren) { OHNE_BEFUND.add(akte); return null; }
-  return { vorher: b.verloren.n, jetzt, am: b.verloren.am, rettung: null, kopien: kopien || await sicherungenZumHolen() };
+  return { vorher: b.verloren.n, jetzt, am: b.verloren.am, rettung: null, ...(kopien ? { kopien, speicherFehlt: await speicherFehlt() } : await zumHolen()) };
 }
 const OHNE_BEFUND = new WeakSet<FileSystemDirectoryHandle>();
+/** Name des gewählten Speichers, wenn er gerade nicht zu lesen ist (ohne Rückfrage gefragt); null = er ist da oder keiner gewählt. */
+async function speicherFehlt(): Promise<string | null> {
+  const z = await zweiterOrtLesen().catch(() => null); if (!z) return null; const h = await Promise.race([ortOeffnen(z, false).catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 8000))]); return h && await nochDa(h).catch(() => false) ? null : zielName(z).split(" › ")[0];
+}
+const zumHolen = async () => { const [kopien, fehlt] = await Promise.all([sicherungenZumHolen(), speicherFehlt()]); return { kopien, speicherFehlt: fehlt }; };
 /** Was sich zurückholen lässt: die Sicherungen dieser Akte auf dem Gerät und am gewählten Speicher, die vollste zuerst (bei gleicher Zahl die jüngste). Der Speicher wird ohne Rückfrage
  *  gefragt und bekommt acht Sekunden; ist er nicht da, bleibt es bei dem, was auf dem Gerät liegt. */
 export async function sicherungenZumHolen(): Promise<GeraeteKopie[]> {

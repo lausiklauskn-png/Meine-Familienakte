@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BESTAND_EREIGNIS, dateienWort, geholtSatz, NACHTRAG_ERKLAERUNG, nachtragGeholtSatz, nachtragSatz, LEER_ERKLAERUNG, leerSatz, unterlagenWort } from "../lib/bestand";
+import { BESTAND_EREIGNIS, dateienWort, geholtSatz, NACHTRAG_ERKLAERUNG, nachtragGeholtSatz, nachtragSatz, LEER_ERKLAERUNG, leerSatz, speicherFehltSatz, unterlagenWort } from "../lib/bestand";
 import { bestandBestaetigen, nachtragAufnehmen, nachtragLassen, nachtragPruefen, registerZurueckholen, type Nachtrag } from "./local-vault";
 import { platzHinweisHeute, speicherLeerPruefen, type GeraeteKopie, type LeerStand } from "./zweiter-ort";
 import { InfoPopover } from "./ui-controls";
@@ -11,6 +11,8 @@ export function useLeerStand(akte: FileSystemDirectoryHandle | null, /** ist nic
   const [stand, setStand] = useState<LeerStand | null>(null); const lauf = useRef(0), da = useRef(false), lesen = useRef(neuLesen); lesen.current = neuLesen;
   const neu = useCallback(async () => { const l = ++lauf.current; const s = akte ? await speicherLeerPruefen(akte).catch(() => null) : null; if (l !== lauf.current) return; if (!s && da.current) await lesen.current?.().catch(() => undefined); if (l !== lauf.current) return; da.current = !!s; setStand(s); }, [akte]);
   useEffect(() => { void neu(); const h = () => void neu(); window.addEventListener(BESTAND_EREIGNIS, h); return () => { lauf.current++; window.removeEventListener(BESTAND_EREIGNIS, h); }; }, [neu]);
+  // Speicher inzwischen angesteckt: beim Zurückkehren in die App noch einmal nachsehen
+  const fehlt = stand?.speicherFehlt; useEffect(() => { if (!fehlt) return; const h = () => { if (document.visibilityState === "visible") void neu(); }; document.addEventListener("visibilitychange", h); return () => document.removeEventListener("visibilitychange", h); }, [fehlt, neu]);
   return { stand, neu };
 }
 const WARTE = { grund: "Einen Moment, es läuft noch etwas an der Akte." };
@@ -24,6 +26,7 @@ export function LeerHinweis({ stand, akte, busy, onFertig, onKopie, onAndere, on
   return <section className="card leer-hinweis" role="status" data-leer-hinweis={r ? "rettung" : "leer"}>
     <p className="ui-heading-help"><strong>{leerSatz(stand.vorher, stand.jetzt)}</strong><InfoPopover label="Leeren Speicher erklären" text={LEER_ERKLAERUNG}/></p>
     {r && <p data-leer-da>Auf dem Gerät liegen noch: {inhalt}.</p>}
+    {stand.speicherFehlt && <p data-leer-speicher>{speicherFehltSatz(stand.speicherFehlt)}</p>}
     <div className="button-row">
       {r && <button type="button" className="button primary" {...sperrKnopf(warte, () => void holen())} data-leer-holen>{laeuft ? "Holt zurück …" : "Zurückholen"}</button>}
       {k && <button type="button" className={`button ${r ? "secondary" : "primary"}`} {...sperrKnopf(warte, () => onKopie(k))} data-leer-kopie>{k.wo ? `Sicherung auf „${k.wo}“` : "Sicherung auf diesem Gerät"} vom {wann(k.erstellt)}{k.unterlagen !== null ? ` · ${unterlagenWort(k.unterlagen)}` : k.dateien !== null ? ` · ${dateienWort(k.dateien)}` : ""}</button>}

@@ -133,7 +133,9 @@ function wirklicherEintrag(nur: Doc, echt: Doc, log: Item[]): Item {
   const auto = String(damals.notes || ""), notiz = String(nur.notes || "").replace(auto, "").trim(); if (nur.notes !== damals.notes && notiz && !String(echt.notes || "").includes(notiz)) o.notes = [echt.notes, notiz].filter(Boolean).join("\n");
   for (const k of ["steuer", "ausfuellen"] as const) if (nur[k] !== undefined && nur[k] !== null) o[k] = nur[k];
   if (nur.original && nur.checksum !== echt.checksum) for (const k of ["checksum", "sizeBytes", "originalName", "mimeType", "original", "seitenFolge", "pdfRueckgabe", "textAuszug", "volltext"]) { if (nur[k] === undefined) delete o[k]; else o[k] = nur[k]; }
-  const zeit = [nur.updatedAt, echt.updatedAt].filter((x): x is string => typeof x === "string").sort().pop(); if (zeit) o.updatedAt = zeit; delete o.ausDatei; return o;
+  // Jünger als der wirkliche Eintrag ist er nur, wenn hier etwas von Hand geändert wurde – sonst gälte ein alter Stand als neu
+  const gleich = (["titel", "category", "documentDate", "status", "notes", "steuer", "ausfuellen", "checksum"] as const).every((k) => stabil(o[k] ?? null) === stabil(echt[k] ?? null)), zeit = gleich ? echt.updatedAt : [nur.updatedAt, echt.updatedAt].filter((x): x is string => typeof x === "string").sort().pop();
+  if (zeit) o.updatedAt = zeit; else delete o.updatedAt; delete o.ausDatei; return o;
 }
 /** Vor jedem Zusammenführen: Einträge nur aus der Datei gehen im wirklichen Eintrag auf, samt allem, was auf sie zeigt (Prüfung 29.12.2026: sonst verwarf das Einlesen die wirklichen Einträge, 12 von 20 ohne Titel). */
 function nurAusDateiAufloesen(hier: Akte, dort: Akte): { hier: Akte; dort: Akte; n: number } {

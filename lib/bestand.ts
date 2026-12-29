@@ -50,8 +50,8 @@ export const erwartet = (b: Bestand | null, n: number | null | undefined, am: st
 export const darfSelbstSichern = (jetzt: number, b: Bestand | null, erwartetN: number | null) => !(b?.verloren && (jetzt === 0 || geschrumpft(jetzt, b.verloren.n))) && !geschrumpft(jetzt, erwartetN);
 /** Darf eine ältere Sicherung weg, nachdem eine neue mit `neu` Unterlagen geprüft ist – allein nach den Zahlen? `alt`: Unterlagen in der älteren (null = unbekannt).
  *  Nein heißt: nur, wenn ihr Inhalt nachweislich in der neuen steckt (`sicherungAufgehoben`). Nach einem Verlust sagen Zahlen nichts mehr. */
-export function altePasst(a: { neu: number; alt: number | null; altErstellt: string; bestand: Bestand | null; lautProtokoll?: number }): boolean {
-  const b = a.bestand, verlust = [b?.verloren?.am, b?.davor].filter((x): x is string => !!x).sort().pop();
+export function altePasst(a: { neu: number; alt: number | null; altErstellt: string; bestand: Bestand | null; lautProtokoll?: number; /** zuletzt kam ein anderer Stand herein (Sicherung eingelesen, zurückgeholt) */ gewechselt?: string }): boolean {
+  const b = a.bestand, gewechselt = a.gewechselt && !(b?.stimmt && b.stimmt > a.gewechselt) ? a.gewechselt : "", verlust = [b?.verloren?.am, b?.davor, gewechselt].filter((x): x is string => !!x).sort().pop();
   if (verlust && !(a.altErstellt > verlust)) return false; // „Das stimmt so“ nimmt den Verlust aus dem Merker
   if (b?.stimmt && b.stimmt > a.altErstellt) return true;
   return a.alt !== null && a.neu >= erwartet(b, a.alt, a.altErstellt, a.lautProtokoll);
@@ -90,5 +90,7 @@ export const geholtSatz = (z: { unterlagen: number; dateien: number; urspruengli
 export const nachtragSatz = (z: { dateien: number; namen: readonly string[] }) => `${dateienWort(z.dateien)} ${z.dateien === 1 ? "liegt" : "liegen"} ohne Eintrag in deiner Akte: ${z.namen.slice(0, 3).map((n) => `„${n}“`).join(", ")}${z.dateien > 3 ? ` und ${z.dateien - 3} weitere` : ""}.`;
 export const NACHTRAG_ERKLAERUNG = "Zum Beispiel, weil sie nach deinem letzten Backup abgelegt wurden. „Aufnehmen“ legt nur diese Dateien dazu; an allem anderen ändert sich nichts. „So lassen“ ändert nichts und fragt nicht wieder.";
 export const nachtragGeholtSatz = (z: { dateien: number; mitEintrag: number }) => `${dateienWort(z.dateien)} aufgenommen.${z.dateien > z.mitEintrag ? ` Bitte bei ${z.dateien - z.mitEintrag} Titel, Datum und Zuordnung prüfen.` : ""}`;
+/** Der gewählte Speicher ist gerade nicht da. */
+export const speicherFehltSatz = (name: string) => `Auf „${name}“ liegt vielleicht eine neuere Sicherung. Der Speicher ist gerade nicht angesteckt.`;
 /** Ein Satz für den Hinweis; `vorher` 0 = unbekannt. */
 export const leerSatz = (vorher: number, jetzt: number) => `${jetzt ? "Im Speicher der App fehlt etwas." : "Der Speicher der App ist leer."}${vorher > jetzt ? ` Vorher waren hier ${unterlagenWort(vorher)}${jetzt ? `, jetzt ${jetzt === 1 ? "ist es" : "sind es"} ${jetzt}` : ""}.` : ""}`;

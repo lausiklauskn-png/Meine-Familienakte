@@ -15,6 +15,7 @@ import { schemaVorschlaege } from "../lib/titel-schema.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
+import { aufgehoben, type Verzeichnis } from "../lib/aufgehoben.ts";
 import { BESTAND_EREIGNIS, BESTAND_MERKER, bestandGeschrieben, bestandLesen, bestandStimmt, bestandVerloren, bestandZurueck, besterFund, dateienWort, geschrumpft, registerWeg, stammtAb, unterlagenWort, type Bestand, type RegisterFund } from "../lib/bestand.ts";
 import { notizTeil } from "../lib/notiz-teil.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
@@ -148,6 +149,8 @@ export type VaultAuditEntry = {
   zurueckIds?: string[];
   /** 2.28.147: Kennungen der Verknüpfungen, die diese Änderung ersetzt hat – ein Backup von davor bringt sie nicht zurück */
   ersetzt?: string[];
+  /** 2.28.151: Kennungen, die mit „Papierkorb geleert“ endgültig gingen */
+  geloescht?: string[];
 };
 
 type VaultIndex = {
@@ -5042,16 +5045,16 @@ export async function sicherungEnthalten(ziel: FileSystemDirectoryHandle, alt: s
       && a.records.every((x) => { const y = eintrag.get(x.id); return Boolean(y) && (JSON.stringify(y) === JSON.stringify(x) || neuer(x, y!)); });
   } catch { return false; }
 }
-/** Steckt der Inhalt einer älteren Sicherung nachweislich in der neuen? Eine Unterlage zählt, wenn dieselbe Datei oder dieselbe Kennung in der neuen steht oder das Protokoll der neuen
- *  sie als endgültig gelöscht nennt; Einträge ebenso, geleerte Papierkörbe zählen mit ihrer Zahl. `ohne`: Beispieldaten, die nicht mehr mitgesichert werden. Nicht lesbar heißt nein. */
+/** Steckt der Inhalt einer älteren Sicherung nachweislich in der neuen? Die Regel steht in lib/aufgehoben.ts; nicht lesbar heißt nein. `ohne`: Beispieldaten, die nicht mehr mitgesichert werden. */
 export async function sicherungAufgehoben(ziel: FileSystemDirectoryHandle, alt: string, neu: string, daten: CryptoKey | null, ohne?: ReadonlySet<string>): Promise<boolean> {
   try {
-    const a = await sicherungsRegister(ziel, alt, daten), n = await sicherungsRegister(ziel, neu, daten), seit = a.updatedAt || "";
-    const summen = new Set(n.documents.flatMap((d) => [d.checksum, d.bereinigtVon, d.original?.checksum]).filter(Boolean)), ids = new Set([...n.documents, ...n.records].map((x) => x.id)), spaeter = n.auditLog.filter((e) => e.at > seit);
-    const geloescht = new Set(spaeter.filter((e) => /gelöscht$/.test(e.action)).map((e) => e.recordId)), geleert = spaeter.reduce((s, e) => s + (e.action === "Papierkorb geleert" ? Number(/^(\d+) Eintr/.exec(e.details || "")?.[1]) || 0 : 0), 0);
-    return a.documents.every((d) => ids.has(d.id) || ohne?.has(d.id) || (d.checksum && summen.has(d.checksum)) || geloescht.has(d.id)) && a.records.filter((x) => !ids.has(x.id) && !geloescht.has(x.id) && !ohne?.has(x.id)).length <= geleert;
+    const a = await sicherungsRegister(ziel, alt, daten), n = await sicherungsRegister(ziel, neu, daten);
+    if ((globalThis as { __aufgehobenAlt?: boolean }).__aufgehobenAlt) { const ids = new Set([...n.documents, ...n.records].map((x) => x.id)), summen = new Set(n.documents.map((d) => d.checksum)); return a.documents.every((d) => ids.has(d.id) || summen.has(d.checksum)) && a.records.every((x) => ids.has(x.id)); } // Schalter: Gegenprobe
+    return aufgehoben(a as unknown as Verzeichnis, n as unknown as Verzeichnis, ohne);
   } catch { return false; }
 }
+/** Wann zuletzt ein anderer Stand hereinkam (Sicherung eingelesen, Stand zurückgeholt). Eine Sicherung von davor kann neuer sein als das, was jetzt da ist – die Zahl sagt dann nichts. */
+export const standGewechselt = (log: readonly { at: string; action: string }[]) => log.reduce((s, e) => /^(?:Backup eingelesen|Backup zusammengeführt|Stand zurückgeholt|Dateien wieder aufgenommen)$/.test(e.action) && e.at > s ? e.at : s, "");
 /** Laut Protokoll seither endgültig gelöschte Unterlagen (für Geräte und Ordner ohne Merker). */
 export const geloeschtLautProtokoll = (log: readonly { at: string; action: string }[], seit: string) => log.filter((e) => e.action === "Endgültig gelöscht" && e.at > seit).length;
 /** Eine einzelne Sicherung ohne Passwort ansehen (Zeit, Zahl); null = keine vollständige. */
@@ -7140,7 +7143,7 @@ async function papierkorbEndgueltigEinmal(handle: FileSystemDirectoryHandle, ein
   const weg = papierkorbListe(index).filter((x) => eintragIds.includes(x.id));
   if (!weg.length) return 0;
   index.papierkorb = papierkorbListe(index).filter((x) => !eintragIds.includes(x.id));
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Papierkorb geleert", details: `${weg.length} Eintr${weg.length === 1 ? "ag" : "äge"} endgültig gelöscht.` });
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Papierkorb geleert", details: `${weg.length} Eintr${weg.length === 1 ? "ag" : "äge"} endgültig gelöscht.`, geloescht: [...new Set(weg.flatMap((e) => [...e.recordIds, ...e.records.map((r) => r.id), ...e.relations.map((r) => r.id)]))] });
   await writeIndex(handle, index);
   for (const e of weg) if (e.medienId) {
     try { const mediaRoot = await (await root(handle)).getDirectoryHandle("03_Erinnerungsmedien"); await mediaRoot.removeEntry(e.medienId, { recursive: true }); } catch { /* keine Medien */ }
