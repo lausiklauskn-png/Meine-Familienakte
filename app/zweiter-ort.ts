@@ -5,7 +5,7 @@
  *  Danach von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und auf Knopf. Jede Sicherung ist eine gewöhnliche
  *  Backup mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) seit 2.28.144 auch nur eine. Schlüssel und Ort merkt sich nur dieses Gerät. */
-import { BACKUP_IM_BACKUP, BEHALTEN, bleibtWegenFehlender, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, gleicheEinrichtung, halbfertigDarfWeg, HALBFERTIG_MS, platzReicht, platzHinweis, vonDiesemGeraet, seitSicherung, istSicherungsName, jetztFaellig, markeBauen, markeLesen, juengsteEinrichtung, type Letzte, type SeitSicherung, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
+import { BACKUP_IM_BACKUP, BEHALTEN, bleibtWegenFehlender, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, gleicheEinrichtung, halbfertigDarfWeg, HALBFERTIG_MS, platzReicht, platzHinweis, vonDiesemGeraet, seitSicherung, istSicherungsName, jetztFaellig, abstandNach, kopieAktuell, markeBauen, markeLesen, juengsteEinrichtung, type Letzte, type SeitSicherung, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
 import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { datentraegerLaden, ortText } from "./datentraeger";
@@ -279,7 +279,7 @@ async function entfernen(ordner: FileSystemDirectoryHandle, name: string, kennun
   await (ordner as FileSystemDirectoryHandle & { removeEntry: (n: string, o?: { recursive?: boolean }) => Promise<void> }).removeEntry(name, { recursive: true });
 }
 
-export type LaufErgebnis = { zweit: { ok: boolean; ordner?: string; dateien?: number; entfernt: number; /** ältere mit mehr Unterlagen blieben liegen */ behalten?: number; grund?: string; nichtErreichbar?: boolean; ausgefallen?: boolean; fehlen?: number; fehlenNamen?: string[] }; geraet: { ok: boolean; ordner?: string; entfernt: number; behalten?: number; grund?: string; ausgelassen?: boolean; fehlen?: number; fehlenNamen?: string[] } };
+export type LaufErgebnis = { zweit: { ok: boolean; ordner?: string; dateien?: number; entfernt: number; /** ältere mit mehr Unterlagen blieben liegen */ behalten?: number; grund?: string; nichtErreichbar?: boolean; ausgefallen?: boolean; fehlen?: number; fehlenNamen?: string[] }; geraet: { ok: boolean; ordner?: string; entfernt: number; /** seit der letzten Kopie unverändert: nicht noch einmal geschrieben */ unveraendert?: boolean; behalten?: number; grund?: string; ausgelassen?: boolean; fehlen?: number; fehlenNamen?: string[] } };
 
 /** Zufällige Kennung dieses Geräts, nur in der Kennungsdatei der Sicherung – sagt nichts über Gerät oder Person. */
 const geraetKennung = (): string => { const k = "familienakte-sicherung-geraet-v1"; try { let id = localStorage.getItem(k); if (!id) { id = crypto.randomUUID(); localStorage.setItem(k, id); } return id; } catch { return "unbekannt"; } };
@@ -364,6 +364,16 @@ async function sicherungAn(ziel: Ziel, ordner: FileSystemDirectoryHandle, z: Zwe
   } catch (e) { return { ok: false, entfernt: 0, grund: ordnerFehlerText(e) }; }
 }
 
+/** Liegt genau dieser Stand schon fertig auf dem Gerät – von dieser Einrichtung und mit demselben Passwort und Notfallschlüssel? */
+async function geraeteKopieAktuell(go: FileSystemDirectoryHandle, z: ZweiterOrt, fp: string): Promise<boolean> {
+  const l = z.geraet?.letzte; if ((globalThis as { __kopieAlt?: boolean }).__kopieAlt || !l || !kopieAktuell(l, fp)) return false;
+  try {
+    const o = await go.getDirectoryHandle(l.ordner), marke = markeLesen(await (await (await o.getFileHandle(MARKE_DATEI)).getFile()).text());
+    if (!marke || marke.fertig === false || marke.kennung !== z.kennung || marke.verschluesselt !== z.verschluesselt || !(await sicherungAnsehen(o))) return false;
+    if (!z.verschluesselt) return true;
+    return JSON.stringify((JSON.parse(await (await (await o.getFileHandle(KOPF_DATEI)).getFile()).text()) as SicherungsKopf).schluessel) === JSON.stringify(z.kopf?.schluessel);
+  } catch { return false; }
+}
 /** Fester Backup-Ordner nur bei Einrichtungen ab 03.12.2026 (`fest`). */
 const festOderSo = async (handle: FileSystemDirectoryHandle, z: ZweiterOrt) => z.fest ? festerBackupOrdner(handle) : handle;
 /** Lässt sich der Ordner noch auflisten? */
@@ -389,9 +399,9 @@ async function sichernLauf(akte: FileSystemDirectoryHandle, appVersion: string, 
   // (nicht erst einen Tag später); fehlt er weiter, bleibt alles still (die Karte zeigt den ruhigen Hinweis, rot erst nach 7 Tagen).
   let wiederDa = false;
   if (o.auto && z.letzte && !z.letzte.ok && z.letzte.nichtErreichbar) { if (!(await ortOeffnen(z, false).catch(() => null))) return null; wiederDa = true; }
-  if (o.auto && !jetztFaellig({ letzte: z.letzte, letzteGelungen: z.letzteGelungen, fingerabdruck: fp, hatDaten: daten.documents.length + daten.records.length > 0, jetzt: Date.now(), abstand: wiederDa ? 0 : undefined })) return null;
+  if (o.auto && !jetztFaellig({ letzte: z.letzte, letzteGelungen: z.letzteGelungen, fingerabdruck: fp, hatDaten: daten.documents.length + daten.records.length > 0, jetzt: Date.now(), abstand: (globalThis as { __kopieAlt?: boolean }).__kopieAlt ? wiederDa ? 0 : undefined : abstandNach(z.letzte, wiederDa) })) return null;
   // Leerer Speicher (29.12.2026): fehlt plötzlich viel, sichert nichts von selbst – die letzte gute Sicherung wäre sonst durch eine leere ersetzt.
-  const unterlagen = daten.documents.length, eigen = isBrowserVault(akte), inLetzter = zahlAusFingerabdruck(z.letzteGelungen?.fingerabdruck), am = new Date().toISOString();
+  const unterlagen = daten.documents.filter((d) => !o.ohne?.has(d.id)).length, eigen = isBrowserVault(akte), inLetzter = zahlAusFingerabdruck(z.letzteGelungen?.fingerabdruck), am = new Date().toISOString();
   if (eigen) bestandSetzen((alt) => { const b = bestandGelesen(alt, unterlagen, am); return !b?.verloren && !b?.weniger && geschrumpft(unterlagen, inLetzter) ? bestandVerloren(b, unterlagen, inLetzter!, am) : b; });
   if (o.auto && !(globalThis as { __bestandAlt?: boolean }).__bestandAlt && (!darfSelbstSichern(unterlagen, eigen ? bestandMerker() : null, inLetzter) || await registerRettung(akte))) return null;
   laeuft = true;
@@ -430,10 +440,11 @@ async function sichernLauf(akte: FileSystemDirectoryHandle, appVersion: string, 
     const go = await geraeteOrdner().catch(() => null), frei = go ? await freierPlatz() : null;
     const brauche = groesse || daten.documents.reduce((n, d) => n + (d.sizeBytes || 0), 0);
     const geraet: LaufErgebnis["geraet"] = dienst.signal.aborted ? { ok: false, ausgelassen: true, entfernt: 0, grund: `${KOPIE_GERAET} ausgelassen: angehalten.` } : !go ? { ok: false, entfernt: 0, grund: "Kein App-Speicher für Sicherungen auf diesem Gerät." }
+      : await geraeteKopieAktuell(go, z, fp) ? { ok: true, unveraendert: true, ordner: z.geraet!.letzte!.ordner, entfernt: 0 }
       : !platzReicht(frei, brauche) ? { ok: false, ausgelassen: true, entfernt: 0, grund: `${KOPIE_GERAET} ausgelassen: nur noch ${(frei! / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 })} GB frei.` }
       : await sicherungAn("geraet", go, z, akte, appVersion, schluessel, o.ohne, melder("geraet", 2, 2), dienst.signal, unterlagen);
     const vorher = (await zweiterOrtLesen())?.geraet || z.geraet;
-    await ablegen(geraet.ausgelassen ? { letzte: vorher?.letzte || null, ausgelassen: geraet.grund } : { letzte: { zeit: new Date().toISOString(), ordner: geraet.ordner || "", ok: geraet.ok, grund: geraet.grund, fingerabdruck: fp, ...(geraet.fehlen ? { fehlen: geraet.fehlen, fehlenNamen: geraet.fehlenNamen } : {}) } });
+    await ablegen(geraet.unveraendert ? { letzte: vorher?.letzte || null } : geraet.ausgelassen ? { letzte: vorher?.letzte || null, ausgelassen: geraet.grund } : { letzte: { zeit: new Date().toISOString(), ordner: geraet.ordner || "", ok: geraet.ok, grund: geraet.grund, fingerabdruck: fp, ...(geraet.fehlen ? { fehlen: geraet.fehlen, fehlenNamen: geraet.fehlenNamen } : {}) } });
     window.dispatchEvent(new Event("familienakte:zweiter-ort"));
     if (gewechselt) window.setTimeout(() => window.dispatchEvent(new Event(SICHERUNG_FAELLIG)), 500);
     return { zweit, geraet };

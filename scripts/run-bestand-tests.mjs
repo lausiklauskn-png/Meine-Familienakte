@@ -68,7 +68,7 @@ await probe("Verzeichnis nur kurz nicht da (andere App schreibt viel): keine 0, 
   weg(); g = neuGestartet(f); await vault.registerRettung(g.root); da(); const z = await vault.registerZurueckholen(g.root); assert.equal(z.wiederDa, true); assert.equal((await readIndex(g.root)).documents.length, 6); assert.match(b.geholtSatz(z), /wieder da/);
 });
 await probe("Dateispeicher ganz leer: die Akte gilt nicht als neu und schreibt nichts; eine Sicherung lässt sich trotzdem einlesen, danach ist sie frei", async () => {
-  const f = await neueAkte(5), ssd = fs("SSD"); await vault.writeFullFamilyBackup({ source: f.root, destination: ssd.root, appVersion: "2.28.151", passwort: null }); const g = fs("Browser-Tresor");
+  const f = await neueAkte(5), ssd = fs("SSD"); await vault.writeFullFamilyBackup({ source: f.root, destination: ssd.root, appVersion: "2.28.151", passwort: null }); const g = fs("Browser-Tresor"); assert.equal((await vault.registerRettung(fs("Browser-Tresor").root)).fehlt, true, "auch ohne jeden Ordner");
   assert.equal(await code(termin(g.root, 1)), "REGISTER_FEHLT"); const l = await vault.registerRettung(g.root); assert.deepEqual([l.fehlt, l.stand, l.dateien, l.vorher], [true, null, 0, 5]);
   const p = await vault.sicherungProben(ssd.root, g.root); const r = await vault.sicherungEinlesen(p.handle, g.root); assert.equal(r.kopiert, 5); assert.equal((await readIndex(g.root)).documents.length, 5); assert.equal(vault.rettungLage(), "frei"); assert.equal(await code(termin(g.root, 1)), "ging");
 });

@@ -90,6 +90,12 @@ export function jetztFaellig(a: { letzte: Letzte; letzteGelungen: Letzte; finger
   return true;
 }
 
+/** 29.12.2026: Abstand nach einem Fehlschlag. Fehlte der Speicher nur, geht es sofort los, sobald er da ist. Brach er aber mitten im Schreiben weg (oder war das Gerät zu langsam),
+ *  hieß das bisher auch „sofort“ – unter Last begann die volle Sicherung alle paar Minuten von vorn. Dann erst nach einer Stunde. */
+export const NACH_AUSFALL_MS = 60 * 60 * 1000;
+export const abstandNach = (letzte: Letzte, wiederDa: boolean): number | undefined => wiederDa ? letzte?.ausgefallen ? NACH_AUSFALL_MS : 0 : undefined;
+/** Steht der jetzige Stand der Akte schon unverändert in der letzten guten Kopie? Dann wird sie nicht noch einmal geschrieben. */
+export const kopieAktuell = (letzte: Letzte | undefined, fingerabdruckJetzt: string) => !!letzte?.ok && !letzte.fehlen && !!letzte.ordner && letzte.fingerabdruck === fingerabdruckJetzt;
 /** Fingerabdruck des Akten-Stands: ändert sich bei jeder gespeicherten Änderung (Register-Zeitstempel, Anzahl). */
 export const fingerabdruck = (s: { updatedAt: string; documentCount: number; recordCount?: number }) => `${s.updatedAt}|${s.documentCount}|${s.recordCount ?? ""}`;
 

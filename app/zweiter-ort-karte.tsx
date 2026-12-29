@@ -69,7 +69,7 @@ const zeit = (iso?: string | null) => { if (!iso) return "–"; const d = new Da
 export function ergebnisText(r: LaufErgebnis, name: string) {
   const teile: string[] = [];
   teile.push(r.zweit.ok ? `✓ gesichert ${uhr(new Date().toISOString())}${r.zweit.dateien ? `, ${r.zweit.dateien} ${r.zweit.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""} – „${name}“${r.zweit.entfernt ? `, ${r.zweit.entfernt} ältere entfernt` : ""}.` : `Zweiter Ort: ${r.zweit.grund}`);
-  teile.push(r.geraet.ok ? "Auf dem Gerät: neu geschrieben und geprüft." : r.geraet.ausgelassen ? r.geraet.grund! : `Auf dem Gerät: ${r.geraet.grund}`);
+  teile.push(r.geraet.unveraendert ? "Auf dem Gerät: unverändert, die Kopie gilt weiter." : r.geraet.ok ? "Auf dem Gerät: neu geschrieben und geprüft." : r.geraet.ausgelassen ? r.geraet.grund! : `Auf dem Gerät: ${r.geraet.grund}`);
   return teile.join(" ");
 }
 

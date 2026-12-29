@@ -188,4 +188,11 @@ gruen("Zustand in einer Zeile");
   assert.equal(z.platzHinweis(1.9e9, "2026-12-29", "2026-12-29"), null); assert.ok(z.platzHinweis(1.9e9, "2026-12-28", "2026-12-29")); assert.equal(z.platzHinweis(5e9, null, "x"), null); assert.equal(z.platzHinweis(null, null, "x"), null);
   gruen("Wenig Platz: 5 GB Reserve auch im knappsten Augenblick; Hinweis unter 5 GB, einmal am Tag, nie wenn nicht messbar");
 }
+{
+  // 29.12.2026: unter Last begann das Auto-Backup alle paar Minuten von vorn und schrieb jedes Mal die volle Kopie auf das Gerät.
+  const J = Date.parse("2026-12-29T21:00:00Z"), vorhin = { zeit: "2026-12-29T20:40:00Z", ordner: "", ok: false, fingerabdruck: "a|600|1", nichtErreichbar: true }, faellig = (letzte) => z.jetztFaellig({ letzte, letzteGelungen: null, fingerabdruck: "b|600|1", hatDaten: true, jetzt: J, abstand: z.abstandNach(letzte, true) });
+  assert.equal(faellig(vorhin), true, "nur nicht eingesteckt gewesen: sofort nachholen"); assert.equal(faellig({ ...vorhin, ausgefallen: true }), false, "mitten im Schreiben weg: nicht gleich wieder von vorn"); assert.equal(faellig({ ...vorhin, ausgefallen: true, zeit: "2026-12-29T19:59:00Z" }), true, "nach einer Stunde schon"); assert.equal(z.abstandNach(vorhin, false), undefined);
+  const k = { zeit: "x", ordner: "K", ok: true, fingerabdruck: "a|600|1" }; assert.ok(z.kopieAktuell(k, "a|600|1") && !z.kopieAktuell(k, "b|600|1") && !z.kopieAktuell({ ...k, ok: false }, "a|600|1") && !z.kopieAktuell({ ...k, fehlen: 1 }, "a|600|1") && !z.kopieAktuell(undefined, "a|600|1"));
+  gruen("Kein Kreislauf: nach einem Ausfall mitten im Schreiben erst nach einer Stunde wieder; unveränderte Kopie auf dem Gerät gilt weiter");
+}
 console.log(`\n${n} Gruppen grün.`);

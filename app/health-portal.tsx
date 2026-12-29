@@ -2081,7 +2081,7 @@ function HealthPortalContent() {
     if (!vaultHandle || !einlesen) return;
     const akte = vaultHandle;
     const r = await mitDienst({ art: "sichern", titel: "Sicherung wird eingelesen" }, (dienst) => sicherungEinlesen(einlesen.gewaehlt, akte, wahl, einlesen.probe.zusammen?.revision, einlesen.zugang, (n, gesamt) => { fortschritt?.(n, gesamt); dienst.stand(`Datei ${n} von ${gesamt}`, n, gesamt); }, dienst.signal));
-    setEinlesen(null); await refreshLocal(); void leer.neu();
+    setEinlesen(null); await refreshLocal(); setAkteFehler(null); void leer.neu();
     const z = r.zusammengefuehrt, zurueck = einlesen.probe.zusammen?.zurueck || 0; if (zurueck) zurueckgelegtMerken();
     pruefMerken("einlesen", true, z ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu, ${r.kopiert} Dateien kopiert. Nichts wurde gelöscht.` : `Sicherung „${r.ordner}“ eingelesen: ${r.zaehlung.documents} Unterlagen und ${r.zaehlung.records} Einträge.`);
     setNotice({ kind: "success", ...(r.warnungen.length > 2 ? { info: r.warnungen.slice(0, 40).join("\n") } : {}), ...(zurueck ? { knopf: { text: "Jetzt sichern", ereignis: SICHERUNG_BEHEBEN } } : {}), text: z

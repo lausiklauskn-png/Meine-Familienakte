@@ -924,7 +924,7 @@ async function readExistingRegisterText(handle: FileSystemDirectoryHandle, gedul
 async function readExistingRegisterTextFromDirectory(directory: FileSystemDirectoryHandle): Promise<string | null> {
   return registerDateiLesen(directory, (file) => file.text(), (text) => !!text);
 }
-async function registerDateiLesen<T>(directory: FileSystemDirectoryHandle, lesen: (file: File) => Promise<T>, gut: (x: T) => boolean, /** so oft wird gewartet; 0 = nur einmal nachsehen (es ist schon klar, dass es fehlt) */ geduld = LAGE === "offen" ? 0 : 7): Promise<T | null> {
+async function registerDateiLesen<T>(directory: FileSystemDirectoryHandle, lesen: (file: File) => Promise<T>, gut: (x: T) => boolean, /** so oft wird gewartet; 0 = nur einmal nachsehen (es ist schon klar, dass es fehlt) */ geduld = 7): Promise<T | null> {
   for (let versuch = 0; ; versuch++) {
     try {
       const file = await directory.getFileHandle("Familienakte_Register.json"), text = await lesen(await file.getFile());
@@ -983,25 +983,26 @@ async function loseDateien(basis: FileSystemDirectoryHandle, index: VaultIndex |
 }
 /** Hier liegt mehr, als das Verzeichnis kennt. `stand`: der Stand zum Zurückholen; `dateien`: Dateien, die auch er nicht kennt. `fehlt` ohne beides: der Speicher ist ganz leer (oder gerade nicht erreichbar). */
 export type RegisterRettung = { fehlt: boolean; jetzt: number; /** so viele waren es vorher; 0 = unbekannt */ vorher: number; stand: RegisterFund | null; dateien: number };
-type RettungIntern = RegisterRettung & { basis: FileSystemDirectoryHandle; aktuell: VaultIndex | null; fund: FundMitStand | null; lose: LoseDatei[]; /** Verzeichnisse aller früheren Stände */ alle: VaultIndex[] };
+type RettungIntern = RegisterRettung & { /** gerade eben wurde hier geschrieben (junge TEMP-Datei): das Verzeichnis kommt gleich */ inArbeit?: boolean; basis: FileSystemDirectoryHandle; aktuell: VaultIndex | null; fund: FundMitStand | null; lose: LoseDatei[]; /** Verzeichnisse aller früheren Stände */ alle: VaultIndex[] };
 /** Nur lesen, nichts schreiben. null = alles in Ordnung (oder wirklich eine neue Akte). */
 async function rettungPruefen(handle: FileSystemDirectoryHandle): Promise<RettungIntern | null> {
   if ((globalThis as { __bestandAlt?: boolean }).__bestandAlt) return null;
-  const basis = await root(handle); let ordner: FileSystemDirectoryHandle; try { ordner = await basis.getDirectoryHandle("00_Register"); } catch (error) { if (isNotFoundError(error)) return null; throw error; }
-  const gelesen = await registerDateiLesen(ordner, async (file) => (file.size ? registerStand(file) : null), (x) => !!x, 0); if (gelesen && !gelesen.index) return null; // beschädigt: eigene Meldung
+  const basis = await root(handle); let ordner: FileSystemDirectoryHandle | null = null; try { ordner = await basis.getDirectoryHandle("00_Register"); } catch (error) { if (!isNotFoundError(error)) throw error; } // auch der Ordner kann fehlen: ganz neu oder ganz geleert
+  const gelesen = ordner && await registerDateiLesen(ordner, async (file) => (file.size ? registerStand(file) : null), (x) => !!x, 0); if (gelesen && !gelesen.index) return null; // beschädigt: eigene Meldung
   const aktuell = gelesen?.index || null, jetzt = aktuell?.documents.length ?? 0, b = isBrowserVault(handle) ? bestandMerker() : null;
   if (aktuell && b && !b.verloren && b.n === jetzt) return null; // so stand es zuletzt da
+  let inArbeit = false; if (!aktuell && ordner) for await (const e of (ordner as DirectoryWithEntries).values()) if (e.kind === "file" && /^(?:Familienakte_Register_TEMP_|FA_TEMP_).*\.json$/.test(e.name)) try { if (Date.now() - (await (e as FileSystemFileHandle).getFile()).lastModified < 15000) inArbeit = true; } catch { inArbeit = true; }
   // Gesperrt wird nur, wenn viel fehlt. Ist das Verzeichnis (z. B. aus einem älteren Backup) im Ganzen voll, bleibt die Akte frei; Einzelnes bietet `nachtragPruefen` an.
-  const staende = await registerFunde(ordner), funde = staende.filter((f) => aktuell ? geschrumpft(jetzt, f.unterlagen) && !stammtAb(aktuell, f.index) : f.unterlagen || f.eintraege), fund = besterFund(funde);
+  const staende = ordner ? await registerFunde(ordner) : [], funde = staende.filter((f) => aktuell ? geschrumpft(jetzt, f.unterlagen) && !stammtAb(aktuell, f.index) : f.unterlagen || f.eintraege), fund = besterFund(funde);
   const alle = await loseDateien(basis, aktuell); // was heute niemand kennt
   if (!fund && !aktuell && !alle.length) { // gar nichts da: neu ist die Akte nur, wenn hier nie etwas war
     const n = isBrowserVault(handle) ? b ? b.verloren?.n || b.n || (b.verloren ? 1 : 0) : await BELEGE.zahl().catch(() => 0) : 0;
-    return n ? { fehlt: true, jetzt: 0, stand: null, dateien: 0, vorher: b?.verloren?.n || b?.n || (n > 1 ? n : 0), basis, aktuell, fund: null, lose: [], alle: [] } : null;
+    return n ? { fehlt: true, jetzt: 0, stand: null, dateien: 0, inArbeit, vorher: b?.verloren?.n || b?.n || (n > 1 ? n : 0), basis, aktuell, fund: null, lose: [], alle: [] } : null;
   }
   if (!fund && aktuell && (alle.length < 3 || alle.length * 2 <= jetzt || (await nurNeue(alle, aktuell)).length * 2 <= jetzt)) return null;
   const lose = fund ? await loseDateien(basis, { ...fund.index, documents: [...fund.index.documents, ...(aktuell?.documents || [])] }) : alle;
   if (aktuell?.wenigerAm && (!fund || aktuell.wenigerAm > fund.am)) return null; // danach von Hand gelöscht oder „Das stimmt so“
-  return { fehlt: !aktuell, jetzt, vorher: Math.max(fund?.unterlagen || 0, alle.length, b?.verloren?.n || b?.n || 0), stand: fund && { name: fund.name, unterlagen: fund.unterlagen, eintraege: fund.eintraege, am: fund.am }, dateien: lose.length, basis, aktuell, fund, lose, alle: staende.map((f) => f.index) };
+  return { fehlt: !aktuell, inArbeit, jetzt, vorher: Math.max(fund?.unterlagen || 0, alle.length, b?.verloren?.n || b?.n || 0), stand: fund && { name: fund.name, unterlagen: fund.unterlagen, eintraege: fund.eintraege, am: fund.am }, dateien: lose.length, basis, aktuell, fund, lose, alle: staende.map((f) => f.index) };
 }
 /** Weitere Belege, dass hier schon etwas lag, wenn der Merker noch fehlt (Einrichtung der Sicherung, Kopie auf dem Gerät) – kommen aus app/zweiter-ort.ts. */
 const BELEGE = { zahl: async (): Promise<number> => 0 };
@@ -1040,10 +1041,12 @@ export function registerRettung(handle: FileSystemDirectoryHandle, neu = false):
 const RETTUNG_PAUSEN = [300, 1000, 2000, 4000, 8000];
 const pausen = () => (globalThis as { __rettungPausen?: number[] }).__rettungPausen || RETTUNG_PAUSEN;
 async function nachsehen(handle: FileSystemDirectoryHandle): Promise<RegisterRettung | null> {
+  const ende = Date.now() + 60000;
   for (let i = 0; ; i++) {
     let r: RettungIntern | null = null, fehler: unknown = null;
     try { r = await rettungPruefen(handle); } catch (error) { fehler = error; }
     if (!fehler && !r) { if (isBrowserVault(handle) && bestandMerker()?.verloren) { const n = (await indexNurLesen(handle).catch(() => null))?.documents.length ?? 0; bestandSetzen((alt) => zurueckgeholt(alt, n) ? bestandGilt(alt, n, new Date().toISOString(), false) : alt); } return null; }
+    if (r?.inArbeit && Date.now() < ende) { i--; await new Promise((ok) => setTimeout(ok, 200)); continue; }
     if ((fehler || r?.fehlt) && i < pausen().length) { await new Promise((ok) => setTimeout(ok, pausen()[i])); continue; }
     if (fehler) throw fehler; const g = r!;
     if (isBrowserVault(handle)) bestandSetzen((alt) => bestandVerloren(alt, g.jetzt, g.vorher, new Date().toISOString()));
@@ -1167,8 +1170,8 @@ async function indexNurLesen(handle: FileSystemDirectoryHandle): Promise<VaultIn
     // Kein Verzeichnis: neu ist die Akte nur, wenn auch sonst nichts daliegt. Schreibt es gerade jemand (zweites Fenster), kommt es gleich – bis zu gut einer Sekunde Geduld.
     for (let versuch = 0; ; versuch++) {
       const text = await readExistingRegisterText(handle, 0); if (text) return kennungenEindeutig(parseIndex(text));
-      if (EINLESEN.has(handle) || !await rettungPruefen(handle)) return null;
-      if (LAGE === "offen" || versuch >= 7) throw new VaultRegisterError("REGISTER_FEHLT", REGISTER_FEHLT);
+      const r = EINLESEN.has(handle) ? null : await rettungPruefen(handle); if (!r) return null;
+      if (versuch >= 7 || (LAGE === "offen" && !r.inArbeit)) throw new VaultRegisterError("REGISTER_FEHLT", REGISTER_FEHLT);
       await new Promise((ok) => setTimeout(ok, 10 * 2 ** versuch));
     }
   }
