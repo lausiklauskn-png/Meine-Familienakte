@@ -1643,6 +1643,7 @@ const tabellenJeText = jeText((text: string): Array<{ art: string; wert: string 
 // ── 2.28.148: „Namen für den Druck:⏎- Mirela Prahoff“. Unter einer Überschrift, die Namen ankündigt, ist jede Zeile aus zwei oder drei großen Wörtern ein Name; unter jeder anderen Zeile mit
 //    Doppelpunkt nur, wenn alle Zeilen so aussehen und mindestens eine einen bekannten Vornamen trägt. Dazu „Lieferung an Zoraya Prahoff, Deichstraße 2“. Gleicher Schalter. ──
 const NL_KOPF = /^[ \t]*(?:[^\n:]{0,40}(?<!\p{L})(?:vor|nach)?namen?(?!\p{L})[^\n:]{0,40}:|namen|(?:(?:unser|unsere|das|die|der|im|neue[rs]?)[ ])?(?:team|mannschaft|besetzung|vorstand|gruppe|crew|belegschaft|kollegium|gäste|besatzung|kolleg(?:en|innen)[^\n:]{0,20}|mitarbeiter\p{L}*|teilnehm\p{L}*|spieler\p{L}*|kinder|helfer\p{L}*)(?:[ ]\d{4})?[ ]?:)[ \t]*$/iu;
+const NL_EIGENSCHAFT = /^(?:blau|rot|grün|gelb|weiß|schwarz|grau|braun|bunt|neu|alt|klein|groß|frisch|warm|kalt|lang|kurz|gut|schön|leer|voll|hell|dunkl|sauber|trocken|rund|breit|dünn|dick|leicht|schwer|zwei|drei|erst|letzt|nächst)(?:e|er|es|en)$/i;
 export function namenListen(text: string): string[] {
   const aus = new Set<string>(); if (M14_AUS() || (globalThis as { __tabelleZeilenAlt?: boolean }).__tabelleZeilenAlt) return [];
   const zeilen = text.replace(/^[ \t]*(?:>[ \t]?)+/gm, "").split("\n"), wort = /^\p{Lu}[\p{L}\p{M}.'’-]*,?$/u, kein = (x: string) => { const y = x.replace(/[.,]$/, ""); return sachwort(y) || FELD_KEIN_NAME.test(y) || HAUPTWORT_ENDE.test(y) || KZ_NICHT.has(y); };
@@ -1656,8 +1657,7 @@ export function namenListen(text: string): string[] {
       if (gross.some((x) => VORNAMEN.has(x.replace(/[.,]$/, "").toLocaleLowerCase("de")))) vorname = true; da.push([rein, ...gross.map((x) => x.replace(/,$/, ""))]);
     }
     if (!da.length || (!stark && (fremd || da.length < 2 || !vorname))) continue;
-    if (!vorname && !/namen?(?!\p{L})/iu.test(h) && da.every((x) => /(?:e|en|er|es)$/.test(x[1]))) continue; // „Mannschaft:⏎Blaue Trikots⏎Weiße Hosen“
-    for (const [ganz, ...teile] of da) { if (!vorname && teile.every((x) => alltagsFest(x) || alsHauptwort(text, x))) continue; aus.add(ganz); if (/,/.test(ganz)) for (const x of teile) if (x.length > 1) aus.add(x); }
+    for (const [ganz, ...teile] of da) { if (NL_EIGENSCHAFT.test(teile[0])) continue; /* „Mannschaft:⏎Blaue Trikots“ */ if (!vorname && teile.every((x) => alltagsFest(x) || alsHauptwort(text, x))) continue; aus.add(ganz); if (/,/.test(ganz)) for (const x of teile) if (x.length > 1) aus.add(x); }
   }
   for (const m of text.matchAll(/(?<!\p{L})(?:an|für|von|bei|Empfänger:?|c\/o|z\.[ ]?Hd\.|zu Händen)[ ]+(?:Herrn?[ ]|Frau[ ])?(\p{Lu}[\p{L}'’-]+(?:[ ](?:von|van|de|der|den|zu|ten|ter))*(?:[ ]\p{Lu}[\p{L}'’-]+){1,2}),[ ]*(?=(?:\p{Lu}|\d)[^\n,;:]{2,40}[ ]\d{1,4}[ ]?[a-z]?(?![\p{L}\d]))/gu)) if (!FIRMA_IN_ZEILE.test(m[1]) && !m[1].split(" ").some((x) => !N_PARTIKEL.test(x) && kein(x))) aus.add(m[1]);
   return [...aus];
