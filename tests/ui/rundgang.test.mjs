@@ -81,6 +81,11 @@ try {
         await z.click(); await page.locator("[data-organizer-seite]").waitFor({ state: "detached", timeout: 15000 });
         await page.waitForFunction(() => !document.documentElement.classList.contains("organizer-offen") && !document.getElementById("root")?.hasAttribute("inert"), null, { timeout: 15000 });
       }
+      // 2.28.149: auch das Portemonnaie liegt über der ganzen Seite – × führt zurück.
+      if (/^Portemonnaie/.test(eintrag)) {
+        await page.locator("[data-pm-ort] [data-portemonnaie]").waitFor({ timeout: 45000 });
+        await page.locator("[data-pm-ort] button[aria-label='Portemonnaie schließen']").first().click(); await page.locator("[data-pm-ort]").waitFor({ state: "detached", timeout: 15000 });
+      }
       check(errors.length === vorher, `Seite „${eintrag}“ ohne Fehler (${n} Elemente)`, errors.slice(vorher).join(" | ") || crumb.replace(/\n/g, " › "));
     }
   }
