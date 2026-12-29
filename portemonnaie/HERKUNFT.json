@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "e7833c65c2acbea0cf2c65bfba3cd97d70a3f3cb",
+ "commit": "3f61c5ee02946b6c27ba9b39adba7be54d356437",
  "stand": "2026-12-29",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -16,8 +16,8 @@
   "src/haushalt/rechnen.ts": "3a6dd7c05f03cbee2fdc8d2b406f42e5d2014b67ecc2dee8fb07d7ea29092933",
   "src/haushalt/regeln.ts": "dc5d13be6bd690c36e05e5743d2b0a6c96d3214e4f7a9b275e544b6d0dc3049b",
   "src/haushalt.ts": "2bd2c958e6f48a5c9811926b752884336d30e52269081537e69dd174bf124348",
-  "src/abgleich.ts": "dde181861b802c12549e1e2feccbd2afecd17013c56c69883fb95e2635b44fd5",
-  "src/einkaufsliste.ts": "60e3125cb21a5fa3a0be635a66cafe5c181b34893d977d290052c8fcc1901be0",
+  "src/abgleich.ts": "61a0d9e404ea705c96cfe1118ab466a20aad385adf276f98f4cd269d85f0f492",
+  "src/einkaufsliste.ts": "49efe7e6c994a9bcf7c803899094f342a1d0499f7459109a6a15f08576ed6970",
   "src/text-lesen.ts": "fafe902c8497ec1bdbb72782748f8f6b7a08abc9a7cc8108fe4599f4f799a6be",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
   "src/merk-db.ts": "9692fd6dccfd19a0dd3b5d9c1cbf2b531b3628bf0616922eb0322274f6809b0c",

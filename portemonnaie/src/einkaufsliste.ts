@@ -57,9 +57,10 @@ export function einkaufslisteBauen(lernen: (neu: Gelernt) => Promise<unknown>, a
   const verbunden = async () => { if (!(await kern.laden()).liste) throw new Error("Die Einkaufsliste ist nicht verbunden."); };
   const hinaus = async () => { kern.geaendert(); await kern.jetzt(); };
   /** Eine Sache auf die Liste schreiben, ohne sie schon hinauszuschicken. Steht sie offen da, bleibt es dabei. */
+  let nummer = 0; // zwei Sachen in einem Satz: die Kennungen steigen, sonst stünden sie am anderen Gerät mal so, mal so herum
   const schreib = async (eingabe: string): Promise<{ id: string; schon: string }> => { const text = eingabe.replace(/\s+/g, " ").trim().slice(0, 120); if (!text) return { id: "", schon: "" };
     const da = (await zeilen()).find((z) => !z.ab && artikelSchluessel(z.name) === artikelSchluessel(text)); if (da) return { id: "", schon: da.name };
-    const id = `pm${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; Z = { ...Z, einkauf: { ...Z.einkauf, eigene: [...(Z.einkauf.eigene || []), { id, text }] } }; return { id, schon: "" }; };
+    nummer = Math.max(Date.now(), nummer + 1); const id = `pm${nummer.toString(36)}${Math.random().toString(36).slice(2, 6)}`; Z = { ...Z, einkauf: { ...Z.einkauf, eigene: [...(Z.einkauf.eigene || []), { id, text }] } }; return { id, schon: "" }; };
   /** Haken setzen oder zurücknehmen; er steht sofort hier und geht hinaus, sobald der Server da ist. */
   const haken = async (schluessel: string[], an: boolean) => { if (!schluessel.length) return; const h = { ...(Z.einkauf.haken || {}) }; for (const k of schluessel) if (an) h[k] = true; else delete h[k]; Z = { ...Z, einkauf: { ...Z.einkauf, haken: h } }; kern.geaendert(); await kern.jetzt(); };
   const wahl = (l: Lesung) => l.echte.filter((b) => b.cent < 0 && !b.umbuchung && b.artikel?.length && Date.parse(l.heute) - Date.parse(b.am) <= TAGE * TAG);

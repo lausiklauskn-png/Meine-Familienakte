@@ -25,8 +25,8 @@ const ersetzen = (t, paare, wozu) => { for (const [a, b, mal = 1] of paare) { co
 /** Eigener Merker und eigener Zugang zum Server: das Portemonnaie der Privaten Akte verbindet sich hier nie von selbst (im Browser teilen sich beide Apps die Adresse). */
 const ERSETZEN = {
   "src/abgleich.ts": [['const DB = "PrivateAkteAbgleich1"', 'const DB = "FamilienakteAbgleich1"'], ['l.request("pa-abgleich", tun)', 'l.request("fa-abgleich", tun)'],
-    // Eigener Code (0.9.77): derselbe Name und Code in beiden Apps darf nie zwei Haushaltsbücher mischen
-    ['`${FORMAT}|eigener-code`', '"familienakte|eigener-code"'],
+    // Eigener Code: derselbe Name und Code in beiden Apps darf nie zwei Haushaltsbücher mischen, darum hat jede ihre eigene Tür. Beim Dazukommen gilt die eigene zuerst, dann die der Privaten Akte (0.9.80)
+    ['const TUEREN = [`${FORMAT}|eigener-code`, "familienakte|eigener-code"];', 'const TUEREN = ["familienakte|eigener-code", `${FORMAT}|eigener-code`];'],
     // Je Akte ein eigener Zugang (Ordner, OneDrive, Speicher der App): sonst mischte er beim Wechsel zwei Akten
     ['s.get("jetzt")', 's.get(akteKennung())'], ['s.put(a, "jetzt")', 's.put(a, akteKennung())'], ['s.delete("jetzt")', 's.delete(akteKennung())'], ['import { teilVonDing } from "./haushalt/gleich-akte.ts";', 'import { teilVonDing } from "./haushalt/gleich-akte.ts";\nimport { akteKennung } from "../anschluss.ts";']],
   // Je Akte eine eigene Verbindung zur Einkaufsliste: das Exemplar bekommt die Kennung seiner Akte (app/portemonnaie.ts)
