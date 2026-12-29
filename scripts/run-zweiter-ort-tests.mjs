@@ -195,4 +195,17 @@ gruen("Zustand in einer Zeile");
   const k = { zeit: "x", ordner: "K", ok: true, fingerabdruck: "a|600|1" }; assert.ok(z.kopieAktuell(k, "a|600|1") && !z.kopieAktuell(k, "b|600|1") && !z.kopieAktuell({ ...k, ok: false }, "a|600|1") && !z.kopieAktuell({ ...k, fehlen: 1 }, "a|600|1") && !z.kopieAktuell(undefined, "a|600|1"));
   gruen("Kein Kreislauf: nach einem Ausfall mitten im Schreiben erst nach einer Stunde wieder; unveränderte Kopie auf dem Gerät gilt weiter");
 }
+{
+  const J = Date.parse("2026-12-29T21:00:00Z"), v = (beginn, schritt = "zweit") => ({ beginn, schritt, auto: true }), weg = { zeit: "2026-12-29T18:00:00Z", ordner: "", ok: false, fingerabdruck: "x", nichtErreichbar: true };
+  assert.equal(z.vonSelbstErlaubt(v("2026-12-29T20:37:00Z"), null, J), false, "vor 23 Minuten begonnen, nicht beendet"); assert.equal(z.vonSelbstErlaubt(v("2026-12-29T20:37:00Z", "geraet"), weg, J), false, "auch wenn der Speicher wieder da ist"); assert.equal(z.vonSelbstErlaubt(v("2026-12-29T16:59:00Z"), null, J), true, "nach vier Stunden wieder"); assert.equal(z.vonSelbstErlaubt(null, weg, J), true); assert.equal(z.vonSelbstErlaubt(null, { ...weg, ausgefallen: true, zeit: "2026-12-29T20:30:00Z" }, J), false); assert.equal(z.vonSelbstErlaubt(v("2027-01-01T00:00:00Z"), null, J), true, "Uhr verstellt: nie für immer gesperrt");
+  assert.equal(z.versuchLesen("kaputt"), null); assert.equal(z.versuchLesen('{"beginn":"x","schritt":"zweit"}'), null); assert.deepEqual(z.versuchLesen(JSON.stringify(v("2026-12-29T20:37:00Z"))), v("2026-12-29T20:37:00Z"));
+  const gut = { zeit: "2026-12-29T20:00:00Z", ordner: "x", ok: true, fingerabdruck: "f" }, e = { eingerichtet: true, name: "SSD", letzte: gut, letzteGelungen: gut, jetzt: J }; assert.deepEqual(z.sicherungsAmpel({ ...e, unterbrochen: true }), { stufe: "hinweis", ziel: "jetzt", satz: "Die letzte Sicherung wurde unterbrochen · Jetzt sichern" }); assert.equal(z.sicherungsAmpel(e).stufe, "gut");
+  gruen("Unterbrochener Lauf: von selbst erst nach vier Stunden wieder, ruhige Zeile statt Neustart bei jedem Öffnen");
+}
+{
+  const m = (o = {}) => ({ format: "familienakte-zweiter-ort", kennung: "erfunden-0001", ziel: "zweit", erstellt: "2026-12-29T20:02:00Z", appVersion: "p", verschluesselt: true, hinweis: "", geraet: "hier", stand: "s1", fertig: true, ...o }), a = { kennung: "erfunden-0001", geraet: "hier", verschluesselt: true, stand: "s1" }, da = (o) => z.schonDort([{ name: "x", marke: m(o) }], a).length;
+  assert.equal(da(), 1); for (const o of [{ fertig: false }, { fertig: undefined }, { stand: "s2" }, { stand: undefined }, { kennung: "erfunden-0002" }, { geraet: "anderes" }, { geraet: undefined }, { ziel: "geraet" }, { verschluesselt: false }, { fehlt: "f" }]) assert.equal(da(o), 0, JSON.stringify(o));
+  assert.deepEqual(z.schonDort([{ name: "a", marke: m() }, { name: "b", marke: m({ erstellt: "2026-12-29T21:02:00Z" }) }, { name: "fremd", marke: null }], a).map((x) => x.name), ["b", "a"]); assert.equal(z.markeBauen({ kennung: "erfunden-0001", ziel: "zweit", erstellt: "x", appVersion: "p", verschluesselt: true, stand: "s1" }).stand, "s1");
+  gruen("Derselbe Speicher neu gewählt: nur eine fertige, vollständige Sicherung dieses Geräts, dieser Einrichtung und dieses Stands zählt");
+}
 console.log(`\n${n} Gruppen grün.`);
