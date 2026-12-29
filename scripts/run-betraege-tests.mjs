@@ -57,4 +57,11 @@ const eintrag = (mehr) => ({ format: "datei-organizer-index", fassung: 1, dateie
   const { textFunde, betraegeLesen: kernLesen } = await import("../lib/sortierkern/betraege.ts"); assert.deepEqual(textFunde("Verbrauch gesamt 1.318,75 kWh").map((f) => f.cent), []); assert.deepEqual(textFunde("Betrag gesamt 1.318,75 €").map((f) => f.cent), [131875]);
   const zwei = kernLesen("Rechnung\nSumme 237,55\nGesamtbetrag brutto 250,00 EUR\nRechnungsbetrag 1 1.853,65 EUR", "Rechnung"); assert.ok(zwei.some((x) => !x.sicher && /zwei Lesarten/.test(x.grund || "")), JSON.stringify(zwei));
   gruen("„1 624,38“ ist nie sicher 624,38; „Verbrauch gesamt 1.318,75 kWh“ ist kein Betrag; zwei Lesarten sind nie sicher (beides im Kern)"); }
+{ // 2.28.148: Gutschein, Rabatt oder Pfand unter der ersten Summe – es gilt die kleinere, wenn die Rechnung auf den Cent aufgeht
+  const { betragBrutto } = await import("../lib/betrag-brutto.ts"), b = (t) => betragBrutto(t)?.cent;
+  const faelle = [["Brutto 50,00\nGutschein 5,00-\nSumme 45,00 €", 4500], ["Gesamtbetrag 50,00 €\nRabatt -5,00 €\nPfand -2,50 €\nSumme 42,50 €", 4250], ["Gesamtbetrag 50,00 €\nabzüglich Anzahlung 20,00 €\nnoch zu zahlen 30,00 €", 3000],
+    ["Gesamtbetrag 100,00 €\n2 % Skonto 2,00 €\nSumme 98,00 €", 10000], ["Rechnungsbetrag 119,00 €\nGutschein 5,00 €\nSumme 45,00 €", 11900], ["Rechnungsbetrag 119,00 €\ndavon Nettosumme 100,00 €\nMwSt 19,00 €", 11900]];
+  for (const [t, soll] of faelle) assert.equal(b(t), soll, t);
+  globalThis.__abzugAlt = true; assert.equal(b(faelle[0][0]), 5000); delete globalThis.__abzugAlt;
+  gruen("Gutschein, Rabatt, Pfand oder Anzahlung unter der ersten Summe: der kleinere Endbetrag gilt; Skonto und nicht aufgehende Rechnungen ändern nichts (Gegenprobe alt: 50,00)"); }
 console.log(`Beträge mit Rolle: ${n} grün`);
