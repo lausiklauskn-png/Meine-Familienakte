@@ -24,5 +24,6 @@ for (const [firma, text, weg, bleibt] of [
   ["Otto", "Rechnung von Otto vom 03.04.2026", [], ["Otto"]], ["Stadtwerke Nordheim", "STADTWERKE NORDHEIM\nAbschlag der Stadtwerke Nordheim", [], ["STADTWERKE NORDHEIM", "Stadtwerke Nordheim"]]]) {
   const tor = claudeTor(p, { personen: [], stellen: [firma] }), r = tor.verdecken(text, {}), da = weg.filter((x) => r.text.includes(x)), fehlt = bleibt.filter((x) => !r.text.includes(x));
   ok(`Firma „${firma}“: ${text.split("\n")[0]}`, !da.length && !fehlt.length && tor.zurueck(r.text, r.map).text === text, da.length ? `lesbar: ${da.join(", ")}` : fehlt.length ? `fehlt: ${fehlt.join(", ")}` : r.text.replace(/\n/g, " ⏎ ")); }
+{ const r = maskieren(p, "Schreib Frau Otto, dass die Otto GmbH liefert.", { personen: [], stellen: [], nieVerdecken: ["Otto GmbH"] }).text; ok("Firma nur als „bleibt lesbar“ angegeben: „Frau Otto“ trotzdem verdeckt", !/Frau Otto/.test(r), r.replace(/\n/g, " ⏎ ")); }
 { const r = maskieren(p, "Frau Quendelin schreibt. Zoraya Quendelin grüßt.", { personen: [], stellen: [], nieVerdecken: ["Zoraya Quendelin"] }).text; ok("Ein freigegebener Name bleibt auch hinter „Frau“ lesbar", /Frau Quendelin schreibt/.test(r), r); }
 console.log(`\n${gruen} grün, ${rot} rot`); process.exit(rot ? 1 : 0);
