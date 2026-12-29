@@ -1612,9 +1612,17 @@ function tlKopf(z: string, t: RegExp): Array<string | null> | null {
   const arten = c.map((x) => { const w = x.replace(/[ ]*\([^()]{0,40}\)$/, ""); const a = SPALTE.find(([re]) => re.test(w))?.[1]; if (TL_NAME.test(w) || TL_ROLLE.test(w) || a === "NAME") { namen++; return "NAME"; } if (a) return a; return T_ZAHL.test(w) || T_TEXT.test(w) || S_PERSOENLICH.test(w) || (mensch && TL_SACHE.test(w)) ? "" : null; });
   return namen && arten.every((a) => a !== null) && (mensch || !c.some((x) => T_WARE.test(x) || S_DING.test(x))) ? arten : null;
 }
-export function tabellenLesen(text: string): Array<{ art: string; wert: string }> {
-  const out: Array<{ art: string; wert: string }> = []; if (M14_AUS() || (globalThis as { __tabelleZeilenAlt?: boolean }).__tabelleZeilenAlt || !TL_DA.test(text)) return out;
-  const zeilen = text.split("\n"), wort = /^\p{Lu}[\p{L}\p{M}.'’-]*$/u, kopfVon = (z: string) => { for (const t of TL_TRENNER) if (t.test(z)) { const a = tlKopf(z, t); if (a) return { a, t }; } return null; };
+/** Je Zeile einmal gerechnet: in langen Unterlagen steht dieselbe Überschrift hundertfach. */
+const tlKopfDa = new Map<string, { a: Array<string | null>; t: RegExp } | null>();
+const tlKopfVon = (z: string): { a: Array<string | null>; t: RegExp } | null => {
+  if (z.length > 200 || !TL_DA.test(z)) return null; let k = tlKopfDa.get(z);
+  if (k === undefined) { k = null; for (const t of TL_TRENNER) if (t.test(z)) { const a = tlKopf(z, t); if (a) { k = { a, t }; break; } } if (tlKopfDa.size > 2000) tlKopfDa.clear(); tlKopfDa.set(z, k); }
+  return k;
+};
+export function tabellenLesen(text: string): Array<{ art: string; wert: string }> { return (globalThis as { __tabelleZeilenAlt?: boolean }).__tabelleZeilenAlt || M14_AUS() ? [] : tabellenJeText(text); }
+const tabellenJeText = jeText((text: string): Array<{ art: string; wert: string }> => {
+  const gesehen = new Set<string>(), out = { push: (x: { art: string; wert: string }) => { const k = `${x.art}|${x.wert}`; if (!gesehen.has(k)) { gesehen.add(k); liste.push(x); } } }, liste: Array<{ art: string; wert: string }> = []; if (M14_AUS() || (globalThis as { __tabelleZeilenAlt?: boolean }).__tabelleZeilenAlt || !TL_DA.test(text)) return liste;
+  const zeilen = text.split("\n"), wort = /^\p{Lu}[\p{L}\p{M}.'’-]*$/u, kopfVon = tlKopfVon;
   for (let i = 0; i + 1 < zeilen.length; i++) {
     const k = kopfVon(zeilen[i]); if (!k) continue; const roh = tlZellen(zeilen[i], k.t), sicher = roh.some((x) => TL_MENSCH.test(x) || S_PERSOENLICH.test(x)) || k.a.some((a) => a && a !== "NAME"), allein: string[] = []; let paar = 0, j = i + 1;
     for (let leer = 0, fremd = 0; j < zeilen.length; j++) {
@@ -1630,8 +1638,8 @@ export function tabellenLesen(text: string): Array<{ art: string; wert: string }
     if (sicher || paar >= allein.length) for (const x of allein) out.push({ art: "NAME", wert: x });
     i = j - 1;
   }
-  return out;
-}
+  return liste;
+});
 // ── 2.28.148: „Namen für den Druck:⏎- Mirela Prahoff“. Unter einer Überschrift, die Namen ankündigt, ist jede Zeile aus zwei oder drei großen Wörtern ein Name; unter jeder anderen Zeile mit
 //    Doppelpunkt nur, wenn alle Zeilen so aussehen und mindestens eine einen bekannten Vornamen trägt. Dazu „Lieferung an Zoraya Prahoff, Deichstraße 2“. Gleicher Schalter. ──
 const NL_KOPF = /^[ \t]*(?:[^\n:]{0,40}(?<!\p{L})(?:vor|nach)?namen?(?!\p{L})[^\n:]{0,40}:|namen|(?:(?:unser|unsere|das|die|der|im|neue[rs]?)[ ])?(?:team|mannschaft|besetzung|vorstand|gruppe|crew|belegschaft|kollegium|gäste|besatzung|kolleg(?:en|innen)[^\n:]{0,20}|mitarbeiter\p{L}*|teilnehm\p{L}*|spieler\p{L}*|kinder|helfer\p{L}*)(?:[ ]\d{4})?[ ]?:)[ \t]*$/iu;
@@ -1669,7 +1677,7 @@ export function spaltenWoerter(text: string): Set<string> {
     }
   }
   // auch jede Überschrift, die der Tabellenleser erkennt („Mieter⇥Kundennummer“)
-  if (TL_DA.test(text)) for (const z of text.split("\n")) for (const t of TL_TRENNER) if (t.test(z) && tlKopf(z, t)) { for (const x of tlZellen(z, t)) if (!new RegExp(`(?<!\\p{L})(?:Herrn?|Frau|Familie|Eheleute)\\s+(?:\\p{Lu}[\\p{L}.-]*\\s+){0,2}${esc(x)}(?!\\p{L})`, "u").test(text)) { aus.add(x.toLowerCase()); aus.add(x.toLowerCase().replace(/\.$/, "")); } break; }
+  if (TL_DA.test(text)) for (const z of new Set(text.split("\n"))) { const k = tlKopfVon(z); if (k) for (const x of tlZellen(z, k.t)) { const w = x.toLowerCase(); if (!aus.has(w) && !new RegExp(`(?<!\\p{L})(?:Herrn?|Frau|Familie|Eheleute)\\s+(?:\\p{Lu}[\\p{L}.-]*\\s+){0,2}${esc(x)}(?!\\p{L})`, "u").test(text)) { aus.add(w); aus.add(w.replace(/\.$/, "")); } } }
   return aus;
 }
 export function listeMitTrenner(text: string): string[] {
