@@ -15,7 +15,7 @@ import { schemaVorschlaege } from "../lib/titel-schema.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
-import { BESTAND_EREIGNIS, BESTAND_MERKER, bestandGelesen, bestandGeschrieben, bestandGilt, bestandLesen, bestandVerloren, zurueckgeholt, besterFund, dateienWort, geschrumpft, registerWeg, stammtAb, unterlagenWort, type Bestand, type RegisterFund } from "../lib/bestand.ts";
+import { BESTAND_EREIGNIS, BESTAND_MERKER, bestandGeschrieben, bestandGilt, bestandLesen, bestandVerloren, zurueckgeholt, besterFund, dateienWort, geschrumpft, registerWeg, stammtAb, unterlagenWort, type Bestand, type RegisterFund } from "../lib/bestand.ts";
 import { notizTeil } from "../lib/notiz-teil.ts";
 import { antwortSetzen, familienEingabe, familienFelder, type Antwort, type FamilienFelder } from "../lib/kalender-familie.ts";
 import { aktuelleGrenze, mbText } from "../lib/geraete-grenze.ts";
