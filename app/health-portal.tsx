@@ -31,7 +31,7 @@ import type { GeraeteKopie } from "./zweiter-ort";
 import { NotfallblattDialog, PapierkorbLeerenDialog, SicherungAnlegenDialog, SicherungErinnerung, SicherungPasswortDialog } from "./sicherung-dialoge";
 import { LaufwerkKarteWennEingerichtet, abgleichWaehlen } from "./laufwerk-karte";
 import { GERAETE_VERBINDEN, useServerAbgleich } from "./server-abgleich-karte";
-import { portemonnaieZiel } from "./portemonnaie-ziel";
+import { briefeZiel, portemonnaieZiel } from "./portemonnaie-ziel";
 import { KopfKnopf, Kopfleiste } from "./kopfleiste";
 import { dateiAusgeben } from "./dateiausgabe";
 import { ohnePortemonnaie } from "../lib/portemonnaie-saetze";
@@ -1057,6 +1057,9 @@ function HealthPortalContent() {
   };
   const leer = useLeerStand(vaultHandle, () => refreshLocal());
   const zuGeraeten = useRef<() => void>(() => undefined); useEffect(() => { const h = () => zuGeraeten.current(); window.addEventListener(GERAETE_VERBINDEN, h); return () => window.removeEventListener(GERAETE_VERBINDEN, h); }, []);
+  const zumPortemonnaie = useRef<() => void>(() => undefined);
+  // 2.28.155: Mein Rezeptbuch auf demselben Gerät reicht die Einkaufsliste herein (ListeAnnehmen): Portemonnaie nach vorn, dort kommt die Frage
+  useEffect(() => { const P = (window as unknown as { Capacitor?: { Plugins?: { PaListe?: { addListener?: (a: string, t: () => void) => Promise<{ remove: () => unknown }> | { remove: () => unknown } } } } }).Capacitor?.Plugins?.PaListe; if (!P?.addListener || demoActive()) return; const h = Promise.resolve(P.addListener("da", () => zumPortemonnaie.current())); return () => { void h.then((x) => x?.remove?.()).catch(() => undefined); }; }, []);
   useServerAbgleich(vaultHandle, akteGeladen, String((vaultAuditLog[0] as { id?: string } | undefined)?.id || "") || null, () => refreshLocal()); // 2.28.154
   // 2.28.143: bis die Akte gelesen ist, steht „Lädt …“ am Logo und „…“ statt einer falschen 0 im Startkasten
   const [startLaeuft, setStartLaeuft] = useState(true);
@@ -2419,7 +2422,7 @@ function HealthPortalContent() {
     try { await raum.verwerfen(); } catch { setNotice({ kind: "error", text: "Der Entwurf ließ sich nicht löschen. Er wird beim nächsten Öffnen noch einmal angeboten." }); }
     weiter();
   };
-  zuGeraeten.current = () => { portemonnaieZiel.geraete = true; go("portemonnaie"); };
+  zumPortemonnaie.current = () => go("portemonnaie"); zuGeraeten.current = () => { portemonnaieZiel.geraete = true; go("portemonnaie"); };
   const go = (id: SectionId, targetId?: string, zusatz?: NavigationsZusatz) => {
     if (active === "workflowpdf" && id !== "workflowpdf" && id !== "assistant" && raumOffen()) { void raumVerlassen(() => goRef.current(id, targetId, zusatz)); return; }
     lernZaehlen("bedienung", `seite.${id}`); // Lernbericht: nur die feste Kennung der Seite, nie Inhalte
@@ -2929,7 +2932,7 @@ function HealthPortalContent() {
             ...(proTresorVerfuegbar() ? { bookledger: async (jahr: number, sit: Parameters<typeof mappeBauen>[2], ich: string | null) => { const t = await mappeAnBookLedger(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich); await refreshLocal(vaultHandle); return t; } } : {}) } : undefined}/>}
         {/* 2.28.149: das Portemonnaie nimmt die ganze Seite ein; geschlossen zählt es neue Bons, sobald in der Akte ein Haushaltsbuch liegt. */}
         {(active === "portemonnaie" || (vaultHandle && haushaltsbuch)) && <Suspense fallback={null}>
-          <PortemonnaieSeite offen={active === "portemonnaie"} handle={vaultHandle} geladen={akteGeladen} demo={demoActive()} dokumente={akteGeladen ? localDocuments : null} neuLaden={() => refreshLocal()} oeffnen={(id) => void openDocument(id)} zumTresor={() => go("security")} spracheZeigen={() => { try { localStorage.setItem(EINST_OFFEN, "sprache"); } catch { /* dann ist der Abschnitt zu */ } go("einstellungen"); }}
+          <PortemonnaieSeite zeigen={() => go("portemonnaie")} zuBriefen={() => { briefeZiel.offen = true; go("security"); }} offen={active === "portemonnaie"} handle={vaultHandle} geladen={akteGeladen} demo={demoActive()} dokumente={akteGeladen ? localDocuments : null} neuLaden={() => refreshLocal()} oeffnen={(id) => void openDocument(id)} zumTresor={() => go("security")} spracheZeigen={() => { try { localStorage.setItem(EINST_OFFEN, "sprache"); } catch { /* dann ist der Abschnitt zu */ } go("einstellungen"); }}
             melden={(text) => reportActivity({ kind: "info", text })} ausgeben={dateiAusgeben} schliessen={() => { if (navigation.canBack) navigation.back(); else go("overview"); }}/></Suspense>}
         {gegenFenster && vaultHandle && <GegenlesenFenster handle={vaultHandle} onZu={() => setGegenFenster(false)} onNachrechnen={() => setBetraegeLauf((n) => n + 1)} onListe={() => setGegenAuf((n) => n + 1)} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)}/>}
         {seitenFenster && seitenAnschluss && (seitenFenster.art === "eins" ? <SeitenOrdnenFenster unterlage={seitenFenster.liste[0]} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/> : <SeitenFolgeFenster modus={seitenFenster.art} unterlagen={seitenFenster.liste} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/>)}

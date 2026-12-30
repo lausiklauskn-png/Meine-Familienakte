@@ -145,4 +145,14 @@ for (const alt of [false, true]) {
   gruen(`Dieselbe Sicherung viermal eingelesen, Buchungen mit gleicher Anlagezeit${alt ? " (zuerst mit einer älteren Fassung)" : ""}: jede Buchung steht genau einmal da`);
 }
 
+// 2.28.155 (Fund der Durchsicht): „dort“ heißt „das andere Gerät zählt“ und bleibt auf dem Gerät, das es vermerkt hat. Paket, Festplatte und „Sicherung einlesen“ gehen alle durch diese Rechnung.
+{
+  const satz = (id, zeit, gesehen, offen = {}) => ({ id, recordType: "object", createdAt: zeit, updatedAt: zeit, status: "aktiv", source: null, notes: null, data: { haushaltsbuch: true, faecher: [], regelmaessig: [], weg: [], gelernt: {}, namen: {}, gesehen, offen, anker: {}, start: { am: "2026-12-01", zeit: "2026-12-01T08:00:00Z" } } });
+  const nach = (neuer) => { const tablet = leer(), handy = leer(); tablet.documents = [doc("bon-frage", "s1", "a.txt"), doc("bon-neu", "s2", "b.txt"), doc("bon-gezaehlt", "s3", "c.txt")]; handy.documents = [...structuredClone(tablet.documents).map((d) => (d.id === "bon-neu" ? { ...d, id: "bon-neu-handy" } : d)), doc("bon-dritt", "s4", "d.txt")];
+    tablet.records = [satz("OBJ-000001", "2026-12-02T08:00:00Z", { "bon-gezaehlt": "PAY-000001" }, { "bon-frage": { grund: "Wie bezahlt?" } })]; handy.records = [satz("OBJ-000001", neuer ? "2026-12-09T08:00:00Z" : "2026-12-01T09:00:00Z", { "bon-frage": "dort", "bon-neu-handy": "dort", "bon-gezaehlt": "dort", "bon-dritt": "dort" })];
+    const plan = a.abgleichPlanen(tablet, handy), { akte } = a.abgleichAnwenden(plan), b = akte.records.filter((r) => r.data.haushaltsbuch); assert.equal(b.length, 1); return b[0].data; };
+  for (const neuer of [true, false]) { const b = nach(neuer); assert.deepEqual(b.offen, { "bon-frage": { grund: "Wie bezahlt?" } }, "die offene Frage bleibt"); assert.deepEqual(b.gesehen, { "bon-gezaehlt": "PAY-000001", "bon-dritt": "dort" }, "Gezähltes bleibt gezählt, Ungezähltes zählt hier noch; nur was es hier nicht gab, bleibt beim anderen Gerät"); }
+  gruen("Zusammenführen nimmt „das andere Gerät zählt“ nicht mit herüber: offene Frage und ungezählter Bon bleiben, gleich welches Buch jünger ist");
+}
+
 console.log(`\nAbgleich: ${n} Proben grün.`);

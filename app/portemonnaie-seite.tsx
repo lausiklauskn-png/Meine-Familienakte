@@ -29,13 +29,13 @@ export default function PortemonnaieSeite({ offen, handle, geladen, zumTresor, .
   useLayoutEffect(() => {
     if (!offen) return; document.documentElement.classList.add("portemonnaie-offen"); const vorher = document.activeElement as HTMLElement | null, verdeckt = () => !!document.querySelector(".modal-backdrop");
     // Vor den Fenstern der App (capture): ist eine Vorschau offen, schließt Esc nur sie
-    const taste = (e: KeyboardEvent) => { if (e.key === "Escape" && !verdeckt()) { e.preventDefault(); jetzt.current.schliessen(); } };
+    const taste = (e: KeyboardEvent) => { if (e.key === "Escape" && !verdeckt()) { e.preventDefault(); if (!eins.current?.vollbildZu()) jetzt.current.schliessen(); } };
     const fokus = (e: FocusEvent) => { if (!verdeckt() && !(e.target as Element).closest?.(".pm-ort")) ort.current?.querySelector<HTMLElement>("[data-pm-warten] button")?.focus(); };
     document.addEventListener("keydown", taste, true); document.addEventListener("focusin", fokus);
     return () => { document.removeEventListener("keydown", taste, true); document.removeEventListener("focusin", fokus); document.documentElement.classList.remove("portemonnaie-offen"); vorher?.focus?.({ preventScroll: true }); };
   }, [offen]);
   useLayoutEffect(() => {
-    if (!offen || !pm) return; ort.current!.append(pm.wirt); pm.auf(); if (ziel.geraete) { ziel.geraete = false; void pm.zeigeGeraete(); }
+    if (!offen || !pm) return; ort.current!.append(pm.wirt); pm.auf(); if (ziel.geraete) { ziel.geraete = false; void pm.zeigeGeraete(); void pm.weiterZuBriefen(); }
     const fokus = (e: FocusEvent) => { if (!document.querySelector(".modal-backdrop") && !(e.target as Element).closest?.(".pm-ort")) pm.fokus(); }; document.addEventListener("focusin", fokus);
     return () => { document.removeEventListener("focusin", fokus); pm.zu(); pm.wirt.remove(); };
   }, [offen, pm]);

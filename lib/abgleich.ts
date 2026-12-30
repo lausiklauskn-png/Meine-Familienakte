@@ -203,7 +203,7 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
 
   // 2.28.149: Es gibt immer nur EIN Haushaltsbuch. Hat jede Seite eins (oder dasselbe in zwei Ständen), werden sie ohne Frage vereint; verloren geht nichts.
   let buchDazu = 0; { const buch = (l: Item[]) => l.find((r) => istHaushaltsbuch(r as never)), meins = buch(hier.records), anderes = buch(dortAngepasst.records);
-    if (meins && anderes) { const vereint = haushaltsbuecherVereinen(meins.data as Record<string, unknown>, anderes.data as Record<string, unknown>, String(zeitVon(anderes) || "") > String(zeitVon(meins) || "") ? "dort" : "hier"); dortAngepasst.records = dortAngepasst.records.filter((r) => r !== anderes);
+    if (meins && anderes) { const vereint = haushaltsbuecherVereinen(meins.data as Record<string, unknown>, anderes.data as Record<string, unknown>, String(zeitVon(anderes) || "") > String(zeitVon(meins) || "") ? "dort" : "hier", (id) => hier.documents.some((d) => d.id === id)); dortAngepasst.records = dortAngepasst.records.filter((r) => r !== anderes);
       if (stabil(vereint) !== stabil(meins.data)) { buchDazu = 1; const neuer = { ...meins, data: vereint, updatedAt: [zeitVon(meins), zeitVon(anderes)].sort().pop() || meins.updatedAt } as Item; hier = { ...hier, records: hier.records.map((r) => (r === meins ? neuer : r)) }; liste.push({ art: "übernommen", bereich: "records", titel: "Portemonnaie: Haushaltsbuch ergänzt" }); } } }
 
   // 3. Drei-Wege-Vergleich je Bereich.

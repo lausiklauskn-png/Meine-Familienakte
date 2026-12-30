@@ -123,7 +123,7 @@ export function monatsBlick(alle: Buchung[], faecher: Fach[], monat: string, fac
 
 // ---------- Abgleich mit dem Kontoauszug ----------
 export type Umsatz = { am: string; cent: number; titel: string; gegen: string; /** Bargeld vom Konto geholt */ umbuchung?: boolean };
-const FUELL = new Set("gmbh mbh ohg gbr und der die das von fuer für kartenzahlung karte girocard visa mastercard debit lastschrift basislastschrift sepa einkauf ausgabe einnahme gutschrift ueberweisung überweisung dauerauftrag markt filiale sagt danke de eu www com zahlung abschlag beitrag rechnung ag kg se co eg ev ug am im an in zu ab ga ec st nr ta vn bic iban ref".split(" "));
+const FUELL = new Set("umbuchung gmbh mbh ohg gbr und der die das von fuer für kartenzahlung karte girocard visa mastercard debit lastschrift basislastschrift sepa einkauf ausgabe einnahme gutschrift ueberweisung überweisung dauerauftrag markt filiale sagt danke de eu www com zahlung abschlag beitrag rechnung ag kg se co eg ev ug am im an in zu ab ga ec st nr ta vn bic iban ref".split(" "));
 export const woerter = (t: string) => t.toLocaleLowerCase("de").normalize("NFC").split(/[^\p{L}\p{N}&]+/u).map((w) => w.replace(/^&+|&+$/g, "")).filter((w) => w.length >= 2 && !/^\d+$/.test(w) && !FUELL.has(w));
 // Auch „dm“, „H&M“, „o2“ sind Namen: zwei Zeichen reichen, gleich sein müssen sie dann ganz.
 /** Klingt nach demselben Laden/Empfänger: ein Wort gleich oder ein Anfang des anderen (Bank-Texte sind oft abgeschnitten), ab vier Buchstaben. */

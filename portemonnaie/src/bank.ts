@@ -45,7 +45,7 @@ const geld = {
 // Anfangssaldo, Verfahren); Konto = Datensatz `object` mit Merkmal `bankkonto`, Umsatz = `payment` mit Merkmal `bank`, der eingelesene
 // Kontoauszug = Unterlage („Finanzen & Konten“) mit `payment → document „Kontoauszug“`. Lesen und Rechnen aus BookLedgerPro (Klon mit Pin):
 // MT940/CAMT `bankimport.js`, CSV/Excel `bankCsv.js` + `xlsxZeilen.js`, PDF `auszugText.js`, Monatsdatei `portemonnaieImport.js`.
-type Konto = { id: string; bank: string; name: string; iban: string; anfangCent: number; anfangAm: string; verfahren: string; csv: Record<string, unknown> | null };
+type Konto = { id: string; bank: string; name: string; iban: string; anfangCent: number; anfangAm: string; verfahren: string; csv: Record<string, unknown> | null; karten: string[] };
 type Umsatz = { id: string; konto: string; am: string; cent: number; titel: string; gegen: string; zurKasse: boolean; auszug: string | null };
 type Gelesen = { format: string | null; konto: string; saldoStartCent: number | null; saldoEndeCent: number | null; umsaetze: Array<{ valuta: string; buchung?: string; betragCent: number; richtung: string; zweck: string; gegen: string; unsicher?: boolean }> };
 const VERFAHREN = ["hand", "csv", "camt", "mt940", "pdf", "excel"] as const;
@@ -56,6 +56,8 @@ async function registerAendern(id: string, aendern: (d: Record<string, unknown>)
   aendern(r.data); r.updatedAt = new Date().toISOString();
   await akteNachAbgleichSchreiben(h, akte, revision, was, `${id}: ${was}`); });
 }
+/** Nur die letzten vier Ziffern, nie eine ganze Kartennummer. */
+const kartenLesen = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : String(v || "").split(/[,;\s]+/)).map((x) => String(x).replace(/\D/g, "").slice(-4)).filter((x) => x.length === 4))].slice(0, 12);
 const bank = {
   VERFAHREN,
   async konten(): Promise<Konto[]> {
@@ -63,24 +65,25 @@ const bank = {
     return records.filter((r) => r.recordType === "object" && lebt(r) && (r.data as { bankkonto?: boolean }).bankkonto).map((r) => {
       const d = r.data as Record<string, unknown>;
       return { id: r.id, bank: String(d.bank || ""), name: String(d.kontoname || ""), iban: String(d.iban || ""), anfangCent: Number(d.anfangCent) || 0,
-        anfangAm: String(d.anfangAm || r.createdAt.slice(0, 10)), verfahren: String(d.verfahren || "hand"), csv: (d.csv as Record<string, unknown>) || null };
+        anfangAm: String(d.anfangAm || r.createdAt.slice(0, 10)), verfahren: String(d.verfahren || "hand"), csv: (d.csv as Record<string, unknown>) || null, karten: kartenLesen(d.karten) };
     }).sort((a, b) => a.id.localeCompare(b.id));
   },
-  async kontoAnlegen(e: { bank: string; name: string; iban?: string; anfangCent?: number; anfangAm?: string; verfahren?: string }) {
-    const bankName = e.bank.trim(), name = e.name.trim() || "Girokonto";
-    if (!bankName) throw new Error("Bitte den Namen der Bank eintragen.");
+  async kontoAnlegen(e: { bank: string; name: string; iban?: string; anfangCent?: number; anfangAm?: string; verfahren?: string; karten?: string }) {
+    const bankName = e.bank.trim(), name = e.name.trim() || (bankName ? "Girokonto" : "");
+    if (!name) throw new Error("Bitte dem Konto einen Namen geben, ein Kürzel reicht.");
     const iban = (e.iban || "").replace(/\s/g, "").toUpperCase();
     const r = await createLocalFamilyRecord(await browserVault(), { recordType: "object", status: "aktiv", source: "Portemonnaie", notes: null,
-      data: { title: `${bankName} · ${name}`.slice(0, 200), bankkonto: true, bank: bankName.slice(0, 80), kontoname: name.slice(0, 80), iban: iban.slice(0, 34),
+      data: { title: [bankName, name].filter(Boolean).join(" · ").slice(0, 200), bankkonto: true, bank: bankName.slice(0, 80), kontoname: name.slice(0, 80), iban: iban.slice(0, 34),
         anfangCent: Number.isInteger(e.anfangCent) ? e.anfangCent : 0, anfangAm: e.anfangAm || new Date().toISOString().slice(0, 10),
-        verfahren: (VERFAHREN as readonly string[]).includes(e.verfahren || "") ? e.verfahren : "hand", csv: null } as never });
+        verfahren: (VERFAHREN as readonly string[]).includes(e.verfahren || "") ? e.verfahren : "hand", csv: null, ...(kartenLesen(e.karten).length ? { karten: kartenLesen(e.karten) } : {}) } as never });
     return r.id;
   },
-  async kontoAendern(id: string, teil: Partial<{ bank: string; name: string; iban: string; anfangCent: number; verfahren: string; csv: Record<string, unknown> | null }>) {
+  async kontoAendern(id: string, teil: Partial<{ bank: string; name: string; iban: string; anfangCent: number; verfahren: string; csv: Record<string, unknown> | null; karten: string }>) {
     await registerAendern(id, (d) => {
       if (teil.bank != null) d.bank = teil.bank.trim().slice(0, 80);
       if (teil.name != null) d.kontoname = teil.name.trim().slice(0, 80);
-      if (teil.bank != null || teil.name != null) d.title = `${d.bank} · ${d.kontoname}`;
+      if (teil.bank != null || teil.name != null) d.title = [d.bank, d.kontoname].filter(Boolean).join(" · ");
+      if (teil.karten != null) d.karten = kartenLesen(teil.karten);
       if (teil.iban != null) d.iban = teil.iban.replace(/\s/g, "").toUpperCase().slice(0, 34);
       if (teil.anfangCent != null) d.anfangCent = teil.anfangCent;
       if (teil.verfahren != null && (VERFAHREN as readonly string[]).includes(teil.verfahren)) d.verfahren = teil.verfahren;

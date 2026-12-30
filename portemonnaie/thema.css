@@ -45,3 +45,11 @@ button:active,.knopf:active{translate:0 1px;filter:brightness(.92)}
 .suchknopf{display:grid;place-items:center;flex:none;width:var(--knopf-hoehe);height:var(--knopf-hoehe);border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--navy)}.suchknopf.an{border-color:var(--red);background:var(--red);color:#fff}
 .hb-bonreihe .knopf,.pm-form .reihe .knopf,.hb-m-karte .reihe .knopf{min-height:0;font-size:var(--knopf-schrift);padding:var(--knopf-pad)}.hb-liste-dazu{flex-wrap:nowrap}.hb-menue,.hb-klapp{background:var(--paper)}.hb-m-karte,.hb-m-zeile.auf{background:var(--teal-soft)}.hb-m-karte{padding:.375rem .625rem .5rem}.hb-bonreihe .knopf{flex:0 1 auto}.hb-bonreihe .hb-datei{width:var(--knopf-hoehe);height:var(--knopf-hoehe);color:var(--navy)}.hb-bonreihe{justify-content:center}
 @media print{.fkopf .rund,#toast{display:none}}
+/* 2.28.155: Arbeitszeichen im Kopf und „Bon prüfen“ (Vollbild im selben Schattenbaum) */
+.fk-arbeit{display:flex;align-items:center;gap:.4rem;flex:1 1 auto;min-width:0;margin:0 .6rem;font-size:.75rem;font-weight:600;color:var(--muted);white-space:nowrap}.fk-arbeit>span{overflow:hidden;text-overflow:ellipsis}
+.drei{position:relative;flex:none;width:18px;height:18px;animation:pm-dreh 1.1s linear infinite}@keyframes pm-dreh{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.drei{animation-duration:3.5s}}
+.drei b{position:absolute;left:50%;top:50%;width:5.5px;height:5.5px;margin:-2.75px;border-radius:50%;background:currentColor}.drei b:nth-child(1){transform:translateY(-6px)}.drei b:nth-child(2){transform:rotate(120deg) translateY(-6px);opacity:.65}.drei b:nth-child(3){transform:rotate(240deg) translateY(-6px);opacity:.35}
+.vollbild{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) calc(env(safe-area-inset-bottom,0px) + var(--unten-frei,0px)) env(safe-area-inset-left,0px)}
+.hb-bonreihe+form,.hb-bonreihe+.pm-form,form[data-form=posten]{margin-top:.5rem}
+.pm-weiter{margin:.4rem auto .2rem;width:fit-content;max-width:100%;white-space:normal;height:auto;min-height:var(--knopf-hoehe)}
+.hb-antwort .chips{display:flex;flex-wrap:wrap;gap:.375rem}.hb-f-zeile .icon{color:var(--muted)}

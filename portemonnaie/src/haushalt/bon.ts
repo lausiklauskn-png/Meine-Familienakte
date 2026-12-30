@@ -4,7 +4,7 @@
 import { istTag, tagPlus } from "./rechnen.ts";
 
 export type Zahlart = "bar" | "karte" | "gemischt" | "";
-export type Bon = { istBon: boolean; cent: number | null; /** Endsumme eindeutig und bestätigt */ summeSicher: boolean; zahlart: Zahlart; laden: string; tag: string | null; rueckgabe: boolean; grund: string };
+export type Bon = { istBon: boolean; cent: number | null; /** Endsumme eindeutig und bestätigt */ summeSicher: boolean; zahlart: Zahlart; laden: string; tag: string | null; rueckgabe: boolean; grund: string; /** letzte vier Ziffern der Karte, wenn der Bon genau eine nennt */ karte?: string };
 
 /** „1 624,38“ (Leerzeichen als Tausender, 0.9.72) ist 1.624,38 und nie 624,38; ist die 1 doch eine Stückzahl, bestätigt keine zweite Stelle die Summe, und es wird gefragt. */
 const ZAHL = /(?<![\d.,])(-?\s?\d{1,3}(?:\.\d{3})+,\d{2}|-?\d{1,3}(?: \d{3})+,\d{2}|-?\s?\d{1,5}[.,]\s?\d{2})(?![\d%]|[.,]\d)(\s?-)?/g;
@@ -34,6 +34,12 @@ function zahlartVon(zeilen: string[]): Zahlart {
   return barGeld || rueck ? "gemischt" : "karte";
 }
 
+/** Endnummer der Zahlungskarte: nur aus einer verdeckt gedruckten Nummer („############1234“, „XXXX XXXX XXXX 1234“), nur wenn genau eine dasteht. */
+export function karteVon(zeilen: string[]): string | undefined {
+  const da = new Set<string>(); for (const z of zeilen) { if (/kundenkarte|treuekarte|payback|bonuskarte|deutschlandcard|geschenkkarte|iban/i.test(z)) continue;
+    for (const m of z.matchAll(/(?:[#*•xX][\s-]?){4,}(\d{4})(?!\d)/g)) da.add(m[1]); const k = /kart\w*[^\d]{0,20}\.{4,}\s?(\d{4})(?!\d)/i.exec(z); if (k) da.add(k[1]); }
+  return da.size === 1 ? [...da][0] : undefined;
+}
 /** Was ein Bon nach der ersten Summe noch abzieht. */
 const ABZUG = /leergut|pfand|rabatt|nachlass|coupon|gutschein|bonus/i;
 /** Bargeld an der Kasse oder ein Gutschein: bezahlt wurde etwas anderes als die Endsumme. */
@@ -97,7 +103,8 @@ export function bonAuswerten(text: string, heute: string): Bon {
   // Text ohne Zeilen (manche PDFs): welcher Betrag zur Summe gehört, ist nicht zu sagen – dann lieber keiner als ein falscher
   if (zeilen.length < 3 && new Set(betraege(ganz)).size > 1) { c = null; summeSicher = false; grund = "Zeilen nicht erkannt"; }
   if (c === 0) { c = null; summeSicher = false; grund = "Endsumme ist null"; }
-  return { istBon, cent: c === null ? null : Math.abs(c), summeSicher, zahlart, laden, tag, rueckgabe, grund };
+  const karte = zahlart === "bar" ? undefined : karteVon(zeilen);
+  return { istBon, cent: c === null ? null : Math.abs(c), summeSicher, zahlart, laden, tag, rueckgabe, grund, ...(karte ? { karte } : {}) };
 }
 /** Wie viele Endsummen stehen da (Summenwort mit Betrag, auch zwei in einer Zeile, wenn Bons nebeneinander lagen)? */
 export const summenZahl = (t: string) => t.split("\n").filter((z) => !NIE.test(z)).reduce((n, z, _i, l) => n + (z.match(new RegExp(SUMME.source, "gi"))?.length && (betraege(z).length || betraege(l[_i + 1] || "").length) ? z.match(new RegExp(SUMME.source, "gi"))!.length : 0), 0);
