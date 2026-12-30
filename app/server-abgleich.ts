@@ -13,7 +13,12 @@ import { buchNeu, faecher, fernAus, geloeschtesVermerken, gesehen, hinaus, lageV
 import { codeLesen, codeNeu, codeSchluessel, codeZeigen } from "../lib/geraete-code";
 import { volltextLesen, type VolltextDatei } from "../lib/volltext";
 
-const SERVER = "https://dateien.family-projekt.de", FORMAT = "familienakte-dokumente-1", ZWECK = "akte-dokumente|familienakte", TEIL = 3_500_000, TAG = 864e5, enc = new TextEncoder(), dec = new TextDecoder();
+const SERVER = "https://dateien.family-projekt.de", FORMAT = "familienakte-dokumente-1", TEIL = 3_500_000, TAG = 864e5, enc = new TextEncoder(), dec = new TextDecoder();
+/** Namen je App. Beide Web-Apps liegen unter derselben Adresse und teilen sich Datenbanken und Sperren; der Zweck trennt die Schlüssel. Ohne Aufruf gelten die der Familienakte. */
+export type AbgleichNamen = { /** geht in den Schlüssel ein */ zweck: string; /** Datenbank dieses Abgleichs */ merk: string; /** Datenbank der Portemonnaie-Verbindung */ verbindung: string; /** Eintrag darin; ohne Angabe die Kennung der Akte */ eintrag?: string; sperre: string };
+let NAMEN: AbgleichNamen = { zweck: "akte-dokumente|familienakte", merk: "FamilienakteServer1", verbindung: "FamilienakteAbgleich1", sperre: "fa-server-abgleich" };
+/** Nur eine App, die diesen Baustein mitnimmt, ruft es, einmal beim Start und vor dem ersten Abgleich. */
+export function abgleichFuer(namen: AbgleichNamen): void { for (const k of ["zweck", "merk", "verbindung", "sperre"] as const) if (!namen[k]) throw new Error(`Name „${k}“ fehlt.`); NAMEN = { ...namen }; }
 /** Mehr als das geht über mobile Daten nur auf ausdrücklichen Tipp. */
 export const MOBIL_FREI = 2_000_000;
 /** So viel liegt höchstens gleichzeitig auf dem Server (Grenze dort: 600 MB je Fach); der Rest folgt, sobald das andere Gerät geholt hat. */
@@ -25,7 +30,7 @@ type Merk = { /** was dieses Gerät über jeden Eintrag weiß (lib/server-abglei
   /** Datei → wie viele Teile, wann hingelegt */ dateien: Record<string, { teile: number; bytes: number; am: number }>; fern: Record<string, { stand: number; zettel: Zettel }>; /** gerät|fach → übernommene Texte */ texte: Record<string, string>; /** Fach auf dem Server; ein anderes nach neuem Verbinden */ fach: string; zuletzt: number; fehler: string; offen: Unterschied[] };
 export type Stand = { /** Portemonnaie-Abgleich ist eingerichtet */ verbunden: boolean; an: boolean; /** Code dieses Geräts, wie er angezeigt wird; leer = noch keiner */ code: string; laeuft: boolean; text: string; geraete: string[]; zuletzt: number; fehler: string; offen: Unterschied[]; /** noch nicht angekommen bzw. noch hinzulegen */ holen: number; geben: number; /** wartet auf WLAN: so viele Bytes */ wartetWlan: number; /** Gerät, dessen Stand noch nicht ganz da ist */ unvollstaendig: string };
 const db = (name: string, version: number | undefined, faecherNamen: string[]) => new Promise<IDBDatabase | null>((ja, nein) => { const r = indexedDB.open(name, version); let neu = false; r.onupgradeneeded = () => { if (!faecherNamen.length) { neu = true; r.transaction!.abort(); return; } for (const f of faecherNamen) if (!r.result.objectStoreNames.contains(f)) r.result.createObjectStore(f); }; r.onsuccess = () => ja(r.result); r.onerror = (e) => { if (neu) { e.preventDefault(); ja(null); } else nein(r.error); }; });
-async function tx<T>(store: "merk" | "fern", art: IDBTransactionMode, tun: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> { const d = (await db("FamilienakteServer1", 1, ["merk", "fern"]))!; try { return await new Promise<T>((ja, nein) => { const t = d.transaction(store, art), r = tun(t.objectStore(store)); t.oncomplete = () => ja(r.result); t.onerror = t.onabort = () => nein(t.error); }); } finally { d.close(); } }
+async function tx<T>(store: "merk" | "fern", art: IDBTransactionMode, tun: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> { const d = (await db(NAMEN.merk, 1, ["merk", "fern"]))!; try { return await new Promise<T>((ja, nein) => { const t = d.transaction(store, art), r = tun(t.objectStore(store)); t.oncomplete = () => ja(r.result); t.onerror = t.onabort = () => nein(t.error); }); } finally { d.close(); } }
 const leer = (): Merk => ({ buch: null, gelegtBis: 0, gelegt: {}, marken: [], dateien: {}, fern: {}, texte: {}, fach: "", zuletzt: 0, fehler: "", offen: [] });
 const merkLesen = async (k: string): Promise<Merk> => ({ ...leer(), ...(await tx<Merk | undefined>("merk", "readonly", (s) => s.get(k))) }), merken = (k: string, m: Merk) => tx("merk", "readwrite", (s) => s.put(m, k));
 const fernLesen = (k: string, g: string, f: string) => tx<{ summe: string; inhalt: string } | undefined>("fern", "readonly", (s) => s.get(`${k}|${g}|${f}`)), fernMerken = (k: string, g: string, f: string, x: { summe: string; inhalt: string }) => tx("fern", "readwrite", (s) => s.put(x, `${k}|${g}|${f}`));
@@ -37,11 +42,11 @@ type Bund = { fach: string; token: string; inhalt: CryptoKey; namen: CryptoKey; 
 type Kopplung = { geheim: Uint8Array; server: string };
 /** Der lange Schlüssel aus dem Portemonnaie-Abgleich dieses Geräts (portemonnaie/src/abgleich.ts), oder null: nicht verbunden. */
 async function kopplung(kennung: string): Promise<Kopplung | null> {
-  const d = await db("FamilienakteAbgleich1", undefined, []); if (!d) return null;
-  try { if (!d.objectStoreNames.contains("a")) return null; const a = await new Promise<{ schluessel: { iv: Uint8Array; ct: ArrayBuffer }; riegel: CryptoKey; server?: string } | undefined>((ja, nein) => { const r = d.transaction("a").objectStore("a").get(kennung); r.onsuccess = () => ja(r.result); r.onerror = () => nein(r.error); });
+  const d = await db(NAMEN.verbindung, undefined, []); if (!d) return null;
+  try { if (!d.objectStoreNames.contains("a")) return null; const a = await new Promise<{ schluessel: { iv: Uint8Array; ct: ArrayBuffer }; riegel: CryptoKey; server?: string } | undefined>((ja, nein) => { const r = d.transaction("a").objectStore("a").get(NAMEN.eintrag || kennung); r.onsuccess = () => ja(r.result); r.onerror = () => nein(r.error); });
     if (!a) return null; return { geheim: new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.schluessel.iv as BufferSource }, a.riegel, a.schluessel.ct)), server: (globalThis as { __paAbgleichServer?: string }).__paAbgleichServer || a.server || SERVER }; } finally { d.close(); }
 }
-async function bund(k: Kopplung, code: Uint8Array): Promise<Bund> { const beide = new Uint8Array(k.geheim.length + code.length); beide.set(k.geheim); beide.set(code, k.geheim.length); const g = await hkdf((globalThis as { __codeAlt?: boolean }).__codeAlt /* nur Gegenprobe */ ? k.geheim : beide, FORMAT, ZWECK), t = (w: string, n = 32) => hkdf(g, FORMAT, w, n);
+async function bund(k: Kopplung, code: Uint8Array): Promise<Bund> { const beide = new Uint8Array(k.geheim.length + code.length); beide.set(k.geheim); beide.set(code, k.geheim.length); const g = await hkdf(beide, FORMAT, NAMEN.zweck), t = (w: string, n = 32) => hkdf(g, FORMAT, w, n);
   return { fach: hex(await t("fach", 16)), token: hex(await t("token")), server: k.server, inhalt: await crypto.subtle.importKey("raw", await t("inhalt") as BufferSource, "AES-GCM", false, ["encrypt", "decrypt"]), namen: await crypto.subtle.importKey("raw", await t("namen") as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]) }; }
 const teilName = async (b: Bund, teil: string) => hex(await crypto.subtle.sign("HMAC", b.namen, enc.encode(teil))).slice(0, 32);
 const strom = async (b: Uint8Array, s: CompressionStream | DecompressionStream) => new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(s as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)).arrayBuffer());
@@ -88,8 +93,16 @@ type Antworten = Record<string, Antwort>; const anKey = (id: string) => `${id}|a
 const codeKey = (id: string) => `${id}|code`; type Verwahrt = { riegel: CryptoKey; iv: Uint8Array; ct: ArrayBuffer };
 async function codeVon(id: string): Promise<{ code: string; schluessel: Uint8Array } | null> { const v = await tippLesen<Verwahrt | null>(codeKey(id), null); if (!v) return null; const d = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: v.iv as BufferSource }, v.riegel, v.ct))) as { code: string; schluessel: number[] }; return { code: d.code, schluessel: Uint8Array.from(d.schluessel) }; }
 export const codeVorschlagen = async () => codeZeigen(await codeNeu());
-/** Merkt den Code und schaltet ein. `false`: diesen Code hat keine App vergeben (oder vertippt), es ändert sich nichts. */
-export async function mitCodeEinschalten(handle: FileSystemDirectoryHandle, eingabe: string): Promise<boolean> { const code = await codeLesen(eingabe); if (!code) return false; const id = await kennungVon(handle), schluessel = await codeSchluessel(code, ZWECK), riegel = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]), iv = crypto.getRandomValues(new Uint8Array(12)); await tippen(codeKey(id), { riegel, iv, ct: await crypto.subtle.encrypt({ name: "AES-GCM", iv }, riegel, enc.encode(JSON.stringify({ code, schluessel: [...schluessel] }))) } satisfies Verwahrt); await einschalten(handle, true); return true; }
+/** Merkt den Code und schaltet ein. „falsch“: diesen Code hat keine App vergeben (oder vertippt), es ändert sich nichts. Wirft, wenn das Merken scheitert. */
+export async function mitCodeEinschalten(handle: FileSystemDirectoryHandle, eingabe: string): Promise<"ok" | "falsch"> {
+  const code = await codeLesen(eingabe); if (!code) return "falsch"; const id = await kennungVon(handle), alt = await codeVon(id).catch(() => null);
+  if (alt?.code !== code) { const nurHier = alt && await alleinImFach(id, alt.schluessel).catch(() => null); /* vor dem Merken nachsehen: danach kann schon eine Runde mit dem neuen Code laufen */ const schluessel = await codeSchluessel(code, NAMEN.zweck), riegel = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]), iv = crypto.getRandomValues(new Uint8Array(12));
+    await tippen(codeKey(id), { riegel, iv, ct: await crypto.subtle.encrypt({ name: "AES-GCM", iv }, riegel, enc.encode(JSON.stringify({ code, schluessel: [...schluessel] }))) } satisfies Verwahrt); if (nurHier) void fachBeenden(nurHier); }
+  await einschalten(handle, true); return "ok";
+}
+/** Nach einem Codewechsel belegt das Fach zum alten Code sonst weiter einen Platz (dreißig je Zugang). Beendet wird es nur, wenn dort nie ein zweites Gerät war – sonst benutzt es noch jemand, und seine Teile verfallen von selbst. */
+async function alleinImFach(id: string, code: Uint8Array): Promise<Bund | null> { const k = await kopplung(id), m = await merkLesen(id); if (!k) return null; const b = await bund(k, code); return m.fach === b.fach && !Object.keys(m.fern).length ? b : null; }
+async function fachBeenden(b: Bund): Promise<void> { if (!internetAus()) await allein(() => ruf(b, pfad(b), { method: "DELETE", token: b.token })).catch(() => undefined); }
 export const schluesselVon = (o: Unterschied) => `${o.uid}|${o.geraet}`;
 const beantwortet = (a: Antworten, o: Unterschied) => { const w = a[schluesselVon(o)]; return !!w && w.hier === o.hier && w.dort === o.dort; };
 /** Antworten auf dieses Gerät, die verbraucht sind oder zu keiner heutigen Frage mehr passen, verschwinden – sonst entschiede eine alte Antwort später still etwas Neues. */
@@ -101,7 +114,7 @@ export async function entscheiden(handle: FileSystemDirectoryHandle, liste: Arra
 export const neuereNehmen = (handle: FileSystemDirectoryHandle, offen: Unterschied[]) => entscheiden(handle, offen.filter((o, i) => offen.findIndex((x) => x.uid === o.uid) === i).map((o) => ({ o, wahl: (Date.parse(o.dortZeit || "") || 0) > (Date.parse(o.hierZeit || "") || 0) ? "dort" as const : "hier" as const })));
 
 // ---------- Ablauf ----------
-const allein = <T>(tun: () => Promise<T>): Promise<T> => { const l = (navigator as Navigator | undefined)?.locks; return l ? l.request("fa-server-abgleich", tun) as Promise<T> : tun(); };
+const allein = <T>(tun: () => Promise<T>): Promise<T> => { const l = (navigator as Navigator | undefined)?.locks; return l ? l.request(NAMEN.sperre, tun) as Promise<T> : tun(); };
 /** Eine Runde; läuft schon eine, folgt danach noch eine. `mobil` = der Mensch hat „trotzdem“ getippt. */
 export function abgleichen(handle: FileSystemDirectoryHandle, o: { mobil?: boolean } = {}): Promise<void> {
   if (laeuft) { nochmal = true; return laeuft; }
