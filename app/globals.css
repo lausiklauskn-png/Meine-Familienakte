@@ -2832,6 +2832,13 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
   body.druck-notfallblatt .notfallblatt-druck { display: block; white-space: pre-wrap; font: 12pt ui-monospace, Consolas, monospace; padding: 2cm; }
 }
 /* Stufe C: gemeinsame Festplatte */
+/* 2.28.154: Abgleich über den Server in „Tresor & Backup“ */
+.server-abgleich.card { display: grid; gap: .35rem; padding: .6rem .7rem; margin: 0 0 .6rem; }
+.server-abgleich-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.server-abgleich-stand { margin: 0; font-size: .82rem; color: var(--muted); } .server-abgleich-stand.fehler { color: var(--red); }
+.server-abgleich-offen { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.server-abgleich-offen li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; } .server-abgleich-offen li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.server-abgleich-offen li { font-size: .88rem; } .server-abgleich .checkbox-row { font-size: .92rem; }
 .laufwerk-liste { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 10px; }
 .laufwerk-liste li { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
 .laufwerk-liste li small { grid-column: 1 / -1; color: var(--muted); }

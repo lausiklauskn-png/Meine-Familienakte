@@ -13,7 +13,9 @@ import { istHaushaltsbuch, istPortemonnaieSatz } from "./portemonnaie-saetze.ts"
 type Item = Akte["documents"][number];
 export type Fachinhalt = Partial<Record<Bereich, Item[]>> & { auditLog?: Item[]; sequences?: Record<string, number>; aktenBereiche?: Akte["aktenBereiche"]; /** Buchungen dieses Geräts, auf die eine Verknüpfung zeigt: Kennung → Anlagezeit */ buchungen?: Record<string, string> };
 /** Zettel eines Geräts */
-export type Zettel = { v: 1; geraet: string; name: string; zeit: number; /** Fach → Prüfsumme seines Inhalts */ faecher: Record<string, string>; /** je anderem Gerät: welche Fassung jedes Eintrags hier zuletzt übernommen wurde */ kennt: Record<string, Basis>; /** Entscheidungen des Menschen: Eintrag → verworfene Fassungen */ entschieden: Record<string, string[]> };
+export type Zettel = { v: 1; geraet: string; name: string; zeit: number; /** Fach → Prüfsumme seines Inhalts */ faecher: Record<string, string>; /** je anderem Gerät: welche Fassung jedes Eintrags hier zuletzt übernommen wurde */ kennt: Record<string, Basis>; /** Entscheidungen des Menschen: Eintrag → verworfene Fassungen */ entschieden: Record<string, string[]>; /** neue Zahl, wenn dieses Gerät auf einen älteren Stand zurückgeholt wurde: was andere sich über es gemerkt haben, gilt dann nicht mehr */ anfang?: number };
+/** Was sich ein Gerät über den eigenen Stand am Ende der letzten Runde merkt: jüngster Protokolleintrag und Fassung jedes Eintrags. */
+export type Spur = { protokoll: string; zeit: number; fassungen: Basis };
 
 const DOKFAECHER = 24;
 const geld = (r: Item) => istPortemonnaieSatz(r as never) || istHaushaltsbuch(r as never);
@@ -92,6 +94,18 @@ export function uebernommen(gemerkt: Basis, dort: Akte, fertig: Akte, offen: Rea
   const o: Basis = {}, da = new Set(BEREICHE.flatMap((b) => (fertig[b] || []).map((x) => schluessel(b, x.id))));
   for (const b of BEREICHE) for (const x of dort[b] || []) { const k = schluessel(b, x.id); if (da.has(k) && !offen.has(k)) o[k] = fa(b, x); else if (gemerkt[k] !== undefined) o[k] = gemerkt[k]; }
   return o;
+}
+
+/**
+ * Zurückgeholt (Hinweis der Geld-Sitzung 30.12.2026): Nach einer eingelesenen älteren Sicherung ist dieses Gerät älter als das, was sich alle über es gemerkt haben. Ohne diese Prüfung sähe das
+ * Alte wie eine neue Änderung aus und überschriebe das Neuere, und Fehlendes sähe wie gelöscht aus. Erkannt am Protokoll: der jüngste Eintrag der letzten Runde fehlt.
+ */
+export const spurVon = (akte: Akte, zeit: number): Spur => ({ protokoll: (akte.auditLog || []).reduce<Item | null>((a, e) => (!a || String(e.at || "") >= String(a.at || "") ? e : a), null)?.id || "", zeit, fassungen: fassungen(akte) });
+export const zurueckgeholt = (akte: Akte, spur: Spur | null | undefined) => !!spur?.protokoll && !(akte.auditLog || []).some((e) => e.id === spur.protokoll);
+/** Nach dem Zurückholen: für Einträge, die hier älter sind als in der letzten Runde und seither nicht bearbeitet wurden, gilt die Fassung des anderen Geräts. Bearbeitete werden gefragt. */
+export function nachZurueckholen(hier: Akte, spur: Spur, zettel: Zettel, ich: string): Zettel {
+  const kennt: Basis = {}; for (const b of BEREICHE) for (const x of hier[b] || []) { const k = schluessel(b, x.id), f = fa(b, x), t = Date.parse(String(x.updatedAt || "")); if (spur.fassungen[k] !== undefined && spur.fassungen[k] !== f && !(t > spur.zeit)) kennt[k] = f; }
+  return { ...zettel, kennt: { ...zettel.kennt, [ich]: kennt } };
 }
 
 /** Prüfsummen aller Dateien, die eine Akte braucht (gezeigte Fassung und aufgehobenes Original). */

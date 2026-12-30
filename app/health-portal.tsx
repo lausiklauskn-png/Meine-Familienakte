@@ -30,6 +30,8 @@ import { LeerHinweis, NachtragHinweis, PlatzHinweis, useLeerStand } from "./leer
 import type { GeraeteKopie } from "./zweiter-ort";
 import { NotfallblattDialog, PapierkorbLeerenDialog, SicherungAnlegenDialog, SicherungErinnerung, SicherungPasswortDialog } from "./sicherung-dialoge";
 import { LaufwerkKarteWennEingerichtet, abgleichWaehlen } from "./laufwerk-karte";
+import { GERAETE_VERBINDEN, useServerAbgleich } from "./server-abgleich-karte";
+import { portemonnaieZiel } from "./portemonnaie-ziel";
 import { KopfKnopf, Kopfleiste } from "./kopfleiste";
 import { dateiAusgeben } from "./dateiausgabe";
 import { ohnePortemonnaie } from "../lib/portemonnaie-saetze";
@@ -1054,6 +1056,8 @@ function HealthPortalContent() {
     }
   };
   const leer = useLeerStand(vaultHandle, () => refreshLocal());
+  const zuGeraeten = useRef<() => void>(() => undefined); useEffect(() => { const h = () => zuGeraeten.current(); window.addEventListener(GERAETE_VERBINDEN, h); return () => window.removeEventListener(GERAETE_VERBINDEN, h); }, []);
+  useServerAbgleich(vaultHandle, akteGeladen, String((vaultAuditLog[0] as { id?: string } | undefined)?.id || "") || null, () => refreshLocal()); // 2.28.154
   // 2.28.143: bis die Akte gelesen ist, steht „Lädt …“ am Logo und „…“ statt einer falschen 0 im Startkasten
   const [startLaeuft, setStartLaeuft] = useState(true);
   useEffect(() => {
@@ -2411,6 +2415,7 @@ function HealthPortalContent() {
     try { await raum.verwerfen(); } catch { setNotice({ kind: "error", text: "Der Entwurf ließ sich nicht löschen. Er wird beim nächsten Öffnen noch einmal angeboten." }); }
     weiter();
   };
+  zuGeraeten.current = () => { portemonnaieZiel.geraete = true; go("portemonnaie"); };
   const go = (id: SectionId, targetId?: string, zusatz?: NavigationsZusatz) => {
     if (active === "workflowpdf" && id !== "workflowpdf" && id !== "assistant" && raumOffen()) { void raumVerlassen(() => goRef.current(id, targetId, zusatz)); return; }
     lernZaehlen("bedienung", `seite.${id}`); // Lernbericht: nur die feste Kennung der Seite, nie Inhalte

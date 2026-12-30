@@ -15,6 +15,7 @@ import { gemerkteLaufwerke } from "./laufwerk";
 import { paketPartnerAlle } from "./paket";
 import { abgleichZeigenErzwungen } from "./laufwerk-karte";
 import { hierZumZiel } from "./sprung";
+import { ServerAbgleich } from "./server-abgleich-karte";
 import { androidFensterOffen } from "../lib/android-schritt";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
@@ -303,6 +304,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
       {beheben && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-beheben>{beheben}</p>}
     </>}
   </article>
+  <ServerAbgleich handle={akte}/>
   <MehrMoeglichkeiten>
     {kann.ordner && z && <section className="card security-action-card entscheid-bloecke" data-sicherung-optionen>
       <section className="entscheid-block" data-block="art">

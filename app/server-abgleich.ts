@@ -7,8 +7,9 @@
 import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, getVaultSummary, originalDatei, originalNachAbgleich, rettungAbwarten, volltextNachAbgleich, type LocalDocument } from "./local-vault";
 import { geraetKennung } from "./laufwerk";
 import { mitDienst } from "./arbeit-dienst";
+import { beispielIdsVon } from "./sample-family";
 import type { Akte, Basis, Seite } from "../lib/abgleich";
-import { akteAus, faecher, hinaus, summen, vorbereiten, zusammenfuehren, type Fachinhalt, type Zettel } from "../lib/server-abgleich";
+import { akteAus, faecher, hinaus, nachZurueckholen, spurVon, summen, vorbereiten, zurueckgeholt, zusammenfuehren, type Fachinhalt, type Spur, type Zettel } from "../lib/server-abgleich";
 import { volltextLesen, type VolltextDatei } from "../lib/volltext";
 
 const SERVER = "https://dateien.family-projekt.de", FORMAT = "familienakte-dokumente-1", ZWECK = "akte-dokumente|familienakte", TEIL = 3_500_000, TAG = 864e5, enc = new TextEncoder(), dec = new TextDecoder();
@@ -19,13 +20,13 @@ const FENSTER = 450_000_000, GERAET_ALT = 30 * TAG, TEXTFAECHER = 48;
 export const INTERNET_AUS = "Das Internet für die App ist aus.", GEAENDERT = "familienakte:server-abgleich";
 
 // ---------- Ablage auf diesem Gerät ----------
-type Merk = { an: boolean; /** große Mengen auch über mobile Daten */ mobil?: boolean; kennt: Record<string, Basis>; entschieden: Record<string, string[]>; /** Teil → Prüfsumme und Stand dessen, was von hier dort liegt */ gelegt: Record<string, { summe: string; stand: number; am: number }>;
-  /** Datei → wie viele Teile, wann hingelegt */ dateien: Record<string, { teile: number; bytes: number; am: number }>; fern: Record<string, { stand: number; zettel: Zettel }>; antwort: Record<string, Seite>; zuletzt: number; fehler: string; offen: Unterschied[] };
+type Merk = { kennt: Record<string, Basis>; entschieden: Record<string, string[]>; /** Teil → Prüfsumme und Stand dessen, was von hier dort liegt */ gelegt: Record<string, { summe: string; stand: number; am: number }>;
+  /** Datei → wie viele Teile, wann hingelegt */ dateien: Record<string, { teile: number; bytes: number; am: number }>; fern: Record<string, { stand: number; zettel: Zettel }>; zuletzt: number; fehler: string; offen: Unterschied[]; /** eigener Stand nach der letzten Runde */ spur?: Spur; /** Zurückholen erkannt, noch nicht mit allen abgeglichen */ zurueck?: { spur: Spur; offen: string[] }; /** Fach auf dem Server; ein anderes nach neuem Verbinden */ fach?: string; anfang?: number; anfaenge?: Record<string, number>; textStand?: Record<string, { stand: string; summe: string }> };
 export type Unterschied = { schluessel: string; titel: string; geraet: string; hierZeit: string | null; dortZeit: string | null };
 export type Stand = { /** Portemonnaie-Abgleich ist eingerichtet */ verbunden: boolean; an: boolean; laeuft: boolean; text: string; geraete: string[]; zuletzt: number; fehler: string; offen: Unterschied[]; /** noch nicht angekommen bzw. noch hinzulegen */ holen: number; geben: number; /** wartet auf WLAN: so viele Bytes */ wartetWlan: number };
 const db = (name: string, version: number | undefined, faecherNamen: string[]) => new Promise<IDBDatabase | null>((ja, nein) => { const r = indexedDB.open(name, version); let neu = false; r.onupgradeneeded = () => { if (!faecherNamen.length) { neu = true; r.transaction!.abort(); return; } for (const f of faecherNamen) if (!r.result.objectStoreNames.contains(f)) r.result.createObjectStore(f); }; r.onsuccess = () => ja(r.result); r.onerror = (e) => { if (neu) { e.preventDefault(); ja(null); } else nein(r.error); }; });
 async function tx<T>(store: "merk" | "fern", art: IDBTransactionMode, tun: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> { const d = (await db("FamilienakteServer1", 1, ["merk", "fern"]))!; try { return await new Promise<T>((ja, nein) => { const t = d.transaction(store, art), r = tun(t.objectStore(store)); t.oncomplete = () => ja(r.result); t.onerror = t.onabort = () => nein(t.error); }); } finally { d.close(); } }
-const leer = (): Merk => ({ an: false, kennt: {}, entschieden: {}, gelegt: {}, dateien: {}, fern: {}, antwort: {}, zuletzt: 0, fehler: "", offen: [] });
+const leer = (): Merk => ({ kennt: {}, entschieden: {}, gelegt: {}, dateien: {}, fern: {}, zuletzt: 0, fehler: "", offen: [] });
 const merkLesen = async (k: string): Promise<Merk> => ({ ...leer(), ...(await tx<Merk | undefined>("merk", "readonly", (s) => s.get(k))) }), merken = (k: string, m: Merk) => tx("merk", "readwrite", (s) => s.put(m, k));
 const fernLesen = (k: string, g: string, f: string) => tx<{ summe: string; inhalt: string } | undefined>("fern", "readonly", (s) => s.get(`${k}|${g}|${f}`)), fernMerken = (k: string, g: string, f: string, x: { summe: string; inhalt: string }) => tx("fern", "readwrite", (s) => s.put(x, `${k}|${g}|${f}`));
 
@@ -49,10 +50,10 @@ const auf = async (b: Bund, name: string, roh: Uint8Array) => new Uint8Array(awa
 
 // ---------- Netz ----------
 class Satz extends Error { constructor(text: string, readonly art = "") { super(text); } }
-const SAETZE: Record<string, string> = { voll: "Auf dem Server ist gerade kein Platz.", zu_viele: "Mit diesem Zugang sind schon zu viele Abgleiche eingerichtet.", beendet: "Der Abgleich wurde beendet." };
+const SAETZE: Record<string, string> = { voll: "Auf dem Server ist gerade kein Platz.", zu_viele: "Mit diesem Zugang sind schon zu viele Abgleiche eingerichtet.", beendet: "Der Abgleich wurde beendet.", fach: "Der Abgleich wurde beendet. Bitte die Geräte neu verbinden." };
 const internetAus = () => { const p = (globalThis as unknown as { PBNetwork?: { ready: boolean; offline: boolean } }).PBNetwork; return !!p && (!p.ready || p.offline); };
 /** Mobile Daten (oder „Datensparen“)? Unbekannt zählt als WLAN, z. B. am PC. */
-export const mobileDaten = () => { const c = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection; return !!c && (c.type === "cellular" || c.saveData === true); };
+export const mobileDaten = () => { const c = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection; return !!c && !(globalThis as { __mobilAlt?: boolean }).__mobilAlt /* nur Gegenprobe */ && (c.type === "cellular" || c.saveData === true); };
 async function ruf(b: { server: string }, pfad: string, o: { method?: string; json?: unknown; bytes?: Uint8Array; token: string; stand?: number }): Promise<Response> {
   const ende = new AbortController(), uhr = setTimeout(() => ende.abort(), 90000);
   try { const r = await fetch(`${b.server}/api/briefkasten${pfad}`, { method: o.method || "GET", signal: ende.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: { "x-fach-token": o.token, ...(o.json ? { "content-type": "application/json" } : o.bytes ? { "content-type": "application/octet-stream" } : {}), ...(o.stand !== undefined ? { "x-stand": String(o.stand) } : {}) }, body: o.bytes ? (o.bytes as BodyInit) : o.json ? JSON.stringify(o.json) : undefined });
@@ -81,9 +82,17 @@ let laeuft: Promise<void> | null = null, nochmal = false, fortschritt = { text: 
 const melden = () => { for (const h of hoerer) h(); }; export const beiAenderung = (h: () => void) => { hoerer.add(h); return () => { hoerer.delete(h); }; };
 const kennungVon = async (h: FileSystemDirectoryHandle) => (await getVaultSummary(h)).vaultId;
 const akteVon = (a: unknown) => a as Akte;
-export async function stand(handle: FileSystemDirectoryHandle): Promise<Stand> { const id = await kennungVon(handle), [k, m] = await Promise.all([kopplung(id).catch(() => null), merkLesen(id)]), ich = geraetKennung().id; return { verbunden: !!k, an: !!k && m.an, laeuft: !!laeuft, geraete: Object.entries(m.fern).filter(([g]) => g !== ich).map(([, x]) => x.zettel.name), zuletzt: m.zuletzt, fehler: m.fehler, offen: m.offen, ...fortschritt }; }
-export async function einschalten(handle: FileSystemDirectoryHandle, an: boolean): Promise<void> { const id = await kennungVon(handle); await allein(async () => { const m = await merkLesen(id); m.an = an; m.fehler = ""; await merken(id, m); }); melden(); if (an) void abgleichen(handle); }
-export async function entscheiden(handle: FileSystemDirectoryHandle, schluessel: string, seite: Seite): Promise<void> { const id = await kennungVon(handle); await allein(async () => { const m = await merkLesen(id); m.antwort[schluessel] = seite; m.offen = m.offen.filter((o) => o.schluessel !== schluessel); await merken(id, m); }); melden(); await abgleichen(handle); }
+/** Beispieldaten legt jedes Gerät selbst an: sie gehen nie hinaus. */
+function ohneBeispiele(a: Akte): Akte { const ids = beispielIdsVon(a as never); return ids.size ? { ...a, documents: a.documents.filter((x) => !ids.has(x.id)), records: a.records.filter((x) => !ids.has(x.id)), relations: a.relations.filter((x) => !ids.has(x.id) && !ids.has(String(x.fromId)) && !ids.has(String(x.toId))) } : a; }
+/* Schalter und Antworten liegen neben dem Merker der Runde: ein Tipp wartet nie auf eine laufende Runde, und die Runde überschreibt ihn nicht. */
+const tippLesen = async <T>(k: string, sonst: T): Promise<T> => (await tx<T | undefined>("merk", "readonly", (s) => s.get(k))) ?? sonst, tippen = (k: string, x: unknown) => tx("merk", "readwrite", (s) => s.put(x, k));
+const anKey = (id: string) => `${id}|an`, antwortKey = (id: string) => `${id}|antwort`, istAn = (id: string) => tippLesen(anKey(id), false);
+async function antwortenWeg(id: string, weg: string[]) { if (!weg.length) return; const a = await tippLesen<Record<string, Seite>>(antwortKey(id), {}); for (const s of weg) delete a[s]; await tippen(antwortKey(id), a); }
+export async function stand(handle: FileSystemDirectoryHandle): Promise<Stand> { const id = await kennungVon(handle), [k, m, an, antwort] = await Promise.all([kopplung(id).catch(() => null), merkLesen(id), istAn(id), tippLesen<Record<string, Seite>>(antwortKey(id), {})]), ich = geraetKennung().id; return { verbunden: !!k, an: !!k && an, laeuft: !!laeuft, geraete: Object.entries(m.fern).filter(([g]) => g !== ich).map(([, x]) => x.zettel.name), zuletzt: m.zuletzt, fehler: m.fehler, offen: m.offen.filter((o) => !antwort[o.schluessel]), ...fortschritt }; }
+export async function einschalten(handle: FileSystemDirectoryHandle, an: boolean): Promise<void> { await tippen(anKey(await kennungVon(handle)), an); melden(); if (an) void abgleichen(handle); }
+export async function entscheiden(handle: FileSystemDirectoryHandle, wahl: Record<string, Seite>): Promise<void> { const k = antwortKey(await kennungVon(handle)); await tippen(k, { ...(await tippLesen<Record<string, Seite>>(k, {})), ...wahl }); melden(); await abgleichen(handle); }
+/** Alle offenen Unterschiede auf einmal: jeweils die zuletzt geänderte Fassung. */
+export const neuereNehmen = (handle: FileSystemDirectoryHandle, offen: Unterschied[]) => entscheiden(handle, Object.fromEntries(offen.map((o) => [o.schluessel, (Date.parse(o.dortZeit || "") || 0) > (Date.parse(o.hierZeit || "") || 0) ? "dort" : "hier"])));
 const allein = <T>(tun: () => Promise<T>): Promise<T> => { const l = (navigator as Navigator | undefined)?.locks; return l ? l.request("fa-server-abgleich", tun) as Promise<T> : tun(); };
 /** Eine Runde; läuft schon eine, folgt danach noch eine. `mobil` = der Mensch hat „trotzdem“ getippt. */
 export function abgleichen(handle: FileSystemDirectoryHandle, o: { mobil?: boolean } = {}): Promise<void> {
@@ -92,10 +101,10 @@ export function abgleichen(handle: FileSystemDirectoryHandle, o: { mobil?: boole
 }
 
 async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): Promise<void> {
-  const id = await kennungVon(handle), m = await merkLesen(id); if (!m.an) return; const k = await kopplung(id); if (!k) return;
+  const id = await kennungVon(handle), m = await merkLesen(id); if (!(await istAn(id))) return; const k = await kopplung(id); if (!k) return;
   try {
     if (internetAus()) throw new Satz(INTERNET_AUS, "aus"); await rettungAbwarten(handle);
-    const b = await bund(k), ich = geraetKennung(), sparen = mobileDaten() && !mobilErlaubt && !m.mobil; let da = await liste(b, k);
+    const b = await bund(k), ich = geraetKennung(), sparen = mobileDaten() && !mobilErlaubt; const da = await liste(b, k); if (m.fach !== b.fach) { m.fach = b.fach; m.fern = {}; m.gelegt = {}; m.dateien = {}; }
     const sagen = (text: string, x: Partial<typeof fortschritt> = {}) => { fortschritt = { ...fortschritt, ...x, text }; melden(); };
     sagen("Sieht nach, was neu ist …", { holen: 0, geben: 0, wartetWlan: 0 });
     // 1. Wer macht mit?
@@ -110,14 +119,17 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
     // 3. Zusammenführen: erst die Dateien, dann die Einträge dazu, in kleinen Schritten
     const lade = async (g: string, z: Zettel, art: (f: string) => boolean) => { const aus: string[] = []; for (const [f, summe] of Object.entries(z.faecher)) if (art(f)) { const x = await fernLesen(id, g, f); if (x?.summe !== summe) return null; aus.push(x.inhalt); } return aus; };
     const andere: Array<{ g: string; name: string; akte: Akte; zettel: Zettel }> = []; let geaendert = 0; m.offen = [];
-    for (const [g, { zettel }] of Object.entries(m.fern)) {
-      const roh = await lade(g, zettel, (f) => !f.startsWith("t")); if (!roh) continue; const inhalte = roh.map((x) => JSON.parse(x) as Fachinhalt);
+    if (zurueckgeholt(akteVon((await akteFuerAbgleich(handle)).akte), m.spur)) { m.zurueck = { spur: m.spur!, offen: Object.keys(m.fern) }; m.anfang = Date.now(); m.kennt = {}; delete m.spur; await merken(id, m); }
+    for (const [g, { zettel }] of Object.entries(m.fern)) if ((zettel.anfang || 0) !== (m.anfaenge?.[g] || 0)) { delete m.kennt[g]; (m.anfaenge ||= {})[g] = zettel.anfang || 0; }
+    for (const [g, { zettel: gelesen }] of Object.entries(m.fern)) {
+      let zettel = gelesen; const roh = await lade(g, zettel, (f) => !f.startsWith("t")); if (!roh) continue; const inhalte = roh.map((x) => JSON.parse(x) as Fachinhalt);
       for (;;) {
-        const { akte, revision } = await akteFuerAbgleich(handle), hier = akteVon(akte), dort = akteAus(structuredClone(inhalte), hier), meine = summen(hier), fehlt = [...summen(dort)].filter(([s]) => !meine.has(s)), geholt = new Map<string, File>(); let bytes = 0, rest = 0;
+        if (!(await istAn(id))) return; const antworten = await tippLesen<Record<string, Seite>>(antwortKey(id), {});
+        const { akte, revision } = await akteFuerAbgleich(handle), hier = akteVon(akte), dort = akteAus(structuredClone(inhalte), hier); if (m.zurueck?.offen.includes(g)) zettel = nachZurueckholen(hier, m.zurueck.spur, gelesen, ich.id); const meine = summen(hier), fehlt = [...summen(dort)].filter(([s]) => !meine.has(s)), geholt = new Map<string, File>(); let bytes = 0, rest = 0;
         const namen0 = new Map<string, string>(); for (const [s] of fehlt) namen0.set(s, await teilName(b, `d|${s}|0`)); const dortDa = fehlt.filter(([s]) => da.has(namen0.get(s)!)), menge = dortDa.reduce((n, [, d]) => n + Number(d.sizeBytes || 0), 0);
         if (sparen && menge > MOBIL_FREI) fortschritt.wartetWlan += menge;
         else for (const [i, [s, d]] of dortDa.entries()) { if (geholt.size >= 25 || bytes > 30_000_000) { rest = dortDa.length - i; break; } sagen(`Holt Brief ${geaendert + geholt.size + 1} …`, { holen: dortDa.length - i }); const f = await holeDatei(b, s, String(d.originalName || "Datei"), String(d.mimeType || "")); if (f) { geholt.set(s, f); bytes += f.size; } }
-        const v = vorbereiten(hier, dort, m.kennt[g] || {}, zettel, ich.id, (s) => meine.has(s) || geholt.has(s)), r = zusammenfuehren(v, dort, m.kennt[g] || {}, zettel, ich.id, m.antwort);
+        const v = vorbereiten(hier, dort, m.kennt[g] || {}, zettel, ich.id, (s) => meine.has(s) || geholt.has(s)), r = zusammenfuehren(v, dort, m.kennt[g] || {}, zettel, ich.id, antworten);
         if (r.anders) {
           const eigene = new Map(hier.documents.map((d) => [d.id, d as unknown as LocalDocument])), docs = r.akte.documents as unknown as LocalDocument[], texte = await textLader(async (f) => { const summe = zettel.faecher[f]; return summe ? (await fernLesen(id, g, f))?.inhalt || null : null; });
           for (let i = 0; i < docs.length; i++) { const d = docs[i], mein = eigene.get(d.id); if (mein && d.checksum === mein.checksum && (d.original as { checksum?: string } | null | undefined)?.checksum === (mein.original as { checksum?: string } | null | undefined)?.checksum && d.volltext?.am === mein.volltext?.am) continue;
@@ -128,34 +140,35 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
           catch (e) { if (/während des Abgleichs verändert|zwischenzeitlich/i.test(e instanceof Error ? e.message : "")) continue; throw e; } // inzwischen hier geändert: neu lesen und noch einmal
           geaendert += geholt.size || 1; window.dispatchEvent(new CustomEvent(GEAENDERT));
         }
-        m.kennt[g] = r.gemerkt; for (const [s, l] of Object.entries(r.entschieden)) { m.entschieden[s] = [...new Set([...(m.entschieden[s] || []), ...l])].slice(-10); delete m.antwort[s]; } await merken(id, m);
+        m.kennt[g] = r.gemerkt; for (const [s, l] of Object.entries(r.entschieden)) { m.entschieden[s] = [...new Set([...(m.entschieden[s] || []), ...l])].slice(-10); } await merken(id, m); await antwortenWeg(id, Object.keys(r.entschieden));
         if (rest && geholt.size) continue; // nächster Schwung
-        m.offen.push(...r.offen.map((o) => ({ schluessel: o.schluessel, titel: o.titel.replace(/^Dokument: /, ""), geraet: zettel.name, hierZeit: o.hierZeit, dortZeit: o.dortZeit }))); fortschritt.holen = v.warten.length; andere.push({ g, name: zettel.name, akte: dort, zettel }); break;
+        if (m.zurueck && !v.warten.length) { m.zurueck.offen = m.zurueck.offen.filter((x) => x !== g); if (!m.zurueck.offen.length) delete m.zurueck; }
+        m.offen.push(...r.offen.map((o) => ({ schluessel: o.schluessel, titel: o.titel.replace(/^[A-Za-zÄÖÜäöü_-]+: /, ""), geraet: zettel.name, hierZeit: o.hierZeit, dortZeit: o.dortZeit }))); fortschritt.holen = v.warten.length; andere.push({ g, name: zettel.name, akte: dort, zettel }); break;
       }
     }
     // 4. Eigenen Stand hinlegen: nur geänderte Fächer; nach vier Tagen alles neu, damit es nicht verfällt
-    sagen("Legt den eigenen Stand hin …"); const { akte: jetzt } = await akteFuerAbgleich(handle), hier = akteVon(jetzt), inhalte: Record<string, () => Promise<string>> = {}, summe: Record<string, string> = {};
+    sagen("Legt den eigenen Stand hin …"); const { akte: jetzt } = await akteFuerAbgleich(handle), hier = ohneBeispiele(akteVon(jetzt)), inhalte: Record<string, () => Promise<string>> = {}, summe: Record<string, string> = {};
     for (const [f, x] of Object.entries(faecher(hier))) { const t = JSON.stringify(x); inhalte[f] = async () => t; summe[f] = await sha(t); }
     const jeText = new Map<string, LocalDocument[]>(); for (const d of hier.documents as unknown as LocalDocument[]) if (d.volltext) { const f = textFach(d.id); jeText.set(f, [...(jeText.get(f) || []), d]); }
-    const alteTexte = (m as Merk & { textStand?: Record<string, { stand: string; summe: string }> }).textStand || {}, neueTexte: typeof alteTexte = {};
+    const alteTexte = m.textStand || {}, neueTexte: typeof alteTexte = {};
     for (const [f, l] of jeText) { const s = l.map((d) => `${d.id}:${d.volltext!.am}`).sort().join("|"), alt = alteTexte[f], lies = async () => { const texte: VolltextDatei[] = []; for (const d of l.sort((x, y) => (x.id < y.id ? -1 : 1))) { const t = await dokumentVolltext(handle, d).catch(() => null); if (t) texte.push(t); } return JSON.stringify({ texte } satisfies Textfach); }; if (alt?.stand === s) { summe[f] = alt.summe; inhalte[f] = lies; } else { const t = await lies(); summe[f] = await sha(t); inhalte[f] = async () => t; } neueTexte[f] = { stand: s, summe: summe[f] }; }
-    (m as Merk & { textStand?: typeof neueTexte }).textStand = neueTexte;
+    m.textStand = neueTexte;
     const legen = async (teil: string, s: string, roh: () => Promise<Uint8Array>) => { const n = await teilName(b, teil), alt = m.gelegt[teil]; if (alt && alt.summe === s && da.get(n) === alt.stand && Date.now() - alt.am < 4 * TAG) return false; m.gelegt[teil] = { summe: s, stand: await legeTeil(b, n, await roh(), da.get(n) || 0), am: Date.now() }; return true; };
     let neu = false; for (const f of Object.keys(summe)) { if (await legen(`f|${ich.id}|${f}`, summe[f], async () => strom(enc.encode(await inhalte[f]()), new CompressionStream("gzip")))) neu = true; }
-    const zettel: Zettel = { v: 1, geraet: ich.id, name: ich.name, zeit: 0, faecher: summe, kennt: m.kennt, entschieden: m.entschieden }, zs = await sha(JSON.stringify(zettel)); if (neu || m.gelegt[`z|${ich.id}`]?.summe !== zs || !da.has(await teilName(b, `z|${ich.id}`)) || Date.now() - m.gelegt[`z|${ich.id}`].am > 4 * TAG) await legen(`z|${ich.id}`, zs, () => packen({ ...zettel, zeit: Date.now() }));
-    await merken(id, m);
+    const zettel: Zettel = { v: 1, geraet: ich.id, name: ich.name, zeit: 0, faecher: summe, kennt: m.kennt, entschieden: m.entschieden, ...(m.anfang ? { anfang: m.anfang } : {}) }, zs = await sha(JSON.stringify(zettel)); if (neu || m.gelegt[`z|${ich.id}`]?.summe !== zs || !da.has(await teilName(b, `z|${ich.id}`)) || Date.now() - m.gelegt[`z|${ich.id}`].am > 4 * TAG) await legen(`z|${ich.id}`, zs, () => packen({ ...zettel, zeit: Date.now() }));
+    m.spur = spurVon(akteVon(jetzt), Date.now()); await merken(id, m);
     // 5. Dateien, die einem anderen Gerät fehlen
-    const soll = hinaus(hier, andere, ich.id), docVon = summen(hier), offen: string[] = []; for (const s of soll) { const e = m.dateien[s]; if (e && da.has(await teilName(b, `d|${s}|0`)) && da.has(await teilName(b, `d|${s}|${e.teile - 1}`)) && Date.now() - e.am < 5 * TAG) continue; if (!e && da.has(await teilName(b, `d|${s}|0`))) continue; /* ein drittes Gerät hat sie schon hingelegt */ offen.push(s); }
+    const soll = hinaus(hier, andere, ich.id), docVon = summen(hier), offen: string[] = []; for (const s of soll) { const e = m.dateien[s]; if (e && da.has(await teilName(b, `d|${s}|0`)) && da.has(await teilName(b, `d|${s}|${e.teile - 1}`)) && Date.now() - e.am < 5 * TAG) continue; if (!e && da.has(await teilName(b, `d|${s}|0`))) { const g = Number((docVon.get(s) as { sizeBytes?: number } | undefined)?.sizeBytes || 0); m.dateien[s] = { teile: Math.max(1, Math.ceil(g / TEIL)), bytes: g, am: Date.now() }; continue; } /* liegt schon da: von einem dritten Gerät oder aus einem abgebrochenen Lauf – wegräumen darf jeder, sobald alle sie haben */ offen.push(s); }
     for (const [s, e] of Object.entries(m.dateien)) if (!soll.includes(s)) { for (let i = 0; i < e.teile; i++) { const n = await teilName(b, `d|${s}|${i}`), st = da.get(n); if (st !== undefined) await ruf(b, pfad(b, n), { method: "DELETE", token: b.token, stand: st }); } delete m.dateien[s]; } // alle haben sie: Platz machen
     const menge = offen.reduce((n, s) => n + Number((docVon.get(s) as { sizeBytes?: number } | undefined)?.sizeBytes || 0), 0);
     if (offen.length && sparen && menge > MOBIL_FREI) sagen("", { geben: offen.length, wartetWlan: fortschritt.wartetWlan + menge });
     else if (offen.length) await (offen.length > 3 || menge > 5_000_000 ? mitDienst : async (_o: unknown, f: (a: { stand: (t: string, n?: number, g?: number) => void; signal: AbortSignal }) => Promise<void>) => f({ stand: () => undefined, signal: new AbortController().signal }))({ art: "abgleich", titel: "Briefe gehen zum anderen Gerät" }, async (a) => {
-      let liegt = Object.values(m.dateien).reduce((n, e) => n + e.bytes, 0);
-      for (const [i, s] of offen.entries()) { if (a.signal.aborted) break; if (liegt > FENSTER) break; const text = `Schickt Brief ${i + 1} von ${offen.length} …`; sagen(text, { geben: offen.length - i }); a.stand(text, i, offen.length);
-        const d = docVon.get(s) as unknown as LocalDocument, f = d.checksum === s ? await dokumentDateiOderNull(handle, d) : await originalDatei(handle, d.original!).catch(() => null); if (!f || await fileChecksum(f) !== s) continue; const teile = await legeDatei(b, s, f, da); m.dateien[s] = { teile, bytes: f.size, am: Date.now() }; liegt += f.size; if (i % 10 === 9) await merken(id, m); }
-      sagen("", { geben: 0 }); });
+      let blieb = 0, liegt = Object.values(m.dateien).reduce((n, e) => n + e.bytes, 0);
+      for (const [i, s] of offen.entries()) { if (a.signal.aborted || liegt > FENSTER || !(await istAn(id))) { blieb += offen.length - i; break; } const text = `Schickt Brief ${i + 1} von ${offen.length} …`; sagen(text, { geben: offen.length - i }); a.stand(text, i, offen.length);
+        const d = docVon.get(s) as unknown as LocalDocument, f = d.checksum === s ? await dokumentDateiOderNull(handle, d) : await originalDatei(handle, d.original!).catch(() => null); if (!f || await fileChecksum(f) !== s) { blieb++; continue; /* z. B. Pro-Tresor zu: beim nächsten Mal */ } const teile = await legeDatei(b, s, f, da); m.dateien[s] = { teile, bytes: f.size, am: Date.now() }; liegt += f.size; await merken(id, m); /* sonst räumte sie nach einem Abbruch niemand weg */ }
+      sagen("", { geben: blieb }); });
     m.zuletzt = Date.now(); m.fehler = ""; await merken(id, m);
-  } catch (e) { const s = e instanceof Satz ? e : new Satz(e instanceof Error && e.message.length < 200 ? e.message : "Der Abgleich ist gestört.", "unbekannt"); const alt = await merkLesen(id); await merken(id, { ...alt, ...m, antwort: { ...m.antwort }, fehler: s.message }); throw s; }
+  } catch (e) { const s = e instanceof Satz ? e : new Satz(e instanceof Error && e.message.length < 200 ? e.message : "Der Abgleich ist gestört.", "unbekannt"); await merken(id, { ...m, fehler: s.message }); throw s; }
 }
 /** Datei in Teilen; im ersten stehen Größe und Zahl der Teile. */
 async function legeDatei(b: Bund, s: string, f: File, da: Map<string, number>): Promise<number> { const n = Math.max(1, Math.ceil(f.size / TEIL)); for (let i = n - 1; i >= 0; i--) { const roh = new Uint8Array(await f.slice(i * TEIL, (i + 1) * TEIL).arrayBuffer()), kopf = enc.encode(JSON.stringify({ n, bytes: f.size })), x = new Uint8Array(2 + kopf.length + roh.length); new DataView(x.buffer).setUint16(0, kopf.length); x.set(kopf, 2); x.set(roh, 2 + kopf.length); const name = await teilName(b, `d|${s}|${i}`); await legeTeil(b, name, x, da.get(name) || 0); } return n; } // der erste Teil zuletzt: liegt er da, ist die Datei ganz

@@ -1,22 +1,24 @@
 // 2.28.154 Briefe und Dokumente über den Server (lib/server-abgleich.ts): zwei und drei Geräte, jede Reihenfolge, nichts verloren, nichts doppelt, Gelöschtes kommt nicht zurück. Alles erfunden.
-// Gegenproben GEGEN=1 ohne Vergleich „kennt meine Fassung“ · 2 Einträge kommen ohne Datei · 3 Gelöschtes wird vergessen → jede muss rot werden.
+// Gegenproben GEGEN=1 ohne Vergleich „kennt meine Fassung“ · 2 Einträge kommen ohne Datei · 3 Gelöschtes wird vergessen · 4 Zurückholen wird nicht erkannt → jede muss rot werden.
 import assert from "node:assert/strict";
 const S = await import("../lib/server-abgleich.ts"), G = process.env.GEGEN;
 let gruen = 0, rot = 0; async function probe(n, f) { try { const x = await f(); console.log(`🟢 ${n}${x ? ` – ${x}` : ""}`); gruen++; } catch (e) { console.log(`🔴 ${n}: ${String(e.message).slice(0, 700)}`); rot++; } }
 let uhr = 1; const zeit = () => new Date(Date.UTC(2026, 11, 1) + uhr++ * 1000).toISOString();
+const zeitJetzt = () => Date.parse(zeit());
 const dok = (id, titel = id, mehr = {}) => ({ id, titel, originalName: `${id}.pdf`, checksum: `s-${id}`, sizeBytes: 1000, category: "Archiv", notes: null, documentDate: "2026-01-01", addedAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z", storedPath: `/hier/${id}`, ...mehr });
 const person = (id, name, createdAt = "2026-01-01T00:00:00Z") => ({ id, recordType: "person", createdAt, updatedAt: createdAt, status: "aktiv", source: "Probe", notes: null, data: { displayName: name } });
 const rel = (id, von, zu, toType = "person", fromType = "document") => ({ id, fromType, fromId: von, toType, toId: zu, relationType: "betrifft", createdAt: "2026-11-01T00:00:00Z", source: "Probe", notes: null });
 const akte = (docs = [], records = [], relations = []) => ({ documents: docs, records, relations, memoryDrafts: [], linkDecisions: [], sequences: {}, auditLog: [] });
 /** Ein Gerät mit eigener Akte, Dateien und Gedächtnis; der „Server“ hält je Gerät Fächer und Zettel sowie Dateien. */
 function geraet(id, a, server) {
-  const g = { id, akte: structuredClone(a), dateien: new Set([...S.summen(a).keys()]), kennt: {}, entschieden: {}, offen: [], warten: 0 };
-  g.legen = () => { const f = S.faecher(g.akte); server.stand[id] = { faecher: structuredClone(Object.values(f)), zettel: { v: 1, geraet: id, name: id, zeit: Date.now(), faecher: {}, kennt: structuredClone(G === "1" ? {} : g.kennt), entschieden: structuredClone(g.entschieden) } }; };
-  g.holen = (antwort = {}) => { g.offen = []; g.warten = 0; for (const [von, s] of Object.entries(server.stand)) { if (von === id) continue; const dort = S.akteAus(structuredClone(s.faecher), g.akte); for (const sm of S.summen(dort).keys()) if (server.dateien.has(sm)) g.dateien.add(sm);
+  const g = { id, akte: structuredClone(a), dateien: new Set([...S.summen(a).keys()]), kennt: {}, entschieden: {}, offen: [], warten: 0, anfaenge: {}, protokoll: 0 };
+  g.legen = () => { const f = S.faecher(g.akte); server.stand[id] = { faecher: structuredClone(Object.values(f)), zettel: { v: 1, geraet: id, name: id, zeit: Date.now(), faecher: {}, kennt: structuredClone(G === "1" ? {} : g.kennt), entschieden: structuredClone(g.entschieden), ...(g.anfang ? { anfang: g.anfang } : {}) } }; g.spur = S.spurVon(g.akte, zeitJetzt()); };
+  g.holen = (antwort = {}) => { g.offen = []; g.warten = 0; let zurueck = null; if (G !== "4" && S.zurueckgeholt(g.akte, g.spur)) { zurueck = g.spur; g.kennt = {}; g.anfang = (g.anfang || 0) + 1; }
+    for (const [von, s0] of Object.entries(server.stand)) { if (von === id) continue; let s = s0; if ((s.zettel.anfang || 0) !== (g.anfaenge[von] || 0)) { delete g.kennt[von]; g.anfaenge[von] = s.zettel.anfang || 0; } if (zurueck) s = { ...s, zettel: S.nachZurueckholen(g.akte, zurueck, s.zettel, id) }; const dort = S.akteAus(structuredClone(s.faecher), g.akte); for (const sm of S.summen(dort).keys()) if (server.dateien.has(sm)) g.dateien.add(sm);
     const v = S.vorbereiten(g.akte, dort, G === "3" ? {} : g.kennt[von] || {}, s.zettel, id, (x) => G === "2" || g.dateien.has(x)), r = S.zusammenfuehren(v, dort, g.kennt[von] || {}, s.zettel, id, antwort); g.akte = r.akte; g.kennt[von] = r.gemerkt; Object.assign(g.entschieden, r.entschieden); g.offen.push(...r.offen); g.warten += v.warten.length; } };
   g.schicken = () => { const andere = Object.entries(server.stand).filter(([v]) => v !== id).map(([, s]) => ({ akte: S.akteAus(s.faecher, g.akte), zettel: s.zettel })), l = S.hinaus(g.akte, andere, id); for (const s of l) { assert.ok(g.dateien.has(s), `schickt ${s}, hat sie aber nicht`); server.dateien.add(s); } return l; };
   g.runde = (antwort) => { g.holen(antwort); g.legen(); return g.schicken(); };
-  g.aendern = (doc, f) => { const d = g.akte.documents.find((x) => x.id === doc); Object.assign(d, f, { updatedAt: zeit() }); }; return g;
+  g.aendern = (doc, f) => { const d = g.akte.documents.find((x) => x.id === doc); Object.assign(d, f, { updatedAt: zeit() }); g.schreib(); }; g.schreib = () => g.akte.auditLog.unshift({ id: `${id}-p${++g.protokoll}-${Math.random()}`, at: zeit(), action: "geändert" }); return g;
 }
 const neu = () => ({ stand: {}, dateien: new Set() }), bis = (...g) => { for (let i = 0; i < 4; i++) for (const x of g) x.runde(); };
 const sicht = (g) => ({ d: g.akte.documents.map((d) => `${d.id}|${d.titel}|${d.category}|${d.notes}`).sort(), r: g.akte.records.map((r) => `${r.recordType}|${JSON.stringify(r.data)}`).sort(), v: g.akte.relations.length }), gleich = (...g) => { for (const x of g.slice(1)) assert.deepEqual(sicht(x), sicht(g[0]), `${x.id} = ${g[0].id}`); };
@@ -60,6 +62,13 @@ await probe("Drei Geräte in 200 zufälligen Abläufen: am Ende überall dasselb
 });
 await probe("Portemonnaie bleibt draußen; der Beleg findet nur die Buchung mit gleicher Kennung und Anlagezeit", () => {
   const b = { id: "ZAHL-000001", recordType: "payment", createdAt: "2026-12-01T00:00:00Z", updatedAt: "x", status: "aktiv", source: "P", notes: null, data: { title: "Bäcker", portemonnaie: true } }, a = akte([dok("BON")], [b], [rel("vb", "ZAHL-000001", "BON", "document", "payment")]), f = S.faecher(a); assert.ok(!JSON.stringify(f).includes("Bäcker")); assert.equal(S.akteAus(Object.values(f), akte([], [b])).relations.length, 1); assert.equal(S.akteAus(Object.values(f), akte([], [{ ...b, createdAt: "anders" }])).relations.length, 0);
+});
+await probe("Ältere Sicherung zurückgeholt: das Neuere des anderen Geräts gilt, Fehlendes kommt wieder, nichts wird überschrieben; danach Bearbeitetes wird gefragt", () => {
+  const s = neu(), a = akte([dok("A"), dok("B"), dok("C")]), T = geraet("T", a, s), H = geraet("H", a, s); T.schreib(); H.schreib(); bis(T, H); const alt = structuredClone(T.akte);
+  T.aendern("A", { titel: "neuer Titel" }); T.akte.documents.push(dok("D")); T.dateien.add("s-D"); H.aendern("B", { titel: "vom Handy" }); bis(T, H); gleich(T, H);
+  T.akte = structuredClone(alt); H.aendern("C", { titel: "danach am Handy" }); bis(T, H); gleich(T, H); const t = Object.fromEntries(H.akte.documents.map((d) => [d.id, d.titel])); assert.deepEqual(t, { A: "neuer Titel", B: "vom Handy", C: "danach am Handy", D: "D" }); assert.equal(T.offen.length + H.offen.length, 0); ganz(T);
+  bis(T, H); T.akte = structuredClone(alt); T.aendern("A", { titel: "nach dem Zurückholen getippt" }); T.holen(); assert.equal(T.offen.length, 1); assert.equal(T.akte.documents.find((d) => d.id === "D")?.id, "D");
+  T.legen(); H.holen(); assert.equal(H.akte.documents.find((d) => d.id === "A").titel, "neuer Titel", "auch dort überschreibt es nichts still"); assert.equal(H.offen.length, 1);
 });
 await probe("Schnell genug: 2000 Briefe", () => { const s = neu(), a = akte(Array.from({ length: 2000 }, (_, i) => dok(`D${i}`, `Titel ${i}`, { textAuszug: "Wort ".repeat(300) }))), T = geraet("T", a, s), H = geraet("H", a, s); T.runde(); const t = performance.now(); H.runde(); const ms = performance.now() - t; assert.ok(ms < 6000, `${ms}`); return `${Math.round(ms)} ms je Runde`; });
 console.log(`${gruen} grün · ${rot} rot`); process.exit(rot ? 1 : 0);
