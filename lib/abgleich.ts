@@ -108,7 +108,7 @@ function naechsteNummer(praefix: string, belegt: Set<string>, seq: Record<string
 
 /** 2.28.147: Verknüpfungen zu Personen, die HIER durch eine andere Person ersetzt wurden (Protokoll `ersetzt`, ohne Zurückgenommenes): ein älterer Stand bringt sie
  *  nicht zusätzlich zurück. Vor 2.28.147 stand nur der Name im Protokoll („Person „A“ → „B““) – dann zählt die Verknüpfung, die davor entstand und auf A zeigt. */
-function ersetzteBezuege(hier: Akte, dort: Akte): Set<string> {
+export function ersetzteBezuege(hier: Akte, dort: Akte): Set<string> {
   const weg = new Set<string>(); if ((globalThis as { __personErsetztAlt?: boolean }).__personErsetztAlt) return weg;
   const log = (hier.auditLog || []) as Array<Item & { zurueckIds?: string[]; ersetzt?: string[]; recordId?: string; action?: string; details?: string; at?: string }>, zurueck = new Set(log.flatMap((e) => e.zurueckIds || [])), da = new Set(hier.relations.map((r) => r.id));
   const name = new Map(dort.records.filter((r) => r.recordType === "person").map((r) => { const d = (r.data || {}) as Record<string, unknown>; return [r.id, String(d.displayName || d.name || "").trim()]; }));
