@@ -14,7 +14,7 @@ import { istFrei, RUHE, wennFrei } from "./rettung.ts";
 import { fest, mischen, wert, type Heft } from "./haushalt/gleich.ts";
 import { teilVonDing } from "./haushalt/gleich-akte.ts";
 import { akteKennung } from "../anschluss.ts";
-import { codeLesen, codeNeu, codeZeigen } from "../klone/familienakte/lib/geraete-code.ts";
+import { codeKennzeichen, codeLesen, codeNeu, codeZeigen } from "../klone/familienakte/lib/geraete-code.ts";
 
 export const SERVER = "https://dateien.family-projekt.de";
 const DB = "FamilienakteAbgleich1", FORMAT = "private-akte-abgleich-1", enc = new TextEncoder(), dec = new TextDecoder();
@@ -88,8 +88,7 @@ async function tuerSchluessel(person: string, code: string, salz = TUEREN[0]!): 
 const GERAETE = "geraete-code", BEREICH = "akten";
 /** Woran zwei Geräte erkennen, dass sie denselben Code haben, ohne ihn zu nennen: aus dem gewürfelten Code gerechnet, nicht zurückzurechnen. Steht im Heft beim Gerät (Feld `k`).
  *  ⛔ Der Code selbst kommt nie ins Heft: das liegt auch hinter dem leichteren eigenen Code, und mit dem Code der App gingen auch die Briefe auf. „“ = kein Code. */
-const zeichen = new Map<string, Promise<string>>();
-export async function kennzeichenVon(code: string): Promise<string> { const c = await codeLesen(code); if (!c) return ""; let z = zeichen.get(c); if (!z) { z = (async () => hex((await tuerSchluessel("", c, "portemonnaie|code-kennzeichen")).slice(0, 8)))(); z.catch(() => zeichen.delete(c)); zeichen.set(c, z); } return z; }
+export async function kennzeichenVon(code: string): Promise<string> { const c = await codeLesen(code); return c ? codeKennzeichen(c) : ""; }
 /** Den langen Schlüssel hinter die Tür legen (neu oder wieder). */
 async function tuerLegen(t: Uint8Array, geheim: Uint8Array): Promise<void> { const b = await bund(t), n = await teilName(b, "schluessel"), { teile } = await antwort<{ teile: Record<string, number> }>(await ruf(`/tuer/${b.fach}`, { kopf: mitFach(b) })); const r = await ruf(`/tuer/${b.fach}/teil/${n}`, { method: "PUT", bytes: await verpacken(b, n, JSON.stringify({ v: 1, geheim: hex(geheim) })), kopf: { ...mitFach(b), "x-stand": String(teile[n] || 0), "content-type": "application/octet-stream" } }); if (r.status !== 409) await antwort(r); }
 const hinterRiegel = async (a: Pick<Ablage, "riegel">, t: Uint8Array): Promise<Tuer> => { const iv = zufall(12); return { iv, ct: await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv as BufferSource }, a.riegel, t as BufferSource), am: Date.now() }; };

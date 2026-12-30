@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "9b580fab4df83cba4a09e1820eedf19505e7825b",
+ "commit": "6d10c5d5f1a442ef24e646d93f902a3abca9e5be",
  "stand": "2026-12-30",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -24,7 +24,7 @@
   "src/rettung.ts": "84def9bcae56c9e586b69462c57425128ec6e1b15114a0e714ab42b1ed8696cd",
   "src/bon-bild.ts": "1c41d05a1f8627e94ed3dd1bf13f4a4850cc1f05bc2260d7d71b5d9a04811946",
   "src/monat-geben.ts": "93bf6b6d2d32aa4cb1fcfff5b7343c27ca77f5c4d79477561c029384200430dc",
-  "src/abgleich.ts": "d8d583a70b91c89bfd64e47b099946d4b4954725d803fbdd36c4fcdd00afaa3f",
+  "src/abgleich.ts": "25defcc240cb35d69868b4a0bf0ae3e6550ff04e96e063cc88c82ec59b66b01c",
   "src/einkaufsliste.ts": "fb5c1e0817c8f3a4c252ba7119da7535f943fe59862ac9e6cf78e7cc3a9dd989",
   "src/text-lesen.ts": "dfa568c3c4077d852c9bc3ce4ed14924478b3c6b4387ffc045dbce14cd332375",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
