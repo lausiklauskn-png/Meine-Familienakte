@@ -5246,8 +5246,9 @@ span.mappe-schild { cursor: default; }
 .mappe-weitere-liste li:last-child label { border-bottom: 0; }
 .mappe-weitere-liste label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mappe-weitere-liste label > small { grid-column: 2; color: var(--muted); font-size: .82rem; }
-.ordnen-meldung.mit-mehr { flex-wrap: wrap; }
-.ordnen-mehr { flex-basis: 100%; display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid currentColor; }
+.ordnen-meldung.mit-mehr { flex-wrap: wrap; gap: 4px 8px; }
+.ordnen-meldung.mit-mehr > span { flex: 1; min-width: 0; }
+.ordnen-mehr { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; padding-top: 4px; font-size: .92em; border-top: 1px solid currentColor; }
 .ordnen-mehr > span { flex: 1; min-width: 0; }
 @media (max-width: 760px) {
   /* Handy: erst alle Mappen, dann die eine – nie beides untereinander */

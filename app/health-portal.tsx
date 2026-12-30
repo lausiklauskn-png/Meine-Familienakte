@@ -2539,7 +2539,7 @@ function HealthPortalContent() {
     const mit = [z && `Mappe „${z.name}“`, (a.person || (z && felder.some((f) => f.feld === "person"))) && "Person", a.art && "Art", geaendert.some((x) => x.titel !== undefined) && "Name"].filter(Boolean) as string[], satz = `${mit.length > 1 ? `${mit.slice(0, -1).join(", ")} und ${mit[mit.length - 1]}` : mit[0]} angepasst`;
     const von = andere.length ? notizWert(mappenItem(ids[0])?.source.notes, "Absender") || "diesem Absender" : "";
     setOrdnenMeldung({ art: "success", text: n === 1 ? satz : `${unterlagenWort(n)}: ${satz}`, rueck: () => void nacheinander(async () => { await dokumenteFelderZurueck(vaultHandle, geaendert); await refreshLocal(vaultHandle); setOrdnenMeldung({ art: "info", text: "Rückgängig gemacht – alles wie vorher." }); }),
-      ...(z && andere.length ? { mehr: { text: andere.length === 1 ? `Auch der andere Brief von ${von}?` : `Auch die ${andere.length} anderen Briefe von ${von}?`, knopf: "Ansehen", los: () => setMappenWeitere({ ids: andere, ziel: z }) } } : {}) });
+      ...(z && andere.length ? { mehr: { text: andere.length === 1 ? `Auch der andere von ${von}?` : `Auch die ${andere.length} anderen von ${von}?`, knopf: "Ansehen", los: () => setMappenWeitere({ ids: andere, ziel: z }) } } : {}) });
   };
   const mappenTun: MappenTun | null = vaultHandle ? {
     setzen: (ids, a) => nacheinander(() => mappeSetzen(eigeneIds(ids), a)),
