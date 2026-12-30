@@ -347,15 +347,15 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     },
     bonAuswerten: (t: string) => bonAuswerten(t, heuteTag()), bonKlar,
     /** Bons, die seit dem Start auf irgendeinem Weg in die Akte kamen (Scan, Organizer, Datei hineingelegt), auch mehrere in einer Datei: Klares zählen, der Rest wird gefragt.
-     *  `fremd`: kamen gerade vom anderen Gerät (0.9.83). Dort wurden sie gezählt oder dort wird gefragt, hier werden sie nur vermerkt.
+     *  `kam`: welche vom anderen Gerät kamen (0.9.83). Dort wurden sie gezählt oder dort wird gefragt, hier werden sie nur vermerkt. Gefragt wird erst nach der Liste der Unterlagen; weiß es niemand, zählt hier nichts.
      *  `nur`: genau diese Unterlagen, auch ohne Anfangsstand (im Portemonnaie gewählt). `melde` sagt, was gerade gelesen wird. */
-    async bonsPruefen(nur?: string[], melde?: (t: string) => void, fremd?: ReadonlySet<string>): Promise<{ gezaehlt: Array<{ id: string; titel: string; cent: number }>; alt: number; fragen: Frage[] }> {
+    async bonsPruefen(nur?: string[], melde?: (t: string) => void, kam?: () => Promise<ReadonlySet<string>>): Promise<{ gezaehlt: Array<{ id: string; titel: string; cent: number }>; alt: number; fragen: Frage[] }> {
       const l = await H.lesen(), gezaehlt: Array<{ id: string; titel: string; cent: number }> = []; let alt = 0, geschrieben = false;
       const h = await browserVault(), alleDok = l.buch.start || nur || Object.keys(l.buch.offen).length ? (await listLocalDocuments(h)).filter((d) => !d.aussortiert) : [];
       if (l.buch.start || nur) {
         const { relations } = await readLocalVaultData(h), verbunden = new Set((relations as unknown as Bezug[]).filter((r) => r.fromType === "payment" && r.toType === "document").map((r) => r.toId));
         const alleOffen = alleDok.filter((d) => d.textAuszug && (nur ? nur.includes(d.id) : d.addedAt >= l.buch.start!.zeit) && !verbunden.has(d.id) && !l.buch.gesehen[d.id] && !l.buch.offen[d.id] && d.category !== KONTO_BEREICH && !keinBon.has(`${d.id}:${d.textAuszug!.length}`));
-        const dort = nur || !fremd?.size ? [] : alleOffen.filter((d) => fremd.has(d.id) && (stapelVerdacht(d.textAuszug!) || bonVerdacht(d.textAuszug!) || bonAuswerten(d.textAuszug!, l.heute).istBon)), offen = alleOffen.filter((d) => nur || !fremd?.has(d.id));
+        const fremd = !nur && alleOffen.length ? await kam?.() : undefined, dort = !fremd?.size ? [] : alleOffen.filter((d) => fremd.has(d.id) && (stapelVerdacht(d.textAuszug!) || bonVerdacht(d.textAuszug!) || bonAuswerten(d.textAuszug!, l.heute).istBon)), offen = alleOffen.filter((d) => nur || !fremd?.has(d.id));
         if (dort.length) await schreiben("Bons vom anderen Gerät", ({ buch }) => { for (const d of dort) buch.gesehen[d.id] = "dort"; });
         let funde: Fund[] = [], stapel: string[] = [], kein: string[] = [];
         const weg = async () => { if (!funde.length && !stapel.length && !kein.length) return; geschrieben = true; const e = await aufnehmen(funde, stapel, kein, l.konten); gezaehlt.push(...e.gezaehlt); alt += e.alt; funde = []; stapel = []; kein = []; };
