@@ -85,7 +85,7 @@ export { bank, geld };
 // ${HINWEIS("app.js und haushalt.js", "zusammengesetzt, Wortlaut bis auf die benannten Ersetzungen gleich")}
 /** \`huelle\`: was in der Quelle app.js mitbringt. \`document\` ist hier nur das Fenster des Portemonnaies, nie die ganze Seite. */
 export function portemonnaieBauen(huelle) {
-const { document, window, $, T, s, echt, esc, ic, toast, geben, echtLaden, fEcht, confirm, addEventListener, setInterval, arbeitet, arbeitZeichen, hintergrund, PAFrage, vollbildZu, paTresor, anFaSenden, fStadt, zbAufbauen } = huelle, A = { sprache: () => huelle.spracheZeigen() };
+const { document, window, $, T, s, echt, esc, ic, toast, geben, echtLaden, fEcht, confirm, addEventListener, setInterval, arbeitet, arbeitZeichen, hintergrund, PAFrage, vollbildZu, paTresor, anFaSenden, fStadt, zbAufbauen, br } = huelle, A = { sprache: () => huelle.spracheZeigen() };
 const stadtNeu = () => huelle.zeichnen(tippMerken, tippSetzen, portemonnaie);
 ${zeile(a, "const tagText = t =>", "app.js tagText")}${zeile(a, "const fehlerText = e =>", "app.js fehlerText")}${zeile(a, "const infoI = (t, wo) =>", "app.js infoI")}${tipp}
 ${kopf}

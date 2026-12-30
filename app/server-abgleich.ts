@@ -101,6 +101,9 @@ export async function mitCodeEinschalten(handle: FileSystemDirectoryHandle, eing
     await tippen(codeKey(id), { riegel, iv, ct: await crypto.subtle.encrypt({ name: "AES-GCM", iv }, riegel, enc.encode(JSON.stringify({ code, schluessel: [...schluessel] }))) } satisfies Verwahrt); }
   await einschalten(handle, true); return "ok";
 }
+const kamKey = (id: string) => `${id}|kam`;
+/** Kennungen der Unterlagen, die über den Server von einem anderen Gerät kamen. Das Portemonnaie zählt Bons darunter nicht noch einmal: das hat das Gerät getan, das sie eingelesen hat (Fund 30.12.2026). */
+export const vomServer = async (handle: FileSystemDirectoryHandle): Promise<string[]> => tippLesen<string[]>(kamKey(await kennungVon(handle)), []);
 export const schluesselVon = (o: Unterschied) => `${o.uid}|${o.geraet}`;
 const beantwortet = (a: Antworten, o: Unterschied) => { const w = a[schluesselVon(o)]; return !!w && w.hier === o.hier && w.dort === o.dort; };
 /** Antworten auf dieses Gerät, die verbraucht sind oder zu keiner heutigen Frage mehr passen, verschwinden – sonst entschiede eine alte Antwort später still etwas Neues. */
@@ -165,6 +168,7 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
         if (fehlt) { if (nichtHier.has(fehlt)) throw new Satz("Eine Datei ließ sich nicht ablegen."); nichtHier.add(fehlt); continue; } // steht im Verzeichnis, liegt aber nicht da (z. B. Pro-Tresor zu): diesen Brief zurückstellen, die übrigen gehen weiter
         const texte = await texteNehmen(handle, id, m, g, r.buch, docs, new Set([...r.offen.map((o) => o.uid), ...r.warten]));
         if (r.anders || texte.n) {
+          { const da = new Set(akte.documents.map((d) => d.id)), neu = r.akte.documents.map((d) => d.id).filter((x) => !da.has(x)); if (neu.length) await tippen(kamKey(id), [...new Set([...(await tippLesen<string[]>(kamKey(id), [])), ...neu])]); } // vor dem Schreiben: bricht es danach ab, gibt es zu einer Kennung zu viel keine Unterlage
           let spur = r.buch.spur; try { await akteNachAbgleichSchreiben(handle, r.akte as never, revision, "Abgleich über den Server", `„${fern.name}“: ${r.neu} neu, ${r.uebernommen} übernommen. Nichts wurde gelöscht.`); spur = spurVon((await lesen(handle)).register); }
           catch (e) { if (/während des Abgleichs verändert|zwischenzeitlich/i.test(e instanceof Error ? e.message : "")) continue; throw e; } // inzwischen hier geändert: neu lesen und noch einmal
           r.buch.spur = spur; gekommen += geholt.size; window.dispatchEvent(new CustomEvent(GEAENDERT));

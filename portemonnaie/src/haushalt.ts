@@ -9,6 +9,7 @@ import { createFamilyRecord, nextFamilyRecordId, type FamilyRecordType } from ".
 import { formatEuro } from "../klone/bookledger/src/domain/money.js";
 import { baueMonatsdatei, monatsdateiName } from "../klone/bookledger/src/domain/portemonnaieImport.js";
 import { umsatzSchluessel } from "../klone/bookledger/src/domain/bankCsv.js";
+import { antworten, frageLesen, verwandte, zeitWahl, type Antwort, type Gefragt, type Zeitraum } from "./haushalt/frage.ts";
 import { BAR, FAECHER_START, abgleichen, erwartet, erzeugen, fachZiel, istTag, jeMonat, letzterTag, monatPlus, monatVon, monatsBlick, neueZeilen, nichtZugeordnet, regelAb, standAm, tageZwischen, tagPlus, type Anker, type Buchung, type Fach, type Regel, type Stand, type Takt } from "./haushalt/rechnen.ts";
 import { fachFuer, ladenSchluessel } from "./haushalt/regeln.ts";
 import { bonAuswerten, bonKlar, bonVerdacht, stapelVerdacht, type Bon } from "./haushalt/bon.ts";
@@ -84,7 +85,7 @@ function buchungenAus(records: Satz[], relations: Bezug[], konten: ReadonlySet<s
 export const fachVon = (buch: Buch) => (b: Buchung) => b.fach || fachFuer(`${b.gegen} ${b.titel} ${b.wofuer || ""}`, buch.gelernt);
 
 export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T>; registerErneut: <T>(v: () => Promise<T>) => Promise<T>; konten: () => Promise<KontoKurz[]>; textLesen: (f: File) => Promise<{ text?: string | null }>; /** Textebene eines PDF in Zeilen, sonst leer */ pdfZeilen: (f: File) => Promise<string>;
-  /** Wörter mit Lage je Seite */ seitenWorte: (f: File, schritt?: (seite: number, von: number) => void) => Promise<Blatt[]>; qrCodes: (f: File, seite?: number, hoechstens?: number) => Promise<string[]>; /** Bon zum Prüfen: Bild und Wörter mit Lage */ bonAnsicht: (f: File, seite?: number, ganz?: boolean, rund?: (t: string) => boolean) => Promise<BonAnsicht>; /** Ein Bon auf mehreren Fotos: zusammengesetzt, dazu ein PDF mit allen Fotos */ bonTeile: (f: File[], rund: (t: string) => boolean) => Promise<BonAnsicht & { datei: File }>; fotoKleiner: (f: File) => Promise<File>; /** Bon als Bild, gerade gezogen und geputzt: eine oder mehrere Lesungen */ bonTexte: (f: File, fertig: (t: string) => boolean) => Promise<string[]> }) {
+  /** Wörter mit Lage je Seite */ seitenWorte: (f: File, schritt?: (seite: number, von: number) => void) => Promise<Blatt[]>; qrCodes: (f: File, seite?: number, hoechstens?: number) => Promise<string[]>; /** Bon zum Prüfen: Bild und Wörter mit Lage */ bonAnsicht: (f: File, seite?: number, ganz?: boolean, rund?: (t: string) => boolean) => Promise<BonAnsicht>; /** Ein Bon auf mehreren Fotos: zusammengesetzt, dazu ein PDF mit allen Fotos */ bonTeile: (f: File[], rund: (t: string) => boolean) => Promise<BonAnsicht & { datei: File }>; fotoKleiner: (f: File) => Promise<File>; /** Wie nah stehen diese Namen der Frage dem Sinn nach (0.9.83)? null = kein Sprachmodell auf dem Gerät. Lädt nie etwas herunter. */ bedeutung?: (frage: string, texte: string[]) => Promise<Array<number | null> | null>; /** Bon als Bild, gerade gezogen und geputzt: eine oder mehrere Lesungen */ bonTexte: (f: File, fertig: (t: string) => boolean) => Promise<string[]> }) {
   const ansichten = new Map<string, Promise<{ bild: Blob; breite: number; hoehe: number; zeilen: BonZeile[] }>>(), zeilenGemerkt = new Map<string, string>(), keinBon = new Set<string>(); // je Unterlage einmal je Sitzung
   type Hilfe = { akte: Akte; buch: Buch; jetzt: string; neu: (art: FamilyRecordType, data: Record<string, unknown>, source: string) => Satz; satz: (id: string) => Satz; verknuepfen: (von: string, dok: string, wort: string) => void; buchungen: () => Einkauf[] };
   /** Ein Schreiben für die ganze Änderung: gelingt es nicht, ist nichts geändert. */
@@ -194,6 +195,14 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
           vorgemerkt: l.alle.filter((b) => b.wo === x.id && b.stand === "vorgemerkt" && b.am <= ende).reduce((s, b) => s + b.cent, 0) }; });
       const rest = orte.flatMap((x) => nichtZugeordnet(l.alle, x.id, l.buch.anker[x.id] || []).filter((r) => monatVon(r.am) === monat).map((r) => ({ ...r, wo: x.id, name: x.name })));
       return { ...monatsBlick(l.alle, l.buch.faecher, monat, fachVon(l.buch)), staende, rest, vorgaenger: monatsBlick(l.alle, l.buch.faecher, monatVon(vor), fachVon(l.buch)).faecher, kommt: erwartet(l.buch.regelmaessig, l.echte, new Set(l.buch.weg), l.heute, monat) };
+    },
+    /** Fragen ans Portemonnaie (0.9.83, src/haushalt/frage.ts): „Wie viel für Gemüse dieses Jahr?“ Gerechnet wird aus dem Gelesenen, gespeichert nichts. */
+    zeitWahl: () => zeitWahl(heuteTag()),
+    frage(l: Lesung, text: string, zeit?: Zeitraum) { const g = frageLesen(text, l.heute, l.buch.faecher, zeit); return { g, a: antworten(g, { alle: l.alle, faecher: l.buch.faecher, fachVon: fachVon(l.buch), namen: l.buch.namen, heute: l.heute }) }; },
+    /** Was dem Sinn nach dazugehören könnte. Ohne Sprachmodell auf dem Gerät: nichts, und es wird auch keines geladen. */
+    async verwandt(r: { g: Gefragt; a: Antwort }) {
+      const l = r.a.uebrig.slice(0, 60); if (!o.bedeutung || r.g.themen.length !== 1 || l.length < 3) return [];
+      return verwandte(l, await o.bedeutung(r.g.themen[0].name, l.map((x) => x.name)).catch(() => null));
     },
     fach: (l: { buch: Buch }, b: Buchung) => fachZiel(l.buch.faecher, fachVon(l.buch)(b)),
     /** Start: geschätzt reicht. Ohne Konto wird eines angelegt; vorhandene Buchungen bleiben und stecken im eingegebenen Stand. */
@@ -338,13 +347,16 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     },
     bonAuswerten: (t: string) => bonAuswerten(t, heuteTag()), bonKlar,
     /** Bons, die seit dem Start auf irgendeinem Weg in die Akte kamen (Scan, Organizer, Datei hineingelegt), auch mehrere in einer Datei: Klares zählen, der Rest wird gefragt.
+     *  `fremd`: kamen gerade vom anderen Gerät (0.9.83). Dort wurden sie gezählt oder dort wird gefragt, hier werden sie nur vermerkt.
      *  `nur`: genau diese Unterlagen, auch ohne Anfangsstand (im Portemonnaie gewählt). `melde` sagt, was gerade gelesen wird. */
-    async bonsPruefen(nur?: string[], melde?: (t: string) => void): Promise<{ gezaehlt: Array<{ id: string; titel: string; cent: number }>; alt: number; fragen: Frage[] }> {
+    async bonsPruefen(nur?: string[], melde?: (t: string) => void, fremd?: ReadonlySet<string>): Promise<{ gezaehlt: Array<{ id: string; titel: string; cent: number }>; alt: number; fragen: Frage[] }> {
       const l = await H.lesen(), gezaehlt: Array<{ id: string; titel: string; cent: number }> = []; let alt = 0, geschrieben = false;
       const h = await browserVault(), alleDok = l.buch.start || nur || Object.keys(l.buch.offen).length ? (await listLocalDocuments(h)).filter((d) => !d.aussortiert) : [];
       if (l.buch.start || nur) {
         const { relations } = await readLocalVaultData(h), verbunden = new Set((relations as unknown as Bezug[]).filter((r) => r.fromType === "payment" && r.toType === "document").map((r) => r.toId));
-        const offen = alleDok.filter((d) => d.textAuszug && (nur ? nur.includes(d.id) : d.addedAt >= l.buch.start!.zeit) && !verbunden.has(d.id) && !l.buch.gesehen[d.id] && !l.buch.offen[d.id] && d.category !== KONTO_BEREICH && !keinBon.has(`${d.id}:${d.textAuszug!.length}`));
+        const alleOffen = alleDok.filter((d) => d.textAuszug && (nur ? nur.includes(d.id) : d.addedAt >= l.buch.start!.zeit) && !verbunden.has(d.id) && !l.buch.gesehen[d.id] && !l.buch.offen[d.id] && d.category !== KONTO_BEREICH && !keinBon.has(`${d.id}:${d.textAuszug!.length}`));
+        const dort = nur || !fremd?.size ? [] : alleOffen.filter((d) => fremd.has(d.id) && (stapelVerdacht(d.textAuszug!) || bonVerdacht(d.textAuszug!) || bonAuswerten(d.textAuszug!, l.heute).istBon)), offen = alleOffen.filter((d) => nur || !fremd?.has(d.id));
+        if (dort.length) await schreiben("Bons vom anderen Gerät", ({ buch }) => { for (const d of dort) buch.gesehen[d.id] = "dort"; });
         let funde: Fund[] = [], stapel: string[] = [], kein: string[] = [];
         const weg = async () => { if (!funde.length && !stapel.length && !kein.length) return; geschrieben = true; const e = await aufnehmen(funde, stapel, kein, l.konten); gezaehlt.push(...e.gezaehlt); alt += e.alt; funde = []; stapel = []; kein = []; };
         for (const [i, d] of offen.entries()) {

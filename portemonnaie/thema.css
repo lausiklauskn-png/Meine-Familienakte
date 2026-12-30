@@ -52,3 +52,4 @@ button:active,.knopf:active{translate:0 1px;filter:brightness(.92)}
 .vollbild{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) calc(env(safe-area-inset-bottom,0px) + var(--unten-frei,0px)) env(safe-area-inset-left,0px)}
 .hb-bonreihe+form,.hb-bonreihe+.pm-form,form[data-form=posten]{margin-top:.5rem}
 .pm-weiter{margin:.4rem auto .2rem;width:fit-content;max-width:100%;white-space:normal;height:auto;min-height:var(--knopf-hoehe)}
+.hb-f-zeit{gap:.375rem}.hb-f-zeile .icon{color:var(--muted)}

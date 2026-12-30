@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { demoActive } from "../lib/demo-workspace";
 import { InfoPopover } from "./ui-controls";
-import { briefeZiel } from "./portemonnaie-ziel";
+import { briefeZiel, erstPortemonnaie } from "./portemonnaie-ziel";
 import { abgleichen, beiAenderung, codeVorschlagen, einschalten, mitCodeEinschalten, entscheiden, GEAENDERT, neuereNehmen, schluesselVon, stand, type Stand } from "./server-abgleich";
 
 /** Öffnet im Portemonnaie „Mit anderen Geräten abgleichen“ – dort werden die Geräte mit Name und Code verbunden. */
 export const GERAETE_VERBINDEN = "familienakte:geraete-verbinden";
+const runde = async (h: FileSystemDirectoryHandle, o?: { mobil?: boolean }) => { if ((await stand(h).catch(() => null))?.an) await erstPortemonnaie(); await abgleichen(h, o); };
 export const SERVER_HILFE = "Überall derselbe Stand, über das Internet\n• Die Geräte verbindest du einmal mit deinem Namen und deinem Code. Es ist dieselbe Verbindung wie beim Portemonnaie.\n• Danach schaltest du auf jedem Gerät „Auch Briefe und Dokumente“ ein. Beim ersten Mal gehen alle hinüber, danach nur Neues.\n• Für die Briefe gibt dir die App dabei einen eigenen Code. Auf den anderen Geräten tippst du ihn einmal ein. Er steht nur auf deinen Geräten, nie auf dem Server. Du findest ihn hier unter „Code“.\n• Alles ist verschlüsselt. Der Server kann es nicht lesen und löscht jeden Teil nach höchstens sieben Tagen, auch wenn du ausschaltest.\n• Gelöscht wird auf dem anderen Gerät nie etwas. Hast du dasselbe auf zwei Geräten verschieden geändert, wählst du selbst.\n• Größere Mengen warten auf WLAN.\n• Das andere Gerät muss dafür auch einmal geöffnet sein. Ein Backup ersetzt es nicht.\n• Ohne Internet geht es mit Festplatte, Paket oder im eigenen Netz: „Mehr Möglichkeiten“ › „Abgleichen ohne Server“.";
 
 const uhrzeit = (ms: number) => { const d = new Date(ms), h = new Date(); return `${d.toDateString() === h.toDateString() ? "heute" : d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`; };
@@ -25,7 +26,7 @@ const JEDER = "Alle Geräte mit diesem Code bekommen alle deine Briefe und Eintr
 /** Erstes Gerät: Code der App zeigen. Weiteres Gerät: ihn eintippen. Steht schon einer da, zeigt „Code“ ihn wieder. */
 function CodeFeld({ handle, code, zu }: { handle: FileSystemDirectoryHandle; code: string; zu: () => void }) {
   const [art, setArt] = useState<"" | "neu" | "eingeben">(""), [neu, setNeu] = useState(""), [text, setText] = useState(""), [falsch, setFalsch] = useState<"" | "code" | "merken">(""), [dabei, setDabei] = useState(false), zeigt = art === "neu" ? neu : art === "" ? code : "";
-  const los = async (c: string) => { if (dabei) return; setDabei(true); setFalsch(""); const r = await mitCodeEinschalten(handle, c).catch(() => "merken" as const); setDabei(false); if (r === "ok") zu(); else setFalsch(r === "merken" ? "merken" : "code"); };
+  const los = async (c: string) => { if (dabei) return; setDabei(true); setFalsch(""); await erstPortemonnaie(); const r = await mitCodeEinschalten(handle, c).catch(() => "merken" as const); setDabei(false); if (r === "ok") zu(); else setFalsch(r === "merken" ? "merken" : "code"); };
   const nichtGemerkt = falsch === "merken" && <p className="server-abgleich-stand fehler" role="alert" data-server-code-nicht>Der Code ließ sich auf diesem Gerät nicht speichern. Es ist noch nichts eingeschaltet. Bitte noch einmal versuchen.</p>;
   return <div className="server-abgleich-code" data-server-code={art || (code ? "da" : "wahl")}>
     {zeigt ? <><p className="server-abgleich-stand">{art === "neu" ? "Schreib diesen Code auf. Auf deinen anderen Geräten tippst du ihn ein." : "Dein Code für die Briefe"}</p><output data-server-code-text>{zeigt}</output>
@@ -46,12 +47,12 @@ export function ServerAbgleich({ handle }: { handle: FileSystemDirectoryHandle |
   return <section ref={ort} className="card server-abgleich" data-server-abgleich={!s.verbunden ? "getrennt" : s.an ? "an" : "aus"} data-hilfe-ziel="server-abgleich">
     <div className="server-abgleich-kopf"><span className="ui-heading-help"><strong>Handy, Tablet und PC abgleichen</strong><InfoPopover label="Abgleich über den Server erklären" text={SERVER_HILFE}/></span>
       {!s.verbunden ? <button type="button" className="button secondary" onClick={() => window.dispatchEvent(new CustomEvent(GERAETE_VERBINDEN))} data-server-verbinden>Geräte verbinden ›</button>
-        : s.an && <button type="button" className="button secondary" aria-busy={s.laeuft || undefined} onClick={() => { if (!s.laeuft) void abgleichen(handle); }} data-server-jetzt><RefreshCw size={15}/> Jetzt abgleichen</button>}</div>
+        : s.an && <button type="button" className="button secondary" aria-busy={s.laeuft || undefined} onClick={() => { if (!s.laeuft) void runde(handle); }} data-server-jetzt><RefreshCw size={15}/> Jetzt abgleichen</button>}</div>
     {s.verbunden && <div className="server-abgleich-kopf"><label className="checkbox-row"><input type="checkbox" checked={s.an} onChange={(e) => { const an = e.target.checked; if (an && !s.code) { setCodeAuf(true); return; } if (an && !window.confirm(`${JEDER} Einschalten?`)) return; void einschalten(handle, an); }} data-server-an/> Auch Briefe und Dokumente</label>
       {s.code && !codeAuf && <button type="button" className="text-button" onClick={() => setCodeAuf(true)} data-server-code-zeigen>Code</button>}</div>}
     {s.verbunden && codeAuf && <CodeFeld handle={handle} code={s.code} zu={() => setCodeAuf(false)}/>}
     {s.an && zeile && <p className={`server-abgleich-stand${s.fehler && !s.laeuft ? " fehler" : ""}`} role="status" data-server-stand>{zeile}</p>}
-    {s.an && s.wartetWlan > 0 && !s.laeuft && <p className="server-abgleich-stand" data-server-wlan>{mb(s.wartetWlan)} warten auf WLAN. <button type="button" className="text-button" onClick={() => void abgleichen(handle, { mobil: true })} data-server-trotzdem>Trotzdem jetzt</button></p>}
+    {s.an && s.wartetWlan > 0 && !s.laeuft && <p className="server-abgleich-stand" data-server-wlan>{mb(s.wartetWlan)} warten auf WLAN. <button type="button" className="text-button" onClick={() => void runde(handle, { mobil: true })} data-server-trotzdem>Trotzdem jetzt</button></p>}
     {s.an && s.offen.length > 0 && <p className="server-abgleich-stand"><strong>{s.offen.length === 1 ? "Ein Eintrag ist" : `${s.offen.length} Einträge sind`} auf den Geräten verschieden. Welche Fassung gilt?</strong>{s.offen.length > 1 && <> <button type="button" className="button secondary" onClick={() => void neuereNehmen(handle, s.offen)} data-server-neuere>Überall die neuere</button></>}</p>}
     {s.an && s.offen.length > 0 && <ul className="server-abgleich-offen" data-server-offen={s.offen.length}>{s.offen.slice(0, 20).map((o) => <li key={schluesselVon(o)}><span>{o.titel}</span><span className="button-row"><button type="button" className="button secondary" onClick={() => void entscheiden(handle, [{ o, wahl: "hier" }])} data-server-hier>Von hier{tag(o.hierZeit)}</button><button type="button" className="button secondary" onClick={() => void entscheiden(handle, [{ o, wahl: "dort" }])} data-server-dort>Von „{o.name}“{tag(o.dortZeit)}</button></span></li>)}</ul>}
   </section>;
@@ -62,11 +63,11 @@ export function useServerAbgleich(handle: FileSystemDirectoryHandle | null, gela
   const laden = useRef(neuLaden); laden.current = neuLaden;
   const an = !!handle && geladen && !demoActive();
   useEffect(() => {
-    if (!an) return; const los = () => { if (document.visibilityState === "visible") void abgleichen(handle!); }, neu = () => void laden.current().catch(() => undefined);
+    if (!an) return; const los = () => { if (document.visibilityState === "visible") void runde(handle!); }, neu = () => void laden.current().catch(() => undefined);
     const start = window.setTimeout(los, 6000), takt = window.setInterval(los, 120_000), netz = () => window.setTimeout(los, 500);
     document.addEventListener("visibilitychange", los); window.addEventListener("online", los); window.addEventListener("pb:network", netz); window.addEventListener(GEAENDERT, neu);
     return () => { window.clearTimeout(start); window.clearInterval(takt); document.removeEventListener("visibilitychange", los); window.removeEventListener("online", los); window.removeEventListener("pb:network", netz); window.removeEventListener(GEAENDERT, neu); };
   }, [an, handle]);
   const erst = useRef<string | null>(null);
-  useEffect(() => { if (!an || !spur) return; if (erst.current === null || erst.current === spur) { erst.current = spur; return; } erst.current = spur; const u = window.setTimeout(() => void abgleichen(handle!), 15_000); return () => window.clearTimeout(u); }, [an, handle, spur]);
+  useEffect(() => { if (!an || !spur) return; if (erst.current === null || erst.current === spur) { erst.current = spur; return; } erst.current = spur; const u = window.setTimeout(() => void runde(handle!), 15_000); return () => window.clearTimeout(u); }, [an, handle, spur]);
 }

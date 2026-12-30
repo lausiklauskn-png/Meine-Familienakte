@@ -67,3 +67,11 @@
 .hb-staende button.leise{opacity:.5}.hb-staende button[aria-pressed=true]{font-weight:700}
 .hb-nur{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;font-size:13px;color:var(--muted)}
 .pm-mehr summary{min-height:32px;display:flex;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}.pm-mehr summary::before{content:"▾";margin-right:6px}.pm-mehr[open] summary::before{content:"▴"}
+/* Fragen (0.9.83): das Suchfeld steht an der Stelle der Monatszeile, vorn kommt keine Höhe dazu */
+.hb-lupe{position:absolute;right:0;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;color:var(--navy)}.hb-lupe .icon{width:20px;height:20px}
+.hb-f-zeile{display:flex;align-items:center;gap:2px;height:40px;margin:0 0 8px;padding:0 4px 0 10px;border:1px solid var(--line);border-radius:12px;background:#fff}.hb-f-zeile:focus-within{border-color:var(--akz)}.hb-f-zeile>.icon{width:18px;height:18px;flex:none;color:var(--muted)}
+.hb-f-zeile .feld{flex:1;min-width:0;min-height:0;height:36px;border:0;background:none;box-shadow:none;outline:0;padding:0 6px;font-size:16px}
+.hb-f-kopf{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px;font-weight:600}.hb-f-kopf span{min-width:0;overflow-wrap:anywhere}.hb-f-kopf small{display:block;font-size:13px;font-weight:400;color:var(--muted)}.hb-f-kopf b{flex:none;font-size:22px;font-variant-numeric:tabular-nums}
+.hb-f-satz{margin:4px 0 0;font-size:13px;color:var(--muted)}.hb-f-zeit{margin:8px 0;gap:6px}.hb-f-zeit .chip,.hb-f-vor .chip{min-height:32px;font-size:13px}.hb-f-liste .hb-m-zeile small{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}.hb-f-liste em{font-style:normal;font-size:13px;color:var(--muted)}
+.hb-f-vor:not(:empty){margin-top:10px}.hb-f-vor b{font-size:13.5px}.hb-f-vor .chips{margin-top:4px;gap:6px}
+.hb-antwort .chip.an{color:var(--schrift);font-weight:600;background:color-mix(in srgb,var(--akz) 18%,#fff);border-color:color-mix(in srgb,var(--akz) 45%,transparent)}
