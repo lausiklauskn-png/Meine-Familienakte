@@ -41,7 +41,7 @@ try {
   });
   await step("Leere Akte: „Vorgänge“-Kacheln ohne Einträge ohne Fehler", async () => {
     await footer(page, "Cockpit");
-    await page.locator("[data-vorgaenge-zaehler] button.card", { hasText: "Offene Vorgänge" }).click();
+    await page.locator("[data-vorgaenge-zaehler] button.card", { hasText: /^Vorgänge/ }).click();
     return (await page.locator("#cockpit-cases [data-cockpit-eintrag]").count()) === 0;
   });
   await step("Leere Akte: Frist anlegen funktioniert auch ohne Beispieldaten", async () => {

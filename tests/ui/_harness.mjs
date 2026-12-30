@@ -85,7 +85,7 @@ export function eingangOffenSkript() {
     if (localStorage.getItem("probe-werkstand")) return;
     if (localStorage.getItem("familienakte-eingang-zeilen-v1") === null) localStorage.setItem("familienakte-eingang-zeilen-v1", "offen");
     // Sicherung einfach (04.12.2026): „Mehr Möglichkeiten“ ist ab Werk zu; die älteren Proben arbeiten mit den Knöpfen darin.
-    if (localStorage.getItem("familienakte-mehr-moeglichkeiten-v1") === null) localStorage.setItem("familienakte-mehr-moeglichkeiten-v1", "offen");
+    if (localStorage.getItem("probe-mehr-offen") === null) localStorage.setItem("probe-mehr-offen", "1");
     // 2.28.136: Einstellungen sind eine Liste, ab Werk zugeklappt; die älteren Proben arbeiten mit den Karten darin.
     if (localStorage.getItem("familienakte-einst-offen-v1") === null) localStorage.setItem("familienakte-einst-offen-v1", "alle");
     const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}") || {};
@@ -243,6 +243,10 @@ export async function vollsicherungStarten(page, art = "lesbar", passwort = "") 
 }
 
 /** Knopf „Neu“: am Handy liegt er seit 2.28.68 hinter „‹“ in der Aufklappleiste (Platz für „Pseudo“). */
+/** App verlassen (Bildschirm aus, andere App vorn, Fenster klein) und zurückkommen. */
+const sicht = (page, wert) => page.evaluate((wert) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => wert }); Object.defineProperty(document, "hidden", { configurable: true, get: () => wert === "hidden" }); document.dispatchEvent(new Event("visibilitychange")); }, wert);
+export const verlassen = (page) => sicht(page, "hidden");
+export const zurueckkommen = (page) => sicht(page, "visible");
 export async function neuKnopf(page) {
   const k = page.locator(".neu-knopf-schalter");
   if (!(await k.isVisible())) { const a = page.locator("[data-kopf-auf]"); if (await a.isVisible()) { await a.click(); await page.waitForTimeout(250); } }

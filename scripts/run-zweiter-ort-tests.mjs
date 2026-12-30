@@ -215,4 +215,15 @@ gruen("Zustand in einer Zeile");
   const p = z.sicherungsAmpel(e({ pausiert: true })); assert.equal(p.stufe, "hinweis"); assert.match(p.satz, /viel weniger Unterlagen als in der letzten Sicherung/); assert.equal(z.sicherungsAmpel(e({ pausiert: true, letzte: vor(9), letzteGelungen: vor(9) })).stufe, "rot");
   gruen("„Unterbrochen“ und „sichert nicht von selbst“ sind ruhig, überdecken aber nie ein Rot und werden nach sieben Tagen selbst rot");
 }
+{
+  // 2.28.152 (Gerätebefund 30.12.2026): der gesperrte Tresor auf der SD-Karte stand als Fehler der SSD da, und „Beheben“ führte zu „Anderen Speicher wählen“.
+  for (const [c, q] of [["FA_TRESOR_GESPERRT", "gesperrt"], ["TRESOR_GESPERRT", "gesperrt"], ["FA_TRESOR_NICHT_ERREICHBAR", "weg"], ["FA_TRESOR_FREIGABE_FEHLT", "weg"], ["TRESOR_ORDNER_NICHT_ERREICHBAR", "weg"], ["TRESOR_BESCHAEDIGT", "sonst"], ["TRESOR_DATEI_FEHLT", "sonst"], ["FA_ORDNER_NICHT_ERREICHBAR", null], ["", null]]) assert.equal(z.quelleVonCode(c), q, c);
+  const J = Date.parse("2026-12-30T08:19:00Z"), vor = (h) => new Date(J - h * 36e5).toISOString(), gut = { zeit: vor(12), ordner: "x", ok: true, fingerabdruck: "f" }, rot = (q, o = {}) => ({ zeit: vor(0), ordner: "", ok: false, fingerabdruck: "g", quelle: q, grund: z.quelleSatz(q), ...o }), e = (letzte, letzteGelungen = gut) => z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte, letzteGelungen, jetzt: J });
+  assert.equal(e(rot("gesperrt")).stufe, "hinweis"); assert.equal(e(rot("gesperrt")).ziel, "tresor"); assert.equal(e(rot("weg")).stufe, "hinweis"); assert.equal(e(rot("sonst")).stufe, "rot"); for (const q of ["gesperrt", "weg", "sonst"]) { assert.notEqual(e(rot(q)).ziel, "anderer"); assert.doesNotMatch(e(rot(q)).satz, /SSD/); }
+  const lange = e(rot("gesperrt"), { ...gut, zeit: vor(24 * 9) }); assert.equal(lange.stufe, "rot", "nach sieben Tagen ohne Sicherung doch rot"); assert.match(lange.satz, /^Seit 9 Tagen nicht gesichert\./);
+  const alt = z.letzteLesen({ zeit: vor(0), ordner: "", ok: false, fingerabdruck: "g", grund: "Der gewählte Pro-Tresor ist nicht verfügbar. Quelle bleibt erhalten." }); assert.equal(alt.quelle, "weg"); assert.ok(!alt.nichtErreichbar, "der Satz spricht vom Tresor, nicht vom Speicher"); assert.ok(!z.letzteLesen(rot("weg")).nichtErreichbar);
+  assert.equal(z.abstandNach(rot("gesperrt"), false), z.NACH_AUSFALL_MS); assert.equal(z.abstandNach(gut, false), undefined);
+  assert.ok(!z.ruhigGenug(J - 9 * 6e4, J) && z.ruhigGenug(J - 10 * 6e4, J));
+  gruen("Tresor zu oder weg: eigener Satz, ruhig, nie „Anderen Speicher wählen“; von selbst erst nach zehn Minuten Ruhe");
+}
 console.log(`\n${n} Gruppen grün.`);

@@ -63,3 +63,11 @@ console.log("🟢 Startkasten „Eingang“ zählt nur Wartendes und listet es m
   assert.deepEqual(alt.map((x) => [x.herkunft, x.titel]), [["Tresor", "20261217 0812 – Brief 4 von 19"], ["Tresor", "Scan 12.pdf"]]);
   console.log("🟢 2.28.124 Eingangszeilen: Vorschlag „Art · Absender · Datum“ als Titel, Dateiname klein; „Stapel“/„Vorschlag“ statt „Tresor“; Gegenprobe alter Stand: „Tresor · … – Brief 4 von 19“");
 }
+{ // 2.28.152 (Klaus hielt „175 offene Vorgänge“ für 175 unerledigte Aufgaben): offen ist ein Vorgang nur, wenn an ihm selbst oder an einer seiner Unterlagen etwas wartet
+  const { buildFamilyCockpit } = await import("../lib/family-cockpit.ts"), am = "2026-12-24T08:00:00Z", r = (id, recordType, data, status = "aktiv") => ({ id, recordType, createdAt: am, updatedAt: am, status, source: "x", notes: null, data }), v = (a, ta, b, tb) => ({ id: `${a}-${b}`, fromType: ta, fromId: a, toType: tb, toId: b, relationType: "gehört zu", createdAt: am, source: "x", notes: null });
+  const records = [r("P", "person", { name: "Erfunden Muster" }), ...["leer", "aufgabe", "brief", "person", "fertig"].map((x) => r(`C-${x}`, "case", { title: x })), r("T1", "task", { title: "t1", dueAt: "2027-01-05" }, "offen"), r("F1", "deadline", { title: "f1", dueAt: "2027-01-05" }, "offen"), r("T2", "task", { title: "t2", dueAt: "2027-01-05" }, "offen"), r("T3", "task", { title: "t3", dueAt: "2026-12-01" }, "erledigt")];
+  const documents = [{ id: "D1", originalName: "D1.pdf", category: "Wohnen", documentDate: "2026-12-20", status: "geprüft", createdAt: am, notes: "" }];
+  const relations = [v("C-aufgabe", "case", "T1", "task"), v("C-brief", "case", "D1", "document"), v("F1", "deadline", "D1", "document"), v("C-person", "case", "P", "person"), v("T2", "task", "P", "person"), v("C-fertig", "case", "T3", "task")];
+  const c = buildFamilyCockpit({ records, relations, documents, versions: [], auditLog: [], memoryDrafts: [], now: new Date("2026-12-30T10:00:00Z") }).cases, offen = c.filter((x) => x.offen).map((x) => x.title).sort();
+  assert.deepEqual(offen, ["aufgabe", "brief"]); assert.deepEqual(c.slice(0, 2).map((x) => x.offen), [true, true], "Wartendes steht oben");
+  console.log("🟢 2.28.152 Vorgänge: offen nur mit eigener Aufgabe oder Frist (auch über einen Brief), nicht über dieselbe Person, nicht mit Erledigtem"); }

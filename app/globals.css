@@ -13,7 +13,7 @@
   --line: #d8e2ea;
   --canvas: #f2f7fa;
   --paper: #ffffff;
-  --teal: #087f7a;
+  --teal: #07736e;
   --teal-soft: #e8f6f5;
   --blue-soft: #edf5fb;
   --green: #167249;
@@ -2253,9 +2253,9 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .mk-wt { text-align: center; font-size: .78rem; color: var(--muted, #5b6b78); }
 .mk-tag { position: relative; min-height: 40px; border: 1px solid var(--line, #d6dee5); border-radius: 8px; background: #fff; cursor: pointer; font: inherit; padding: 4px 0; }
 .mk-tag:hover { background: var(--blue-soft, #e8f3fb); }
-.mk-tag.heute { border-color: #0c79d8; font-weight: 700; }
-.mk-tag.gewaehlt { background: #0c79d8; color: #fff; border-color: #0c79d8; }
-.mk-punkt { position: absolute; right: 3px; bottom: 2px; min-width: 16px; height: 16px; border-radius: 8px; background: #e2564f; color: #fff; font-size: .68rem; font-style: normal; line-height: 16px; text-align: center; padding: 0 3px; }
+.mk-tag.heute { border-color: #0b69bd; font-weight: 700; }
+.mk-tag.gewaehlt { background: #0b69bd; color: #fff; border-color: #0b69bd; }
+.mk-punkt { position: absolute; right: 3px; bottom: 2px; min-width: 16px; height: 16px; border-radius: 8px; background: #c5372f; color: #fff; font-size: .68rem; font-style: normal; line-height: 16px; text-align: center; padding: 0 3px; }
 .mk-tagesliste { margin-top: 12px; display: grid; gap: 8px; }
 .mk-tag-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mk-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -2421,7 +2421,8 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .hilfe-weg { margin: 8px 0 0; color: var(--teal); font-weight: 700; font-size: .92rem; }
 
 /* Rücksprung: zuletzt angetippte Stelle bleibt markiert bis zum nächsten Tipp (2.28.33) */
-.zurueck-hier { outline: 3px solid var(--teal) !important; outline-offset: 3px; background-color: var(--teal-soft) !important; border-radius: 10px; scroll-margin: 80px; }
+/* 2.28.152: nur der Rahmen. Die helle Fläche lag auch unter weißer Schrift (Knopf, zu dem „Zurück“ führt) – dann war nichts mehr zu lesen. */
+.zurueck-hier { outline: 3px solid var(--teal) !important; outline-offset: 3px; border-radius: 10px; scroll-margin: 80px; }
 @media (prefers-reduced-motion: no-preference) { .zurueck-hier { transition: outline-color .2s; } }
 
 /* Benutzerabnahme, vier Antworten (Klaus 07.11.2026): grün Klappt · rot Klappt nicht · rot Noch nicht probiert · grau Gilt hier nicht */
@@ -3285,7 +3286,7 @@ button.pf-daumen { cursor: pointer; }
 .family-hero.hero-flach:after { display: none; }
 .hero-flach-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .app-shell .family-hero.hero-flach h1 { margin: 2px 0 0; font-size: clamp(1.15rem, 2.2vw, 1.5rem); color: #fff; background: none; padding: 0; }
-.family-hero.hero-flach .hero-cockpit-link { font-size: .9rem; padding: 7px 12px; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; background: rgba(255,255,255,.1); }
+.family-hero.hero-flach .hero-cockpit-link { font-size: .9rem; padding: 7px 12px; border: 1px solid rgba(255,255,255,.45); border-radius: 999px; background: rgba(4,28,48,.35); }
 .hero-flach-zahlen { margin-top: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important; }
 .hero-flach-zahlen > * { min-width: 0; }
 .hero-flach-zahlen strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3571,9 +3572,9 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 /* Gerätetest 02.12.2026 (Entwurf Punkt 1 und 3): „Jetzt dran“ im blauen Feld, schnelle Wege darunter. */
 /* 2.28.143: höchstens zwei Karten – sie teilen sich die ganze Breite (vorher vier Spalten, Titel gekürzt trotz freiem Platz); kein grüner Balken mehr davor (Rest von .priority-recent) */
 .hero-jetzt { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 7px; margin: 8px 0 0; border-left: 0; }
-.hero-jetzt > button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: #41799f; color: white; font: inherit; text-align: left; cursor: pointer; }
+.hero-jetzt > button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 9px; border: 1px solid transparent; border-radius: 9px; background: #2f6385; color: white; font: inherit; text-align: left; cursor: pointer; }
 /* Marke nach dem Zurückspringen: nur der Rahmen, hell auf Blau – die allgemeine helle Fläche machte die weiße Schrift unlesbar */
-.hero-jetzt > button.zurueck-hier { outline: 2px solid #fff !important; outline-offset: 0; background-color: #41799f !important; }
+.hero-jetzt > button.zurueck-hier { outline: 2px solid #fff !important; outline-offset: 0; }
 .hero-jetzt > button:hover, .hero-jetzt > button:focus-visible { border-color: rgba(255,255,255,.55); }
 .hero-jetzt > button > span:first-child { flex: 1; min-width: 0; }
 .hero-jetzt strong, .hero-jetzt small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3609,11 +3610,12 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .mk-ansichten { display: flex; gap: 4px; overflow-x: auto; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .mk-ansichten > button { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; white-space: nowrap; }
 .mk-ansichten > button:hover { background: var(--blue-soft); }
-.mk-ansichten > button.an { background: #0c79d8; border-color: #0c79d8; color: #fff; font-weight: 700; }
+.mk-ansichten > button.an { background: #0b69bd; border-color: #0b69bd; color: #fff; font-weight: 700; }
 .mk-ansichten .mk-kasten { display: none; flex: none; width: 16px; height: 16px; border-radius: 5px; border: 1.6px solid #9fb3c1; background: #fff; }
-.mk-ansichten > button.an .mk-kasten { border-color: #fff; box-shadow: inset 0 0 0 4px #0c79d8; }
+.mk-ansichten > button.an .mk-kasten { border-color: #fff; box-shadow: inset 0 0 0 4px #0b69bd; }
 .mk-ansichten .mk-wort { display: none; }
 .mk-ansichten .mk-neu-knopf { margin-left: auto; background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; gap: 4px; }
+.mk-ansichten .mk-neu-knopf:is(:hover, :focus, :active) { background: var(--navy-2); color: #fff; }
 .mk-ansichten .mk-neu-knopf:disabled { opacity: .5; cursor: default; }
 @container mk (min-width: 900px) {
   .mk-monat { grid-template-columns: 150px minmax(0, 1fr); align-items: start; }
@@ -3636,10 +3638,10 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .mk-zellen .mk-tag { min-height: 0; height: 100%; border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 3px 4px; display: flex; align-items: flex-start; justify-content: flex-start; background: transparent; }
 .mk-zellen .mk-tag:first-child { border-left: 0; }
 .mk-tag .mk-nr { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; font-size: .82rem; font-weight: 700; }
-.mk-tag.fremd .mk-nr { color: #b4bfc9; }
+.mk-tag.fremd .mk-nr { color: #66727e; font-weight: 400; }
 .mk-tag.so .mk-nr { color: #b42318; }
 .mk-zellen .mk-tag.heute { font-weight: 700; }
-.mk-zellen .mk-tag.heute .mk-nr { background: #0c79d8; color: #fff; }
+.mk-zellen .mk-tag.heute .mk-nr { background: #0b69bd; color: #fff; }
 .mk-zellen .mk-tag.gewaehlt { background: var(--blue-soft); color: var(--ink); }
 .mk-zellen .mk-punkt { top: 4px; right: 4px; }
 .mk-balkenzeile { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 18px; row-gap: 3px; padding: 30px 0 6px; pointer-events: none; }
@@ -3659,7 +3661,7 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .mk-rkopf, .mk-rganz, .mk-rkoerper { display: grid; grid-template-columns: 34px repeat(var(--mk-sp), minmax(0, 1fr)); }
 .mk-rkopf button { border: 0; background: transparent; font: inherit; font-size: .76rem; color: var(--muted); padding: 4px 0; cursor: pointer; }
 .mk-rkopf button b { display: block; font-size: 1.05rem; color: var(--ink); border-radius: 8px; width: 30px; margin: 2px auto 0; }
-.mk-rkopf button.heute b { background: #0c79d8; color: #fff; }
+.mk-rkopf button.heute b { background: #0b69bd; color: #fff; }
 .mk-rkopf button.gewaehlt { background: var(--blue-soft); border-radius: 8px; }
 .mk-rkopf button.so, .mk-rkopf button.so b { color: #b42318; }
 .mk-rganz { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); grid-auto-rows: 18px; row-gap: 3px; padding: 4px 0; min-height: 28px; }
@@ -3686,12 +3688,12 @@ button.cl-gelb:focus-visible { outline: 2px solid var(--navy-2); outline-offset:
 .mk-jraster { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; font-size: .68rem; text-align: center; font-variant-numeric: tabular-nums; }
 .mk-jraster span { position: relative; padding: 2px 0 5px; }
 .mk-jraster span.so { color: #b42318; }
-.mk-jraster span.heute { background: #0c79d8; color: #fff; border-radius: 5px; }
+.mk-jraster span.heute { background: #0b69bd; color: #fff; border-radius: 5px; }
 .mk-jraster span i { position: absolute; left: 25%; right: 25%; bottom: 1px; height: 3px; border-radius: 2px; }
 /* Liste des Zeitraums: rollt in sich, Farbstreifen links */
 .mk-zeitraum { max-height: 360px; overflow: auto; padding-right: 2px; align-content: start; }
 .mk-liste li[style] { border-left: 6px solid var(--mk-farbe); }
-.mk-liste li.mk-am-tag { box-shadow: 0 0 0 2px #0c79d8; }
+.mk-liste li.mk-am-tag { box-shadow: 0 0 0 2px #0b69bd; }
 .mk-umfang { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .mk-tag-kopf { flex-wrap: wrap; }
 /* Vollbild: Kalender oben groß, Liste unten lesbar und rollbar; Esc oder derselbe Knopf schließt */
@@ -3758,6 +3760,7 @@ body.mk-voll-an { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .aktualisieren-knopf.dreht svg { animation: none; } }
 .ak-z.auf { border-color: var(--teal); box-shadow: 0 0 0 2px var(--teal-soft); }
 .ak-auf { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; color: var(--ink); }
+.ak-termine, .ak-eingang { grid-template-columns: minmax(0, 1fr); }
 .ak-termine { display: grid; gap: 4px; max-height: min(60vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
 .ak-zeile { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
 .ak-zeile:hover { background: var(--blue-soft); }
@@ -3913,6 +3916,12 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .mk-voll .mk-liste-huelle .mk-zeitraum { flex: 1 1 0; min-height: 0; padding-bottom: 2px; }
 
 /* Sicherung einfach (Klaus 04.12.2026): eine Karte „Deine Akte ist sicher“, zwei Orte, zwei Knöpfe; Rest unter „Mehr Möglichkeiten“. */
+/* 2.28.152: EIN Satz als Kopf der Karte, das ⓘ rechts daneben */
+.sicherung-kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.sicherung-kopf > .sicherung-ampel { flex: 1; min-width: 0; border: 0; padding: 0; }
+.tresor-ruhig { padding-block: 8px; }
+.tresor-ruhig summary { min-height: 28px; display: list-item; align-content: center; cursor: pointer; overflow-wrap: anywhere; }
+.tresor-ruhig summary > span { color: var(--muted); }
 .sicherung-karte .sicherung-ampel { font-weight: 700; font-size: 1.05rem; margin: 0 0 10px; }
 .sicherung-karte.stufe-gut .sicherung-ampel { color: #15803d; }
 .sicherung-karte.stufe-rot .sicherung-ampel { color: #b91c1c; }
@@ -4545,6 +4554,20 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   .app-shell .start-bereiche .start-bereiche-kopf .bsort { flex: 0 1 150px; margin-left: auto; width: auto; min-width: 56px; max-width: 50%; min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding: 2px 8px; font-size: var(--knopf-schrift); }
   .family-hero.hero-flach { padding: 10px 12px; }
   .hero-jetzt { gap: 5px; margin-top: 6px; }
+  /* 2.28.152 (Klaus am Handy): eine Zeile „E-Mail · Vorgänge · ⟳“, vier Kacheln, „Als Nächstes“, erst dann die Liste der angetippten Kachel. Tablet unverändert. */
+  .family-hero.hero-flach { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+  .family-hero.hero-flach > * { min-width: 0; }
+  .family-hero.hero-flach .hero-kopf-rechts { flex-wrap: nowrap; max-width: 100%; }
+  .family-hero.hero-flach > .ak-termine { order: 1; }
+  .family-hero.hero-flach > .ak-eingang { order: 2; }
+  .cockpit-summary { grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)) !important; gap: 6px; }
+  .cockpit-summary > button.card { padding: 6px 8px; margin: 0; min-height: 0; }
+  .cockpit-summary > button.card strong { font-size: 1.2rem; line-height: 1.2; }
+  .cockpit-summary > button.card span { display: none; }
+  .family-hero.hero-flach > .ak-reihe { grid-row: 2; }
+  .family-hero.hero-flach > .hero-jetzt { grid-row: 3; }
+  .family-hero.hero-flach > .ak-termine { grid-row: 4; }
+  .family-hero.hero-flach > .ak-eingang { grid-row: 5; }
   .hero-jetzt > button { padding: 5px 8px; }
   /* Suchzeile und Mikrofon im Knopfmaß – nicht höher als die Kopfleiste darüber. */
   .app-shell .search-command-bar .such-feld .such-eingabe { min-height: var(--knopf-hoehe); height: var(--knopf-hoehe); padding-left: 12px; }
@@ -4578,7 +4601,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .umschalter > label.aktiv { background: var(--navy); color: #fff; }
 .umschalter > label > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .umschalter > label:focus-within { outline: 2px solid var(--teal); outline-offset: -2px; }
-.app-shell h1.sr-only { padding: 0; border: 0; }
+.app-shell h1.sr-only, .app-shell h2.sr-only { padding: 0; border: 0; background: none; box-shadow: none; }
 /* c) Aufgeklappte Kopfleiste: jede Kachel füllt ihr Feld (vorher unterschiedlich breit und linksbündig – die Reihen standen nicht mittig). */
 .site-header .kl-menue-liste .kl-k, .site-header .kl-menue-liste .kl-k > *, .site-header .kl-menue-liste .kl-k :is(.icon-button, a.icon-button, .pro-schrift, .pro-schrift-knopf) { width: 100%; min-width: 0; max-width: 100%; }
 .site-header .kl-menue-liste .kl-k :is(.icon-button, a.icon-button) { width: 100% !important; overflow: hidden; } /* gegen das Knopfmaß „width: auto !important“ für Knöpfe mit Wort */

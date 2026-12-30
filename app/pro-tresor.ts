@@ -84,10 +84,16 @@ export function proTresorCode(fehler: unknown): string {
     : fehler && typeof fehler === "object" ? String((fehler as { code?: unknown }).code || (fehler as { message?: unknown }).message || "") : "";
   return /^[A-Z0-9_]+$/.test(wert) ? wert : (wert.match(/\b(?:FA_)?TRESOR_[A-Z0-9_]+/)?.[0] || "");
 }
+/** 2.28.152: Tresor-Code aus einem Fehler, auch wenn er weiter innen steckt (`cause`); leer = der Fehler kommt nicht vom Tresor. */
+export function tresorFehlerCode(fehler: unknown): string {
+  for (let e: unknown = fehler, n = 0; e && n < 5; e = (e as { cause?: unknown }).cause, n++) { const c = proTresorCode(e); if (/TRESOR_/.test(c)) return c; }
+  return "";
+}
 const ORDNER_HINWEIS = "Bitte den Ordner wählen, in dem tresorordner.json liegt (z. B. SD-Karte › Privat Brain Pro Hauptablageordner).";
 /** Verständliche Meldung je Grund. Leere Zeichenkette = kein besonderer Grund bekannt. */
 export function proTresorMeldung(code: string): string {
   switch (code) {
+    case "FA_TRESOR_GESPERRT": return "Der Pro-Tresor ist gesperrt. Bitte zuerst entsperren.";
     case "FA_TRESOR_FREMDE_KENNUNG": return "Anderer Tresor verbunden – bitte den Ordner wählen, in dem tresorordner.json liegt.";
     case "FA_TRESOR_NICHT_VORHANDEN": return `In diesem Ordner liegt keine tresorordner.json. ${ORDNER_HINWEIS} Es wurde kein neuer Tresor angelegt.`;
     case "FA_TRESOR_UNTERORDNER": return `Der gewählte Ordner heißt wie ein Ordner im Tresor („Tresorordner“, „Familienakte“, „Eingang-…“). Bitte eine Ebene höher wählen – am einfachsten die SD-Karte oder den Gerätespeicher selbst; die App legt „Family_Projekt_de“ dann selbst an. Es wurde nichts verändert.`;

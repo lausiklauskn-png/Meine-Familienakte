@@ -86,6 +86,13 @@ export async function tresorAnlegen(passwort: string, angaben: { appVersion: str
   return { kopf, daten, notfall: notfallText(notfallB) };
 }
 
+/** 2.28.152: neuer Notfallschlüssel, Passwort und Datenschlüssel bleiben. Gilt für jede Sicherung, die danach geschrieben wird; ältere öffnet weiter der alte. Falsches Passwort → Error("PASSWORT_FALSCH"). */
+export async function notfallErneuern(kopf: SicherungsKopf, passwort: string): Promise<{ kopf: SicherungsKopf; notfall: string }> {
+  const roh = new Uint8Array(await crypto.subtle.exportKey("raw", await tresorOeffnen(kopf, { passwort }, true))), geheim = zufall(32), notfall = notfallText(geheim);
+  const neu: SicherungsKopf = { ...kopf, schluessel: { ...kopf.schluessel, notfall: await einpacken(await rohSchluessel(geheim), roh) } };
+  await tresorOeffnen(neu, { notfall }); // öffnet er wirklich?
+  return { kopf: neu, notfall };
+}
 /** Vorhandene Sicherung öffnen, mit Passwort oder Notfallschlüssel. Falsch → Error("PASSWORT_FALSCH"). */
 export async function tresorOeffnen(kopf: SicherungsKopf, zugang: { passwort?: string; notfall?: string }, extrahierbar = false): Promise<CryptoKey> {
   if (kopf.format !== FORMAT || kopf.version !== 1) throw new Error("Diese Sicherung hat ein unbekanntes Format.");

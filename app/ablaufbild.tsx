@@ -25,7 +25,7 @@ export function zurStelle(ziel: string | (() => void), optionen: { sofort?: bool
 /** Zur Karte springen, deren „?“ den Titel trägt (InfoPopover-Label „‹Titel› erklären“). */
 export function zurKarte(titel: string, optionen: { sofort?: boolean } = {}): boolean {
   const alle = [...document.querySelectorAll<HTMLElement>("main.site-main [aria-label]")].filter((e) => e.getAttribute("aria-label") === `${titel} erklären`);
-  const knopf = alle.find((e) => e.getClientRects().length) || alle[0];
+  const knopf = alle.find((e) => e.getClientRects().length && e.closest(".card, article")) /* heißt die Seite wie die Karte („Vorgänge“), ist die Karte gemeint */ || alle.find((e) => e.getClientRects().length) || alle[0];
   const karte = knopf?.closest<HTMLElement>(".card, article, section, details") || knopf;
   if (!karte) return false;
   zumElement(karte, optionen.sofort);

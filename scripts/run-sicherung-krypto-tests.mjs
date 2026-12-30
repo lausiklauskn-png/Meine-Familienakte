@@ -68,4 +68,9 @@ gruen("Notfallblatt nennt den Notfallschlüssel und den Weg, nie das Passwort");
   assert.equal(k.notfallblattDateiname("a/b:c", "kaputt"), "Notfallblatt_a_b_c.txt");
   gruen("Notfallblatt-Name trägt Tag und Uhrzeit der Sicherung (nicht nur den Ordnernamen)");
 }
+{ // 2.28.152: neuer Notfallschlüssel – Passwort und Datenschlüssel bleiben, der alte Schlüssel öffnet nur noch ältere Sicherungen
+  const PW = "Sommer-Regen-2026", alt = await k.tresorAnlegen(PW, { appVersion: "t", createdAt: "2026-12-30T10:00:00Z" }), neu = await k.notfallErneuern(alt.kopf, PW), roh = async (kopf, z) => Buffer.from(await crypto.subtle.exportKey("raw", await k.tresorOeffnen(kopf, z, true))).toString("hex"), soll = await roh(alt.kopf, { passwort: PW });
+  assert.notEqual(neu.notfall, alt.notfall); assert.equal(await roh(neu.kopf, { passwort: PW }), soll); assert.equal(await roh(neu.kopf, { notfall: neu.notfall }), soll); await assert.rejects(k.tresorOeffnen(neu.kopf, { notfall: alt.notfall }), /PASSWORT_FALSCH/);
+  assert.equal(await roh(alt.kopf, { notfall: alt.notfall }), soll, "die ältere Sicherung geht mit dem alten Blatt weiter auf"); await assert.rejects(k.notfallErneuern(alt.kopf, "Falsches-Passwort-1"), /PASSWORT_FALSCH/);
+  gruen("Neuer Notfallschlüssel: gleiche Daten, altes Blatt nur für ältere Sicherungen, falsches Passwort ändert nichts"); }
 console.log(`\nSicherung verschlüsselt: ${n} Proben grün.`);

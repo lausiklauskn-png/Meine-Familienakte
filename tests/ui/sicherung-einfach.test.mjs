@@ -19,7 +19,7 @@ const app = await startApp();
 const browser = await launchBrowser();
 try {
   const context = await browser.newContext(DESKTOP);
-  await context.addInitScript(() => { try { localStorage.setItem("probe-werkstand", "1"); if (!sessionStorage.getItem("probe-mehr")) { localStorage.setItem("familienakte-mehr-moeglichkeiten-v1", "zu"); sessionStorage.setItem("probe-mehr", "1"); } } catch { /* ohne Speicher */ } });
+  await context.addInitScript(() => { try { localStorage.setItem("probe-werkstand", "1"); if (!sessionStorage.getItem("probe-mehr")) { localStorage.setItem("probe-mehr-offen", "0"); sessionStorage.setItem("probe-mehr", "1"); } } catch { /* ohne Speicher */ } });
   await context.addInitScript(capacitorStub + "\n" + ordnerStub("android") + "\n" + tresorStub);
   const page = await context.newPage(); page.setDefaultTimeout(15000);
   const errors = collectErrors(page);

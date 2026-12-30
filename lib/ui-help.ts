@@ -29,7 +29,7 @@ export const UI_HELP: Readonly<Record<string, string>> = {
   "Was ist jetzt wichtig?": "Rot steht für überfällig, Gelb für heute oder bald fällig, Grün für ausreichend Zeit.",
   "To-do-Liste": "Statusänderungen werden erst nach deiner Bestätigung gespeichert.",
   "Dokumente, Tagebuch-Einträge und Vorgänge": "Nur Vorschläge mit nachvollziehbaren Kriterien. Du entscheidest.",
-  "Offene Vorgänge": "Nächste Aufgabe und nächste Frist aus den vorhandenen Verknüpfungen.",
+  "Vorgänge": "Ein Vorgang ist eine Mappe: alle Briefe, Mails, Termine und Notizen zu einer Sache. Du musst ihn nicht erledigen.\nOben stehen Vorgänge, bei denen etwas wartet: eine Aufgabe oder eine Frist, die dazugehört.",
   "Objektakten": "Fahrzeuge, Wohnen und Geräte mit ihren vorhandenen Zusammenhängen.",
   "Neu hinzugekommen": "Dieselben Ursprungsdatensätze wie unter „Was gibt’s Neues?“.",
   "Frist oder Aufgabe anlegen": "Aus Dokumenten erkannte Angaben werden hier nicht automatisch übernommen. Medizinische und behördliche Fristen benötigen immer deine Bestätigung. Das Erinnerungsdatum gehört zur Frist; Person, Objekt, Vorgang und Dokument wählst du aus der Liste.",
