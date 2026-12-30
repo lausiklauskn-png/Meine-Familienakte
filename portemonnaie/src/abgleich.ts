@@ -146,7 +146,7 @@ export function abgleichBauen(haushalt: Haushalt) {
     /** Erstes Gerät: mit der Einladung (oder dem Zugangscode) aus der Datei-Post ein Fach auf dem Server anlegen. `eigen`: Name und selbst gewählter Code für die weiteren Geräte. */
     async beginnen(eingabe: string, name: string, eigen?: { person: string; code: string }, server = ""): Promise<Lage> {
       geklaert();
-      const z = zugangLesen(eingabe); if (!z) throw new Satz("Die Einladung ist nicht vollständig. Der Zugangscode darin hat zwölf Zeichen, zum Beispiel 7K4M-P2QX-9TRB."); const c = eigen && codePruefen(eigen.person, eigen.code), geheim = zufall(32), b = await bund(geheim); if (await laden()) throw new Satz("Dieses Gerät ist schon verbunden."); ort = z.server || server; const hier = ort === SERVER ? "" : ort;
+      const z = zugangLesen(eingabe); if (!z) throw new Satz("Die Einladung ist nicht vollständig. Der Zugangscode darin hat zwölf Zeichen, in drei Gruppen zu vier."); const c = eigen && codePruefen(eigen.person, eigen.code), geheim = zufall(32), b = await bund(geheim); if (await laden()) throw new Satz("Dieses Gerät ist schon verbunden."); ort = z.server || server; const hier = ort === SERVER ? "" : ort;
       await antwort(await ruf("/faecher", { method: "POST", json: { kennung: await codeKennung(z.code), bereich: "akten", fach: b.fach, token: b.token } }));
       let t: Uint8Array | null = null; if (eigen && c) try { t = await tuerBauen(b, geheim, eigen.person, c); } catch (e) { await ruf(`/${b.fach}`, { method: "DELETE", kopf: mitFach(b) }).catch(() => {}); throw e; }
       await anlegen(geheim, name, false, hier ? { server: hier } : {}); if (t) { const a = (await laden())!; a.tuer = await hinterRiegel(a, t); await sichern(a); } return jetzt();
