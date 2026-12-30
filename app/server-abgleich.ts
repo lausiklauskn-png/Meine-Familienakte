@@ -74,7 +74,7 @@ const packen = async (x: unknown) => strom(enc.encode(JSON.stringify(x)), new Co
 
 // ---------- Texte (der ganze gelesene Text je Brief liegt neben dem Verzeichnis; `dokument` ist hier die gemeinsame Kennung) ----------
 type Textfach = { texte: VolltextDatei[] };
-const textFach = (uid: string) => { let h = 0; for (let i = 0; i < uid.length; i++) h = (Math.imul(h, 31) + uid.charCodeAt(i)) >>> 0; return `t${h % TEXTFAECHER}`; };
+const textFach = (uid: string) => { let h = 0; for (let i = 0; i < uid.length; i++) h = (Math.imul(h, 31) + uid.charCodeAt(i)) >>> 0; return `text${h % TEXTFAECHER}`; };
 
 // ---------- Schalter und Antworten ----------
 let laeuft: Promise<void> | null = null, nochmal = false, fortschritt = { text: "", holen: 0, geben: 0, wartetWlan: 0, unvollstaendig: "" }; const hoerer = new Set<() => void>();
@@ -121,10 +121,10 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
     // 3. Stände der anderen: Zettel, dann nur die Fächer, die sich geändert haben. `wach` = sein Zettel liegt noch da; wer länger als sieben Tage fehlt, bekommt keine Dateien hingelegt, bis er sich wieder meldet.
     const wach = new Set<string>(), halb = new Set<string>(); delete m.fern[ich];
     for (const g of Object.keys(kern.geraete)) { if (g === ich) continue; const zn = await teilName(b, `z|${g}`), s = da.get(zn); if (s === undefined) continue; wach.add(g); if (m.fern[g]?.stand === s) continue; const t = await holeTeil(b, zn); if (!t) { halb.add(g); continue; } const zettel = await auspacken<Zettel>(t.roh); if (zettel.v !== 2) throw new Satz("Das andere Gerät hat eine andere Fassung der App. Bitte beide Geräte aktualisieren.");
-      let ganz = true, texteDa = true; for (const [f, summe] of Object.entries(zettel.faecher)) { if ((await fernLesen(id, g, f))?.summe === summe) continue; const x = await holeTeil(b, await teilName(b, `f|${g}|${f}`)); const inhalt = x && dec.decode(await strom(x.roh, new DecompressionStream("gzip"))); if (!inhalt || await sha(inhalt) !== summe) { if (f.startsWith("t")) texteDa = false; else ganz = false; continue; } await fernMerken(id, g, f, { summe, inhalt }); }
+      let ganz = true, texteDa = true; for (const [f, summe] of Object.entries(zettel.faecher)) { if ((await fernLesen(id, g, f))?.summe === summe) continue; const x = await holeTeil(b, await teilName(b, `f|${g}|${f}`)); const inhalt = x && dec.decode(await strom(x.roh, new DecompressionStream("gzip"))); if (!inhalt || await sha(inhalt) !== summe) { if (f.startsWith("text")) texteDa = false; else ganz = false; continue; } await fernMerken(id, g, f, { summe, inhalt }); }
       if (ganz) { m.fern[g] = { stand: texteDa ? t.stand : -1, zettel }; await merken(id, m); } else halb.add(g); } // wird gerade hingelegt: beim nächsten Mal
     if (halb.size) fortschritt.unvollstaendig = [...halb].map((g) => kern.geraete[g]?.name || "").filter(Boolean).join(", ");
-    const fernVon = async (g: string): Promise<Fern | null> => { const z = m.fern[g].zettel, l: Fachinhalt[] = []; for (const [f, summe] of Object.entries(z.faecher)) { if (f.startsWith("t")) continue; const x = await fernLesen(id, g, f); if (x?.summe !== summe) return null; l.push(JSON.parse(x.inhalt) as Fachinhalt); } return fernAus(g, z.name, l, z.will); };
+    const fernVon = async (g: string): Promise<Fern | null> => { const z = m.fern[g].zettel, l: Fachinhalt[] = []; for (const [f, summe] of Object.entries(z.faecher)) { if (f.startsWith("text")) continue; const x = await fernLesen(id, g, f); if (x?.summe !== summe) return null; l.push(JSON.parse(x.inhalt) as Fachinhalt); } return fernAus(g, z.name, l, z.will); };
     // 4. Zusammenführen: erst die Dateien, dann die Einträge dazu, in kleinen Schritten
     const andere: Fern[] = [], will = new Set<string>(), kommt = new Set<string>(); let gekommen = 0; m.offen = [];
     for (const g of Object.keys(m.fern)) {
@@ -181,7 +181,7 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
 /** Übernimmt gelesene Texte, die dort neuer sind als hier. Fehlt einer (Pro-Tresor dort zu), bleibt der eigene. Ändert `docs` an Ort und Stelle. */
 async function texteNehmen(handle: FileSystemDirectoryHandle, id: string, m: Merk, g: string, buch: Buch, docs: LocalDocument[]): Promise<{ n: number; fertig: Record<string, string> }> {
   const platz = new Map(docs.map((d, i) => [d.id, i])), fertig: Record<string, string> = {}; let n = 0;
-  for (const [f, summe] of Object.entries(m.fern[g].zettel.faecher)) { if (!f.startsWith("t") || m.texte[`${g}|${f}`] === summe) continue; const x = await fernLesen(id, g, f); if (x?.summe !== summe) continue; let alle = true;
+  for (const [f, summe] of Object.entries(m.fern[g].zettel.faecher)) { if (!f.startsWith("text") || m.texte[`${g}|${f}`] === summe) continue; const x = await fernLesen(id, g, f); if (x?.summe !== summe) continue; let alle = true;
     for (const roh of (JSON.parse(x.inhalt) as Textfach).texte) { const uid = buch.gleich[roh.dokument] || roh.dokument, z = buch.zeilen[uid]; if (z?.tot) continue; const i = z ? platz.get(z.id) : undefined; if (i === undefined) { alle = false; continue; /* der Brief kommt noch */ } const d = docs[i]; if (d.volltext && d.volltext.am >= roh.am) continue; const t = volltextLesen(JSON.stringify({ ...roh, dokument: d.id }), d.id); if (!t) continue; docs[i] = { ...d, volltext: await volltextNachAbgleich(handle, d, t) }; n++; }
     if (alle) fertig[`${g}|${f}`] = summe; }
   return { n, fertig };
