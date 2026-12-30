@@ -15,19 +15,19 @@
 /** Felder, die je Gerät verschieden sein dürfen, ohne dass der Eintrag als geändert gilt. */
 import { originalMitOrt, originalOhneOrt } from "./original-fassung.ts";
 import { termineEntdoppeln } from "./kalender-doppelte.ts";
-import { doppelteKennungenTrennen, zaehlerNachziehen } from "./kennungen.ts";
+import { doppelteKennungenTrennen, uidVon, zaehlerNachziehen } from "./kennungen.ts";
 import { aktenBereicheZusammenfuehren, type AktenBereiche } from "./akten-bereiche.ts";
 import { haushaltsbuecherVereinen, istHaushaltsbuch, portemonnaieUmschreiben } from "./portemonnaie-saetze.ts";
 
 export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe", "gegengelesen"] as const;
 export function ohneLokaleFelder(bereich: Bereich, x: Item): Item {
-  if (bereich !== "documents") return x;
-  const o: Item = { ...x }; for (const f of LOKALE_DOKUMENTFELDER) delete o[f]; if (o.original) o.original = originalOhneOrt(o.original); return o;
+  if (bereich !== "documents") { if (x.ursprung === undefined) return x; const { ursprung: _u, ...rest } = x; void _u; return rest as Item; } // die feste Kennung (lib/kennungen.ts) ist kein Unterschied
+  const o: Item = { ...x }; delete o.ursprung; for (const f of LOKALE_DOKUMENTFELDER) delete o[f]; if (o.original) o.original = originalOhneOrt(o.original); return o;
 }
 /** Übernimmt `dort`, behält aber die gerätelokalen Felder von `hier`. */
 export function mitLokalenFeldern(bereich: Bereich, dort: Item, hier: Item | undefined): Item {
-  if (bereich !== "documents" || !hier) return dort;
-  const o: Item = { ...dort }; for (const f of LOKALE_DOKUMENTFELDER) { if (hier[f] !== undefined) o[f] = hier[f]; else delete o[f]; } if (o.original) o.original = originalMitOrt(o.original, hier.original); return o;
+  if (!hier) return dort; if (bereich !== "documents") { if (hier.ursprung === undefined && dort.ursprung === undefined) return dort; const o: Item = { ...dort }; if (hier.ursprung !== undefined) o.ursprung = hier.ursprung; else delete o.ursprung; return o; }
+  const o: Item = { ...dort }; if (hier.ursprung !== undefined) o.ursprung = hier.ursprung; else delete o.ursprung; for (const f of LOKALE_DOKUMENTFELDER) { if (hier[f] !== undefined) o[f] = hier[f]; else delete o[f]; } if (o.original) o.original = originalMitOrt(o.original, hier.original); return o;
 }
 
 export type Bereich = "documents" | "records" | "relations" | "memoryDrafts" | "linkDecisions";
@@ -190,6 +190,7 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
   const doppelt = new Set(Object.keys(umbenannt).filter((alt) => dort.documents.some((d) => d.id === alt)));
   const dortAngepasst = kennungenErsetzen({ ...dort, documents: dort.documents.filter((d) => !doppelt.has(d.id)) }, umbenannt) as Akte;
   { const altRec = dort.records; dortAngepasst.records = dortAngepasst.records.map((r, i) => portemonnaieUmschreiben(altRec[i] as Item & { data?: unknown }, r as Item & { data?: unknown }, umbenannt)); } // 2.28.149: Kontostände und Umsatz-Schlüssel des Portemonnaies
+  dortAngepasst.records = dortAngepasst.records.map((r, i) => { const alt = dort.records[i]; return alt && r.id !== alt.id && !r.ursprung ? { ...r, ursprung: uidVon("records", alt) } : r; }); // 2.28.154: neu nummeriert, bleibt aber derselbe Eintrag
   const weg = ersetzteBezuege(hier, dortAngepasst); if (weg.size) dortAngepasst.relations = dortAngepasst.relations.filter((r) => !weg.has(r.id));
   for (const r of dortAngepasst.records) { const m = NUMMER.exec(r.id); if (m) seq[m[1]] = Math.max(seq[m[1]] || 0, Number(m[2])); }
   // Zähler je Art („deadline“), nicht je Präfix („FRIST“) – sonst vergab die Akte danach schon belegte Nummern (Kalender-Fehler 04.12.2026).

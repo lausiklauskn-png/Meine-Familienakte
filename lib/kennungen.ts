@@ -17,6 +17,11 @@ const ART_VON_PRAEFIX: Record<string, FamilyRecordType> = Object.fromEntries(
   Object.entries(recordTypeDefinitions).map(([art, d]) => [d.prefix, art as FamilyRecordType]));
 const istArt = (x: unknown): x is FamilyRecordType => typeof x === "string" && Object.prototype.hasOwnProperty.call(recordTypeDefinitions, x);
 
+/** 2.28.154: feste Kennung eines Eintrags für den Abgleich über den Server. Laufende Nummern vergibt jedes Gerät selbst, darum gehört die Anlagezeit dazu; bekam ein Eintrag beim Zusammenführen eine
+ *  andere Nummer, steht seine Kennung in `ursprung`. */
+export const eigeneKennung = (b: string, x: { id: string; createdAt?: unknown; addedAt?: unknown }) => (NUMMER.test(x.id) ? `${{ documents: "d", records: "r", relations: "v", memoryDrafts: "m", linkDecisions: "l" }[b] || b}:${x.id}@${String(x.createdAt || x.addedAt || "")}` : x.id);
+export const uidVon = (b: string, x: { id: string; ursprung?: unknown }) => (typeof x.ursprung === "string" && x.ursprung ? x.ursprung : eigeneKennung(b, x));
+
 type MitKennung = { id: string; recordType?: unknown; data?: unknown };
 type Verknuepfung = { id: string; fromId: string; toId: string };
 type Zaehler = Record<string, number>;

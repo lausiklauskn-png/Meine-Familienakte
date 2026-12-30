@@ -11,19 +11,19 @@
  */
 import { BEREICHE, fingerabdruck, kennungenErsetzen, mitLokalenFeldern, ohneLokaleFelder, stabil, titelVon, wirklicherEintrag, zeitVon, type Akte, type Bereich, type Item, type Seite } from "./abgleich.ts";
 import { aktenBereicheZusammenfuehren } from "./akten-bereiche.ts";
-import { termineEntdoppeln } from "./kalender-doppelte.ts";
-import { zaehlerNachziehen } from "./kennungen.ts";
+import { lebenderTermin, recordSchluessel } from "./kalender-doppelte.ts";
+import { eigeneKennung as eigen, uidVon, zaehlerNachziehen } from "./kennungen.ts";
 import { istHaushaltsbuch, istPortemonnaieSatz } from "./portemonnaie-saetze.ts";
 
 /** Versionsgeschichte: Gerät → Zähler. „=…“ steht für einen Inhalt, dessen Herkunft niemand mehr weiß (erste Runde): gleicher Inhalt gibt auf jedem Gerät dieselbe. */
 export type Geschichte = Record<string, number>;
-export type Zeile = { /** Nummer auf diesem Gerät */ id: string; /** Fingerabdruck in der gemeinsamen Schreibweise */ f: string; v: Geschichte; tot?: 1; /** gilt als gleich mit dieser Fassung des anderen Geräts */ wie?: string; /** frühere Fassungen dieses Geräts, die jüngste zuerst */ war?: Array<[string, Geschichte]> };
+export type Zeile = { /** Nummer auf diesem Gerät */ id: string; /** Fingerabdruck in der gemeinsamen Schreibweise */ f: string; v: Geschichte; tot?: 1; /** gilt als gleich mit dieser Fassung des anderen Geräts */ wie?: string; /** frühere Fassungen dieses Geräts, die jüngste zuerst */ war?: Array<[string, Geschichte]>; /** Verknüpfung: ihre beiden Enden */ k?: [string, string] };
 /** Woran man merkt, dass dieses Gerät auf einen älteren Stand zurückgeholt wurde. */
 export type Spur = { linie: string; revision: number; protokoll: string };
-export type Buch = { ich: string; n: number; zeilen: Record<string, Zeile>; /** Kennung eines anderen Geräts → eigene (dieselbe Datei auf beiden abgelegt) */ gleich: Record<string, string>; spur?: Spur };
+export type Buch = { ich: string; n: number; zeilen: Record<string, Zeile>; /** Kennung eines anderen Geräts → eigene (dieselbe Datei auf beiden abgelegt) */ gleich: Record<string, string>; spur?: Spur; /** eigene Lebensbereiche und Unterpunkte als Ganzes */ bereiche?: { f: string; v: Geschichte } };
 export type Eintrag = { b: Bereich; x: Item; v: Geschichte };
-export type Fachinhalt = { e?: Record<string, Eintrag>; tot?: Record<string, Geschichte>; auditLog?: Item[]; aktenBereiche?: Akte["aktenBereiche"]; /** Buchungen, auf die Verknüpfungen zeigen */ buchungen?: string[] };
-export type Fern = { geraet: string; name: string; e: Map<string, Eintrag>; tot: Map<string, Geschichte>; auditLog: Item[]; aktenBereiche?: Akte["aktenBereiche"]; buchungen: Set<string>; will: Set<string> };
+export type Fachinhalt = { e?: Record<string, Eintrag>; tot?: Record<string, Geschichte>; auditLog?: Item[]; aktenBereiche?: Akte["aktenBereiche"]; bereicheV?: Geschichte; /** gelöste Verknüpfungen, deren beide Enden noch stehen */ los?: string[] };
+export type Fern = { geraet: string; name: string; e: Map<string, Eintrag>; tot: Map<string, Geschichte>; auditLog: Item[]; aktenBereiche?: Akte["aktenBereiche"]; bereicheV?: Geschichte; los: Set<string>; will: Set<string> };
 /** Zettel eines Geräts. `marke` wechselt mit jedem Hinlegen: steht auf dem Server eine fremde, benutzt ein zweites Gerät dieselbe Kennung. */
 export type Zettel = { v: 2; geraet: string; name: string; marke: string; faecher: Record<string, string>; will: string[] };
 export type Antwort = { hier: string; dort: string; wahl: Seite };
@@ -31,24 +31,24 @@ export type Unterschied = { uid: string; geraet: string; name: string; titel: st
 
 export const buchNeu = (ich: string): Buch => ({ ich, n: 0, zeilen: {}, gleich: {} });
 const NUMMER = /^([A-Z]{2,7})-(\d{6})$/, KURZ: Record<Bereich, string> = { documents: "d", records: "r", relations: "v", memoryDrafts: "m", linkDecisions: "l" };
-const anlage = (x: Item) => String(x.createdAt || x.addedAt || "");
-const eigen = (b: Bereich, x: Item) => (NUMMER.test(x.id) ? `${KURZ[b]}:${x.id}@${anlage(x)}` : x.id);
-export const uidVon = (b: Bereich, x: Item) => (typeof x.ursprung === "string" && x.ursprung ? x.ursprung : eigen(b, x));
+export { uidVon };
 const geld = (r: Item) => istPortemonnaieSatz(r as never) || istHaushaltsbuch(r as never);
 const alt = (n: string) => !!(globalThis as Record<string, unknown>)[n]; // Schalter nur für die Gegenproben
 
 // ---------- Gemeinsame Schreibweise ----------
 /** Dokumente ohne alles, was nur dieses Gerät betrifft: Orte, der volle Text (geht getrennt, nach seinem Zeitpunkt), Ordner „Aussortiert“. */
 function reisefertig(b: Bereich, x: Item): Item { const o: Item = { ...ohneLokaleFelder(b, x) }; delete o.ursprung; if (b === "documents") { delete o.volltext; if (o.aussortiert) o.aussortiert = { am: (o.aussortiert as { am: string }).am }; } return o; }
-export type Lage = { /** uid → Eintrag */ e: Map<string, { b: Bereich; x: Item; f: string; id: string }>; /** Nummer hier → uid, auch für Buchungen */ uid: Map<string, string>; buchungen: Set<string> };
+export type Lage = { /** uid → Eintrag */ e: Map<string, { b: Bereich; x: Item; f: string; id: string }>; /** Nummer hier → uid, auch für Buchungen */ uid: Map<string, string>; buchungen: Set<string>; /** Fingerabdruck der Lebensbereiche */ bereiche: string };
 /** Bringt die Akte in die gemeinsame Schreibweise. `ohne` = Beispieldaten. */
 export function lageVon(akte: Akte, ohne: ReadonlySet<string> = new Set()): Lage {
   const uid = new Map<string, string>(), buchungen = new Set<string>(), e: Lage["e"] = new Map();
   for (const b of BEREICHE) for (const x of akte[b] || []) { const u = uidVon(b, x); if (!uid.has(x.id)) uid.set(x.id, u); if (b === "records" && geld(x)) buchungen.add(u); }
   const tafel = tafelAus(uid);
-  for (const b of BEREICHE) for (const x of akte[b] || []) { const u = uidVon(b, x); if (ohne.has(x.id) || buchungen.has(u) || e.has(u) || (b === "relations" && (ohne.has(String(x.fromId)) || ohne.has(String(x.toId))))) continue; const y = { ...kennungenErsetzen(reisefertig(b, x), tafel), id: u }; e.set(u, { b, x: y, f: fingerabdruck(y), id: x.id }); }
-  return { e, uid, buchungen };
+  for (const b of BEREICHE) for (const x of akte[b] || []) { const u = uidVon(b, x); if (ohne.has(x.id) || buchungen.has(u) || e.has(u) || (b === "relations" && (ohne.has(String(x.fromId)) || ohne.has(String(x.toId))))) continue; if (b === "documents" && !x.checksum) continue; /* ohne Prüfsumme lässt sich die Datei nicht mitschicken */ if ((b === "memoryDrafts" || b === "linkDecisions") && ohne.size && nennt(x, ohne)) continue;
+    const y = { ...kennungenErsetzen(reisefertig(b, x), tafel), id: u }; e.set(u, { b, x: y, f: fingerabdruck(y), id: x.id }); }
+  return { e, uid, buchungen, bereiche: fingerabdruck(akte.aktenBereiche ?? null) };
 }
+const nennt = (w: unknown, ids: ReadonlySet<string>): boolean => (typeof w === "string" ? ids.has(w) : !!w && typeof w === "object" && Object.values(w).some((x) => nennt(x, ids)));
 const tafelAus = (m: Iterable<[string, string]>): Record<string, string> => Object.assign(Object.create(null) as Record<string, string>, Object.fromEntries([...m].filter(([a, b]) => a !== b)));
 
 // ---------- Versionsgeschichte ----------
@@ -63,15 +63,31 @@ export const zurueckgeholt = (s: { linie?: string; revision: number; auditLog?: 
 
 /** Trägt ein, was sich hier seit der letzten Runde geändert hat. */
 export function nachtragen(buch: Buch, l: Lage, zurueck = false): void {
-  const erst = !Object.keys(buch.zeilen).length, plus = (v: Geschichte): Geschichte => ({ ...v, [buch.ich]: ++buch.n });
+  const erst = !Object.keys(buch.zeilen).length, ende = (e: { b: Bereich; x: Item }): Partial<Zeile> => (e.b === "relations" ? { k: [String(e.x.fromId), String(e.x.toId)] } : {}), plus = (v: Geschichte): Geschichte => ({ ...v, [buch.ich]: ++buch.n });
   for (const [u, e] of l.e) {
     const z = buch.zeilen[u];
-    if (!z) { buch.zeilen[u] = { id: e.id, f: e.f, v: erst || zurueck ? unbekannt(e.f) : plus({}) }; continue; }
-    z.id = e.id; if (!z.tot && z.f === e.f) continue;
+    if (!z) { buch.zeilen[u] = { id: e.id, f: e.f, v: erst || zurueck ? unbekannt(e.f) : plus({}), ...ende(e) }; continue; }
+    z.id = e.id; if (!z.tot && z.f === e.f) { Object.assign(z, ende(e)); continue; }
     const vorher = frueher(z); // zurückgeholt: diese Fassung ist alt, das Neuere der anderen gilt; kennt sie niemand, wird gefragt
-    const v = zurueck ? vorher.find(([f]) => f === e.f)?.[1] || unbekannt(e.f) : plus(z.v); buch.zeilen[u] = { id: e.id, f: e.f, v, war: vorher };
+    const v = zurueck ? vorher.find(([f]) => f === e.f)?.[1] || unbekannt(e.f) : plus(z.v); buch.zeilen[u] = { id: e.id, f: e.f, v, war: vorher, ...ende(e) };
   }
-  for (const [u, z] of Object.entries(buch.zeilen)) if (!l.e.has(u) && !z.tot) { if (zurueck) delete buch.zeilen[u]; /* fehlt nur, weil der Stand alt ist: kommt wieder */ else buch.zeilen[u] = { id: z.id, f: "", v: plus(z.v), tot: 1, war: frueher(z).slice(0, 4) }; }
+  for (const [u, z] of Object.entries(buch.zeilen)) if (!l.e.has(u) && !z.tot) { if (zurueck) delete buch.zeilen[u]; /* fehlt nur, weil der Stand alt ist: kommt wieder */ else buch.zeilen[u] = { id: z.id, f: "", v: plus(z.v), tot: 1, war: frueher(z).slice(0, 4), ...(z.k ? { k: z.k } : {}) }; }
+  if (!buch.bereiche || buch.bereiche.f !== l.bereiche) buch.bereiche = { f: l.bereiche, v: !buch.bereiche || zurueck ? unbekannt(l.bereiche) : plus(buch.bereiche.v) };
+}
+/** Erste Runde, aber die Akte ist nicht neu (der Merker ging verloren): was laut eigenem Protokoll endgültig gelöscht wurde, bleibt gelöscht. */
+export function geloeschtesVermerken(buch: Buch, akte: Akte, l: Lage): void {
+  for (const e of akte.auditLog || []) for (const u of [...(e.action === "Endgültig gelöscht" && e.recordId ? [String(e.recordId)] : []), ...(Array.isArray(e.geloeschtKennungen) ? (e.geloeschtKennungen as unknown[]).map(String) : []), ...(Array.isArray(e.geloescht) ? (e.geloescht as unknown[]).map(String).filter((x) => !NUMMER.test(x)) : [])]) if (!l.e.has(u) && !buch.zeilen[u]) buch.zeilen[u] = { id: "", f: "", v: { [buch.ich]: ++buch.n }, tot: 1 };
+}
+/** Höchster Zähler, den andere unter dieser Gerätekennung gesehen haben. */
+export function gesehen(ich: string, fern: Iterable<Fern>): number { let n = 0; for (const f of fern) { for (const e of f.e.values()) n = Math.max(n, e.v[ich] || 0); for (const v of f.tot.values()) n = Math.max(n, v[ich] || 0); n = Math.max(n, f.bereicheV?.[ich] || 0); } return n; }
+/**
+ * Dieselbe Gerätekennung auf zwei Geräten (App mitsamt Daten kopiert), oder Akte und Merker zusammen auf einen älteren Stand zurückgespielt: dann würden Zähler ein zweites Mal vergeben, und eine neue Eingabe
+ * sähe aus wie eine alte. Dieses Gerät bekommt eine neue Kennung; alles, was es seit dem letzten Hinlegen (`gelegt`) gezählt hat, zählt ab jetzt unter ihr.
+ */
+export function neueKennung(buch: Buch, gelegt: number, neu: string): void {
+  const altK = buch.ich, um = (v: Geschichte, davor?: Geschichte): Geschichte => { if (!((v[altK] || 0) > gelegt)) return v; const o = { ...v, [neu]: v[altK] }, d = davor?.[altK] || 0; if (d && d <= gelegt) o[altK] = d; else delete o[altK]; return o; };
+  for (const z of Object.values(buch.zeilen)) { const war = z.war || []; z.v = um(z.v, war.map(([, v]) => v).find((v) => (v[altK] || 0) <= gelegt)); if (z.war) z.war = war.map(([f, v], i) => [f, um(v, war.slice(i + 1).map(([, w]) => w).find((w) => (w[altK] || 0) <= gelegt))]); }
+  if (buch.bereiche) buch.bereiche = { ...buch.bereiche, v: um(buch.bereiche.v) }; buch.ich = neu;
 }
 
 // ---------- Fächer ----------
@@ -83,23 +99,25 @@ export function faecher(akte: Akte, l: Lage, buch: Buch): Record<string, Fachinh
   for (const [u, e] of [...l.e].sort(([a], [b]) => (a < b ? -1 : 1))) { const z = buch.zeilen[u]; if (z && !z.tot) (in_(`${KURZ[e.b]}${fachNr(u, FAECHER[e.b])}`).e ||= {})[u] = { b: e.b, x: e.x, v: z.v }; }
   for (const u of Object.keys(buch.zeilen).sort()) if (buch.zeilen[u].tot) (in_("tot").tot ||= {})[u] = buch.zeilen[u].v;
   const tafel = tafelAus(l.uid); for (const p of akte.auditLog || []) { const u = l.uid.get(String(p.recordId || "")); if (!u || !l.e.has(u) || LOESCHUNG.test(String(p.action || "")) || p.geloescht) continue; (in_(`p${String(p.at || "").slice(0, 7)}`).auditLog ||= []).push(kennungenErsetzen(p, tafel)); }
-  const buchungen = new Set<string>(); for (const e of l.e.values()) if (e.b === "relations") for (const id of [String(e.x.fromId), String(e.x.toId)]) if (l.buchungen.has(id)) buchungen.add(id);
-  if (buchungen.size) aus.s.buchungen = [...buchungen].sort(); if (akte.aktenBereiche) aus.s.aktenBereiche = akte.aktenBereiche; return aus;
+  const da = (u: string) => l.e.has(zielVon(buch.gleich, u)) || l.buchungen.has(u), los = Object.keys(buch.zeilen).filter((u) => { const z = buch.zeilen[u]; return z.tot && z.k && z.k.every(da); }).sort(); if (los.length) in_("tot").los = los;
+  if (akte.aktenBereiche) aus.s.aktenBereiche = akte.aktenBereiche; if (buch.bereiche) aus.s.bereicheV = buch.bereiche.v; return aus;
 }
 /** Setzt den Stand eines anderen Geräts zusammen. */
 export function fernAus(geraet: string, name: string, l: Fachinhalt[], will: string[] = []): Fern {
-  const a: Fern = { geraet, name, e: new Map(), tot: new Map(), auditLog: [], buchungen: new Set(), will: new Set(will) };
-  for (const f of l) { for (const [u, e] of Object.entries(f.e || {})) a.e.set(u, e); for (const [u, v] of Object.entries(f.tot || {})) a.tot.set(u, v); a.auditLog.push(...(f.auditLog || [])); for (const b of f.buchungen || []) a.buchungen.add(b); if (f.aktenBereiche) a.aktenBereiche = f.aktenBereiche; } return a;
+  const a: Fern = { geraet, name, e: new Map(), tot: new Map(), auditLog: [], los: new Set(), will: new Set(will) };
+  for (const f of l) { for (const [u, e] of Object.entries(f.e || {})) a.e.set(u, e); for (const [u, v] of Object.entries(f.tot || {})) a.tot.set(u, v); a.auditLog.push(...(f.auditLog || [])); for (const u of f.los || []) a.los.add(u); if (f.aktenBereiche) a.aktenBereiche = f.aktenBereiche; if (f.bereicheV) a.bereicheV = f.bereicheV; } return a;
 }
 
 // ---------- Dasselbe auf zwei Geräten angelegt ----------
 type Original = { checksum?: string } | null | undefined;
 export const summenVon = (x: Item): string[] => [x.checksum, (x.original as Original)?.checksum].filter((s): s is string => typeof s === "string" && !!s);
-/** Woran man erkennt, dass zwei Einträge mit verschiedener Kennung dasselbe sind: dieselbe Datei, derselbe Kalender-Eintrag, oder Wort für Wort derselbe Eintrag mit anderer Nummer. */
+const kante = (x: Item) => [x.fromType, x.fromId, x.toType, x.toId, x.relationType].join("|");
+/** Woran man erkennt, dass zwei Einträge mit verschiedener Kennung dasselbe sind: dieselbe Datei, derselbe Kalender-Eintrag, derselbe Termin (Titel, Tag, Uhrzeit), dieselbe Verknüpfung, oder Wort für Wort derselbe Eintrag mit anderer Nummer. */
 function merkmal(b: Bereich, x: Item): string[] {
   if (b === "documents") return [x.checksum, x.bereinigtVon].filter((s): s is string => typeof s === "string" && !!s).map((s) => `datei|${s}`);
-  if (b !== "records") return []; const q = (x.data as { kalenderQuelle?: { anbieter?: string; kalenderId?: string; eintragId?: string } } | undefined)?.kalenderQuelle; if (q?.eintragId) return [`kal|${q.anbieter}|${q.kalenderId}|${q.eintragId}`];
-  return x.createdAt ? [`inhalt|${String(x.recordType)}|${String(x.createdAt)}|${fingerabdruck(stabil(x.data ?? null))}`] : [];
+  if (b === "relations") return [`kante|${kante(x)}`]; if (b !== "records") return []; const aus: string[] = [], q = (x.data as { kalenderQuelle?: { anbieter?: string; kalenderId?: string; eintragId?: string } } | undefined)?.kalenderQuelle; if (q?.eintragId) aus.push(`kal|${q.anbieter}|${q.kalenderId}|${q.eintragId}`);
+  if (x.createdAt) aus.push(`inhalt|${String(x.recordType)}|${String(x.createdAt)}|${fingerabdruck(stabil(x.data ?? null))}`);
+  if (lebenderTermin(x as never)) { const t = recordSchluessel(x as never); if (t) aus.push(`termin|${t}`); } return aus;
 }
 /** Legt gleiche Einträge auf eine gemeinsame Kennung (die kleinere). Nur wenn auf beiden Seiten genau einer passt. Gibt die umbenannten eigenen zurück. */
 function gleicheFinden(l: Lage, buch: Buch, fern: Fern): Map<string, string> {
@@ -109,17 +127,19 @@ function gleicheFinden(l: Lage, buch: Buch, fern: Fern): Map<string, string> {
   const fertig = new Set<string>(); for (const [k, d] of dort) { const h = hier.get(k); if (h?.length !== 1 || d.length !== 1 || fertig.has(h[0]) || fertig.has(d[0])) continue; fertig.add(h[0]).add(d[0]); if (h[0] < d[0]) buch.gleich[d[0]] = h[0]; else { buch.gleich[h[0]] = d[0]; um.set(h[0], d[0]); } }
   return um;
 }
+const zielVon = (gleich: Record<string, string>, u: string) => { for (let i = 0; i < 20 && gleich[u] && gleich[u] !== u; i++) u = gleich[u]; return u; };
 /** Ein anderes Gerät benutzt vielleicht noch die ältere Kennung desselben Eintrags. */
 function uebersetzt(fern: Fern, gleich: Record<string, string>): Fern {
-  const ziel = (u: string) => { for (let i = 0; i < 20 && gleich[u] && gleich[u] !== u; i++) u = gleich[u]; return u; }, tafel: Record<string, string> = Object.create(null); let n = 0;
+  const ziel = (u: string) => zielVon(gleich, u), tafel: Record<string, string> = Object.create(null); let n = 0;
   for (const u of [...fern.e.keys(), ...fern.tot.keys()]) { const z = ziel(u); if (z !== u && !fern.e.has(z)) { tafel[u] = z; n++; } } if (!n) return fern;
-  return { ...fern, e: new Map([...fern.e].map(([u, e]) => [tafel[u] || u, { ...e, x: kennungenErsetzen(e.x, tafel) }])), tot: new Map([...fern.tot].filter(([u]) => !tafel[u] || !fern.e.has(u)).map(([u, v]) => [tafel[u] || u, v])), auditLog: kennungenErsetzen(fern.auditLog, tafel) };
+  return { ...fern, e: new Map([...fern.e].map(([u, e]) => [tafel[u] || u, { ...e, x: kennungenErsetzen(e.x, tafel) }])), tot: new Map([...fern.tot].filter(([u]) => !tafel[u] || !fern.e.has(u)).map(([u, v]) => [tafel[u] || u, v])), los: new Set([...fern.los].map((u) => tafel[u] || u)), auditLog: kennungenErsetzen(fern.auditLog, tafel) };
 }
 
 // ---------- Zusammenführen ----------
 /** Unterscheiden sich zwei Fassungen nur in dem, was die App selbst nachträgt, fragt niemand: es gilt auf beiden Geräten dieselbe. */
 const NEBENSACHE = ["updatedAt", "addedAt", "createdAt", "textAuszug", "source", "gelesenAm"] as const;
-const wesentlich = (x: Item) => { const o: Item = { ...x }; for (const k of NEBENSACHE) delete o[k]; return stabil(o); };
+const ohneStempel = (w: unknown, kalender = false): unknown => (Array.isArray(w) ? w.map((x) => ohneStempel(x, kalender)) : w && typeof w === "object" ? Object.fromEntries(Object.entries(w).filter(([k]) => !(kalender && k === "am")).map(([k, x]) => [k, ohneStempel(x, kalender || /^kalender/.test(k))])) : w); // wann ein Kalender-Eintrag geholt wurde
+const wesentlich = (x: Item) => { const o: Item = { ...x }; for (const k of NEBENSACHE) delete o[k]; return stabil(ohneStempel(o)); };
 export type Ergebnis = { akte: Akte; buch: Buch; /** die Akte hat sich geändert und muss geschrieben werden */ anders: boolean; neu: number; uebernommen: number; offen: Unterschied[]; /** Dokumente, deren Datei noch fehlt */ warten: string[]; /** Prüfsummen, die fehlen */ will: string[]; benutzt: string[] };
 /**
  * Führt den Stand eines anderen Geräts in diese Akte. `buch` muss nachgetragen sein und wird nicht verändert. `dateiDa` = diese Datei liegt hier oder ist geholt. `antworten` = Entscheidungen des
@@ -128,9 +148,9 @@ export type Ergebnis = { akte: Akte; buch: Buch; /** die Akte hat sich geändert
 export function zusammenfuehren(akte: Akte, buchVorher: Buch, fernRoh: Fern, o: { ohne?: ReadonlySet<string>; dateiDa: (summe: string) => boolean; antworten?: Record<string, Antwort> }): Ergebnis {
   const buch: Buch = { ...buchVorher, zeilen: { ...buchVorher.zeilen }, gleich: { ...buchVorher.gleich } }, a: Akte = { ...akte }; let l = lageVon(a, o.ohne), anders = false, neu = 0, uebernommen = 0;
   // 1. Dasselbe unter zwei Kennungen
-  const um = gleicheFinden(l, buch, uebersetzt(fernRoh, buch.gleich)); if (um.size) {
+  for (let i = 0; i < 3; i++) { /* erst Briefe und Einträge, dann die Verknüpfungen dazwischen */ const vorher = Object.keys(buch.gleich).length, um = gleicheFinden(l, buch, uebersetzt(fernRoh, buch.gleich)); if (Object.keys(buch.gleich).length === vorher) break; if (!um.size) continue;
     for (const b of BEREICHE) a[b] = (a[b] || []).map((x) => { const z = um.get(uidVon(b, x)); if (!z) return x; const y = { ...x }; delete y.ursprung; return eigen(b, y) === z ? y : { ...y, ursprung: z }; });
-    for (const [von, nach] of um) { buch.zeilen[nach] = buch.zeilen[von]; delete buch.zeilen[von]; } l = lageVon(a, o.ohne); for (const [u, e] of l.e) { const z = buch.zeilen[u]; if (z && !z.tot && z.f !== e.f) buch.zeilen[u] = { ...z, f: e.f, wie: undefined }; /* nur die Schreibweise der Verweise */ } anders = true;
+    for (const [von, nach] of um) { buch.zeilen[nach] = buch.zeilen[von]; delete buch.zeilen[von]; } l = lageVon(a, o.ohne); for (const [u, e] of l.e) { const z = buch.zeilen[u]; if (z && !z.tot) buch.zeilen[u] = { ...z, ...(z.f !== e.f ? { f: e.f, wie: undefined } : {}), ...(z.k ? { k: [String(e.x.fromId), String(e.x.toId)] as [string, string] } : {}) }; /* nur die Schreibweise der Verweise */ } anders = true;
   }
   const fern = uebersetzt(fernRoh, buch.gleich), nimm = new Map<string, Eintrag>(), offen: Unterschied[] = [], warten: string[] = [], will = new Set<string>(), benutzt: string[] = [], plus = (v: Geschichte): Geschichte => ({ ...v, [buch.ich]: ++buch.n });
   const setzen = (u: string, z: Partial<Zeile>) => { buch.zeilen[u] = { ...buch.zeilen[u], ...z } as Zeile; };
@@ -153,12 +173,12 @@ export function zusammenfuehren(akte: Akte, buchVorher: Buch, fernRoh: Fern, o: 
     const fehlt = p.b === "documents" ? summenVon(x).filter((s) => !o.dateiDa(s)) : []; if (fehlt.length) { warten.push(u); for (const s of fehlt) will.add(s); continue; }
     nimm.set(u, { b: p.b, x, v });
   }
-  const daNachher = new Set([...l.e.keys(), ...nimm.keys(), ...l.buchungen]), kante = (x: Item) => [x.fromType, x.fromId, x.toType, x.toId, x.relationType].join("|"), kanten = new Set([...l.e.values()].filter((e) => e.b === "relations").map((e) => kante(e.x)));
+  const daNachher = new Set([...l.e.keys(), ...nimm.keys(), ...l.buchungen]), kanten = new Set([...l.e.values()].filter((e) => e.b === "relations").map((e) => kante(e.x)));
   for (const [u, p] of fern.e) { if (p.b !== "relations") continue; const z = buch.zeilen[u], pf = fingerabdruck(p.x); if (z?.tot) continue;
     if (z && l.e.has(u)) { if (z.f === pf || z.wie === pf) { setzen(u, { v: beide(z.v, p.v) }); continue; } if (enthaelt(z.v, p.v) && !enthaelt(p.v, z.v)) continue; if (!enthaelt(p.v, z.v) && z.f > pf) { setzen(u, { v: beide(z.v, p.v) }); continue; } } else if (kanten.has(kante(p.x))) continue; // dieselbe Verbindung gibt es schon
     if (daNachher.has(String(p.x.fromId)) && daNachher.has(String(p.x.toId))) nimm.set(u, { ...p, v: z ? beide(z.v, p.v) : p.v }); }
   // Dort gelöste Verknüpfungen lösen sich auch hier – nur, wenn beide Enden dort noch stehen (sonst wurde dort ein Eintrag gelöscht, und hier bleibt alles)
-  const los = new Set<string>(); for (const [u, v] of fern.tot) { const e = l.e.get(u), z = buch.zeilen[u]; if (e?.b !== "relations" || !z || z.tot || !enthaelt(v, z.v)) continue; if ([String(e.x.fromId), String(e.x.toId)].every((id) => fern.e.has(id) || fern.buchungen.has(id))) { los.add(u); buch.zeilen[u] = { id: z.id, f: "", v, tot: 1 }; } }
+  const los = new Set<string>(); for (const [u, v] of fern.tot) { const e = l.e.get(u), z = buch.zeilen[u]; if (e?.b !== "relations" || !z || z.tot || !enthaelt(v, z.v)) continue; if (fern.los.has(u)) { los.add(u); buch.zeilen[u] = { id: z.id, f: "", v, tot: 1, ...(z.k ? { k: z.k } : {}) }; } }
   // 3. Nummern vergeben und eintragen
   if (nimm.size || los.size) {
     anders = true; const belegt = new Set(l.uid.keys()), nach = new Map<string, string>([...l.uid].map(([id, u]) => [u, id])), hoch: Record<string, number> = {}; for (const id of belegt) { const m = NUMMER.exec(id); if (m) hoch[m[1]] = Math.max(hoch[m[1]] || 0, Number(m[2])); }
@@ -166,13 +186,16 @@ export function zusammenfuehren(akte: Akte, buchVorher: Buch, fernRoh: Fern, o: 
     const tafel = tafelAus(nach);
     const heim = (e: Eintrag, u: string, hier: Item | undefined): Item => { const id = nach.get(u)!; let y: Item = { ...kennungenErsetzen(e.x, tafel), id }; if (e.b === "documents") { y = hier ? mitLokalenFeldern("documents", y, hier) : { ...y, storedPath: "" }; if (hier?.volltext) y.volltext = hier.volltext; const s = y.aussortiert as { am: string } | null | undefined, h = hier?.aussortiert as { am: string } | null | undefined; if (s) y.aussortiert = h && h.am === s.am ? h : { am: s.am, vorherPfad: String(hier?.storedPath || ""), verschoben: false }; } if (eigen(e.b, y) !== u) y.ursprung = u; return y; };
     for (const b of BEREICHE) { const da = new Set<string>(), liste = (a[b] || []).flatMap((x) => { const u = uidVon(b, x), e = nimm.get(u); if (los.has(u)) return []; if (!e || e.b !== b || !l.e.has(u)) return [x]; da.add(u); uebernommen++; return [heim(e, u, x)]; }); for (const [u, e] of nimm) if (e.b === b && !da.has(u)) { neu++; liste.push(heim(e, u, undefined)); } a[b] = liste; }
-    termineEntdoppeln(akte.records as never, a as never); // derselbe Termin auf beiden Geräten eingetragen: der eigene bleibt, der andere kommt nicht dazu
     a.sequences = zaehlerNachziehen(a.records, akte.sequences) as Record<string, number>;
     const ids = new Set((akte.auditLog || []).map((e) => e.id)), dazu = fern.auditLog.filter((e) => !ids.has(e.id) && nach.has(String(e.recordId))).map((e) => kennungenErsetzen(e, tafel)); if (dazu.length) a.auditLog = [...(akte.auditLog || []), ...dazu].sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
-    const nachher = lageVon(a, o.ohne); for (const [u, e] of nimm) { const n = nachher.e.get(u), z = buch.zeilen[u], pf = fingerabdruck(e.x); buch.zeilen[u] = n ? { id: n.id, f: n.f, v: e.v, ...(n.f !== pf ? { wie: pf } : {}), ...(z ? { war: frueher(z) } : {}) } : { id: nach.get(u) || "", f: "", v: e.v, tot: 1 }; }
+    const nachher = lageVon(a, o.ohne); for (const [u, e] of nimm) { const n = nachher.e.get(u), z = buch.zeilen[u], pf = fingerabdruck(e.x); buch.zeilen[u] = n ? { id: n.id, f: n.f, v: e.v, ...(n.f !== pf ? { wie: pf } : {}), ...(z ? { war: frueher(z) } : {}), ...(e.b === "relations" ? { k: [String(e.x.fromId), String(e.x.toId)] as [string, string] } : {}) } : { id: nach.get(u) || "", f: "", v: e.v, tot: 1 }; }
     for (const [u, n] of nachher.e) { const z = buch.zeilen[u]; if (z && !z.tot && !nimm.has(u) && z.f !== n.f) buch.zeilen[u] = { ...z, f: n.f }; } // ein Verweis fand jetzt sein Ziel
   }
-  const bereiche = fern.aktenBereiche ? aktenBereicheZusammenfuehren(a.aktenBereiche, fern.aktenBereiche) : null; if (bereiche && stabil(bereiche) !== stabil(a.aktenBereiche ?? null)) { a.aktenBereiche = bereiche; anders = true; }
+  // Lebensbereiche als Ganzes: Aufbauendes gilt (auch ein gelöschter), nebeneinander Entstandenes wird vereint
+  if (fern.bereicheV && buch.bereiche) { const z = buch.bereiche, pf = fingerabdruck(fern.aktenBereiche ?? null), v = beide(z.v, fern.bereicheV);
+    if (z.f === pf) buch.bereiche = { f: pf, v };
+    else if (enthaelt(z.v, fern.bereicheV) && !enthaelt(fern.bereicheV, z.v)) { /* hier neuer */ }
+    else { const neuer = enthaelt(fern.bereicheV, z.v) && !enthaelt(z.v, fern.bereicheV), b = neuer ? fern.aktenBereiche : aktenBereicheZusammenfuehren(a.aktenBereiche, fern.aktenBereiche) || undefined, f = fingerabdruck(b ?? null); if (f !== z.f) { if (b) a.aktenBereiche = b; else delete a.aktenBereiche; anders = true; } buch.bereiche = { f, v: f === pf ? v : plus(v) }; } }
   return { akte: a, buch, anders, neu, uebernommen, offen, warten, will: [...will], benutzt };
 }
 

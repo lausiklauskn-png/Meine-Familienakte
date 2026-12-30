@@ -28,7 +28,7 @@ import { endeFehlt, fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, ty
 import { geholterTermin, kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { ergaenzung, lebenderTermin, merkerAus, recordSchluessel, schonDa } from "../lib/kalender-doppelte.ts";
-import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
+import { uidVon, doppelteKennungenTrennen } from "../lib/kennungen.ts";
 import { offenerVorgangNamens, uebergabeVorgaenge, vorgangSchluessel, zusammenfuehrenPlan, type AufraeumVorgang } from "../lib/vorgang.ts";
 import { fehlendeVerknuepfungen, type NachtragEintrag } from "../lib/verknuepfung-nachtrag.ts";
 import { abgleichAnwenden, abgleichPlanen, stabil, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
@@ -151,6 +151,7 @@ export type VaultAuditEntry = {
   ersetzt?: string[];
   /** 2.28.151: Kennungen, die mit „Papierkorb geleert“ endgültig gingen */
   geloescht?: string[];
+  /** dasselbe als feste Kennungen (lib/kennungen.ts) */ geloeschtKennungen?: string[];
 };
 
 type VaultIndex = {
@@ -7153,7 +7154,7 @@ async function papierkorbEndgueltigEinmal(handle: FileSystemDirectoryHandle, ein
   const weg = papierkorbListe(index).filter((x) => eintragIds.includes(x.id));
   if (!weg.length) return 0;
   index.papierkorb = papierkorbListe(index).filter((x) => !eintragIds.includes(x.id));
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Papierkorb geleert", details: `${weg.length} Eintr${weg.length === 1 ? "ag" : "äge"} endgültig gelöscht.`, geloescht: [...new Set(weg.flatMap((e) => [...e.recordIds, ...e.records.map((r) => r.id), ...e.relations.map((r) => r.id)]))] });
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Papierkorb geleert", details: `${weg.length} Eintr${weg.length === 1 ? "ag" : "äge"} endgültig gelöscht.`, geloescht: [...new Set(weg.flatMap((e) => [...e.recordIds, ...e.records.map((r) => r.id), ...e.relations.map((r) => r.id)]))], /* 2.28.154: feste Kennungen, damit sie auch nach einem verlorenen Merker nicht vom anderen Gerät zurückkommen */ geloeschtKennungen: [...new Set(weg.flatMap((e) => [...e.records.map((r) => uidVon("records", r)), ...e.relations.map((r) => uidVon("relations", r))]))] });
   await writeIndex(handle, index);
   for (const e of weg) if (e.medienId) {
     try { const mediaRoot = await (await root(handle)).getDirectoryHandle("03_Erinnerungsmedien"); await mediaRoot.removeEntry(e.medienId, { recursive: true }); } catch { /* keine Medien */ }
