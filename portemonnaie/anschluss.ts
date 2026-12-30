@@ -3,12 +3,13 @@
 //
 // ⛔ Regel: das Portemonnaie gehört zu EINER offenen Akte. Wechselt sie (Ordner, OneDrive, Sperren, Demo), ist es erst einen Augenblick ohne Akte: was noch läuft, bricht beim nächsten Zugriff ab,
 // und erst wenn alles Laufende zu Ende ist, gilt die neue. Sonst landete eine Buchung aus der einen Akte in der anderen (Fund der unabhängigen Prüfung, 29.12.2026).
-export type OffeneAkte = { handle: FileSystemDirectoryHandle; /** bleibende Kennung der Akte: Abgleich und Bank-Mitteilungen gehören zu ihr */ kennung: string };
+export type OffeneAkte = { handle: FileSystemDirectoryHandle; /** bleibende Kennung der Akte: Abgleich und Bank-Mitteilungen gehören zu ihr */ kennung: string; /** Fehlt dem Verzeichnis etwas, schreibt das Portemonnaie nicht von selbst, bis es geklärt ist (app/local-vault.ts) */ rettung?: { rettungLage: () => "ungeklaert" | "offen" | "frei"; rettungAbwarten: () => Promise<unknown> } };
 let akte: OffeneAkte | null = null, wechsel = 0; const laufend = new Set<Promise<unknown>>();
 export const KEINE_AKTE = "Die Akte ist gerade nicht geöffnet.";
 const offen = () => { if (!akte) throw new Error(KEINE_AKTE); return akte; };
 export async function offenerTresor(): Promise<FileSystemDirectoryHandle> { return offen().handle; }
 export const akteKennung = () => offen().kennung;
+export const rettungHier = () => akte?.rettung;
 /** Jeder Aufruf des Portemonnaies, der schreiben oder lesen kann, zählt als laufend, bis er fertig ist. */
 export function laufen<T>(r: T): T { if (r && typeof (r as unknown as Promise<unknown>).then === "function") { const p = Promise.resolve(r as unknown as Promise<unknown>).catch(() => undefined); laufend.add(p); void p.then(() => laufend.delete(p)); } return r; }
 /** Wechselt die Akte (oder schließt sie mit `null`). Wahr, wenn die neue gilt; falsch, wenn inzwischen schon wieder eine andere verlangt ist. */
@@ -43,6 +44,6 @@ export function nurMitInternet<A extends Abgleich>(a: A): A {
 }
 /** Dasselbe für die Einkaufsliste (2.28.150): hinaus geht bei „aus“ schon wegen der Netzsperre der App nichts; hier steht nur der richtige Grund da statt „Server nicht zu erreichen“. */
 export function listeMitInternet<L extends { fehler: string }, E extends { lage: () => Promise<L>; verbinden: (...a: never[]) => Promise<unknown>; pruefen: (...a: never[]) => Promise<{ lage: L }> }>(e: E): E {
-  const satz = <T extends L>(l: T): T => internetAus() && "an" in l && l.an ? { ...l, fehler: INTERNET_AUS } : l;
+  const satz = <T extends L>(l: T): T => internetAus() && "an" in l && l.an && !(l as { hier?: boolean }).hier /* auf demselben Handy braucht es kein Netz */ ? { ...l, fehler: INTERNET_AUS } : l;
   return { ...e, lage: async () => satz(await e.lage()), pruefen: async (...a: never[]) => { const r = await e.pruefen(...a); return { ...r, lage: satz(r.lage) }; }, verbinden: async (...a: never[]) => { if (internetAus()) throw new Error(INTERNET_AUS); return e.verbinden(...a); } };
 }

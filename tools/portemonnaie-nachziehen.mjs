@@ -34,6 +34,8 @@ const ERSETZEN = {
     ['merkOeffnen(DB, FACH)', 'merkOeffnen(`${DB}|${akte}`, FACH)'], ['sperre: "pa-einkaufsliste"', 'sperre: `fa-einkaufsliste|${akte}`']],
   "src/haushalt.ts": [['quelle: "private-akte"', 'quelle: "familienakte"']],
   "src/text-lesen.ts": [['"klone/familienakte/public/apps/workflow-pdf/vendor/tesseract/"', '"apps/workflow-pdf/vendor/tesseract/"'], ['"vendor/dokument/native-ocr-schrift.js"', '"vendor/ocr-schrift/native-ocr-schrift.js"'], ['const TEXT_DB = "PrivateAkteText1"', 'const TEXT_DB = "FamilienakteText1"']],
+  // Der Schutz bei lückenhaftem Verzeichnis gehört hier zur offenen Akte (app/portemonnaie.ts reicht ihn herein)
+  "src/rettung.ts": [['const rettung = () => (globalThis as { PrivateAkteTresor?: { rettung?: Rettung } }).PrivateAkteTresor?.rettung;', 'import { rettungHier } from "../anschluss.ts"; const rettung = (): Rettung | undefined => rettungHier();']],
   "src/bon-bild.ts": [['const WP = "klone/workflow-pdf/"', 'const WP = "apps/workflow-pdf/"'], ['"klone/familienakte/public/lesekern/seite-putzen.js"', '"lesekern/seite-putzen.js"']],
   "src/monat-geben.ts": [['quelle: "private-akte"', 'quelle: "familienakte"']],
   "src/pdf-ersatz.ts": [['"klone/familienakte/public/vendor/pdfjs"', '"vendor/pdfjs"']],
