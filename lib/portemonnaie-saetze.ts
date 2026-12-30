@@ -30,7 +30,10 @@ export function portemonnaieUmschreiben<R extends { recordType?: unknown; data?:
 }
 type Anker = { cent: number; am: string; zeit: string };
 /** Zwei Haushaltsbücher werden eines: das jüngere gilt, was nur im anderen steht, kommt dazu (Fächer, Gelerntes, Regelmäßiges, Stände, gelesene Bons). Verloren geht nichts. */
-export function haushaltsbuecherVereinen(hier: Daten, dort: Daten, juenger: "hier" | "dort"): Daten {
+/** ⛔ `gesehen: "dort"` heißt: diese Unterlage kam vom anderen Gerät, DAS zählt sie. Der Vermerk gilt nur auf dem Gerät, das ihn gesetzt hat. Käme er mit herüber, hielte jedes Gerät das andere für zuständig: eine offene Frage
+ *  verschwände, und der Bon zählte nirgends (Fund der Durchsicht, 30.12.2026). Nur für Unterlagen, die es hier noch gar nicht gab, bleibt er. `schonHier`: gibt es diese Unterlage hier schon? */
+export function haushaltsbuecherVereinen(hier: Daten, dort: Daten, juenger: "hier" | "dort", schonHier: (unterlage: string) => boolean = () => false): Daten {
+  if (Object.values(tafel(dort.gesehen)).includes("dort")) dort = { ...dort, gesehen: Object.fromEntries(Object.entries(tafel(dort.gesehen)).filter(([k, v]) => v !== "dort" || !schonHier(k.split("#")[0]!))) };
   const a = juenger === "hier" ? hier : dort, b = juenger === "hier" ? dort : hier, dazu = <T extends { id: string }>(f: string) => { const l = liste<T>(a[f]), da = new Set(l.map((x) => x.id)); return [...l, ...liste<T>(b[f]).filter((x) => !da.has(x.id))]; };
   const anker: Tafel<Anker[]> = {}; for (const q of [a, b]) for (const [wo, l] of Object.entries(tafel<Anker[]>(q.anker))) for (const x of liste<Anker>(l)) if (!(anker[wo] ||= []).some((y) => y.zeit === x.zeit && y.am === x.am && y.cent === x.cent)) anker[wo].push(x);
   for (const l of Object.values(anker)) l.sort((x, y) => x.am.localeCompare(y.am) || x.zeit.localeCompare(y.zeit));
