@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "f8dbb0394a25bee4d622b4a993f1be3f3c3be343",
+ "commit": "f0ca2b8da31acc39c3985ece04cf7c0dd9bc653f",
  "stand": "2026-12-30",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -9,7 +9,7 @@
   "src/haushalt/bon.ts": "6331be5b71243a20567e4e0c3c0f7539bbaf14a3687efe54649aa4f8d1a77216",
   "src/haushalt/code.ts": "96ddab28843b847c9e64f2ede8f8689a22fd49d7e40a52e5cf9263fb7bf9fa62",
   "src/haushalt/firma.ts": "2d702a3602553db394a8c2227b9b7eba3b6735e0571bf9cdac7033e915447336",
-  "src/haushalt/frage.ts": "febc03eba4b608bf323483653c342dba8a667b1427bb177bcbc32e02deeba5bf",
+  "src/haushalt/frage.ts": "90936a6dffc5e9e09c52abf7baa1940fc646bb53cf0c85b937e863a7e9bd87e8",
   "src/haushalt/gleich-akte.ts": "b035fac319ba0cd2bd61732ebdc0cc634894e165a2a75dbe05df2c1998f7b455",
   "src/haushalt/gleich.ts": "241d5efe779decf45d59192580583f76a7c813da6dd5477d40ae489e5849ba9e",
   "src/haushalt/lage.ts": "a5c38c032a61f59a63b4a9bc5cded92aadd009ec849178f3306023c9dcd9bd00",
@@ -78,6 +78,6 @@
   "tests/briefkasten/server.mjs": "dcf414b8ddbbfd15449a803fe1f00f8e515f158f9a112a689661cdec5bcee93c",
   "tests/briefkasten/HERKUNFT.json": "18a79198952892beff908ed2aa6c10e11df9c13826f78287413ccb485fbde666",
   "src/bank.ts": "53b29383bb81338300f3c7cf3b833f66e952f8867cff8d824260270689bf0aa7",
-  "oberflaeche.js": "47edf37f39ca92fc3d262a26b3e6740aa28717d159f8d02b8daa91d7bf331253"
+  "oberflaeche.js": "ad3b1291d35081e6721db25282165c350de7e215c8aaf5e5d3498a49c5ea90db"
  }
 }
