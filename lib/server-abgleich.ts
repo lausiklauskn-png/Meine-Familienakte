@@ -78,16 +78,20 @@ export function nachtragen(buch: Buch, l: Lage, zurueck = false): void {
 export function geloeschtesVermerken(buch: Buch, akte: Akte, l: Lage): void {
   for (const e of akte.auditLog || []) for (const u of [...(e.action === "Endgültig gelöscht" && e.recordId ? [String(e.recordId)] : []), ...(Array.isArray(e.geloeschtKennungen) ? (e.geloeschtKennungen as unknown[]).map(String) : []), ...(Array.isArray(e.geloescht) ? (e.geloescht as unknown[]).map(String).filter((x) => !NUMMER.test(x)) : [])]) if (!l.e.has(u) && !buch.zeilen[u]) buch.zeilen[u] = { id: "", f: "", v: { [buch.ich]: ++buch.n }, tot: 1 };
 }
+/** Passt der gelesene Text zur Datei, die hier gilt? */
+export const textPasst = (d: { checksum?: string | null; volltext?: { summe?: string } | null }) => !!d.volltext && (!d.volltext.summe || d.volltext.summe === d.checksum);
 /** Höchster Zähler, den andere unter dieser Gerätekennung gesehen haben. */
 export function gesehen(ich: string, fern: Iterable<Fern>): number { let n = 0; for (const f of fern) { for (const e of f.e.values()) n = Math.max(n, e.v[ich] || 0); for (const v of f.tot.values()) n = Math.max(n, v[ich] || 0); n = Math.max(n, f.bereicheV?.[ich] || 0); } return n; }
 /**
  * Dieselbe Gerätekennung auf zwei Geräten (App mitsamt Daten kopiert), oder Akte und Merker zusammen auf einen älteren Stand zurückgespielt: dann würden Zähler ein zweites Mal vergeben, und eine neue Eingabe
  * sähe aus wie eine alte. Dieses Gerät bekommt eine neue Kennung; alles, was es seit dem letzten Hinlegen (`gelegt`) gezählt hat, zählt ab jetzt unter ihr.
  */
-export function neueKennung(buch: Buch, gelegt: number, neu: string): void {
-  const altK = buch.ich, um = (v: Geschichte, davor?: Geschichte): Geschichte => { if (!((v[altK] || 0) > gelegt)) return v; const o = { ...v, [neu]: v[altK] }, d = davor?.[altK] || 0; if (d && d <= gelegt) o[altK] = d; else delete o[altK]; return o; };
-  for (const z of Object.values(buch.zeilen)) { const war = z.war || []; z.v = um(z.v, war.map(([, v]) => v).find((v) => (v[altK] || 0) <= gelegt)); if (z.war) z.war = war.map(([f, v], i) => [f, um(v, war.slice(i + 1).map(([, w]) => w).find((w) => (w[altK] || 0) <= gelegt))]); }
-  if (buch.bereiche) buch.bereiche = { ...buch.bereiche, v: um(buch.bereiche.v) }; buch.ich = neu;
+export function neueKennung(buch: Buch, gelegt: number, neu: string, andere: Iterable<Fern> = []): void {
+  /* Was laut Zähler schon hinausging, kann trotzdem niemand haben (abgebrochen, abgelaufen, vom Doppelgänger überschrieben): hat kein anderer genau diese Fassung, zählt auch sie neu. Im Zweifel wird gefragt. */
+  const altK = buch.ich, hat = new Map<string, Set<string>>(); for (const g of andere) for (const [u, e] of g.e) hat.set(u, (hat.get(u) || new Set()).add(fingerabdruck(e.x)));
+  const um = (v: Geschichte, neuZaehlen: boolean, war: Array<[string, Geschichte]>, u: string): Geschichte => { const n = v[altK] || 0; if (!n || !(n > gelegt || neuZaehlen)) return v; const d = war.find(([f, w]) => (w[altK] || 0) < n && (!w[altK] || ((w[altK] || 0) <= gelegt && hat.get(u)?.has(f))))?.[1][altK] || 0, o = { ...v, [neu]: n }; if (d) o[altK] = d; else delete o[altK]; return o; };
+  for (const [u, z] of Object.entries(buch.zeilen)) { const war = z.war || []; z.v = um(z.v, !z.tot && !hat.get(u)?.has(z.f), war, u); if (z.war) z.war = war.map(([f, v], i) => [f, um(v, !hat.get(u)?.has(f), war.slice(i + 1), u)]); }
+  if (buch.bereiche) buch.bereiche = { ...buch.bereiche, v: um(buch.bereiche.v, false, [], "") }; buch.ich = neu;
 }
 
 // ---------- Fächer ----------
@@ -119,19 +123,23 @@ function merkmal(b: Bereich, x: Item): string[] {
   if (x.createdAt) aus.push(`inhalt|${String(x.recordType)}|${String(x.createdAt)}|${fingerabdruck(stabil(x.data ?? null))}`);
   if (lebenderTermin(x as never)) { const t = recordSchluessel(x as never); if (t) aus.push(`termin|${t}`); } return aus;
 }
+/** Wer an einem Termin hängt. „Zahnarzt“ für Anna und „Zahnarzt“ für Max am selben Tag sind zwei Termine. */
+const leute = (e: Map<string, { b: Bereich; x: Item }>, u: string) => { const aus = new Set<string>(), mensch = (id: unknown) => typeof id === "string" && e.get(id)?.x.recordType === "person"; for (const { b, x } of e.values()) if (b === "relations") { if (x.fromId === u && mensch(x.toId)) aus.add(String(x.toId)); if (x.toId === u && mensch(x.fromId)) aus.add(String(x.fromId)); }
+  const tief = (w: unknown): void => { if (mensch(w)) aus.add(w as string); else if (w && typeof w === "object") Object.values(w).forEach(tief); }; tief(e.get(u)?.x.data); return aus; };
+const gleicheLeute = (a: Set<string>, b: Set<string>) => !a.size || !b.size || (a.size === b.size && [...a].every((x) => b.has(x)));
 /** Legt gleiche Einträge auf eine gemeinsame Kennung (die kleinere). Nur wenn auf beiden Seiten genau einer passt. Gibt die umbenannten eigenen zurück. */
 function gleicheFinden(l: Lage, buch: Buch, fern: Fern): Map<string, string> {
   const hier = new Map<string, string[]>(), dort = new Map<string, string[]>(), um = new Map<string, string>(), in_ = (m: Map<string, string[]>, k: string, u: string) => m.set(k, [...(m.get(k) || []), u]);
   for (const [u, e] of l.e) if (!fern.e.has(u) && !fern.tot.has(u)) for (const k of merkmal(e.b, e.x)) in_(hier, k, u); if (!hier.size) return um;
   for (const [u, e] of fern.e) if (!buch.zeilen[u]) for (const k of merkmal(e.b, e.x)) in_(dort, k, u);
-  const fertig = new Set<string>(); for (const [k, d] of dort) { const h = hier.get(k); if (h?.length !== 1 || d.length !== 1 || fertig.has(h[0]) || fertig.has(d[0])) continue; fertig.add(h[0]).add(d[0]); if (h[0] < d[0]) buch.gleich[d[0]] = h[0]; else { buch.gleich[h[0]] = d[0]; um.set(h[0], d[0]); } }
+  const fertig = new Set<string>(); for (const [k, d] of dort) { const h = hier.get(k); if (h?.length !== 1 || d.length !== 1 || fertig.has(h[0]) || fertig.has(d[0]) || (k.startsWith("termin|") && !gleicheLeute(leute(l.e, h[0]), leute(fern.e, d[0])))) continue; fertig.add(h[0]).add(d[0]); if (h[0] < d[0]) buch.gleich[d[0]] = h[0]; else { buch.gleich[h[0]] = d[0]; um.set(h[0], d[0]); } }
   return um;
 }
 const zielVon = (gleich: Record<string, string>, u: string) => { for (let i = 0; i < 20 && gleich[u] && gleich[u] !== u; i++) u = gleich[u]; return u; };
 /** Ein anderes Gerät benutzt vielleicht noch die ältere Kennung desselben Eintrags. */
-function uebersetzt(fern: Fern, gleich: Record<string, string>): Fern {
+function uebersetzt(fern: Fern, { gleich, zeilen }: Buch): Fern {
   const ziel = (u: string) => zielVon(gleich, u), tafel: Record<string, string> = Object.create(null); let n = 0;
-  for (const u of [...fern.e.keys(), ...fern.tot.keys()]) { const z = ziel(u); if (z !== u && !fern.e.has(z)) { tafel[u] = z; n++; } } if (!n) return fern;
+  for (const u of [...fern.e.keys(), ...fern.tot.keys()]) { const z = ziel(u); if (z !== u && !fern.e.has(z)) { const e = fern.e.get(u), t = zeilen[z]; if (e?.b === "relations" && t?.tot && !enthaelt(t.v, e.v)) continue; /* gelöst wurde die andere, von dieser wusste niemand */ tafel[u] = z; n++; } } if (!n) return fern;
   return { ...fern, e: new Map([...fern.e].map(([u, e]) => [tafel[u] || u, { ...e, x: kennungenErsetzen(e.x, tafel) }])), tot: new Map([...fern.tot].filter(([u]) => !tafel[u] || !fern.e.has(u)).map(([u, v]) => [tafel[u] || u, v])), los: new Set([...fern.los].map((u) => tafel[u] || u)), auditLog: kennungenErsetzen(fern.auditLog, tafel) };
 }
 
@@ -148,11 +156,11 @@ export type Ergebnis = { akte: Akte; buch: Buch; /** die Akte hat sich geändert
 export function zusammenfuehren(akte: Akte, buchVorher: Buch, fernRoh: Fern, o: { ohne?: ReadonlySet<string>; dateiDa: (summe: string) => boolean; antworten?: Record<string, Antwort> }): Ergebnis {
   const buch: Buch = { ...buchVorher, zeilen: { ...buchVorher.zeilen }, gleich: { ...buchVorher.gleich } }, a: Akte = { ...akte }; let l = lageVon(a, o.ohne), anders = false, neu = 0, uebernommen = 0;
   // 1. Dasselbe unter zwei Kennungen
-  for (let i = 0; i < 3; i++) { /* erst Briefe und Einträge, dann die Verknüpfungen dazwischen */ const vorher = Object.keys(buch.gleich).length, um = gleicheFinden(l, buch, uebersetzt(fernRoh, buch.gleich)); if (Object.keys(buch.gleich).length === vorher) break; if (!um.size) continue;
+  for (let i = 0; i < 3; i++) { /* erst Briefe und Einträge, dann die Verknüpfungen dazwischen */ const vorher = Object.keys(buch.gleich).length, um = gleicheFinden(l, buch, uebersetzt(fernRoh, buch)); if (Object.keys(buch.gleich).length === vorher) break; if (!um.size) continue;
     for (const b of BEREICHE) a[b] = (a[b] || []).map((x) => { const z = um.get(uidVon(b, x)); if (!z) return x; const y = { ...x }; delete y.ursprung; return eigen(b, y) === z ? y : { ...y, ursprung: z }; });
     for (const [von, nach] of um) { buch.zeilen[nach] = buch.zeilen[von]; delete buch.zeilen[von]; } l = lageVon(a, o.ohne); for (const [u, e] of l.e) { const z = buch.zeilen[u]; if (z && !z.tot) buch.zeilen[u] = { ...z, ...(z.f !== e.f ? { f: e.f, wie: undefined } : {}), ...(z.k ? { k: [String(e.x.fromId), String(e.x.toId)] as [string, string] } : {}) }; /* nur die Schreibweise der Verweise */ } anders = true;
   }
-  const fern = uebersetzt(fernRoh, buch.gleich), nimm = new Map<string, Eintrag>(), offen: Unterschied[] = [], warten: string[] = [], will = new Set<string>(), benutzt: string[] = [], plus = (v: Geschichte): Geschichte => ({ ...v, [buch.ich]: ++buch.n });
+  const fern = uebersetzt(fernRoh, buch), nimm = new Map<string, Eintrag>(), offen: Unterschied[] = [], warten: string[] = [], will = new Set<string>(), benutzt: string[] = [], plus = (v: Geschichte): Geschichte => ({ ...v, [buch.ich]: ++buch.n });
   const setzen = (u: string, z: Partial<Zeile>) => { buch.zeilen[u] = { ...buch.zeilen[u], ...z } as Zeile; };
   // 2. Was gilt?
   for (const [u, p] of fern.e) {
@@ -174,17 +182,17 @@ export function zusammenfuehren(akte: Akte, buchVorher: Buch, fernRoh: Fern, o: 
     nimm.set(u, { b: p.b, x, v });
   }
   const daNachher = new Set([...l.e.keys(), ...nimm.keys(), ...l.buchungen]), kanten = new Set([...l.e.values()].filter((e) => e.b === "relations").map((e) => kante(e.x)));
-  for (const [u, p] of fern.e) { if (p.b !== "relations") continue; const z = buch.zeilen[u], pf = fingerabdruck(p.x); if (z?.tot) continue;
+  for (const [u, p] of fern.e) { if (p.b !== "relations") continue; const z = buch.zeilen[u], pf = fingerabdruck(p.x); if (z?.tot && !(enthaelt(p.v, z.v) && !enthaelt(z.v, p.v))) continue; // gelöst bleibt gelöst, außer jemand, der das wusste, hat sie wieder gesetzt (Rückgängig)
     if (z && l.e.has(u)) { if (z.f === pf || z.wie === pf) { setzen(u, { v: beide(z.v, p.v) }); continue; } if (enthaelt(z.v, p.v) && !enthaelt(p.v, z.v)) continue; if (!enthaelt(p.v, z.v) && z.f > pf) { setzen(u, { v: beide(z.v, p.v) }); continue; } } else if (kanten.has(kante(p.x))) continue; // dieselbe Verbindung gibt es schon
     if (daNachher.has(String(p.x.fromId)) && daNachher.has(String(p.x.toId))) nimm.set(u, { ...p, v: z ? beide(z.v, p.v) : p.v }); }
   // Dort gelöste Verknüpfungen lösen sich auch hier – nur, wenn beide Enden dort noch stehen (sonst wurde dort ein Eintrag gelöscht, und hier bleibt alles)
-  const los = new Set<string>(); for (const [u, v] of fern.tot) { const e = l.e.get(u), z = buch.zeilen[u]; if (e?.b !== "relations" || !z || z.tot || !enthaelt(v, z.v)) continue; if (fern.los.has(u)) { los.add(u); buch.zeilen[u] = { id: z.id, f: "", v, tot: 1, ...(z.k ? { k: z.k } : {}) }; } }
+  const los = new Set<string>(); for (const [u, v] of fern.tot) { const e = l.e.get(u), z = buch.zeilen[u]; if (e?.b !== "relations" || !z || z.tot || (enthaelt(z.v, v) && !enthaelt(v, z.v))) continue; /* nebeneinander gelöst und geändert: gelöst gilt, auf allen Geräten gleich */ if (fern.los.has(u)) { los.add(u); buch.zeilen[u] = { id: z.id, f: "", v, tot: 1, ...(z.k ? { k: z.k } : {}) }; } }
   // 3. Nummern vergeben und eintragen
   if (nimm.size || los.size) {
     anders = true; const belegt = new Set(l.uid.keys()), nach = new Map<string, string>([...l.uid].map(([id, u]) => [u, id])), hoch: Record<string, number> = {}; for (const id of belegt) { const m = NUMMER.exec(id); if (m) hoch[m[1]] = Math.max(hoch[m[1]] || 0, Number(m[2])); }
     for (const u of nimm.keys()) { if (nach.has(u)) continue; let id = /^[a-z]:([A-Z]{2,7}-\d{6})@/.exec(u)?.[1] || u; const m = NUMMER.exec(id); if (m && belegt.has(id)) { do id = `${m[1]}-${String(hoch[m[1]] = (hoch[m[1]] || 0) + 1).padStart(6, "0")}`; while (belegt.has(id)); } else if (m) hoch[m[1]] = Math.max(hoch[m[1]] || 0, Number(m[2])); belegt.add(id); nach.set(u, id); }
     const tafel = tafelAus(nach);
-    const heim = (e: Eintrag, u: string, hier: Item | undefined): Item => { const id = nach.get(u)!; let y: Item = { ...kennungenErsetzen(e.x, tafel), id }; if (e.b === "documents") { y = hier ? mitLokalenFeldern("documents", y, hier) : { ...y, storedPath: "" }; if (hier?.volltext) y.volltext = hier.volltext; const s = y.aussortiert as { am: string } | null | undefined, h = hier?.aussortiert as { am: string } | null | undefined; if (s) y.aussortiert = h && h.am === s.am ? h : { am: s.am, vorherPfad: String(hier?.storedPath || ""), verschoben: false }; } if (eigen(e.b, y) !== u) y.ursprung = u; return y; };
+    const heim = (e: Eintrag, u: string, hier: Item | undefined): Item => { const id = nach.get(u)!; let y: Item = { ...kennungenErsetzen(e.x, tafel), id }; if (e.b === "documents") { y = hier ? mitLokalenFeldern("documents", y, hier) : { ...y, storedPath: "" }; if (hier?.volltext) y.volltext = hier.checksum === y.checksum || !hier.checksum ? hier.volltext : { ...(hier.volltext as object), summe: (hier.volltext as { summe?: string }).summe || hier.checksum }; const s = y.aussortiert as { am: string } | null | undefined, h = hier?.aussortiert as { am: string } | null | undefined; if (s) y.aussortiert = h && h.am === s.am ? h : { am: s.am, vorherPfad: String(hier?.storedPath || ""), verschoben: false }; } if (eigen(e.b, y) !== u) y.ursprung = u; return y; };
     for (const b of BEREICHE) { const da = new Set<string>(), liste = (a[b] || []).flatMap((x) => { const u = uidVon(b, x), e = nimm.get(u); if (los.has(u)) return []; if (!e || e.b !== b || !l.e.has(u)) return [x]; da.add(u); uebernommen++; return [heim(e, u, x)]; }); for (const [u, e] of nimm) if (e.b === b && !da.has(u)) { neu++; liste.push(heim(e, u, undefined)); } a[b] = liste; }
     a.sequences = zaehlerNachziehen(a.records, akte.sequences) as Record<string, number>;
     const ids = new Set((akte.auditLog || []).map((e) => e.id)), dazu = fern.auditLog.filter((e) => !ids.has(e.id) && nach.has(String(e.recordId))).map((e) => kennungenErsetzen(e, tafel)); if (dazu.length) a.auditLog = [...(akte.auditLog || []), ...dazu].sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
@@ -202,7 +210,7 @@ export function zusammenfuehren(akte: Akte, buchVorher: Buch, fernRoh: Fern, o: 
 /** Welche Dateien hinausgehen: was ein anderes Gerät ausdrücklich will, und was ihm nach seinem Stand fehlt. Kleine zuerst, damit schnell viele Briefe ankommen. */
 export function hinaus(l: Lage, buch: Buch, andere: Fern[]): string[] {
   const groesse = new Map<string, number>(), aus = new Set<string>(); for (const e of l.e.values()) if (e.b === "documents") for (const s of summenVon(e.x)) if (!groesse.has(s)) groesse.set(s, Number(e.x.sizeBytes || 0));
-  for (const roh of andere) { const g = uebersetzt(roh, buch.gleich), hat = new Set([...g.e.values()].filter((p) => p.b === "documents").flatMap((p) => summenVon(p.x))); for (const s of g.will) if (groesse.has(s)) aus.add(s);
+  for (const roh of andere) { const g = uebersetzt(roh, buch), hat = new Set([...g.e.values()].filter((p) => p.b === "documents").flatMap((p) => summenVon(p.x))); for (const s of g.will) if (groesse.has(s)) aus.add(s);
     for (const [u, e] of l.e) { if (e.b !== "documents" || g.tot.has(u)) continue; const p = g.e.get(u), z = buch.zeilen[u]; if (p && z && enthaelt(p.v, z.v)) continue; for (const s of summenVon(e.x)) if (!hat.has(s)) aus.add(s); } }
   return [...aus].sort((x, y) => groesse.get(x)! - groesse.get(y)! || (x < y ? -1 : 1));
 }

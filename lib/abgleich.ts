@@ -176,12 +176,14 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
   for (const r of [...hier.records, ...dort.records]) { const m = NUMMER.exec(r.id); if (m) seq[m[1]] = Math.max(seq[m[1]] || 0, Number(m[2])); }
   const hierRec = new Map(hier.records.map((r) => [r.id, r]));
   // Früher umbenannte Einträge findet ein späterer Abgleich an Art und Anlagezeit wieder.
-  const nachAnlage = new Map(hier.records.filter((r) => typeof r.createdAt === "string").map((r) => [`${String(r.recordType)}|${String(r.createdAt)}`, r]));
+  // 2.28.154: Beim Einlesen eines Kalenders bekommen viele Termine dieselbe Anlagezeit. Dann entscheidet der Inhalt, sonst zeigte „früher umbenannt“ auf einen falschen Termin und einer ging verloren.
+  const anlageArt = (r: Item) => `${String(r.recordType)}|${String(r.createdAt)}`, gruppe = (l: Item[]) => { const m = new Map<string, Item[]>(); for (const r of l) if (typeof r.createdAt === "string") m.set(anlageArt(r), [...(m.get(anlageArt(r)) || []), r]); return m; }, hierGruppe = gruppe(hier.records), dortGruppe = gruppe(dort.records), vergebenHier = new Set<string>();
+  const frueherVon = (r: Item): Item | undefined => { const k = anlageArt(r), h = hierGruppe.get(k) || [], d = dortGruppe.get(k) || []; if (h.length === 1 && d.length === 1) return h[0]; const f = stabil(r.data ?? null), t = h.filter((x) => !vergebenHier.has(x.id) && !d.some((y) => y.id === x.id) && stabil(x.data ?? null) === f); return t.length ? t[0] : undefined; };
   for (const r of dort.records) {
     const da = hierRec.get(r.id), m = NUMMER.exec(r.id);
     if (!m || (da && da.createdAt === r.createdAt)) continue;
-    const frueher = nachAnlage.get(`${String(r.recordType)}|${String(r.createdAt)}`);
-    if (frueher && frueher.id !== r.id && typeof r.createdAt === "string") { umbenannt[r.id] = frueher.id; continue; }
+    const frueher = typeof r.createdAt === "string" ? frueherVon(r) : undefined;
+    if (frueher && frueher.id !== r.id) { vergebenHier.add(frueher.id); umbenannt[r.id] = frueher.id; continue; }
     if (!da) continue;
     umbenannt[r.id] = naechsteNummer(m[1], belegt, seq);
     liste.push({ art: "neu-nummeriert", bereich: "records", titel: titelVon("records", r) });
