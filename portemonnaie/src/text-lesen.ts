@@ -6,6 +6,9 @@
 // Pfaden der Familienakte und kann hier nicht benutzt werden.
 import { merkOeffnen, merkZugriff } from "./merk-db.ts";
 import { loadPdfJs } from "./pdf-ersatz.ts";
+import { bonSeite, geputzt, geradeZiehen, kopie, ohneRand, randWeiss } from "./bon-bild.ts";
+import { zeilenAus } from "./haushalt/blatt.ts";
+import { fuegen } from "./haushalt/naht.ts";
 
 type TessWort = { text?: string; confidence?: number; bbox: { x0: number; y0: number; x1: number; y1: number } };
 type TessBloecke = Array<{ paragraphs?: Array<{ lines?: Array<{ words?: TessWort[] }> }> }>;
@@ -67,8 +70,8 @@ const KANTE = 2400, OCR_SEITEN = 60, TEXT_SEITEN = 60;
 let lage = "";
 export const leseLage = () => lage;
 export const leseLageSetzen = (text: string) => { lage = text; };
-async function bildLeinwand(datei: File) {
-  const bild = await createImageBitmap(datei), f = Math.min(1, KANTE / Math.max(bild.width, bild.height));
+async function bildLeinwand(datei: File, kante = KANTE) {
+  const bild = await createImageBitmap(datei), f = Math.min(1, kante / Math.max(bild.width, bild.height));
   const c = document.createElement("canvas"); c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
   c.getContext("2d")!.drawImage(bild, 0, 0, c.width, c.height); bild.close(); return c;
 }
@@ -166,7 +169,7 @@ async function seiteMalen(seite: Seite, kante: number) {
 }
 /** Wörter mit ihrer Lage, je Seite (0.9.70): nur damit lassen sich mehrere Bons auf einem Blatt trennen. Textebene, sonst Texterkennung. Eine Seite, die sich nicht lesen lässt, ist leer. */
 export async function seitenWorte(datei: File, schritt?: (seite: number, von: number) => void): Promise<Array<{ breite: number; worte: LageWort[] }>> {
-  const erkannt = async (c: HTMLCanvasElement) => { const b = c.width, h = c.height; if (istLeer(c)) return { breite: b, worte: [] }; return { breite: b, worte: (await woerterLesen(c).catch(() => [])).map(([t, x, y, w, k]) => ({ t, x: x * b / 100, y: y * h / 100, b: w * b / 100, h: k * h / 100 })) }; };
+  const erkannt = async (c: HTMLCanvasElement) => { const b = c.width, h = c.height; if (istLeer(c)) return { breite: b, worte: [] }; const p = (globalThis as { __bonNurRoh?: boolean }).__bonNurRoh ? null : await geputzt(c).catch(() => null), erst = p && p !== c ? await woerterLesen(p).catch(() => []) : []; return { breite: b, worte: (erst.length ? erst : await woerterLesen(c).catch(() => [])).map(([t, x, y, w, k]) => ({ t, x: x * b / 100, y: y * h / 100, b: w * b / 100, h: k * h / 100 })) }; };
   if (istBild(datei)) { schritt?.(1, 1); return [await erkannt(await bildLeinwand(datei))]; } if (!istPdf(datei)) return [];
   const lib = await loadPdfJs(), pdf = await lib.getDocument({ data: new Uint8Array(await datei.arrayBuffer()) }).promise as Pdf, aus: Array<{ breite: number; worte: LageWort[] }> = [];
   try { const von = Math.min(pdf.numPages, OCR_SEITEN);
@@ -176,6 +179,77 @@ export async function seitenWorte(datei: File, schritt?: (seite: number, von: nu
         for (const w of t.matchAll(/\S+/g)) worte.push({ t: w[0], x: x + w.index! * je, y, b: w[0].length * je, h }); }
       const links = Math.min(0, ...worte.map((w) => w.x)); aus.push({ breite: Math.max(seite.getViewport({ scale: 1 }).width, ...worte.map((w) => w.x + w.b - links)), worte }); }
     return aus; } finally { await pdf.destroy(); }
+}
+const BON_SEITEN = 3, BON_KANTE = 4000;
+/** Ein Bon als Foto oder Scan: gerade gezogen und geputzt gelesen (src/bon-bild.ts). Mehrere Lesungen derselben Seite, wenn die erste nicht aufging; bei mehreren Seiten eine Lesung aus allen. */
+export async function bonTexte(datei: File, fertig: (t: string) => boolean): Promise<string[]> {
+  const lesen = (c: HTMLCanvasElement) => erkennen(c); if (istBild(datei)) return bonSeite(await bildLeinwand(datei, BON_KANTE), lesen, fertig); if (!istPdf(datei)) return [];
+  const lib = await loadPdfJs(), pdf = await lib.getDocument({ data: new Uint8Array(await datei.arrayBuffer()) }).promise as Pdf;
+  try { if (pdf.numPages > BON_SEITEN) return []; const je: Stueck2[] = [];
+    if (pdf.numPages > 1) { for (let n = 1; n <= pdf.numPages; n++) { const c = await seiteMalen(await pdf.getPage(n), KANTE); if (istLeer(c)) c.width = c.height = 0; else je.push(await bonStueck(c, false, -1, await vonHier(pdf))); } return je.length ? [(await bonFertig(je, fertig)).text] : []; } // langer Bon auf mehreren Seiten: an der doppelten Stelle zusammengesetzt
+    const c = await seiteMalen(await pdf.getPage(1), KANTE); if (istLeer(c)) { c.width = c.height = 0; return []; } return await bonSeite(c, lesen, fertig);
+  } finally { await pdf.destroy(); }
+}
+type BonWort = LageWort & { s: number; /** Foto und Platz darauf, für die Textebene */ o?: [number, number, number, number, number] }; type Stueck2 = { bild: HTMLCanvasElement; worte: BonWort[]; foto?: { bild: HTMLCanvasElement; text: boolean } };
+export type BonAnsicht = { bild: Blob; breite: number; hoehe: number; worte: BonWort[]; text: string; /** mehrere Fotos: die Nahtstelle ist gefunden */ passt: boolean };
+const bonZeile = (worte: BonWort[]) => zeilenAus(worte).map((z) => ({ w: z.w as BonWort[], t: z.w.map((q) => q.t).join(" ") }));
+/** Ein Foto oder eine Seite zum Prüfen: dasselbe gerade gezogene, geputzte Bild, das gelesen wurde, dazu jedes Wort mit Lage und Sicherheit. Weißer Rand fällt weg. `ganz`: nicht schneiden (mehrere Bons auf einer Seite). `gerade`: ist schon geschnitten – ein zweites Mal ginge es mitten durch die Schrift. */
+async function bonStueck(c: HTMLCanvasElement, ganz = false, nr = -1, gerade = false): Promise<Stueck2> {
+  const lies = async (b: HTMLCanvasElement) => { const r = await mitFrist(b, "deu", {}, { blocks: true, text: false }), aus: BonWort[] = [];
+    for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) for (const w of li.words || []) { const t = String(w.text || "").trim(); if (!t || !/[\p{L}\p{N}\-–−]/u.test(t) || (w.confidence != null && w.confidence < 25)) continue; aus.push({ t, x: w.bbox.x0, y: w.bbox.y0, b: w.bbox.x1 - w.bbox.x0, h: w.bbox.y1 - w.bbox.y0, s: (w.confidence ?? 100) / 100 }); }
+    return aus; };
+  const g = ganz || gerade ? null : await geradeZiehen(c, false).catch(() => null), gr = g && randWeiss(kopie(g.leinwand)); let b = g?.leinwand || c, p = await geputzt(gr || c).catch(() => null) || gr, worte = await lies(p || b);
+  const gut = (l: BonWort[]) => l.filter((w) => /\d[.,]\d{2}/.test(w.t)).length; if (g && gut(worte) < 2) { const q = await geputzt(c).catch(() => null), w2 = await lies(q || c); if (gut(w2) > gut(worte)) { b = c; p = q; worte = w2; } }
+  const bild = p || b, rand = Math.round(bild.width * 0.02), x0 = Math.max(0, Math.min(bild.width, ...worte.map((w) => w.x)) - rand), y0 = Math.max(0, Math.min(bild.height, ...worte.map((w) => w.y)) - rand), x1 = Math.min(bild.width, Math.max(0, ...worte.map((w) => w.x + w.b)) + rand), y1 = Math.min(bild.height, Math.max(0, ...worte.map((w) => w.y + w.h)) + rand), voll = !worte.length;
+  const k = document.createElement("canvas"); k.width = voll ? bild.width : x1 - x0; k.height = voll ? bild.height : y1 - y0; k.getContext("2d")!.drawImage(bild, voll ? 0 : -x0, voll ? 0 : -y0);
+  // Für das PDF: das gerade gezogene Papier in seinen Farben, wenn die Ecken sicher sind und etwas darauf steht; sonst das ganze Foto. Abgeschnitten wird nie auf Verdacht.
+  const schnitt = b !== c && !!g?.sicher && gut(worte) >= 2, foto = nr < 0 ? undefined : { bild: schnitt ? b : c, text: schnitt || b === c }; for (const l of [c, b, p, gr, g?.leinwand]) if (l && l !== foto?.bild) l.width = l.height = 0;
+  return { bild: k, foto, worte: voll ? [] : worte.map((w) => ({ ...w, x: w.x - x0, y: w.y - y0, ...(foto?.text ? { o: [nr, w.x, w.y, w.b, w.h] as [number, number, number, number, number] } : {}) })) };
+}
+const mitte = (l: number[]) => [...l].sort((x, y) => x - y)[l.length >> 1];
+/** Zwei Stücke eines Bons aneinandersetzen, dort, wo dieselben Zeilen stehen (Rechnung in src/haushalt/naht.ts). Das untere wird auf die Größe des oberen gebracht. */
+function naehen(a: Stueck2, b: Stueck2, rund: (t: string) => boolean): Stueck2 & { passt: boolean } {
+  const f = fuegen(bonZeile(a.worte).map((z) => z.t), bonZeile(b.worte).map((z) => z.t), rund), [o, u] = f?.gedreht ? [b, a] : [a, b], lo = bonZeile(o.worte), lu = bonZeile(u.worte), n = f?.naht || null, links = (z: { w: BonWort[] }) => Math.min(...z.w.map((q) => q.x)), rechts = (z: { w: BonWort[] }) => Math.max(...z.w.map((q) => q.x + q.b)), unten = (z: { w: BonWort[] }) => Math.max(...z.w.map((q) => q.y + q.h)), oben = (z: { w: BonWort[] }) => Math.min(...z.w.map((q) => q.y));
+  const breit = (l: typeof lo) => (l.length ? Math.max(...l.map(rechts)) - Math.min(...l.map(links)) : 1), paare = n ? n.paare.filter(([i, j]) => lo[i].t.length > 5 && rechts(lu[j]) - links(lu[j]) > 40) : [], roh = paare.length ? mitte(paare.map(([i, j]) => (rechts(lo[i]) - links(lo[i])) / (rechts(lu[j]) - links(lu[j])))) : breit(lo) / breit(lu), m = Math.max(0.4, Math.min(2.5, roh || 1)), dx = paare.length ? mitte(paare.map(([i, j]) => links(lo[i]) - links(lu[j]) * m)) : 0;
+  const bisO = n ? Math.round(n.a + 1 < lo.length ? (unten(lo[n.a]) + oben(lo[n.a + 1])) / 2 : Math.min(o.bild.height, unten(lo[n.a]) + 4)) : o.bild.height, abU = n ? Math.round(n.b + 1 < lu.length ? (unten(lu[n.b]) + oben(lu[n.b + 1])) / 2 : unten(lu[n.b])) : 0;
+  const x0 = Math.min(0, dx), k = document.createElement("canvas"); k.width = Math.ceil(Math.max(o.bild.width, dx + u.bild.width * m) - x0); k.height = Math.max(1, Math.ceil(bisO + (u.bild.height - abU) * m)); const t = k.getContext("2d")!; t.fillStyle = "#fff"; t.fillRect(0, 0, k.width, k.height);
+  t.drawImage(o.bild, 0, 0, o.bild.width, bisO, -x0, 0, o.bild.width, bisO); if (u.bild.height > abU) t.drawImage(u.bild, 0, abU, u.bild.width, u.bild.height - abU, dx - x0, bisO, u.bild.width * m, (u.bild.height - abU) * m); for (const c of [a.bild, b.bild]) c.width = c.height = 0;
+  const wo = (n ? lo.slice(0, n.a + 1) : lo).flatMap((z) => z.w), wu = (n ? lu.slice(n.b + 1) : lu).flatMap((z) => z.w);
+  return { bild: k, passt: !!f, worte: [...wo.map((w) => ({ ...w, x: w.x - x0 })), ...wu.map((w) => ({ ...w, x: w.x * m + dx - x0, y: (w.y - abU) * m + bisO, b: w.b * m, h: w.h * m }))] };
+}
+async function bonFertig(l: Stueck2[], rund: (t: string) => boolean): Promise<BonAnsicht> {
+  let s: Stueck2 & { passt: boolean } = { ...l[0], passt: true }; for (const u of l.slice(1)) { const p = s.passt; s = naehen(s, u, rund); s.passt &&= p; }
+  const blob = await new Promise<Blob>((ja, nein) => s.bild.toBlob((q) => (q ? ja(q) : nein(new Error("KEIN_BILD"))), "image/jpeg", 0.85)), aus = { bild: blob, breite: s.bild.width, hoehe: s.bild.height, worte: s.worte, text: ohneRand(bonZeile(s.worte).map((z) => z.t).join("\n")), passt: s.passt }; s.bild.width = s.bild.height = 0; return aus;
+}
+const MARKE = "Bon, gerade gezogen (Private Akte)";
+/** Hat die Akte dieses PDF selbst aus Fotos gemacht? Dann ist das Papier schon ausgeschnitten. */
+const vonHier = async (pdf: Pdf) => { try { return String((await (pdf as unknown as { getMetadata: () => Promise<{ info?: { Subject?: string } }> }).getMetadata()).info?.Subject || "") === MARKE; } catch { return false; } };
+/** Mehr Seiten sind ein Stapel oder ein Dokument, kein langer Bon. */
+const BON_STUECKE = 6;
+export async function bonAnsicht(datei: File, seite = 1, ganz = false, rund: (t: string) => boolean = () => false): Promise<BonAnsicht> {
+  if (istBild(datei)) return bonFertig([await bonStueck(await bildLeinwand(datei, BON_KANTE), ganz)], rund); if (!istPdf(datei)) throw new Error("KEIN_BILD");
+  const lib = await loadPdfJs(), pdf = await lib.getDocument({ data: new Uint8Array(await datei.arrayBuffer()) }).promise as Pdf;
+  try { const eigen = await vonHier(pdf), alle = !ganz && seite <= 1 && pdf.numPages > 1 && pdf.numPages <= BON_STUECKE, l: Stueck2[] = []; for (let n = alle ? 1 : Math.min(seite, pdf.numPages), bis = alle ? pdf.numPages : n; n <= bis; n++) { const c = await seiteMalen(await pdf.getPage(n), 3300); if (alle && istLeer(c)) { c.width = c.height = 0; continue; } l.push(await bonStueck(c, ganz, -1, eigen)); } if (!l.length) throw new Error("KEIN_BILD"); return bonFertig(l, rund); } finally { await pdf.destroy(); }
+}
+type PdfLib = () => Promise<{ PDFDocument: { create: () => Promise<any> } } | null>;
+/** So hoch sind die Buchstaben eines Kassenbons bei 300 dpi, in Bildpunkten. Gemessen an 12-Megapixel-Fotos (29.12.2026): bis 200 dpi wurde alles richtig gelesen, bei 150 dpi kamen Fehler. */
+const SCHRIFT_300 = 32;
+/** Aus Fotos wird gleich ein PDF (0.9.80, Klaus 29.12.2026: „JPEG in PDF, 300 dpi, Texterkennung“, „muss es automatisch runtergerechnet werden“): gerade gezogen, höchstens 300 dpi, mit unsichtbarem Text. Mehrere Fotos
+ *  eines langen Bons sind mehrere Seiten; doppelt Fotografiertes steht nur einmal in der Textebene, sonst zählte es beim nächsten Lesen zweimal. Aufnahmeort und Gerät stehen nicht mehr darin. */
+export async function bonTeile(dateien: File[], rund: (t: string) => boolean, pdfLib: PdfLib): Promise<BonAnsicht & { datei: File }> {
+  const lib = await pdfLib(); if (!lib) throw new Error("SKRIPT_FEHLT"); const l: Stueck2[] = [];
+  for (const f of dateien) { if (istBild(f)) { l.push(await bonStueck(await bildLeinwand(f, BON_KANTE), false, l.length)); continue; } if (!istPdf(f)) throw new Error("KEIN_BILD"); const js = await loadPdfJs(), pdf = await js.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise as Pdf; try { for (let n = 1; n <= Math.min(pdf.numPages, BON_STUECKE); n++) l.push(await bonStueck(await seiteMalen(await pdf.getPage(n), 3300), false, l.length, await vonHier(pdf))); } finally { await pdf.destroy(); } }
+  const fotos = l.map((x) => x.foto!), hoch = l.map((x) => mitte(x.worte.filter((w) => /[A-ZÄÖÜ0-9]{2}/.test(w.t)).map((w) => w.h)) || 0), a = await bonFertig(l, rund), d = await lib.PDFDocument.create(), schrift = await d.embedFont("Helvetica");
+  d.setSubject(MARKE); const reihe = [...new Set([...a.worte.flatMap((w) => (w.o ? [w.o[0]] : [])), ...fotos.keys()])]; // von oben nach unten, egal in welcher Folge fotografiert wurde
+  for (const nr of reihe) { const f = fotos[nr], lang = Math.max(f.bild.width, f.bild.height), m = Math.min(1, hoch[nr] ? Math.max(SCHRIFT_300 / hoch[nr], 600 / f.bild.width) : 3300 / lang), k = document.createElement("canvas"); k.width = Math.round(f.bild.width * m); k.height = Math.round(f.bild.height * m); const x = k.getContext("2d")!; x.imageSmoothingQuality = "high"; x.drawImage(f.bild, 0, 0, k.width, k.height);
+    const j = await new Promise<Blob>((ja, nein) => k.toBlob((q) => (q ? ja(q) : nein(new Error("KEIN_BILD"))), "image/jpeg", 0.8)), i = await d.embedJpg(new Uint8Array(await j.arrayBuffer())), p = 72 / 300, w = k.width * p, h = k.height * p, seite = d.addPage([w, h]); seite.drawImage(i, { x: 0, y: 0, width: w, height: h });
+    for (const q of a.worte) if (q.o && q.o[0] === nr) { const [, qx, qy, qb, qh] = q.o; try { const t = q.t, g = Math.max(3, Math.min(qh * m * p * 1.25, 100)), breit = schrift.widthOfTextAtSize(t, g); seite.drawText(t, { x: qx * m * p, y: h - (qy + qh) * m * p, size: Math.max(2, Math.min(g, g * (qb * m * p) / breit * 1.05)), font: schrift, opacity: 0 }); } catch { /* Zeichen, die es in der Schrift nicht gibt */ } }
+    f.bild.width = f.bild.height = k.width = k.height = 0; }
+  return { ...a, datei: new File([await d.save()], `${(dateien[0].name || "Bon").replace(/\.[a-z0-9]{2,5}$/i, "")}.pdf`, { type: "application/pdf" }) };
+}
+/** Ein großes Foto, das kein einzelner Bon ist (mehrere Bons auf dem Tisch): höchstens A4 mit 300 dpi. */
+export async function fotoKleiner(datei: File): Promise<File> {
+  if (!istBild(datei) || datei.size < 1200000) return datei; const c = await bildLeinwand(datei, 3500), b = await new Promise<Blob | null>((ja) => c.toBlob(ja, "image/jpeg", 0.82)); c.width = c.height = 0; return b && b.size < datei.size ? new File([b], datei.name.replace(/\.[a-z0-9]{2,5}$/i, "") + ".jpg", { type: "image/jpeg" }) : datei;
 }
 type QrFenster = Window & { jsQR?: (d: Uint8ClampedArray, b: number, h: number, o?: object) => { data: string; location: { topLeftCorner: Punkt; topRightCorner: Punkt; bottomLeftCorner: Punkt; bottomRightCorner: Punkt } } | null }; type Punkt = { x: number; y: number };
 let qr: Promise<void> | null = null;

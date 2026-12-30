@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { demoActive } from "../lib/demo-workspace";
 import { InfoPopover } from "./ui-controls";
+import { briefeZiel } from "./portemonnaie-ziel";
 import { abgleichen, beiAenderung, codeVorschlagen, einschalten, mitCodeEinschalten, entscheiden, GEAENDERT, neuereNehmen, schluesselVon, stand, type Stand } from "./server-abgleich";
 
 /** Öffnet im Portemonnaie „Mit anderen Geräten abgleichen“ – dort werden die Geräte mit Name und Code verbunden. */
@@ -38,9 +39,11 @@ function CodeFeld({ handle, code, zu }: { handle: FileSystemDirectoryHandle; cod
 }
 
 export function ServerAbgleich({ handle }: { handle: FileSystemDirectoryHandle | null }) {
-  const s = useStand(handle), [codeAuf, setCodeAuf] = useState(false); if (!handle || !s) return null;
+  const s = useStand(handle), [codeAuf, setCodeAuf] = useState(false), ort = useRef<HTMLElement>(null), da = !!s?.verbunden, schon = !!s?.an;
+  useEffect(() => { if (!da || !briefeZiel.offen) return; briefeZiel.offen = false; if (!schon) setCodeAuf(true); ort.current?.scrollIntoView({ block: "center" }); }, [da, schon]);
+  if (!handle || !s) return null;
   const zeile = s.laeuft && s.text ? s.text : s.fehler ? `${s.fehler} Wird von selbst nachgeholt.` : !s.zuletzt ? "" : !s.geraete.length ? "Wartet auf das andere Gerät: dort auch einschalten, mit demselben Code." : s.holen || s.geben ? [s.holen ? `${briefe(s.holen)} ${s.holen === 1 ? "kommt" : "kommen"} noch` : "", s.geben ? `${briefe(s.geben)} ${s.geben === 1 ? "geht" : "gehen"} noch hinüber` : ""].filter(Boolean).join(" · ") : s.unvollstaendig ? `„${s.unvollstaendig}“ legt gerade seinen Stand hin.` : `Abgeglichen ${uhrzeit(s.zuletzt)} mit ${s.geraete.join(", ")}`;
-  return <section className="card server-abgleich" data-server-abgleich={!s.verbunden ? "getrennt" : s.an ? "an" : "aus"} data-hilfe-ziel="server-abgleich">
+  return <section ref={ort} className="card server-abgleich" data-server-abgleich={!s.verbunden ? "getrennt" : s.an ? "an" : "aus"} data-hilfe-ziel="server-abgleich">
     <div className="server-abgleich-kopf"><span className="ui-heading-help"><strong>Handy, Tablet und PC abgleichen</strong><InfoPopover label="Abgleich über den Server erklären" text={SERVER_HILFE}/></span>
       {!s.verbunden ? <button type="button" className="button secondary" onClick={() => window.dispatchEvent(new CustomEvent(GERAETE_VERBINDEN))} data-server-verbinden>Geräte verbinden ›</button>
         : s.an && <button type="button" className="button secondary" aria-busy={s.laeuft || undefined} onClick={() => { if (!s.laeuft) void abgleichen(handle); }} data-server-jetzt><RefreshCw size={15}/> Jetzt abgleichen</button>}</div>

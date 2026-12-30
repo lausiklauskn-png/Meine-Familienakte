@@ -7,6 +7,7 @@
 //  - Der Server ist wählbar (`server` in der Ablage); ohne Angabe der von Family-Projekt.
 //  - Jedes Gerät hat immer das ganze Buch. Es liegt in Teilen (je Monat einer) auf dem Server; geschrieben wird ein Teil nur auf den Stand, den man gelesen hat.
 //  - Zusammengeführt wird in src/haushalt/gleich.ts, ins Register geschrieben in src/haushalt.ts (`abgleichen`).
+import { istFrei, RUHE, wennFrei } from "./rettung.ts";
 import { fest, mischen, wert, type Heft } from "./haushalt/gleich.ts";
 import { teilVonDing } from "./haushalt/gleich-akte.ts";
 import { akteKennung } from "../anschluss.ts";
@@ -14,9 +15,9 @@ import { akteKennung } from "../anschluss.ts";
 export const SERVER = "https://dateien.family-projekt.de";
 const DB = "FamilienakteAbgleich1", FORMAT = "private-akte-abgleich-1", enc = new TextEncoder(), dec = new TextDecoder();
 type Ablage = { fach: string; schluessel: { iv: Uint8Array; ct: ArrayBuffer }; riegel: CryptoKey; geraet: string; name: string; heft: Heft; teile: Record<string, { stand: number; inhalt: string }>; erst: boolean; zuletzt: number; fehler: string;
-  /** Gerade verbunden: das Buch des anderen Geräts, schon geholt. Es ersetzt das eigene in einem einzigen Schreiben. */ vorrat?: Heft[]; leeren?: boolean; /** Stand des Registers beim letzten Mal */ register?: number;
+  /** Gerade verbunden: das Buch des anderen Geräts, schon geholt. Es ersetzt das eigene in einem einzigen Schreiben. */ vorrat?: Heft[]; leeren?: boolean; /** Stand des Registers beim letzten Mal: Nummer und jüngster Eintrag im Protokoll */ register?: number; spur?: string;
   /** Eigener Server */ server?: string; /** Die Tür mit dem eigenen Code: ihr Schlüssel (hinter dem Riegel) und wann zuletzt hingelegt */ tuer?: { iv: Uint8Array; ct: ArrayBuffer; am: number } };
-type Haushalt = { abgleichen: (heft: Heft, geraet: string, fern: Heft[], erst?: boolean, leeren?: boolean, stand?: number) => Promise<{ heft: Heft; neu: number; anders: boolean; stand: number }> };
+type Haushalt = { abgleichen: (heft: Heft, geraet: string, fern: Heft[], erst?: boolean, leeren?: boolean, stand?: number, spur?: string) => Promise<{ heft: Heft; neu: number; anders: boolean; stand: number; spur: string }> };
 export type Lage = { an: boolean; geraete: string[]; name: string; zuletzt: number; fehler: string; laeuft: boolean; tuer?: boolean; server?: string };
 
 const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b as ArrayBuffer)].map((x) => x.toString(16).padStart(2, "0")).join(""), unhex = (s: string) => Uint8Array.from(s.match(/../g) || [], (h) => parseInt(h, 16));
@@ -105,12 +106,12 @@ export function abgleichBauen(haushalt: Haushalt) {
   async function runde(): Promise<Lage> {
     const a = await laden(); if (!a) return lage(undefined); const b = await bund(await aufschliessen(a));
     // Änderungen von hier bekommen ihre Zeit, auch ohne Netz
-    const vor = await haushalt.abgleichen(a.heft, a.geraet, a.vorrat || [], a.erst, a.leeren, a.register); a.heft = vor.heft; a.register = vor.stand; if (a.vorrat) { delete a.vorrat; delete a.leeren; a.erst = false; } const ich = `g:${a.geraet}`; if (wert(a.heft[ich], "name") !== a.name || wert(a.heft[ich], "_weg")) mischen(a.heft, { [ich]: { name: [a.name, Date.now(), a.geraet], _weg: [null, Date.now(), a.geraet] } }); await sichern(a);
+    const vor = await haushalt.abgleichen(a.heft, a.geraet, a.vorrat || [], a.erst, a.leeren, a.register, a.spur); a.heft = vor.heft; a.register = vor.stand; a.spur = vor.spur; if (a.vorrat) { delete a.vorrat; delete a.leeren; a.erst = false; } const ich = `g:${a.geraet}`; if (wert(a.heft[ich], "name") !== a.name || wert(a.heft[ich], "_weg")) mischen(a.heft, { [ich]: { name: [a.name, Date.now(), a.geraet], _weg: [null, Date.now(), a.geraet] } }); await sichern(a);
     let neu = 0, anders = vor.anders;
     try {
       for (let versuch = 0; ; versuch++) {
         const { fern, geholt, da, kaputt } = await holen(b, a.teile); for (const n of Object.keys(a.teile)) if (!da.has(n)) delete a.teile[n]; // fehlt dort etwas, geht es noch einmal hin
-        if (fern.length) { const r = await haushalt.abgleichen(a.heft, a.geraet, fern, a.erst, false, a.register); a.heft = r.heft; a.register = r.stand; neu += r.neu; anders = anders || r.anders; } a.erst = false; Object.assign(a.teile, geholt); await sichern(a);
+        if (fern.length) { const r = await haushalt.abgleichen(a.heft, a.geraet, fern, a.erst, false, a.register, a.spur); a.heft = r.heft; a.register = r.stand; a.spur = r.spur; neu += r.neu; anders = anders || r.anders; } a.erst = false; Object.assign(a.teile, geholt); await sichern(a);
         // Hinaus geht nur, was dort anders ist
         let streit = false; const hinaus = await Promise.all(Object.entries(teileVon(a.heft)).map(async ([teil, h]) => [await teilName(b, teil), h] as [string, Heft])); for (const n of kaputt) if (!hinaus.some(([x]) => x === n)) hinaus.push([n, {}]);
         for (const [n, h] of hinaus) { const inhalt = fest(h), s = await sha(inhalt); if (a.teile[n]?.inhalt === s) continue;
@@ -130,18 +131,21 @@ export function abgleichBauen(haushalt: Haushalt) {
   const gemeldet = (l: Lage, neu: number, anders: boolean) => { globalThis.dispatchEvent?.(new CustomEvent("privateakte:abgeglichen", { detail: { ...l, laeuft: false, neu, anders } })); };
   /** Nie zwei Runden zugleich, auch nicht aus zwei Fenstern. Kommt während einer Runde etwas dazu, folgt gleich noch eine. */
   const allein = <T>(tun: () => Promise<T>): Promise<T> => { const l = (globalThis.navigator as Navigator | undefined)?.locks; return l ? l.request("fa-abgleich", tun) as Promise<T> : tun(); };
-  const jetzt = (): Promise<Lage> => { if (laeuft) { nochmal = true; return laeuft; } laeuft = allein(runde).finally(() => { laeuft = null; if (nochmal) { nochmal = false; void jetzt(); } }); return laeuft; };
+  const jetzt = (): Promise<Lage> => { if (!istFrei()) { wennFrei("abgleich", jetzt); return laden().then((a) => (a ? { ...lage(a), fehler: RUHE } : lage(a))); } // ein leeres Register ist keine Änderung: erst muss geklärt sein, ob etwas fehlt
+    if (laeuft) { nochmal = true; return laeuft; } laeuft = allein(runde).finally(() => { laeuft = null; if (nochmal) { nochmal = false; void jetzt(); } }); return laeuft; };
   const anlegen = async (geheim: Uint8Array, name: string, erst: boolean, dazu: Partial<Ablage> = {}) => { await sichern({ fach: (await bund(geheim)).fach, ...(await einschliessen(geheim)), geraet: hex(zufall(8)), name: name.trim().slice(0, 40) || "Gerät", heft: {}, teile: {}, erst, zuletzt: 0, fehler: "", ...dazu }); };
 
+  const geklaert = () => { if (!istFrei()) throw new Satz(RUHE, "rettung"); };
   /** Eine Tür mit eigenem Code vor das Fach stellen. */
   const tuerBauen = async (b: Bund, geheim: Uint8Array, person: string, code: string): Promise<Uint8Array> => { const t = await tuerSchluessel(person, code), tb = await bund(t); try { await antwort(await ruf(`/${b.fach}/tuer`, { method: "POST", json: { fach: tb.fach, token: tb.token }, kopf: mitFach(b) })); } catch (e) { throw e instanceof Satz && e.art === "doppelt" ? new Satz(DOPPELT, "doppelt") : e; } await tuerLegen(t, geheim); return t; };
-  const codePruefen = (person: string, code: string) => { if (!personForm(person)) throw new Satz("Bitte deinen Namen eingeben."); const c = eigenerCode(code); if (!c) throw new Satz(SCHWACH, "schwach"); return c; };
+  const codePruefen = (person: string, code: string) => { geklaert(); if (!personForm(person)) throw new Satz("Bitte deinen Namen eingeben."); const c = eigenerCode(code); if (!c) throw new Satz(SCHWACH, "schwach"); return c; };
 
   return {
     codeForm, zugangLesen, serverForm, eigenerCode, codeVorschlag, jetzt,
     async lage(): Promise<Lage> { return lage(await laden().catch(() => undefined)); },
     /** Erstes Gerät: mit der Einladung (oder dem Zugangscode) aus der Datei-Post ein Fach auf dem Server anlegen. `eigen`: Name und selbst gewählter Code für die weiteren Geräte. */
     async beginnen(eingabe: string, name: string, eigen?: { person: string; code: string }, server = ""): Promise<Lage> {
+      geklaert();
       const z = zugangLesen(eingabe); if (!z) throw new Satz("Die Einladung ist nicht vollständig. Der Zugangscode darin hat zwölf Zeichen, zum Beispiel 7K4M-P2QX-9TRB."); const c = eigen && codePruefen(eigen.person, eigen.code), geheim = zufall(32), b = await bund(geheim); if (await laden()) throw new Satz("Dieses Gerät ist schon verbunden."); ort = z.server || server; const hier = ort === SERVER ? "" : ort;
       await antwort(await ruf("/faecher", { method: "POST", json: { kennung: await codeKennung(z.code), bereich: "akten", fach: b.fach, token: b.token } }));
       let t: Uint8Array | null = null; if (eigen && c) try { t = await tuerBauen(b, geheim, eigen.person, c); } catch (e) { await ruf(`/${b.fach}`, { method: "DELETE", kopf: mitFach(b) }).catch(() => {}); throw e; }
@@ -176,6 +180,7 @@ export function abgleichBauen(haushalt: Haushalt) {
     /** Zweites Gerät: Zahl eingeben, Prüfzahl vergleichen, Schlüssel empfangen. `leeren`: das eigene Buch wird ersetzt (nach der Frage in der Oberfläche), erst wenn das andere ganz da ist.
      *  Zwei Schritte: erst die Zusage holen, dann den eigenen Schlüssel schicken. Kennt der Server beides zugleich, könnte er sich eine passende Prüfzahl ausrechnen. */
     async beitreten(nummer: string, name: string, frage: (zahl: string) => Promise<boolean>, leeren = false, server = ""): Promise<Lage | null> {
+      geklaert();
       if (await laden()) throw new Satz("Dieses Gerät ist schon verbunden."); ort = server === SERVER ? "" : server; const hier = ort;
       if (!/^\d{4}$/.test(nummer)) throw new Satz("Bitte die vier Ziffern vom anderen Gerät eingeben."); const v = (verbindung = { ende: false }), ich = await paar(), pk = await pkText(ich), r = `/raum/${nummer}`, { gast, zusage } = await antwort<{ gast: string; zusage: string }>(await ruf(r, { method: "POST", json: {} })), kopf = { "x-gast": gast }, bis = Date.now() + 300000;
       await antwort(await ruf(r, { method: "PUT", json: { pk }, kopf }));

@@ -74,6 +74,8 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
         registerPlugin(FamilienakteNetzPlugin.class);
         // Portemonnaie (2.28.149): Kartenzahlungen aus den Mitteilungen der gewählten Bank-App, ab Werk aus; mit Pin aus der Privaten Akte
         registerPlugin(PaBankPlugin.class);
+        // 2.28.155: Einkaufsliste direkt aus Mein Rezeptbuch auf demselben Gerät, ohne Server und ohne Code
+        registerPlugin(PaListePlugin.class);
         // Gemeinsame Ablage der Sprachmodelle (Nachtsitzung 01.12.2026), erzeugt aus der Vorlage im Mixarium.
         registerPlugin(ModellAblagePlugin.class);
         eigene = false;

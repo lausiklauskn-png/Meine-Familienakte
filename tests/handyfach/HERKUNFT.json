@@ -1,0 +1,10 @@
+{
+ "quelle": "https://github.com/lausiklauskn-png/mein-rezeptbuch",
+ "commit": "c0b7109",
+ "hinweis": "byte-gleich kopiert, nur für Proben: der Briefkasten auf dem Handy, wie er in Mein Rezeptbuch liegt",
+ "dateien": {
+  "HandyLager.java.vorlage": "cdde6f36843489c7f8c3acb1c3f8b999b74f40f2cf6c8aab961a6c78cf0c9ef8",
+  "Halter.java": "83414f4cc18d962c0f67cee0baed3bc2a659c26ef093c70d815c4a5cd765eabc",
+  "halten.mjs": "e077e664ee55bd97246b9654fffa64bf6a683fe41e254d10310eea53134b3339"
+ }
+}
