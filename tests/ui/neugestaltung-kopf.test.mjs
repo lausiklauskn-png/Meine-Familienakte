@@ -117,7 +117,7 @@ try {
     await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
     const eintraege = await page.locator(".mega-menu .mega-group button strong").allInnerTexts();
     await page.locator(".main-navigation .nav-cluster > button").nth(0).click({ force: true });
-    return soll(/Termine & Aufgaben/i.test(gruppen[0]) && eintraege.join("|") === "Kalender & Fristen|Vorgänge|Tagebuch" && !gruppen.join("|").includes("Interaktives"), { gruppen, eintraege });
+    return soll(/Termine & Aufgaben/i.test(gruppen[0]) && eintraege.join("|") === "Kalender & Fristen|Läuft noch|Tagebuch" && !gruppen.join("|").includes("Interaktives"), { gruppen, eintraege });
   });
   await step("„Familie & Personen“: ein Eintrag Personen (2.28.75), Vollmachten, Versicherungen; kein zweiter Cockpit-Eintrag mehr", async () => {
     const familie = page.locator(".main-navigation .nav-cluster > button", { hasText: "Familie & Personen" });
@@ -134,19 +134,19 @@ try {
     return soll((await page.locator(".breadcrumb").innerText()).includes("Kalender & Fristen"), "falsche Seite");
   });
   await step("„Vorgänge“ heißt überall „Vorgänge“ (Menü, Titel, Fuß), nirgends „Cockpit“", async () => {
-    await openMenu(page, 1, "Vorgänge");
+    await openMenu(page, 1, "Läuft noch");
     const titel = await page.locator(".page-title h1").first().innerText();
-    return soll(titel.trim() === "Vorgänge" && !(await page.locator("body").innerText()).includes("Cockpit"), { titel });
+    return soll(titel.trim() === "Läuft noch" && !(await page.locator("body").innerText()).includes("Cockpit"), { titel });
   });
   await step("„Vorgänge anzeigen“ in Arbeit & Arbeitgeber öffnet „Vorgänge“ gefiltert; „Alle anzeigen“ hebt auf", async () => {
     await openMenu(page, 2, "Arbeit & Arbeitgeber");
-    await page.locator("main .subpage-actions button", { hasText: "Vorgänge anzeigen" }).first().click();
+    await page.locator("main .subpage-actions button", { hasText: "Läuft noch anzeigen" }).first().click();
     const filter = page.locator('[data-cockpit-bereich="work"]');
     await filter.waitFor({ timeout: 5000 });
     const text = await filter.innerText();
     await page.locator("[data-cockpit-alle]").click();
     await page.waitForTimeout(300);
-    return soll(/Arbeit & Arbeitgeber/.test(text) && (await page.locator("[data-cockpit-bereich]").count()) === 0 && (await page.locator(".page-title h1").first().innerText()).trim() === "Vorgänge", text);
+    return soll(/Arbeit & Arbeitgeber/.test(text) && (await page.locator("[data-cockpit-bereich]").count()) === 0 && (await page.locator(".page-title h1").first().innerText()).trim() === "Läuft noch", text);
   });
   check(errors.length === 0, "keine Seitenfehler", errors.join(" | ").slice(0, 300));
   await context.close();

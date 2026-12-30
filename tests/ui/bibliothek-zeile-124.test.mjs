@@ -39,11 +39,11 @@ const messen = (page) => page.evaluate(() => [...document.querySelectorAll("[dat
 try {
   for (const [w, h] of [[1000, 1100], [1280, 800], [360, 740], [320, 740]]) {
     const { ctx, page } = await seite(w, h);
-    await step(`${w}×${h}: Titel hat Vorrang (≥ 60 % der Zeile, mindestens 40 Zeichen sichtbar; am Handy Absender lesbar, Titel bis 2 Zeilen, rechts nur Auge + ⋯), Bereich im Tooltip, Zeile im Maß`, async () => {
+    await step(`${w}×${h}: Titel hat Vorrang (≥ 55 % der Zeile, am Handy 60, mindestens 40 Zeichen sichtbar; am Handy Absender lesbar, Titel bis 2 Zeilen, rechts nur Auge + ⋯), Bereich im Tooltip, Zeile im Maß`, async () => {
       const m = await messen(page);
       await page.locator("[data-bibliothek-liste] .library-zeilen").first().screenshot({ path: path.join(ROOT, `docs/vorschau/bibliothek-124/zeile-${w}.png`) });
       const handy = w <= 400;
-      const ok = m.length === 4 && m.every((z) => z.anteil >= 60 && (handy ? z.absender >= 20 && z.knoepfe <= 2 && z.hoehe <= 72 : z.zeichen >= 40 && z.hoehe <= 36) && z.tipp.includes(BEREICH));
+      const ok = m.length === 4 && m.every((z) => z.anteil >= (handy ? 60 : 55) /* 2.28.153: neben dem Titel steht jetzt das Schild der Mappe; vorher 60 */ && (handy ? z.absender >= 20 && z.knoepfe <= 2 && z.hoehe <= 72 : z.zeichen >= 40 && z.hoehe <= 36) && z.tipp.includes(BEREICH));
       return soll(ok, m) && `Titel ${m[0].anteil} %, ${w <= 400 ? `Absender ${m[0].absender} Zeichen, ${m[0].knoepfe} Knöpfe` : `${m[0].zeichen} Zeichen`}, ${m[0].hoehe} px, Bereich-Spalte ${m[0].bereich ? "da" : "weg"}, Knöpfe ${m[0].schmal ? "„Auge + ⋯“" : "alle"}`;
     });
     if (w === 1000) await step("1000 px: Knöpfe zusammengeklappt – „⋯“ enthält An KI, Titel ändern und Aus der Akte nehmen (mit Text); Aktionszeile im Maß", async () => {
@@ -54,13 +54,10 @@ try {
       const fehler = await aktionszeilenPruefen(page).catch((e) => [String(e)]);
       return soll(/Angaben und Beträge ändern/.test(menue) && /Aus der Akte nehmen/.test(menue) && (!Array.isArray(fehler) || !fehler.length), { menue, fehler }) && menue.replace(/\s+/g, " · ");
     });
-    if (w === 1280) await step("1280 px im eigenen Bereich: keine Bereichs-Spalte", async () => {
+    if (w === 1280) await step("1280 px: das Schild der Mappe steht an jeder Zeile (2.28.153, vorher der Bereich) und ragt nicht in den Titel", async () => {
       await page.locator("[data-bibliothek-liste] [data-bibliothek-zeile]").first().locator(".library-zeile-titel").hover();
-      const vorher = await messen(page);
-      await page.evaluate(() => { document.querySelector("[data-bibliothek-liste] .library-zeile-bereich")?.click(); });
-      await page.waitForTimeout(600);
-      const im = await page.evaluate(() => [...document.querySelectorAll("[data-bibliothek-liste] [data-bibliothek-zeile]")].slice(0, 3).map((e) => !!e.querySelector(".library-zeile-bereich")));
-      return soll(im.length > 0 && im.every((x) => !x), { vorher: vorher[0], im }) && `im Bereich: ${im.length} Zeilen ohne Bereichs-Spalte`;
+      const l = await page.evaluate(() => [...document.querySelectorAll("[data-bibliothek-liste] [data-bibliothek-zeile]")].slice(0, 3).map((e) => { const s = e.querySelector("[data-mappe-schild]")?.getBoundingClientRect(), t = e.querySelector(".library-zeile-titel").getBoundingClientRect(); return !!s && s.width > 20 && s.left >= t.right - 1; }));
+      return soll(l.length > 0 && l.every(Boolean), l) && `${l.length} Zeilen`;
     });
     await ctx.close();
   }

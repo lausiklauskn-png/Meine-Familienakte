@@ -105,7 +105,7 @@ export function SichernKarte({ onGo }: { onGo: Geh }) {
     { id: "s-export", titel: "Export", wo: "Sicherheit › exportieren", unter: "lesbare Übersicht", spalte: 1, ziel: s, zielText: "Hingehen" },
     { id: "s-ordner", titel: "Sicherungsordner", wo: "Gerät, SD-Karte, USB, Laufwerk", unter: "getrennt vom Tresor · Android mit APK", spalte: 2 },
     { id: "s-exportordner", titel: "Exportordner", wo: "frei gewählt", unter: "keine eigene Verschlüsselung", spalte: 2, warn: true },
-    { id: "s-einlesen", titel: "Sicherung einlesen", wo: "Sicherheit › Sicherung einlesen", unter: "nur in eine leere Akte · auch auf neuem Gerät", spalte: 3, ziel: s, zielText: "Hingehen" },
+    { id: "s-einlesen", titel: "Sicherung einlesen", wo: "Sicherheit › Sicherung einlesen", unter: "auch auf neuem Gerät · eine benutzte Akte wird ergänzt", spalte: 3, ziel: s, zielText: "Hingehen" },
   ];
   const kanten: KartenKante[] = [{ von: "s-akte", nach: "s-voll" }, { von: "s-akte", nach: "s-export" }, { von: "s-voll", nach: "s-ordner" },
     { von: "s-export", nach: "s-exportordner" }, { von: "s-ordner", nach: "s-einlesen" }];

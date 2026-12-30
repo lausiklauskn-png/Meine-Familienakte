@@ -177,12 +177,12 @@ export async function ruhig(page, maxMs = 2000) {
 // Plan HS 07.12.2026 (S1, Klaus): der Fuß ist weg. footer() heißt aus Gewohnheit so (rund 100 Proben rufen es) und geht jetzt
 // über die blaue Menüleiste (am Handy über den Menü-Knopf). Alte Fuß-Wörter ohne gleichnamigen Menüeintrag stehen in MENUE_ALIAS.
 // S2 (07.12.2026): „Cockpit“ heißt „Vorgänge“; Kalender und „Fristen und Aufgaben“ sind ein Menüpunkt „Kalender & Fristen“.
-const MENUE_ALIAS = { "Hilfe": "Hilfe & erste Schritte", "Kalender": "Kalender & Fristen", "Mein Kalender": "Kalender & Fristen", "Fristen und Aufgaben": "Kalender & Fristen", "Cockpit": "Vorgänge" };
+const MENUE_ALIAS = { "Hilfe": "Hilfe & erste Schritte", "Kalender": "Kalender & Fristen", "Mein Kalender": "Kalender & Fristen", "Fristen und Aufgaben": "Kalender & Fristen", "Cockpit": "Läuft noch", /* 2.28.153 */ "Vorgänge": "Läuft noch" };
 // Wo ein Eintrag steht (zuerst dort suchen, dann in allen Gruppen) – nur Abkürzung, keine Bedingung.
 const MENUE_GRUPPE = { "Eingang": "Dokumente", "Dokumentenbibliothek": "Dokumente", "Steuermappe": "Dokumente", "Tresor & Backup": "Dokumente", "Bestand prüfen": "Dokumente",
   "Anfragen & Antworten": "Dokumente", "Workflow PDF": "Dokumente", "Stapel scannen": "Dokumente",
   "Hilfe & erste Schritte": "Hilfe", "Einstellungen": "Hilfe", "Systemprüfung": "Hilfe",
-  "Vorgänge": "Termine & Aufgaben", "Kalender & Fristen": "Termine & Aufgaben", "Tagebuch": "Termine & Aufgaben" };
+  "Läuft noch": "Termine & Aufgaben", "Mappen": "Dokumente", "Kalender & Fristen": "Termine & Aufgaben", "Tagebuch": "Termine & Aufgaben" };
 const regexGenau = (text) => new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`);
 async function menueBereit(page) {
   await page.evaluate(() => window.scrollTo(0, 0));

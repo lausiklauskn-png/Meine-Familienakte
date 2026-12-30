@@ -47,7 +47,7 @@ try {
     const eingang = (await zeile().locator(".queue-zeile-angaben").innerText()).split(" · ")[1];
     await zeile().locator("[data-zum-dokument]").click();
     const treffer = page.locator(`[data-bibliothek-treffer="${doc.id}"]`); await treffer.waitFor();
-    const bibliothek = (await treffer.locator(".library-zeile-bereich").first().innerText()).trim();
+    const bibliothek = (await treffer.locator(".library-zeile-titel").first().getAttribute("title")).split(" · ").find((x) => x === "Probe-Bereich Zett");
     await page.waitForTimeout(800); const box = await treffer.boundingBox();
     if (!box || box.y > 1000 || box.y < -50) throw new Error(`2: Treffer nicht im Bild ${JSON.stringify(box)}`);
     await footer(page, "Eingang"); await zeile().waitFor();

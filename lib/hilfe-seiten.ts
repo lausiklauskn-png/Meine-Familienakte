@@ -8,7 +8,7 @@ import type { SectionId } from "../app/portal-types";
  */
 export const SEITEN_KARTEN: Partial<Record<SectionId, string[]>> = {
   inventory: ["Nur Neues prüfen"],
-  cockpit: ["Dokumente, Tagebuch-Einträge und Vorgänge", "Vorgänge", "Objektakten", "Rückfragen zu gespeicherten Einträgen"],
+  cockpit: ["Vorgänge", "Objektakten", "Rückfragen zu gespeicherten Einträgen"],
   memory: ["Was ist heute passiert?", "Heute im Überblick", "Chronologie"],
   reminders: ["Mein Kalender", "Frist oder Aufgabe anlegen", "Offene Fristen und Aufgaben"],
   inbox: ["Neue Unterlagen erfassen", "Eingänge prüfen"],

@@ -18,17 +18,18 @@ try {
     await oeffnen(page, app.base, 600); const z = {};
     z.vorgaenge = await seite(page, "#cockpit", () => !!document.querySelector("#cockpit-cases [data-vorgang-zeile]"));
     z.vorgang = await dauer(page, "[data-cockpit-eintrag]", () => !!document.querySelector("[data-vorgang-werkzeuge]"));
+    z.mappen = await seite(page, "#mappen", () => !!document.querySelector("[data-mappen-links] [data-akten-knoten]"));
     z.kalender = await seite(page, "#reminders", () => document.querySelectorAll("[data-frist-erkannt]").length === 25);
     z.bibliothek = await seite(page, "#documents", () => !!document.querySelector("#bibliothek-suche"));
     await page.locator("#bibliothek-suche").focus(); const t0 = Date.now(); await page.keyboard.type("v"); await page.locator("[data-bibliothek-liste]").waitFor(); z.suche = Date.now() - t0;
     z.start = await seite(page, "#overview", () => !!document.querySelector("[data-ak-unt-zahl]"));
     return soll(Object.values(z).every((x) => x < 3000), z) && Object.entries(z).map(([k, v]) => `${k} ${v} ms`).join(" · ");
   });
-  await step("Offener Vorgang zeigt nur ihn; mögliche Zusammenhänge stehen zugeklappt mit Zahl, höchstens 20 auf einmal", async () => {
+  await step("Offener Vorgang zeigt nur ihn; die Liste „Mögliche Zusammenhänge“ gibt es nicht mehr (2.28.153)", async () => {
     await seite(page, "#cockpit", () => !!document.querySelector("#cockpit-cases")); const liste = await page.locator("[data-vorgang-zeile]").count();
     await dauer(page, "[data-cockpit-eintrag]", () => !!document.querySelector("[data-vorgang-werkzeuge]"));
-    const r = await page.evaluate(() => ({ liste: document.querySelectorAll("[data-vorgang-zeile]").length, vorschlaege: document.querySelectorAll("#context-review article, #context-review li").length }));
-    return soll(liste === 50 && r.liste === 0 && r.vorschlaege <= 20, { liste, ...r }) && `${liste} von 150 Vorgängen auf der ersten Seite`;
+    const r = await page.evaluate(() => ({ liste: document.querySelectorAll("[data-vorgang-zeile]").length, vorschlaege: document.querySelectorAll("#context-review").length }));
+    return soll(liste === 50 && r.liste === 0 && r.vorschlaege === 0, { liste, ...r }) && `${liste} von 150 Vorgängen auf der ersten Seite`;
   });
   await step("25× „Ist keine Frist“ hintereinander: jede Karte ist sofort weg; App gleich danach geschlossen und neu geöffnet → alle 25 im Papierkorb, sonst nichts verändert", async () => {
     await seite(page, "#reminders", () => document.querySelectorAll("[data-frist-erkannt]").length === 25); const vor = await registerLesen(page);

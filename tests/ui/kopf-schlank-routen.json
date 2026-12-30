@@ -11,8 +11,8 @@
  },
  {
   "bereich": "Termine & Aufgaben",
-  "punkt": "VorgängeVorgänge, Objektakten, Formulare zum Ausfüllen und Rückfragen",
-  "ziel": "Vorgänge | Vorgänge"
+  "punkt": "Läuft nochWas du selbst verfolgst, Objektakten, Formulare zum Ausfüllen und Rückfragen",
+  "ziel": "Läuft noch | Läuft noch"
  },
  {
   "bereich": "Termine & Aufgaben",
@@ -143,6 +143,11 @@
   "bereich": "Dokumente",
   "punkt": "Bereich öffnen",
   "ziel": "Dokumentenbibliothek | Dokumentenbibliothek"
+ },
+ {
+  "bereich": "Dokumente",
+  "punkt": "MappenAlle Briefe geordnet: nach Bereich, Firma, Bank, Fahrzeug",
+  "ziel": "Mappen | Mappen"
  },
  {
   "bereich": "Dokumente",
