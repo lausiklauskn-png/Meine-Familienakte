@@ -2836,6 +2836,7 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .server-abgleich.card { display: grid; gap: .35rem; padding: .6rem .7rem; margin: 0 0 .6rem; }
 .server-abgleich-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
 .server-abgleich-stand { margin: 0; font-size: .82rem; color: var(--muted); } .server-abgleich-stand.fehler { color: var(--red); }
+.server-abgleich-code, .server-abgleich-code form { display: grid; gap: .4rem; } .server-abgleich-code output { font: 700 1.05rem/1.4 ui-monospace, monospace; letter-spacing: .04em; user-select: all; } .server-abgleich-code input { display: block; width: 100%; max-width: 20rem; margin-top: .2rem; padding: .3rem .7rem; font-family: ui-monospace, monospace; }
 .server-abgleich-offen { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .server-abgleich-offen li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; } .server-abgleich-offen li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .server-abgleich-offen li { font-size: .88rem; } .server-abgleich .checkbox-row { font-size: .92rem; }
