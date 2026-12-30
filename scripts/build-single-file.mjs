@@ -23,7 +23,9 @@ if ((html.match(/<script type="module"/g) || []).length !== 1 || /rel="modulepre
 
 // U+FFFD (Ersatzzeichen) kommt nur in Zeichenketten der Textprüfung vor; als Escape-Folge
 // bleibt die Bedeutung gleich und die Datei enthält kein Ersatzzeichen mehr.
-const script = readFileSync(join(dist, scriptPath), "utf8").replaceAll("</script", "<\\/script").replaceAll("\uFFFD", "\\uFFFD");
+const script = readFileSync(join(dist, scriptPath), "utf8").replaceAll("</script", "<\\/script").replaceAll("\uFFFD", "\\uFFFD")
+  // 2.28.152: „<!--“ und danach „<script“ im selben Skript – dann endet es für den Browser nie, und die ganze Datei blieb leer. \x3C ist in Text und Muster dasselbe Zeichen.
+  .replaceAll("<!--", "\\x3C!--");
 const style = readFileSync(join(dist, stylePath), "utf8").replaceAll("</style", "<\\/style");
 const icon = `data:image/svg+xml;base64,${readFileSync(join(dist, "favicon.svg")).toString("base64")}`;
 // pdf.js (A8) liegt im Paket; in der Einzeldatei wird es eingebettet, damit die PDF-Vorschau auch dort ohne Netz geht.
@@ -62,6 +64,7 @@ ${script}
 </script>
 `;
 
+for (const m of page.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) if (m[1].includes("<!--")) throw new Error("Einzeldatei: ein Skript enthält „<!--“ und würde im Browser nicht enden.");
 const outDir = join(root, "dist-single");
 mkdirSync(outDir, { recursive: true });
 const target = join(outDir, "meine-familienakte.html");
