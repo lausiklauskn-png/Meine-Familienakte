@@ -32,7 +32,7 @@ export function mitLokalenFeldern(bereich: Bereich, dort: Item, hier: Item | und
 
 export type Bereich = "documents" | "records" | "relations" | "memoryDrafts" | "linkDecisions";
 export const BEREICHE: Bereich[] = ["documents", "records", "relations", "memoryDrafts", "linkDecisions"];
-type Item = { id: string } & Record<string, unknown>;
+export type Item = { id: string } & Record<string, unknown>;
 export type Akte = { [B in Bereich]: Item[] } & { sequences?: Record<string, number>; auditLog?: Item[];
   /** Eigene Lebensbereiche und Unterpunkte (S1, 07.12.2026): reisen mit; beim Zusammenführen wird nur ergänzt. */
   aktenBereiche?: AktenBereiche };
@@ -81,7 +81,7 @@ export function basisAus(akte: Akte): Basis {
 const fa = (bereich: Bereich, x: Item) => fingerabdruck(ohneLokaleFelder(bereich, x));
 
 const NUMMER = /^([A-Z]{2,5})-(\d{6})$/;
-const zeitVon = (x: Item) => (typeof x.updatedAt === "string" && x.updatedAt) || (typeof x.createdAt === "string" && x.createdAt) || (typeof x.addedAt === "string" && x.addedAt) || null;
+export const zeitVon = (x: Item) => (typeof x.updatedAt === "string" && x.updatedAt) || (typeof x.createdAt === "string" && x.createdAt) || (typeof x.addedAt === "string" && x.addedAt) || null;
 export function titelVon(bereich: Bereich, x: Item): string {
   if (bereich === "documents") return `Dokument: ${String(x.titel || x.originalName || x.id)}`;
   if (bereich === "relations") return "Verknüpfung";
@@ -93,7 +93,7 @@ export function titelVon(bereich: Bereich, x: Item): string {
 }
 
 /** Ersetzt in allen Zeichenketten eines Werts genau gleiche Kennungen (keine Teilwörter). */
-function kennungenErsetzen<T>(wert: T, tabelle: Record<string, string>): T {
+export function kennungenErsetzen<T>(wert: T, tabelle: Record<string, string>): T {
   if (typeof wert === "string") return (tabelle[wert] ?? wert) as T;
   if (Array.isArray(wert)) return wert.map((v) => kennungenErsetzen(v, tabelle)) as T;
   if (wert && typeof wert === "object") { const o: Record<string, unknown> = {}; for (const [k, v] of Object.entries(wert)) o[k] = kennungenErsetzen(v, tabelle); return o as T; }
@@ -124,7 +124,7 @@ export function ersetzteBezuege(hier: Akte, dort: Akte): Set<string> {
 type Doc = Item & { checksum?: string; ausDatei?: Record<string, unknown> | null };
 /** Ein Eintrag, der nur aus der Datei entstand (`ausDatei`), und der wirkliche Eintrag derselben Datei: der wirkliche gilt, mit seiner Kennung. Was inzwischen von Hand geändert wurde, bleibt:
  *  Titel laut Protokoll, Bereich, Tag, Notiz und Stand, wo sie vom damals Eingetragenen abweichen, Steuer und Ausfüllen, sowie eine hier bearbeitete Datei samt Original. Was nur hier steht (z. B. gelesener Text), kommt dazu. */
-function wirklicherEintrag(nur: Doc, echt: Doc, log: Item[]): Item {
+export function wirklicherEintrag(nur: Doc, echt: Doc, log: Item[]): Item {
   const damals = nur.ausDatei!, hand = new Set(log.filter((e) => e.recordId === nur.id).map((e) => String(e.action))), o: Item = { ...echt };
   for (const [k, v] of Object.entries(nur)) if (k !== "id" && k !== "ausDatei" && v !== null && v !== undefined && (o[k] === null || o[k] === undefined) && !(k === "notes" && v === damals.notes)) o[k] = v;
   if (hand.has("Titel geändert") && nur.titel) o.titel = nur.titel;

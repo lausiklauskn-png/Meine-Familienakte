@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { demoActive } from "../lib/demo-workspace";
 import { InfoPopover } from "./ui-controls";
-import { abgleichen, beiAenderung, einschalten, entscheiden, GEAENDERT, neuereNehmen, stand, type Stand } from "./server-abgleich";
+import { abgleichen, beiAenderung, einschalten, entscheiden, GEAENDERT, neuereNehmen, schluesselVon, stand, type Stand } from "./server-abgleich";
 
 /** Öffnet im Portemonnaie „Mit anderen Geräten abgleichen“ – dort werden die Geräte mit Name und Code verbunden. */
 export const GERAETE_VERBINDEN = "familienakte:geraete-verbinden";
@@ -22,16 +22,16 @@ function useStand(handle: FileSystemDirectoryHandle | null) {
 
 export function ServerAbgleich({ handle }: { handle: FileSystemDirectoryHandle | null }) {
   const s = useStand(handle); if (!handle || !s) return null;
-  const zeile = s.laeuft && s.text ? s.text : s.fehler ? `${s.fehler} Wird von selbst nachgeholt.` : !s.zuletzt ? "" : !s.geraete.length ? "Wartet auf das andere Gerät: dort auch einschalten." : s.holen || s.geben ? [s.holen ? `${briefe(s.holen)} ${s.holen === 1 ? "kommt" : "kommen"} noch` : "", s.geben ? `${briefe(s.geben)} ${s.geben === 1 ? "geht" : "gehen"} noch hinüber` : ""].filter(Boolean).join(" · ") : `Abgeglichen ${uhrzeit(s.zuletzt)} mit ${s.geraete.join(", ")}`;
+  const zeile = s.laeuft && s.text ? s.text : s.fehler ? `${s.fehler} Wird von selbst nachgeholt.` : !s.zuletzt ? "" : !s.geraete.length ? "Wartet auf das andere Gerät: dort auch einschalten." : s.holen || s.geben ? [s.holen ? `${briefe(s.holen)} ${s.holen === 1 ? "kommt" : "kommen"} noch` : "", s.geben ? `${briefe(s.geben)} ${s.geben === 1 ? "geht" : "gehen"} noch hinüber` : ""].filter(Boolean).join(" · ") : s.unvollstaendig ? `„${s.unvollstaendig}“ legt gerade seinen Stand hin.` : `Abgeglichen ${uhrzeit(s.zuletzt)} mit ${s.geraete.join(", ")}`;
   return <section className="card server-abgleich" data-server-abgleich={!s.verbunden ? "getrennt" : s.an ? "an" : "aus"} data-hilfe-ziel="server-abgleich">
     <div className="server-abgleich-kopf"><span className="ui-heading-help"><strong>Handy, Tablet und PC abgleichen</strong><InfoPopover label="Abgleich über den Server erklären" text={SERVER_HILFE}/></span>
       {!s.verbunden ? <button type="button" className="button secondary" onClick={() => window.dispatchEvent(new CustomEvent(GERAETE_VERBINDEN))} data-server-verbinden>Geräte verbinden ›</button>
         : s.an && <button type="button" className="button secondary" aria-busy={s.laeuft || undefined} onClick={() => { if (!s.laeuft) void abgleichen(handle); }} data-server-jetzt><RefreshCw size={15}/> Jetzt abgleichen</button>}</div>
-    {s.verbunden && <label className="checkbox-row"><input type="checkbox" checked={s.an} onChange={(e) => void einschalten(handle, e.target.checked)} data-server-an/> Auch Briefe und Dokumente</label>}
+    {s.verbunden && <label className="checkbox-row"><input type="checkbox" checked={s.an} onChange={(e) => { const an = e.target.checked; if (an && !window.confirm("Alle Geräte, die mit demselben Namen und Code verbunden sind, bekommen dann alle deine Briefe und Einträge, sobald sie dort auch eingeschaltet sind. Einschalten?")) return; void einschalten(handle, an); }} data-server-an/> Auch Briefe und Dokumente</label>}
     {s.an && zeile && <p className={`server-abgleich-stand${s.fehler && !s.laeuft ? " fehler" : ""}`} role="status" data-server-stand>{zeile}</p>}
     {s.an && s.wartetWlan > 0 && !s.laeuft && <p className="server-abgleich-stand" data-server-wlan>{mb(s.wartetWlan)} warten auf WLAN. <button type="button" className="text-button" onClick={() => void abgleichen(handle, { mobil: true })} data-server-trotzdem>Trotzdem jetzt</button></p>}
     {s.an && s.offen.length > 0 && <p className="server-abgleich-stand"><strong>{s.offen.length === 1 ? "Ein Eintrag ist" : `${s.offen.length} Einträge sind`} auf den Geräten verschieden. Welche Fassung gilt?</strong>{s.offen.length > 1 && <> <button type="button" className="button secondary" onClick={() => void neuereNehmen(handle, s.offen)} data-server-neuere>Überall die neuere</button></>}</p>}
-    {s.an && s.offen.length > 0 && <ul className="server-abgleich-offen" data-server-offen={s.offen.length}>{s.offen.slice(0, 20).map((o) => <li key={o.schluessel}><span>{o.titel}</span><span className="button-row"><button type="button" className="button secondary" onClick={() => void entscheiden(handle, { [o.schluessel]: "hier" })} data-server-hier>Von hier{tag(o.hierZeit)}</button><button type="button" className="button secondary" onClick={() => void entscheiden(handle, { [o.schluessel]: "dort" })} data-server-dort>Von „{o.geraet}“{tag(o.dortZeit)}</button></span></li>)}</ul>}
+    {s.an && s.offen.length > 0 && <ul className="server-abgleich-offen" data-server-offen={s.offen.length}>{s.offen.slice(0, 20).map((o) => <li key={schluesselVon(o)}><span>{o.titel}</span><span className="button-row"><button type="button" className="button secondary" onClick={() => void entscheiden(handle, [{ o, wahl: "hier" }])} data-server-hier>Von hier{tag(o.hierZeit)}</button><button type="button" className="button secondary" onClick={() => void entscheiden(handle, [{ o, wahl: "dort" }])} data-server-dort>Von „{o.name}“{tag(o.dortZeit)}</button></span></li>)}</ul>}
   </section>;
 }
 

@@ -1,119 +1,185 @@
 /**
  * Briefe und Dokumente über den Server von Gerät zu Gerät (2.28.154, Klaus 30.12.2026: „Es sollen auch die Dokumente synchronisiert werden“). Reine Rechnung ohne Netz und Speicher.
  *
- * Jedes Gerät legt den Stand seiner Akte in Fächern hin (nur geänderte Fächer gehen hinaus) und dazu einen Zettel: welche Fächer gelten und welche Fassung jedes Eintrags es von den anderen
- * Geräten schon übernommen hat. Zusammengeführt wird mit lib/abgleich.ts (ergänzt nur, fragt bei echten Unterschieden). Dateien gehen nur hinaus, wenn sie einem anderen Gerät fehlen.
- *
- * Regeln: Auf dem anderen Gerät wird nie etwas gelöscht. Was hier gelöscht wurde, kommt nicht von selbst zurück. Ein Eintrag kommt erst, wenn seine Datei da ist – sonst sähe es aus, als fehle etwas.
- * Das Portemonnaie hat seinen eigenen Abgleich und bleibt hier draußen; mit gehen nur die Verknüpfungen seiner Buchungen zu den Belegen.
+ * Zweite Fassung nach der unabhängigen Prüfung vom 30.12. (sieben Abläufe, in denen etwas verloren ging). Jeder Eintrag hat:
+ *  - eine feste Kennung (`uid`), überall gleich. Laufende Nummern (FRIST-000005) vergibt jedes Gerät selbst; darum gehört die Anlagezeit dazu. Bekommt ein Eintrag hier eine andere Nummer,
+ *    steht seine Kennung im Feld `ursprung`. Auf dem Server stehen nur diese Kennungen, auch in allen Verweisen.
+ *  - eine Versionsgeschichte (`v`): je Gerät ein Zähler, der nie zweimal vergeben wird. Damit steht fest, ob eine Fassung auf der anderen aufbaut oder beide nebeneinander entstanden.
+ *    Aufbauend → gilt ohne Frage. Nebeneinander → der Mensch wird gefragt; seine Antwort gilt nur für genau diese beiden Fassungen.
+ * Gelöschtes lässt einen Vermerk (`tot`) und kommt nie zurück. Auf dem anderen Gerät wird nichts gelöscht; nur gelöste Verknüpfungen lösen sich auch dort, wenn beide Enden noch da sind.
+ * Uhren entscheiden nie. Das Portemonnaie hat seinen eigenen Abgleich und bleibt draußen; mit gehen nur die Verknüpfungen seiner Buchungen zu den Belegen.
  */
-import { abgleichAnwenden, abgleichPlanen, BEREICHE, ersetzteBezuege, fingerabdruck, ohneLokaleFelder, schluessel, type AbgleichPlan, type Akte, type Basis, type Bereich, type Konflikt, type Seite } from "./abgleich.ts";
+import { BEREICHE, fingerabdruck, kennungenErsetzen, mitLokalenFeldern, ohneLokaleFelder, stabil, titelVon, wirklicherEintrag, zeitVon, type Akte, type Bereich, type Item, type Seite } from "./abgleich.ts";
+import { aktenBereicheZusammenfuehren } from "./akten-bereiche.ts";
+import { termineEntdoppeln } from "./kalender-doppelte.ts";
+import { zaehlerNachziehen } from "./kennungen.ts";
 import { istHaushaltsbuch, istPortemonnaieSatz } from "./portemonnaie-saetze.ts";
 
-type Item = Akte["documents"][number];
-export type Fachinhalt = Partial<Record<Bereich, Item[]>> & { auditLog?: Item[]; sequences?: Record<string, number>; aktenBereiche?: Akte["aktenBereiche"]; /** Buchungen dieses Geräts, auf die eine Verknüpfung zeigt: Kennung → Anlagezeit */ buchungen?: Record<string, string> };
-/** Zettel eines Geräts */
-export type Zettel = { v: 1; geraet: string; name: string; zeit: number; /** Fach → Prüfsumme seines Inhalts */ faecher: Record<string, string>; /** je anderem Gerät: welche Fassung jedes Eintrags hier zuletzt übernommen wurde */ kennt: Record<string, Basis>; /** Entscheidungen des Menschen: Eintrag → verworfene Fassungen */ entschieden: Record<string, string[]>; /** neue Zahl, wenn dieses Gerät auf einen älteren Stand zurückgeholt wurde: was andere sich über es gemerkt haben, gilt dann nicht mehr */ anfang?: number };
-/** Was sich ein Gerät über den eigenen Stand am Ende der letzten Runde merkt: jüngster Protokolleintrag und Fassung jedes Eintrags. */
-export type Spur = { protokoll: string; zeit: number; fassungen: Basis };
+/** Versionsgeschichte: Gerät → Zähler. „=…“ steht für einen Inhalt, dessen Herkunft niemand mehr weiß (erste Runde): gleicher Inhalt gibt auf jedem Gerät dieselbe. */
+export type Geschichte = Record<string, number>;
+export type Zeile = { /** Nummer auf diesem Gerät */ id: string; /** Fingerabdruck in der gemeinsamen Schreibweise */ f: string; v: Geschichte; tot?: 1; /** gilt als gleich mit dieser Fassung des anderen Geräts */ wie?: string; /** frühere Fassungen dieses Geräts, die jüngste zuerst */ war?: Array<[string, Geschichte]> };
+/** Woran man merkt, dass dieses Gerät auf einen älteren Stand zurückgeholt wurde. */
+export type Spur = { linie: string; revision: number; protokoll: string };
+export type Buch = { ich: string; n: number; zeilen: Record<string, Zeile>; /** Kennung eines anderen Geräts → eigene (dieselbe Datei auf beiden abgelegt) */ gleich: Record<string, string>; spur?: Spur };
+export type Eintrag = { b: Bereich; x: Item; v: Geschichte };
+export type Fachinhalt = { e?: Record<string, Eintrag>; tot?: Record<string, Geschichte>; auditLog?: Item[]; aktenBereiche?: Akte["aktenBereiche"]; /** Buchungen, auf die Verknüpfungen zeigen */ buchungen?: string[] };
+export type Fern = { geraet: string; name: string; e: Map<string, Eintrag>; tot: Map<string, Geschichte>; auditLog: Item[]; aktenBereiche?: Akte["aktenBereiche"]; buchungen: Set<string>; will: Set<string> };
+/** Zettel eines Geräts. `marke` wechselt mit jedem Hinlegen: steht auf dem Server eine fremde, benutzt ein zweites Gerät dieselbe Kennung. */
+export type Zettel = { v: 2; geraet: string; name: string; marke: string; faecher: Record<string, string>; will: string[] };
+export type Antwort = { hier: string; dort: string; wahl: Seite };
+export type Unterschied = { uid: string; geraet: string; name: string; titel: string; hier: string; dort: string; hierZeit: string | null; dortZeit: string | null };
 
-const DOKFAECHER = 24;
+export const buchNeu = (ich: string): Buch => ({ ich, n: 0, zeilen: {}, gleich: {} });
+const NUMMER = /^([A-Z]{2,7})-(\d{6})$/, KURZ: Record<Bereich, string> = { documents: "d", records: "r", relations: "v", memoryDrafts: "m", linkDecisions: "l" };
+const anlage = (x: Item) => String(x.createdAt || x.addedAt || "");
+const eigen = (b: Bereich, x: Item) => (NUMMER.test(x.id) ? `${KURZ[b]}:${x.id}@${anlage(x)}` : x.id);
+export const uidVon = (b: Bereich, x: Item) => (typeof x.ursprung === "string" && x.ursprung ? x.ursprung : eigen(b, x));
 const geld = (r: Item) => istPortemonnaieSatz(r as never) || istHaushaltsbuch(r as never);
-const nummer = (id: string, n: number) => parseInt(fingerabdruck(id).slice(0, 8), 16) % n;
+const alt = (n: string) => !!(globalThis as Record<string, unknown>)[n]; // Schalter nur für die Gegenproben
 
-/** Teilt die Akte in Fächer. Gleicher Inhalt gibt immer gleiche Fächer, eine Änderung berührt nur ihr Fach (und das Protokoll des Monats). */
-export function faecher(akte: Akte): Record<string, Fachinhalt> {
-  const aus: Record<string, Fachinhalt> = {}, in_ = (f: string) => (aus[f] ||= {}), dazu = (f: string, b: Bereich, x: Item) => { const o = in_(f); (o[b] ||= []).push(x); };
-  const buch = new Map(akte.records.filter(geld).map((r) => [r.id, String(r.createdAt || "")]));
-  for (const d of akte.documents) dazu(`d${nummer(d.id, DOKFAECHER)}`, "documents", ohneLokaleFelder("documents", d));
-  for (const r of akte.records) if (!buch.has(r.id)) dazu(`e${nummer(r.id, 8)}`, "records", r);
-  for (const r of akte.relations) { const f = `v${nummer(r.id, 8)}`; dazu(f, "relations", r); for (const id of [String(r.fromId), String(r.toId)]) if (buch.has(id)) (in_(f).buchungen ||= {})[id] = buch.get(id)!; }
-  for (const b of ["memoryDrafts", "linkDecisions"] as const) for (const x of akte[b] || []) dazu("s", b, x);
-  for (const e of akte.auditLog || []) { const f = `p${String(e.at || "").slice(0, 7)}`; (in_(f).auditLog ||= []).push(e); }
-  in_("s").sequences = akte.sequences; if (akte.aktenBereiche) in_("s").aktenBereiche = akte.aktenBereiche;
-  for (const f of Object.values(aus)) for (const b of BEREICHE) f[b]?.sort((x, y) => (x.id < y.id ? -1 : 1));
-  return aus;
+// ---------- Gemeinsame Schreibweise ----------
+/** Dokumente ohne alles, was nur dieses Gerät betrifft: Orte, der volle Text (geht getrennt, nach seinem Zeitpunkt), Ordner „Aussortiert“. */
+function reisefertig(b: Bereich, x: Item): Item { const o: Item = { ...ohneLokaleFelder(b, x) }; delete o.ursprung; if (b === "documents") { delete o.volltext; if (o.aussortiert) o.aussortiert = { am: (o.aussortiert as { am: string }).am }; } return o; }
+export type Lage = { /** uid → Eintrag */ e: Map<string, { b: Bereich; x: Item; f: string; id: string }>; /** Nummer hier → uid, auch für Buchungen */ uid: Map<string, string>; buchungen: Set<string> };
+/** Bringt die Akte in die gemeinsame Schreibweise. `ohne` = Beispieldaten. */
+export function lageVon(akte: Akte, ohne: ReadonlySet<string> = new Set()): Lage {
+  const uid = new Map<string, string>(), buchungen = new Set<string>(), e: Lage["e"] = new Map();
+  for (const b of BEREICHE) for (const x of akte[b] || []) { const u = uidVon(b, x); if (!uid.has(x.id)) uid.set(x.id, u); if (b === "records" && geld(x)) buchungen.add(u); }
+  const tafel = tafelAus(uid);
+  for (const b of BEREICHE) for (const x of akte[b] || []) { const u = uidVon(b, x); if (ohne.has(x.id) || buchungen.has(u) || e.has(u) || (b === "relations" && (ohne.has(String(x.fromId)) || ohne.has(String(x.toId))))) continue; const y = { ...kennungenErsetzen(reisefertig(b, x), tafel), id: u }; e.set(u, { b, x: y, f: fingerabdruck(y), id: x.id }); }
+  return { e, uid, buchungen };
 }
-/** Setzt die Fächer eines anderen Geräts wieder zusammen. Verknüpfungen zu Buchungen nur, wenn genau diese Buchung auch hier liegt (gleiche Kennung UND Anlagezeit – Nummern vergibt jedes Gerät selbst). */
-export function akteAus(l: Fachinhalt[], hier: Akte): Akte {
-  const a: Akte = { documents: [], records: [], relations: [], memoryDrafts: [], linkDecisions: [], sequences: {}, auditLog: [] }, buch: Record<string, string> = {};
-  for (const f of l) { for (const b of BEREICHE) a[b].push(...(f[b] || [])); a.auditLog!.push(...(f.auditLog || [])); if (f.sequences) a.sequences = f.sequences; if (f.aktenBereiche) a.aktenBereiche = f.aktenBereiche; Object.assign(buch, f.buchungen); }
-  const eigene = new Map(hier.records.map((r) => [r.id, String(r.createdAt || "")]));
-  a.relations = a.relations.filter((r) => [String(r.fromId), String(r.toId)].every((id) => !(id in buch) || eigene.get(id) === buch[id])); return a;
-}
+const tafelAus = (m: Iterable<[string, string]>): Record<string, string> => Object.assign(Object.create(null) as Record<string, string>, Object.fromEntries([...m].filter(([a, b]) => a !== b)));
 
-const fa = (b: Bereich, x: Item) => fingerabdruck(ohneLokaleFelder(b, x));
-/** Fassungen, die ein Gerät gerade hat – das gilt als „übernommen“, wenn ein anderes sie eingearbeitet hat. */
-export function fassungen(akte: Akte): Basis { const o: Basis = {}; for (const b of BEREICHE) for (const x of akte[b] || []) o[schluessel(b, x.id)] = fa(b, x); return o; }
+// ---------- Versionsgeschichte ----------
+const enthaelt = (a: Geschichte, b: Geschichte) => Object.entries(b).every(([k, n]) => (a[k] || 0) >= n);
+const beide = (a: Geschichte, b: Geschichte): Geschichte => { const o = { ...a }; for (const [k, n] of Object.entries(b)) o[k] = Math.max(o[k] || 0, n); return o; };
+const unbekannt = (f: string): Geschichte => ({ [`=${f.slice(0, 16)}`]: 1 });
+const frueher = (z: Zeile): Array<[string, Geschichte]> => (z.f ? [[z.f, z.v] as [string, Geschichte], ...(z.war || [])].slice(0, 12) : z.war || []);
 
-export type Vorbereitet = { /** eigene Akte, ohne Verknüpfungen, die auf dem anderen Gerät ersetzt wurden */ hier: Akte; dort: Akte; basis: Basis; /** Dokumente des anderen Geräts, deren Datei noch fehlt */ warten: Item[] };
-/**
- * Bereitet das Zusammenführen vor. `gemerkt` = was von diesem Gerät beim letzten Mal übernommen wurde; `zettel` = sein Zettel; `ich` = eigene Kennung;
- * `dateiDa` = die Datei mit dieser Prüfsumme liegt hier oder ist schon geholt.
- */
-export function vorbereiten(hier: Akte, dort: Akte, gemerkt: Basis, zettel: Zettel, ich: string, dateiDa: (summe: string) => boolean): Vorbereitet {
-  const kennt = zettel.kennt[ich] || {}, basis: Basis = {}, meine = new Map<string, string>(); for (const b of BEREICHE) for (const x of hier[b] || []) meine.set(schluessel(b, x.id), fa(b, x));
-  /* „Papierkorb geleert“ nennt die Kennungen: sie bleiben weg, auch wenn ein neues Gerät sie noch hat */ const weggeworfen = new Set((hier.auditLog || []).flatMap((e) => Array.isArray(e.geloescht) ? (e.geloescht as unknown[]).map(String) : []));
-  const warten: Item[] = [], fertig: Akte = { ...dort }, wartet = new Set<string>();
-  for (const d of dort.documents) {
-    const k = schluessel("documents", d.id), mein = hier.documents.find((y) => y.id === d.id), summe = String(d.checksum || ""), original = (d.original as { checksum?: string } | null | undefined)?.checksum;
-    const brauche = [summe, ...(original ? [original] : [])].filter((s) => s && s !== mein?.checksum && s !== (mein?.original as { checksum?: string } | null | undefined)?.checksum && !hier.documents.some((y) => y.checksum === s));
-    if (geloescht(k, d, "documents")) continue; if (!summe || brauche.some((s) => !dateiDa(s))) { warten.push(d); wartet.add(d.id); }
+export const spurVon = (s: { linie?: string; revision: number; auditLog?: Item[] }): Spur => ({ linie: s.linie || "", revision: s.revision, protokoll: s.auditLog?.[0]?.id || "" });
+/** Steht die Akte vor dem Stand der letzten Runde? (eingelesene ältere Sicherung, zurückgeholtes Verzeichnis) */
+export const zurueckgeholt = (s: { linie?: string; revision: number; auditLog?: Item[] }, spur: Spur | undefined) => !alt("__zurueckAlt") && !!spur && (s.revision < spur.revision || (s.linie || "") !== spur.linie || (!!spur.protokoll && !(s.auditLog || []).some((e) => e.id === spur.protokoll)));
+
+/** Trägt ein, was sich hier seit der letzten Runde geändert hat. */
+export function nachtragen(buch: Buch, l: Lage, zurueck = false): void {
+  const erst = !Object.keys(buch.zeilen).length, plus = (v: Geschichte): Geschichte => ({ ...v, [buch.ich]: ++buch.n });
+  for (const [u, e] of l.e) {
+    const z = buch.zeilen[u];
+    if (!z) { buch.zeilen[u] = { id: e.id, f: e.f, v: erst || zurueck ? unbekannt(e.f) : plus({}) }; continue; }
+    z.id = e.id; if (!z.tot && z.f === e.f) continue;
+    const vorher = frueher(z); // zurückgeholt: diese Fassung ist alt, das Neuere der anderen gilt; kennt sie niemand, wird gefragt
+    const v = zurueck ? vorher.find(([f]) => f === e.f)?.[1] || unbekannt(e.f) : plus(z.v); buch.zeilen[u] = { id: e.id, f: e.f, v, war: vorher };
   }
-  function geloescht(k: string, x: Item, b: Bereich) { return !meine.has(k) && (weggeworfen.has(x.id) || (gemerkt[k] !== undefined && gemerkt[k] === fa(b, x))); }
-  for (const b of BEREICHE) fertig[b] = (dort[b] || []).filter((x) => {
-    const k = schluessel(b, x.id), f = fa(b, x), m = meine.get(k);
-    if (geloescht(k, x, b)) return false; // hier gelöscht, dort unverändert: kommt nicht zurück
-    if (b === "documents" && wartet.has(x.id)) return false; if (b === "relations" && (wartet.has(String(x.fromId)) || wartet.has(String(x.toId)))) return false;
-    if (m !== undefined && m !== f) { // verschieden: wessen Fassung baut auf der anderen auf?
-      if (kennt[k] === m || zettel.entschieden[k]?.includes(m)) basis[k] = m; // das andere Gerät kannte meine Fassung schon bzw. der Mensch hat sie dort verworfen → seine gilt
-      else if (gemerkt[k] !== undefined) basis[k] = gemerkt[k];
-    }
-    return true;
-  });
-  const weg = ersetzteBezuege(dort, hier), eigene = weg.size ? { ...hier, relations: hier.relations.filter((r) => !weg.has(r.id)) } : hier;
-  return { hier: eigene, dort: fertig, basis, warten };
-}
-/** Unterschiede, die sich ohne den Menschen klären: Baut die andere Fassung auf meiner auf, gilt sie; hat sich dort nichts geändert, bleibt meine. Der Rest wird gefragt. Auch für Einträge, die beim
- *  Zusammenführen eine neue Nummer bekamen. */
-export function vonSelbst(plan: AbgleichPlan, dort: Akte, gemerkt: Basis, zettel: Zettel, ich: string): { wahl: Record<string, Seite>; offen: Konflikt[] } {
-  const kennt = zettel.kennt[ich] || {}, zurueck = Object.fromEntries(Object.entries(plan.umbenannt).map(([alt, neu]) => [neu, alt])), wahl: Record<string, Seite> = {}, offen: Konflikt[] = [];
-  for (const k of plan.konflikte) { const m = fa(k.bereich, k.hier), altId = zurueck[k.id] || k.id, altK = schluessel(k.bereich, altId), x = (dort[k.bereich] || []).find((y) => y.id === altId);
-    if (kennt[k.schluessel] === m || zettel.entschieden[k.schluessel]?.includes(m)) wahl[k.schluessel] = "dort"; else if (x && gemerkt[altK] === fa(k.bereich, x)) wahl[k.schluessel] = "hier"; else offen.push(k); }
-  return { wahl, offen };
-}
-/** Ein ganzer Schritt: planen, von selbst klären, anwenden. `antwort` = was der Mensch entschieden hat. */
-export function zusammenfuehren(v: Vorbereitet, dort: Akte, gemerkt: Basis, zettel: Zettel, ich: string, antwort: Record<string, Seite> = {}): { akte: Akte; plan: AbgleichPlan; offen: Konflikt[]; gemerkt: Basis; entschieden: Record<string, string[]>; anders: boolean } {
-  const plan = abgleichPlanen(v.hier, v.dort, v.basis), s = vonSelbst(plan, dort, gemerkt, zettel, ich), wahl: Record<string, Seite> = { ...s.wahl }, entschieden: Record<string, string[]> = {}, offen: Konflikt[] = [];
-  for (const k of s.offen) { const a = antwort[k.schluessel]; if (!a) { offen.push(k); continue; } wahl[k.schluessel] = a; entschieden[k.schluessel] = [fa(k.bereich, a === "hier" ? k.dort : k.hier)]; }
-  const akte = abgleichAnwenden(plan, wahl, v.basis).akte, zurueck = Object.fromEntries(Object.entries(plan.umbenannt).map(([alt, neu]) => [neu, alt])), zu = new Set(offen.flatMap((k) => [k.schluessel, schluessel(k.bereich, zurueck[k.id] || k.id)]));
-  return { akte, plan, offen, gemerkt: uebernommen(gemerkt, dort, v.dort, zu), entschieden, anders: JSON.stringify(fassungen(akte)) !== JSON.stringify(fassungen(v.hier)) || v.hier.relations.length !== akte.relations.length };
-}
-/** Nach dem Zusammenführen: was von diesem Gerät jetzt als übernommen gilt. Nicht dabei: was noch auf seine Datei wartet und worüber der Mensch noch entscheiden muss. */
-export function uebernommen(gemerkt: Basis, dort: Akte, fertig: Akte, offen: ReadonlySet<string>): Basis {
-  const o: Basis = {}, da = new Set(BEREICHE.flatMap((b) => (fertig[b] || []).map((x) => schluessel(b, x.id))));
-  for (const b of BEREICHE) for (const x of dort[b] || []) { const k = schluessel(b, x.id); if (da.has(k) && !offen.has(k)) o[k] = fa(b, x); else if (gemerkt[k] !== undefined) o[k] = gemerkt[k]; }
-  return o;
+  for (const [u, z] of Object.entries(buch.zeilen)) if (!l.e.has(u) && !z.tot) { if (zurueck) delete buch.zeilen[u]; /* fehlt nur, weil der Stand alt ist: kommt wieder */ else buch.zeilen[u] = { id: z.id, f: "", v: plus(z.v), tot: 1, war: frueher(z).slice(0, 4) }; }
 }
 
+// ---------- Fächer ----------
+const FAECHER: Record<Bereich, number> = { documents: 24, records: 8, relations: 8, memoryDrafts: 1, linkDecisions: 1 }, LOESCHUNG = /gelöscht|geleert|abgleich|sicherung|backup/i;
+const fachNr = (u: string, n: number) => parseInt(fingerabdruck(u).slice(0, 8), 16) % n;
+/** Der Stand dieses Geräts, in Fächer geteilt: eine Änderung berührt nur ihr Fach. */
+export function faecher(akte: Akte, l: Lage, buch: Buch): Record<string, Fachinhalt> {
+  const aus: Record<string, Fachinhalt> = { s: {} }, in_ = (f: string) => (aus[f] ||= {});
+  for (const [u, e] of [...l.e].sort(([a], [b]) => (a < b ? -1 : 1))) { const z = buch.zeilen[u]; if (z && !z.tot) (in_(`${KURZ[e.b]}${fachNr(u, FAECHER[e.b])}`).e ||= {})[u] = { b: e.b, x: e.x, v: z.v }; }
+  for (const u of Object.keys(buch.zeilen).sort()) if (buch.zeilen[u].tot) (in_("tot").tot ||= {})[u] = buch.zeilen[u].v;
+  const tafel = tafelAus(l.uid); for (const p of akte.auditLog || []) { const u = l.uid.get(String(p.recordId || "")); if (!u || !l.e.has(u) || LOESCHUNG.test(String(p.action || "")) || p.geloescht) continue; (in_(`p${String(p.at || "").slice(0, 7)}`).auditLog ||= []).push(kennungenErsetzen(p, tafel)); }
+  const buchungen = new Set<string>(); for (const e of l.e.values()) if (e.b === "relations") for (const id of [String(e.x.fromId), String(e.x.toId)]) if (l.buchungen.has(id)) buchungen.add(id);
+  if (buchungen.size) aus.s.buchungen = [...buchungen].sort(); if (akte.aktenBereiche) aus.s.aktenBereiche = akte.aktenBereiche; return aus;
+}
+/** Setzt den Stand eines anderen Geräts zusammen. */
+export function fernAus(geraet: string, name: string, l: Fachinhalt[], will: string[] = []): Fern {
+  const a: Fern = { geraet, name, e: new Map(), tot: new Map(), auditLog: [], buchungen: new Set(), will: new Set(will) };
+  for (const f of l) { for (const [u, e] of Object.entries(f.e || {})) a.e.set(u, e); for (const [u, v] of Object.entries(f.tot || {})) a.tot.set(u, v); a.auditLog.push(...(f.auditLog || [])); for (const b of f.buchungen || []) a.buchungen.add(b); if (f.aktenBereiche) a.aktenBereiche = f.aktenBereiche; } return a;
+}
+
+// ---------- Dasselbe auf zwei Geräten angelegt ----------
+type Original = { checksum?: string } | null | undefined;
+export const summenVon = (x: Item): string[] => [x.checksum, (x.original as Original)?.checksum].filter((s): s is string => typeof s === "string" && !!s);
+/** Woran man erkennt, dass zwei Einträge mit verschiedener Kennung dasselbe sind: dieselbe Datei, derselbe Kalender-Eintrag, oder Wort für Wort derselbe Eintrag mit anderer Nummer. */
+function merkmal(b: Bereich, x: Item): string[] {
+  if (b === "documents") return [x.checksum, x.bereinigtVon].filter((s): s is string => typeof s === "string" && !!s).map((s) => `datei|${s}`);
+  if (b !== "records") return []; const q = (x.data as { kalenderQuelle?: { anbieter?: string; kalenderId?: string; eintragId?: string } } | undefined)?.kalenderQuelle; if (q?.eintragId) return [`kal|${q.anbieter}|${q.kalenderId}|${q.eintragId}`];
+  return x.createdAt ? [`inhalt|${String(x.recordType)}|${String(x.createdAt)}|${fingerabdruck(stabil(x.data ?? null))}`] : [];
+}
+/** Legt gleiche Einträge auf eine gemeinsame Kennung (die kleinere). Nur wenn auf beiden Seiten genau einer passt. Gibt die umbenannten eigenen zurück. */
+function gleicheFinden(l: Lage, buch: Buch, fern: Fern): Map<string, string> {
+  const hier = new Map<string, string[]>(), dort = new Map<string, string[]>(), um = new Map<string, string>(), in_ = (m: Map<string, string[]>, k: string, u: string) => m.set(k, [...(m.get(k) || []), u]);
+  for (const [u, e] of l.e) if (!fern.e.has(u) && !fern.tot.has(u)) for (const k of merkmal(e.b, e.x)) in_(hier, k, u); if (!hier.size) return um;
+  for (const [u, e] of fern.e) if (!buch.zeilen[u]) for (const k of merkmal(e.b, e.x)) in_(dort, k, u);
+  const fertig = new Set<string>(); for (const [k, d] of dort) { const h = hier.get(k); if (h?.length !== 1 || d.length !== 1 || fertig.has(h[0]) || fertig.has(d[0])) continue; fertig.add(h[0]).add(d[0]); if (h[0] < d[0]) buch.gleich[d[0]] = h[0]; else { buch.gleich[h[0]] = d[0]; um.set(h[0], d[0]); } }
+  return um;
+}
+/** Ein anderes Gerät benutzt vielleicht noch die ältere Kennung desselben Eintrags. */
+function uebersetzt(fern: Fern, gleich: Record<string, string>): Fern {
+  const ziel = (u: string) => { for (let i = 0; i < 20 && gleich[u] && gleich[u] !== u; i++) u = gleich[u]; return u; }, tafel: Record<string, string> = Object.create(null); let n = 0;
+  for (const u of [...fern.e.keys(), ...fern.tot.keys()]) { const z = ziel(u); if (z !== u && !fern.e.has(z)) { tafel[u] = z; n++; } } if (!n) return fern;
+  return { ...fern, e: new Map([...fern.e].map(([u, e]) => [tafel[u] || u, { ...e, x: kennungenErsetzen(e.x, tafel) }])), tot: new Map([...fern.tot].filter(([u]) => !tafel[u] || !fern.e.has(u)).map(([u, v]) => [tafel[u] || u, v])), auditLog: kennungenErsetzen(fern.auditLog, tafel) };
+}
+
+// ---------- Zusammenführen ----------
+/** Unterscheiden sich zwei Fassungen nur in dem, was die App selbst nachträgt, fragt niemand: es gilt auf beiden Geräten dieselbe. */
+const NEBENSACHE = ["updatedAt", "addedAt", "createdAt", "textAuszug", "source", "gelesenAm"] as const;
+const wesentlich = (x: Item) => { const o: Item = { ...x }; for (const k of NEBENSACHE) delete o[k]; return stabil(o); };
+export type Ergebnis = { akte: Akte; buch: Buch; /** die Akte hat sich geändert und muss geschrieben werden */ anders: boolean; neu: number; uebernommen: number; offen: Unterschied[]; /** Dokumente, deren Datei noch fehlt */ warten: string[]; /** Prüfsummen, die fehlen */ will: string[]; benutzt: string[] };
 /**
- * Zurückgeholt (Hinweis der Geld-Sitzung 30.12.2026): Nach einer eingelesenen älteren Sicherung ist dieses Gerät älter als das, was sich alle über es gemerkt haben. Ohne diese Prüfung sähe das
- * Alte wie eine neue Änderung aus und überschriebe das Neuere, und Fehlendes sähe wie gelöscht aus. Erkannt am Protokoll: der jüngste Eintrag der letzten Runde fehlt.
+ * Führt den Stand eines anderen Geräts in diese Akte. `buch` muss nachgetragen sein und wird nicht verändert. `dateiDa` = diese Datei liegt hier oder ist geholt. `antworten` = Entscheidungen des
+ * Menschen, Schlüssel `uid|gerät`.
  */
-export const spurVon = (akte: Akte, zeit: number): Spur => ({ protokoll: (akte.auditLog || []).reduce<Item | null>((a, e) => (!a || String(e.at || "") >= String(a.at || "") ? e : a), null)?.id || "", zeit, fassungen: fassungen(akte) });
-export const zurueckgeholt = (akte: Akte, spur: Spur | null | undefined) => !!spur?.protokoll && !(akte.auditLog || []).some((e) => e.id === spur.protokoll);
-/** Nach dem Zurückholen: für Einträge, die hier älter sind als in der letzten Runde und seither nicht bearbeitet wurden, gilt die Fassung des anderen Geräts. Bearbeitete werden gefragt. */
-export function nachZurueckholen(hier: Akte, spur: Spur, zettel: Zettel, ich: string): Zettel {
-  const kennt: Basis = {}; for (const b of BEREICHE) for (const x of hier[b] || []) { const k = schluessel(b, x.id), f = fa(b, x), t = Date.parse(String(x.updatedAt || "")); if (spur.fassungen[k] !== undefined && spur.fassungen[k] !== f && !(t > spur.zeit)) kennt[k] = f; }
-  return { ...zettel, kennt: { ...zettel.kennt, [ich]: kennt } };
+export function zusammenfuehren(akte: Akte, buchVorher: Buch, fernRoh: Fern, o: { ohne?: ReadonlySet<string>; dateiDa: (summe: string) => boolean; antworten?: Record<string, Antwort> }): Ergebnis {
+  const buch: Buch = { ...buchVorher, zeilen: { ...buchVorher.zeilen }, gleich: { ...buchVorher.gleich } }, a: Akte = { ...akte }; let l = lageVon(a, o.ohne), anders = false, neu = 0, uebernommen = 0;
+  // 1. Dasselbe unter zwei Kennungen
+  const um = gleicheFinden(l, buch, uebersetzt(fernRoh, buch.gleich)); if (um.size) {
+    for (const b of BEREICHE) a[b] = (a[b] || []).map((x) => { const z = um.get(uidVon(b, x)); if (!z) return x; const y = { ...x }; delete y.ursprung; return eigen(b, y) === z ? y : { ...y, ursprung: z }; });
+    for (const [von, nach] of um) { buch.zeilen[nach] = buch.zeilen[von]; delete buch.zeilen[von]; } l = lageVon(a, o.ohne); for (const [u, e] of l.e) { const z = buch.zeilen[u]; if (z && !z.tot && z.f !== e.f) buch.zeilen[u] = { ...z, f: e.f, wie: undefined }; /* nur die Schreibweise der Verweise */ } anders = true;
+  }
+  const fern = uebersetzt(fernRoh, buch.gleich), nimm = new Map<string, Eintrag>(), offen: Unterschied[] = [], warten: string[] = [], will = new Set<string>(), benutzt: string[] = [], plus = (v: Geschichte): Geschichte => ({ ...v, [buch.ich]: ++buch.n });
+  const setzen = (u: string, z: Partial<Zeile>) => { buch.zeilen[u] = { ...buch.zeilen[u], ...z } as Zeile; };
+  // 2. Was gilt?
+  for (const [u, p] of fern.e) {
+    if (p.b === "relations") continue; const z = buch.zeilen[u], hier = l.e.get(u), pf = fingerabdruck(p.x); let x = p.x, v = p.v;
+    if (z?.tot) continue; // hier gelöscht: kommt nicht zurück
+    if (z && hier) {
+      if (z.f === pf || z.wie === pf) { setzen(u, { v: beide(z.v, p.v) }); continue; }
+      const dortNeuer = enthaelt(p.v, z.v), hierNeuer = enthaelt(z.v, p.v); if (hierNeuer && !dortNeuer) continue;
+      if (hierNeuer === dortNeuer) { // nebeneinander entstanden
+        const k = `${u}|${fern.geraet}`, w = o.antworten?.[k], nurHier = !!hier.x.ausDatei, nurDort = !!p.x.ausDatei; v = beide(z.v, p.v);
+        if (nurDort && !nurHier) continue; // das andere Gerät ergänzt seinen Eintrag aus diesem und schickt ihn zurück
+        if (nurHier && !nurDort) { x = { ...wirklicherEintrag(hier.x as never, p.x as never, (akte.auditLog || []).map((e) => (e.recordId === hier.id ? { ...e, recordId: u } : e))), id: u }; if (fingerabdruck(x) !== pf) v = plus(v); }
+        else if (wesentlich(hier.x) === wesentlich(p.x)) { const zh = String(zeitVon(hier.x) || ""), zd = String(zeitVon(p.x) || ""); if (zh > zd || (zh === zd && z.f > pf)) { setzen(u, { v }); continue; } }
+        else if (w && w.hier === z.f && w.dort === pf) { if (w.wahl === "hier") { benutzt.push(k); setzen(u, { v: plus(v) }); continue; } }
+        else { offen.push({ uid: u, geraet: fern.geraet, name: fern.name, titel: titelVon(p.b, { ...hier.x, id: hier.id }).replace(/^[\p{L}_-]+: /u, ""), hier: z.f, dort: pf, hierZeit: zeitVon(hier.x), dortZeit: zeitVon(p.x) }); continue; }
+      }
+    }
+    const fehlt = p.b === "documents" ? summenVon(x).filter((s) => !o.dateiDa(s)) : []; if (fehlt.length) { warten.push(u); for (const s of fehlt) will.add(s); continue; }
+    nimm.set(u, { b: p.b, x, v });
+  }
+  const daNachher = new Set([...l.e.keys(), ...nimm.keys(), ...l.buchungen]), kante = (x: Item) => [x.fromType, x.fromId, x.toType, x.toId, x.relationType].join("|"), kanten = new Set([...l.e.values()].filter((e) => e.b === "relations").map((e) => kante(e.x)));
+  for (const [u, p] of fern.e) { if (p.b !== "relations") continue; const z = buch.zeilen[u], pf = fingerabdruck(p.x); if (z?.tot) continue;
+    if (z && l.e.has(u)) { if (z.f === pf || z.wie === pf) { setzen(u, { v: beide(z.v, p.v) }); continue; } if (enthaelt(z.v, p.v) && !enthaelt(p.v, z.v)) continue; if (!enthaelt(p.v, z.v) && z.f > pf) { setzen(u, { v: beide(z.v, p.v) }); continue; } } else if (kanten.has(kante(p.x))) continue; // dieselbe Verbindung gibt es schon
+    if (daNachher.has(String(p.x.fromId)) && daNachher.has(String(p.x.toId))) nimm.set(u, { ...p, v: z ? beide(z.v, p.v) : p.v }); }
+  // Dort gelöste Verknüpfungen lösen sich auch hier – nur, wenn beide Enden dort noch stehen (sonst wurde dort ein Eintrag gelöscht, und hier bleibt alles)
+  const los = new Set<string>(); for (const [u, v] of fern.tot) { const e = l.e.get(u), z = buch.zeilen[u]; if (e?.b !== "relations" || !z || z.tot || !enthaelt(v, z.v)) continue; if ([String(e.x.fromId), String(e.x.toId)].every((id) => fern.e.has(id) || fern.buchungen.has(id))) { los.add(u); buch.zeilen[u] = { id: z.id, f: "", v, tot: 1 }; } }
+  // 3. Nummern vergeben und eintragen
+  if (nimm.size || los.size) {
+    anders = true; const belegt = new Set(l.uid.keys()), nach = new Map<string, string>([...l.uid].map(([id, u]) => [u, id])), hoch: Record<string, number> = {}; for (const id of belegt) { const m = NUMMER.exec(id); if (m) hoch[m[1]] = Math.max(hoch[m[1]] || 0, Number(m[2])); }
+    for (const u of nimm.keys()) { if (nach.has(u)) continue; let id = /^[a-z]:([A-Z]{2,7}-\d{6})@/.exec(u)?.[1] || u; const m = NUMMER.exec(id); if (m && belegt.has(id)) { do id = `${m[1]}-${String(hoch[m[1]] = (hoch[m[1]] || 0) + 1).padStart(6, "0")}`; while (belegt.has(id)); } else if (m) hoch[m[1]] = Math.max(hoch[m[1]] || 0, Number(m[2])); belegt.add(id); nach.set(u, id); }
+    const tafel = tafelAus(nach);
+    const heim = (e: Eintrag, u: string, hier: Item | undefined): Item => { const id = nach.get(u)!; let y: Item = { ...kennungenErsetzen(e.x, tafel), id }; if (e.b === "documents") { y = hier ? mitLokalenFeldern("documents", y, hier) : { ...y, storedPath: "" }; if (hier?.volltext) y.volltext = hier.volltext; const s = y.aussortiert as { am: string } | null | undefined, h = hier?.aussortiert as { am: string } | null | undefined; if (s) y.aussortiert = h && h.am === s.am ? h : { am: s.am, vorherPfad: String(hier?.storedPath || ""), verschoben: false }; } if (eigen(e.b, y) !== u) y.ursprung = u; return y; };
+    for (const b of BEREICHE) { const da = new Set<string>(), liste = (a[b] || []).flatMap((x) => { const u = uidVon(b, x), e = nimm.get(u); if (los.has(u)) return []; if (!e || e.b !== b || !l.e.has(u)) return [x]; da.add(u); uebernommen++; return [heim(e, u, x)]; }); for (const [u, e] of nimm) if (e.b === b && !da.has(u)) { neu++; liste.push(heim(e, u, undefined)); } a[b] = liste; }
+    termineEntdoppeln(akte.records as never, a as never); // derselbe Termin auf beiden Geräten eingetragen: der eigene bleibt, der andere kommt nicht dazu
+    a.sequences = zaehlerNachziehen(a.records, akte.sequences) as Record<string, number>;
+    const ids = new Set((akte.auditLog || []).map((e) => e.id)), dazu = fern.auditLog.filter((e) => !ids.has(e.id) && nach.has(String(e.recordId))).map((e) => kennungenErsetzen(e, tafel)); if (dazu.length) a.auditLog = [...(akte.auditLog || []), ...dazu].sort((x, y) => String(y.at || "").localeCompare(String(x.at || "")));
+    const nachher = lageVon(a, o.ohne); for (const [u, e] of nimm) { const n = nachher.e.get(u), z = buch.zeilen[u], pf = fingerabdruck(e.x); buch.zeilen[u] = n ? { id: n.id, f: n.f, v: e.v, ...(n.f !== pf ? { wie: pf } : {}), ...(z ? { war: frueher(z) } : {}) } : { id: nach.get(u) || "", f: "", v: e.v, tot: 1 }; }
+    for (const [u, n] of nachher.e) { const z = buch.zeilen[u]; if (z && !z.tot && !nimm.has(u) && z.f !== n.f) buch.zeilen[u] = { ...z, f: n.f }; } // ein Verweis fand jetzt sein Ziel
+  }
+  const bereiche = fern.aktenBereiche ? aktenBereicheZusammenfuehren(a.aktenBereiche, fern.aktenBereiche) : null; if (bereiche && stabil(bereiche) !== stabil(a.aktenBereiche ?? null)) { a.aktenBereiche = bereiche; anders = true; }
+  return { akte: a, buch, anders, neu, uebernommen, offen, warten, will: [...will], benutzt };
 }
 
-/** Prüfsummen aller Dateien, die eine Akte braucht (gezeigte Fassung und aufgehobenes Original). */
-export function summen(akte: Akte): Map<string, Item> { const m = new Map<string, Item>(); for (const d of akte.documents) for (const s of [d.checksum, (d.original as { checksum?: string } | null | undefined)?.checksum]) if (typeof s === "string" && s && !m.has(s)) m.set(s, d); return m; }
-/** Was hinausgehen soll: Dateien, die hier liegen und mindestens einem anderen Gerät fehlen; kleine zuerst, damit schnell viele Briefe ankommen. `gelöscht` auf dem anderen Gerät = nicht noch einmal schicken. */
-export function hinaus(hier: Akte, andere: Array<{ akte: Akte; zettel: Zettel }>, ich: string): string[] {
-  const groesse = (d: Item) => Number(d.sizeBytes || 0), aus: Array<[string, number]> = [];
-  for (const [s, d] of summen(hier)) if (andere.some((a) => !summenVon(a.akte).has(s) && (a.zettel.kennt[ich] || {})[schluessel("documents", d.id)] !== fa("documents", d))) aus.push([s, groesse(d)]);
-  return aus.sort((a, b) => a[1] - b[1]).map(([s]) => s);
+/** Welche Dateien hinausgehen: was ein anderes Gerät ausdrücklich will, und was ihm nach seinem Stand fehlt. Kleine zuerst, damit schnell viele Briefe ankommen. */
+export function hinaus(l: Lage, buch: Buch, andere: Fern[]): string[] {
+  const groesse = new Map<string, number>(), aus = new Set<string>(); for (const e of l.e.values()) if (e.b === "documents") for (const s of summenVon(e.x)) if (!groesse.has(s)) groesse.set(s, Number(e.x.sizeBytes || 0));
+  for (const roh of andere) { const g = uebersetzt(roh, buch.gleich), hat = new Set([...g.e.values()].filter((p) => p.b === "documents").flatMap((p) => summenVon(p.x))); for (const s of g.will) if (groesse.has(s)) aus.add(s);
+    for (const [u, e] of l.e) { if (e.b !== "documents" || g.tot.has(u)) continue; const p = g.e.get(u), z = buch.zeilen[u]; if (p && z && enthaelt(p.v, z.v)) continue; for (const s of summenVon(e.x)) if (!hat.has(s)) aus.add(s); } }
+  return [...aus].sort((x, y) => groesse.get(x)! - groesse.get(y)! || (x < y ? -1 : 1));
 }
-const SUMMEN = new WeakMap<Akte, Set<string>>(); const summenVon = (a: Akte) => { let s = SUMMEN.get(a); if (!s) SUMMEN.set(a, s = new Set(summen(a).keys())); return s; };

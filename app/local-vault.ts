@@ -157,6 +157,7 @@ type VaultIndex = {
   version: 5;
   /** Zähler je Schreibvorgang (A3): wer ein älteres Register zurückschreibt, bekommt einen Konflikt statt die Änderungen anderer zu überschreiben. */
   revision: number;
+  /** 2.28.154: wechselt, wenn ein früheres Verzeichnis zurückgeholt wurde – daran merkt der Abgleich über den Server, dass dieser Stand älter ist als der zuletzt abgeglichene */ linie?: string;
   proTresorId?: string | null;
   modelVersion: typeof FAMILY_DATA_MODEL_VERSION;
   updatedAt: string;
@@ -1296,6 +1297,7 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
   }
   // Wiederherstellung („beliebig“) schreibt die Sicherung unverändert zurück, auch ihren Stand; sonst zählt der Stand hoch.
   index.revision = options?.revision === "beliebig" ? (index.revision ?? 0) : existingRevision + 1;
+  if (options?.rettung) index.linie = crypto.randomUUID();
   // 2.28.122 (Erledigt-Merker): Merkmale erledigter/archivierter/gelöschter Termine nachziehen – an EINER Stelle für jedes Schreiben
   if (Array.isArray(index.records)) { const m = merkerPflegen(index.kalenderErledigt as ErledigtMerker[] | undefined, index.records); if (m.length || index.kalenderErledigt) index.kalenderErledigt = m; }
   index.version = 5;
@@ -5375,10 +5377,10 @@ async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe:
 }
 
 /** Stufe C (Plan 08.11.): Akte für den Abgleich mit der gemeinsamen Festplatte – nur die Bereiche, die zwischen Geräten wandern. */
-export async function akteFuerAbgleich(handle: FileSystemDirectoryHandle): Promise<{ akte: AbgleichAkte; revision: number }> {
+export async function akteFuerAbgleich(handle: FileSystemDirectoryHandle): Promise<{ akte: AbgleichAkte; revision: number; linie: string }> {
   const index = await readIndex(handle);
   const akte = { documents: index.documents, records: index.records, relations: index.relations, memoryDrafts: index.memoryDrafts, linkDecisions: index.linkDecisions, sequences: index.sequences, aktenBereiche: aktenBereicheLesen(index.aktenBereiche), auditLog: index.auditLog } as unknown as AbgleichAkte;
-  return { akte: structuredClone(akte), revision: index.revision ?? 0 };
+  return { akte: structuredClone(akte), revision: index.revision ?? 0, linie: index.linie || "" };
 }
 /** Schreibt das Ergebnis eines Abgleichs; bricht ab, wenn die Akte seit dem Lesen geändert wurde (nichts wird halb geschrieben). */
 export async function akteNachAbgleichSchreiben(handle: FileSystemDirectoryHandle, akte: AbgleichAkte, revisionVorher: number, action: string, details: string) {

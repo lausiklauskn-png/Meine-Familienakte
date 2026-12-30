@@ -42,7 +42,7 @@ export function LaufwerkKarteWennEingerichtet(p: Parameters<typeof LaufwerkKarte
     return () => { lebt = false; }; }, [da]);
   // Plan 02.12.2026 P7: ohne eingerichteten Weg ein Knopf „Geräte abgleichen“, der die Wahl öffnet (auch über die Einrichten-Leiste).
   if (da === false) return <article className="card security-action-card" data-geraete-abgleichen-karte><div className="security-card-heading"><h2>Abgleichen ohne Server</h2></div>
-    <button type="button" className="button secondary" onClick={() => { abgleichWaehlen(); setDa(true); }} data-geraete-abgleichen>Festplatte, Paket oder Netz …</button></article>;
+    <button type="button" className="button secondary" onClick={() => { abgleichWaehlen(); setDa(true); }} data-geraete-abgleichen>Andere Wege …</button></article>;
   return da ? <LaufwerkKarte {...p}/> : null;
 }
 export function LaufwerkKarte({ aktiv, appVersion, busy, onBusy, onNotice, onRefresh, onDrucken }: {
