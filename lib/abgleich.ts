@@ -178,7 +178,10 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
   // Früher umbenannte Einträge findet ein späterer Abgleich an Art und Anlagezeit wieder.
   // 2.28.154: Beim Einlesen eines Kalenders bekommen viele Termine dieselbe Anlagezeit. Dann entscheidet der Inhalt, sonst zeigte „früher umbenannt“ auf einen falschen Termin und einer ging verloren.
   const anlageArt = (r: Item) => `${String(r.recordType)}|${String(r.createdAt)}`, gruppe = (l: Item[]) => { const m = new Map<string, Item[]>(); for (const r of l) if (typeof r.createdAt === "string") m.set(anlageArt(r), [...(m.get(anlageArt(r)) || []), r]); return m; }, hierGruppe = gruppe(hier.records), dortGruppe = gruppe(dort.records), vergebenHier = new Set<string>();
-  const frueherVon = (r: Item): Item | undefined => { const k = anlageArt(r), h = hierGruppe.get(k) || [], d = dortGruppe.get(k) || []; if (h.length === 1 && d.length === 1) return h[0]; const f = stabil(r.data ?? null), t = h.filter((x) => !vergebenHier.has(x.id) && !d.some((y) => y.id === x.id) && stabil(x.data ?? null) === f); return t.length ? t[0] : undefined; };
+  const frueherVon = (r: Item): Item | undefined => { const k = anlageArt(r), h = hierGruppe.get(k) || [], d = dortGruppe.get(k) || []; if (h.length === 1 && d.length === 1) return h[0]; const frei = h.filter((x) => !vergebenHier.has(x.id) && !d.some((y) => y.id === x.id)), f = stabil(r.data ?? null), ohneNr = (s: string) => s.replace(/[A-Z]{0,7}-\d{6}/g, "#");
+    // Die feste Kennung zuerst; danach der Inhalt, zuletzt der Inhalt ohne Nummern (beim Umnummerieren wandern auch die Verweise im Eintrag mit, z. B. das Konto einer Buchung). Sonst stünde dieselbe Buchung nach dem zweiten Einlesen doppelt da.
+    if ((globalThis as { __frueherAlt?: boolean }).__frueherAlt) return frei.find((x) => stabil(x.data ?? null) === f); // Schalter: Gegenprobe
+    return frei.find((x) => uidVon("records", x) === uidVon("records", r)) || frei.find((x) => stabil(x.data ?? null) === f) || frei.find((x) => ohneNr(stabil(x.data ?? null)) === ohneNr(f)); };
   for (const r of dort.records) {
     const da = hierRec.get(r.id), m = NUMMER.exec(r.id);
     if (!m || (da && da.createdAt === r.createdAt)) continue;
