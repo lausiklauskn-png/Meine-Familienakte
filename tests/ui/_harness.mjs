@@ -243,6 +243,10 @@ export async function vollsicherungStarten(page, art = "lesbar", passwort = "") 
 }
 
 /** Knopf „Neu“: am Handy liegt er seit 2.28.68 hinter „‹“ in der Aufklappleiste (Platz für „Pseudo“). */
+/** App verlassen (Bildschirm aus, andere App vorn, Fenster klein) und zurückkommen. */
+const sicht = (page, wert) => page.evaluate((wert) => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => wert }); Object.defineProperty(document, "hidden", { configurable: true, get: () => wert === "hidden" }); document.dispatchEvent(new Event("visibilitychange")); }, wert);
+export const verlassen = (page) => sicht(page, "hidden");
+export const zurueckkommen = (page) => sicht(page, "visible");
 export async function neuKnopf(page) {
   const k = page.locator(".neu-knopf-schalter");
   if (!(await k.isVisible())) { const a = page.locator("[data-kopf-auf]"); if (await a.isVisible()) { await a.click(); await page.waitForTimeout(250); } }

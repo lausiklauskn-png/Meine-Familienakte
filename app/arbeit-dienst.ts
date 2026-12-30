@@ -3,7 +3,7 @@
  *  und „Anhalten“, der Prozessor bleibt wach, und die Seite friert nicht ein. Windows: der Befehl `fa_wach` hält das System wach (der Bildschirm darf aus). Browser: läuft,
  *  solange die Seite lebt.
  *  Jede Aufgabe endet sicher: `mitDienst` meldet sich auch nach einem Fehler ab, und ein Dienst, der nicht antwortet, hält die Arbeit nie auf. */
-type Aufgabe = { signal: AbortSignal; grund: string; stand(text?: string, i?: number, n?: number): void; titel(t: string): void; ende(): void };
+type Aufgabe = { signal: AbortSignal; grund: string; geschuetzt?: boolean; stand(text?: string, i?: number, n?: number): void; titel(t: string): void; ende(): void };
 type ProHintergrund = { verfuegbar(): boolean; beginnen(a: { art: string; titel: string; text?: string }): Promise<Aufgabe> };
 type FertigPlugin = { fertig?(a: { titel: string; text: string }): Promise<unknown> };
 type Invoke = (c: string, a?: unknown) => Promise<unknown>;
@@ -18,7 +18,9 @@ export type Arbeit = {
   /** Stand in der Mitteilung; der Titel wechselt nur, wenn er mitkommt. */
   stand(text: string, n?: number, gesamt?: number, titel?: string): void;
   /** Der Nutzer tippte in der Mitteilung „Anhalten“. Läuft nur Androids Tagesgrenze ab (6 Stunden), geht die Arbeit ohne Dienst weiter. */
-  signal: AbortSignal; ende(): Promise<void> };
+  signal: AbortSignal; ende(): Promise<void>;
+  /** Android ließ den Dienst nicht zu (App schon zu lange verdeckt): was jetzt beginnt, kann jederzeit einfrieren. Nur Android; sonst immer false. */
+  verweigert(): boolean };
 /** So lange wartet der Start höchstens auf den Dienst (und auf Androids Frage nach Mitteilungen), dann beginnt die Arbeit. */
 const START_FRIST = 3000;
 async function beginnen(art: string, titel: string, text = "", beiAnhalten?: (grund: string) => void): Promise<Arbeit> {
@@ -27,7 +29,7 @@ async function beginnen(art: string, titel: string, text = "", beiAnhalten?: (gr
   if (!h) {
     const w = windowsWach(); let an = false;
     if (w) { an = true; if (++windowsNutzer === 1) await w("fa_wach", { an: true }).catch(() => undefined); }
-    return { signal: halt.signal, stand: () => undefined, ende: async () => { if (zu) return; zu = true; if (an && --windowsNutzer === 0) await w!("fa_wach", { an: false }).catch(() => undefined); } };
+    return { signal: halt.signal, verweigert: () => false, stand: () => undefined, ende: async () => { if (zu) return; zu = true; if (an && --windowsNutzer === 0) await w!("fa_wach", { an: false }).catch(() => undefined); } };
   }
   let da: Aufgabe | null = null, letzter: [string, number, number, string?] | null = null;
   const stand = (t: string, n = 0, gesamt = 0, neu?: string) => { letzter = [t, n, gesamt, neu]; if (!da || zu) return; if (neu) da.titel(neu); da.stand(t, n, gesamt); };
@@ -37,12 +39,12 @@ async function beginnen(art: string, titel: string, text = "", beiAnhalten?: (gr
     if (letzter) stand(...letzter);
   }).catch(() => undefined);
   await Promise.race([kommt, new Promise<void>((r) => setTimeout(r, START_FRIST))]);
-  return { signal: halt.signal, stand, ende: async () => { if (zu) return; zu = true; da?.ende(); } };
+  return { signal: halt.signal, verweigert: () => da?.geschuetzt === false, stand, ende: async () => { if (zu) return; zu = true; da?.ende(); } };
 }
 /** Eine Aufgabe mit Dienst; er endet danach immer, auch nach einem Fehler. */
 export async function mitDienst<T>(o: { art: string; titel: string; text?: string }, arbeit: (a: Arbeit) => Promise<T>): Promise<T> {
   if ((globalThis as { __hintergrundAlt?: boolean }).__hintergrundAlt) return arbeit( // Schalter nur für die Gegenprobe: ohne Dienst wie bis 2.28.144
-    { signal: new AbortController().signal, stand: () => undefined, ende: async () => undefined });
+    { signal: new AbortController().signal, verweigert: () => false, stand: () => undefined, ende: async () => undefined });
   const a = await beginnen(o.art, o.titel, o.text);
   try { return await arbeit(a); } finally { await a.ende(); }
 }

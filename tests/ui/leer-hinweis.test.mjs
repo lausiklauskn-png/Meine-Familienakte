@@ -3,13 +3,13 @@
 // C Dateispeicher leer, Einrichtung noch da → die selbsttätige Sicherung ersetzt die gute nicht, „Jetzt sichern“ entfernt sie nicht.
 // Gegenprobe (GEGEN=1, 2, 3): alter Stand über __bestandAlt – muss rot werden.
 import { vaultFixture } from "./_vault-fixture.mjs"; import { capacitorStub } from "./_capacitor-stub.mjs"; import { ordnerStub } from "./_ordner-stub.mjs";
-import { startApp, launchBrowser, footer, step, soll, summary, wartenBis } from "./_harness.mjs";
+import { startApp, launchBrowser, footer, step, soll, summary, wartenBis, verlassen, zurueckkommen } from "./_harness.mjs";
 const app = await startApp(), browser = await launchBrowser(), PW = "Erfundenes-Passwort-1", GEGEN = !!process.env.GEGEN, FOTOS = process.env.FOTOS;
 const neu = async (w, h) => { const c = await browser.newContext({ viewport: { width: w, height: h }, locale: "de-DE", hasTouch: true }); await c.addInitScript(capacitorStub + "\n" + ordnerStub("android"));
   await c.addInitScript((g) => { if (g || localStorage.getItem("probe-alt")) globalThis.__bestandAlt = true; globalThis.__rettungPausen = [50, 100]; const v = Number(localStorage.getItem("probe-versatz") || 0), D = Date; if (v) window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + v); } static now() { return D.now() + v; } }; const s = localStorage.getItem("probe-ordner"); if (s) window.__ordnerEinsetzen(JSON.parse(s), "T1"); }, GEGEN);
   const p = await c.newPage(); p.setDefaultTimeout(20000); p.on("dialog", (d) => d.accept()); return p; };
-/** Von selbst sieht die App erst 20 Sekunden nach dem Öffnen nach, sonst beim Zurückkehren – hier: zurückkehren. */
-const zurueck = async (p) => { await p.waitForTimeout(700); await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); };
+/** 2.28.152: von selbst sichert die App beim Verlassen (und nach zehn Minuten Ruhe) – hier: verlassen und zurückkommen. */
+const zurueck = async (p) => { await p.waitForTimeout(700); await verlassen(p); await p.waitForTimeout(300); await zurueckkommen(p); };
 /** Ohne `ready`: das legt die Beispielfamilie an; hier muss die App so starten, wie sie ist. */
 const auf = async (p) => { await p.goto(app.base, { waitUntil: "networkidle" }); await p.locator('.site-header[data-demo-bereit="ja"]').waitFor({ state: "attached" }); };
 const fuellen = async (p, n = 8) => { await vaultFixture(p); await p.evaluate(async (n) => { const f = window.__vaultFixture, h = await f.browserVault(); for (let i = 1; i <= n; i++) await f.saveLocalDocument(h, new File([`Erfundener Brief ${i}`], `Brief-${i}.txt`, { type: "text/plain" }), { category: "Sonstiges", documentDate: "2026-11-01", notes: null }); }, n); await auf(p); return zahl(p); };

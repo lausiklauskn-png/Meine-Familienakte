@@ -81,7 +81,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: |
             ${{ matrix.api == 31 && 'sh tools/native/freie-fenster-an.sh' || 'true' }}
-            python3 tools/native/webview-runtime.py install work/webview-runtime && cd android && ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest; ende=$?; cd "$GITHUB_WORKSPACE"; adb logcat -d -s FA-Fenster:I || true; exit $ende
+            python3 tools/native/webview-runtime.py install work/webview-runtime && cd android && ./gradlew --no-daemon --max-workers=2 :app:connectedDebugAndroidTest; ende=$?; cd "$GITHUB_WORKSPACE"; adb logcat -d -s FA-Fenster:I || true; [ $ende -eq 0 ] || exit $ende; node tools/native/dienst-beim-verlassen.mjs
       - name: Tatsächlich ausgeführte Produktprobe verlangen
         run: |
           python3 - <<'PY'

@@ -9,15 +9,16 @@ import { PasswortZeigen } from "./ui-controls";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { FolderSync, HardDrive, RefreshCw, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, passwortPruefen } from "../lib/sicherung-krypto";
-import { ANGEHALTEN_SATZ, angehalten, GLEICHER_SPEICHER, fehlschlagText, gleicherDatentraeger, ausgefallenSatz, fehlenSatz, sicherungsAmpel, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
+import { ANGEHALTEN_SATZ, angehalten, GLEICHER_SPEICHER, fehlschlagText, gleicherDatentraeger, ausgefallenSatz, fehlenSatz, sicherungsAmpel, ruhigGenug, zugriffFehlt, zugriffSatz, type Ampel } from "../lib/zweiter-ort";
 import { proTresor, proTresorVerfuegbar } from "./pro-tresor";
 import { gemerkteLaufwerke } from "./laufwerk";
 import { paketPartnerAlle } from "./paket";
 import { abgleichZeigenErzwungen } from "./laufwerk-karte";
 import { hierZumZiel } from "./sprung";
+import { androidFensterOffen } from "../lib/android-schritt";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { SICHERUNG_FAELLIG, sicherungPausiert, sicherungUnterbrochen, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zurueckgelegtLesen, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { SICHERUNG_FAELLIG, halbeKopienAufraeumen, sicherungPausiert, sicherungUnterbrochen, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zurueckgelegtLesen, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { BACKUP_ORDNER } from "../lib/backup-ordner";
 import { datentraegerLaden, Ort, useDatentraeger } from "./datentraeger";
 import { demoActive } from "../lib/demo-workspace";
@@ -37,6 +38,7 @@ export function zweiterOrtNeuAnfordern() { behebenWartend = true; window.dispatc
 export const WOHIN = "Neuer Ort: ein anderer Datenträger als der Pro-Tresor – USB-Stick oder Tabletspeicher, keine Cloud.";
 const BEHEBEN_SATZ: Record<Ampel["ziel"], string> = {
   fehlen: "Diese Dateien liegen nicht mehr heil im Ordner der Akte, darum fehlen sie auch in der neuen Sicherung. Vielleicht stecken sie noch in einer älteren: „Sicherung einlesen“ und genau diesen Ordner wählen – sie kommen zurück. Bitte keine Sicherung von Hand löschen.",
+  tresor: "Erst „Pro-Tresor entsperren“ tippen, dann „Jetzt sichern“. Den Speicher für die Sicherung musst du nicht neu wählen.",
   jetzt: "Speicher einstecken und „Jetzt sichern“ tippen – oder einen anderen Speicher wählen (USB, Festplatte, Tabletspeicher – nicht die Karte der Akte, keine Cloud).",
   anderer: "„Anderen Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
   waehlen: "„Speicher wählen“ tippen: USB-Stick, Festplatte oder Tabletspeicher – nicht die Karte der Akte, keine Cloud.",
@@ -46,6 +48,7 @@ export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
   // Brief 2026-12-08 Punkt 10: die Meldung nennt den Grund (nicht erreichbar, Freigabe, gleicher Datenträger, Schreibfehler …).
   if (r.zweit.ausgefallen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: ausgefallenSatz(name) };
   if (angehalten(r.zweit.grund)) return { kind: "info", issue: MELDUNG, text: ANGEHALTEN_SATZ };
+  if (r.zweit.quelle) return { kind: r.zweit.quelle === "sonst" ? "error" : "info", issue: MELDUNG, text: r.zweit.grund! }; // liegt am Tresor, nicht am Speicher: kein „Beheben“, das zu einem anderen Speicher führt
   const was = fehlschlagText(r.zweit);
   if (zugriffFehlt(r.zweit.grund)) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: zugriffSatz(name) };
   return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Sicherung nach „${name}“ ${was}. ${WOHIN}` };
@@ -57,7 +60,7 @@ export async function sicherungAmpelLesen(z?: ZweiterOrt | null, akte?: FileSyst
 }
 
 export const ZWEITER_ORT_HILFE = {
-  wo: "Wozu ein zweiter Ort?\n• Geht das Gerät verloren oder kaputt, liegt die Akte noch dort – z. B. im OneDrive-Ordner am PC, auf einem USB-Stick, der SD-Karte oder einem Netzordner.\n• Die App sichert von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und mit „Jetzt sichern“.\n• **Was passiert mit älteren Sicherungen?** Am zweiten Ort bleibt genau eine (die neueste), auf dem Gerät auch. Ist dort zu wenig Platz, entfällt die Kopie auf dem Gerät. Die neue wird erst ganz geschrieben und geprüft (Länge, SHA-256), dann wird die alte entfernt. Bricht etwas ab, bleibt die alte heil. Fehlt eine Datei deiner Akte, sagt die Karte das, und ältere Sicherungen bleiben liegen.\n• Entfernt werden nur Sicherungen, die die App selbst angelegt hat (Kennungsdatei „Zweiter_Ort.json“), nie fremde Dateien.\n• OneDrive hebt frühere Fassungen einer Datei selbst eine Zeit lang auf.\n• **Im Notfall an jedem PC:** App installieren (liegt bei Android als Datei daneben), „Sicherung einlesen“, Passwort oder Notfallblatt.",
+  wo: "Wozu ein zweiter Ort?\n• Geht das Gerät verloren oder kaputt, liegt die Akte noch dort – z. B. im OneDrive-Ordner am PC, auf einem USB-Stick, der SD-Karte oder einem Netzordner.\n• Die App sichert von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag): sobald du sie verlässt, im Hintergrund – oder nach zehn Minuten Ruhe. Beim Öffnen beginnt nichts. Wischst du die App ganz weg, bricht die Sicherung ab und beginnt später neu; die alte bleibt heil. Mit „Jetzt sichern“ geht es sofort.\n• **Was passiert mit älteren Sicherungen?** Am zweiten Ort bleibt genau eine (die neueste), auf dem Gerät auch. Ist dort zu wenig Platz, entfällt die Kopie auf dem Gerät. Die neue wird erst ganz geschrieben und geprüft (Länge, SHA-256), dann wird die alte entfernt. Bricht etwas ab, bleibt die alte heil. Fehlt eine Datei deiner Akte, sagt die Karte das, und ältere Sicherungen bleiben liegen.\n• Entfernt werden nur Sicherungen, die die App selbst angelegt hat (Kennungsdatei „Zweiter_Ort.json“), nie fremde Dateien.\n• OneDrive hebt frühere Fassungen einer Datei selbst eine Zeit lang auf.\n• **Im Notfall an jedem PC:** App installieren (liegt bei Android als Datei daneben), „Sicherung einlesen“, Passwort oder Notfallblatt.",
   art: "Verschlüsselt oder lesbar?\n• **Verschlüsselt (empfohlen):** nur mit Passwort oder Notfallblatt lesbar. Richtig für Cloud-Ordner und Sticks, die mitgehen.\n• **Lesbar:** jeder, der den Ordner hat, kann alle Unterlagen öffnen – auch ohne die App. Nur für einen Speicher, der zu Hause bleibt.\n• Das Passwort wird nirgends gespeichert. Dieses Gerät merkt sich nur den Schlüssel, damit es von selbst sichern kann.\n• Notfallblatt ausdrucken und getrennt vom Gerät zu den Papieren legen.",
   modus: "Nur sichern oder synchron halten?\n• **Nur sichern:** eine Sicherung zum Zurückholen. Andere Geräte ändern daran nichts.\n• **Synchron halten:** zusätzlich die gemeinsame Festplatte im selben Ordner – andere Geräte mit demselben Passwort gleichen darüber ab, in beide Richtungen, verschlüsselt. Bei Unterschieden fragt die App.\n• Die Sicherung läuft in beiden Fällen mit, damit ein Fehler im Abgleich nie alles mitreißt.",
 };
@@ -73,17 +76,18 @@ export function ergebnisText(r: LaufErgebnis, name: string) {
   return teile.join(" ");
 }
 
-/** Läuft im Hintergrund der ganzen App: beim Start, beim Zurückkehren und alle 30 Minuten nachsehen, ob eine Sicherung fällig ist. */
+/** Läuft im Hintergrund der ganzen App. 2.28.152 (Klaus 30.12.2026: „nicht wenn ich sie öffne und arbeiten will, sondern wenn ich sie schließe“): gesichert wird beim Verlassen der App,
+ *  sonst nach zehn Minuten ohne Eingabe in der offenen App – oder wenn ein vorher fehlender Speicher eingesteckt wird. Beim Öffnen und Zurückkommen beginnt nichts; ein laufender Lauf geht weiter. */
 export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVersion: string, onNotice: (n: Notice) => void, ohne?: () => Promise<ReadonlySet<string> | undefined>) {
   const cb = useRef({ onNotice, ohne }); cb.current = { onNotice, ohne };
   useEffect(() => {
     if (!akte || demoActive()) return;
     let lebt = true, rotGemeldet = false;
-    const lauf = async () => {
-      if (!lebt || document.visibilityState !== "visible") return;
+    const lauf = async (nurSehen = false) => {
+      if (!lebt) return;
       try {
         const z = await zweiterOrtLesen(); if (!z) return;
-        const r = await zweiterOrtSichern(akte, appVersion, { auto: true, ohne: await cb.current.ohne?.() });
+        const r = nurSehen ? null : await zweiterOrtSichern(akte, appVersion, { auto: true, ohne: await cb.current.ohne?.() });
         if (!lebt) return;
         const a = await sicherungAmpelLesen(undefined, akte);
         if (a.stufe === "rot") { if (r || !rotGemeldet) cb.current.onNotice(ampelMeldung(a)); rotGemeldet = true; return; }
@@ -91,14 +95,22 @@ export function useZweiterOrtAuto(akte: FileSystemDirectoryHandle | null, appVer
         if (r) cb.current.onNotice(r.zweit.ok && r.zweit.fehlen ? fehlerMeldung(r, zielName(z)) : r.zweit.ok ? { kind: "info", issue: MELDUNG, text: `Selbsttätige Sicherung: ${ergebnisText(r, zielName(z))}` } : { kind: "info", issue: MELDUNG, text: a.satz });
       } catch (e) { console.warn("Zweiter Ort", e); if (lebt) cb.current.onNotice({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Auto-Backup ging nicht: ${e instanceof Error ? e.message : String(e)}` }); }
     };
-    const start = window.setTimeout(() => void lauf(), 20000);
-    const takt = window.setInterval(() => void lauf(), 30 * 60 * 1000);
-    // steckt der Datenträger nicht, wird im Vordergrund jede Minute leise nachgesehen und gleich gesichert, sobald er da ist
-    const minute = window.setInterval(() => void zweiterOrtLesen().then((z) => z?.letzte && !z.letzte.ok && z.letzte.nichtErreichbar ? lauf() : undefined).catch(() => undefined), 60 * 1000);
-    const sichtbar = () => { if (document.visibilityState === "visible") void lauf(); };
+    const beimOeffnen = Boolean((globalThis as { __beimOeffnenAlt?: boolean }).__beimOeffnenAlt); // Schalter nur für die Gegenprobe: Beginn wie bis 2.28.151
+    const start = window.setTimeout(() => { void halbeKopienAufraeumen().catch(() => undefined); void lauf(!beimOeffnen); }, 20000);
+    let eingabe = Date.now(), ruheGesehen = 0, fehlte = false;
+    const beruehrt = () => { eingabe = Date.now(); };
+    const minute = window.setInterval(() => void (async () => {
+      if (!lebt || document.visibilityState !== "visible") return;
+      const z = await zweiterOrtLesen(); if (!z) return;
+      // steckte der Datenträger in dieser Sitzung nicht und ist jetzt da, wurde er eben eingesteckt: gleich sichern. War er beim Öffnen schon da, wartet es bis zum Verlassen.
+      if (z.letzte && !z.letzte.ok && z.letzte.nichtErreichbar) { const da = Boolean(await ortOeffnen(z, false).catch(() => null)); if (da && fehlte) { fehlte = false; await lauf(); return; } fehlte = !da; } else fehlte = false;
+      if (ruhigGenug(eingabe, Date.now()) && ruhigGenug(ruheGesehen, Date.now())) { ruheGesehen = Date.now(); await lauf(); }
+    })().catch(() => undefined), 60 * 1000);
+    const sicht = () => { if (document.visibilityState === "visible") { beruehrt(); if (beimOeffnen) void lauf(); return; } if (!androidFensterOffen()) void lauf(); };
     const faellig = () => void lauf(); window.addEventListener(SICHERUNG_FAELLIG, faellig);
-    document.addEventListener("visibilitychange", sichtbar);
-    return () => { lebt = false; window.removeEventListener(SICHERUNG_FAELLIG, faellig); window.clearTimeout(start); window.clearInterval(takt); window.clearInterval(minute); document.removeEventListener("visibilitychange", sichtbar); };
+    document.addEventListener("visibilitychange", sicht);
+    const EINGABEN = ["pointerdown", "keydown", "wheel", "touchmove"] as const; for (const e of EINGABEN) window.addEventListener(e, beruehrt, { passive: true, capture: true });
+    return () => { lebt = false; window.removeEventListener(SICHERUNG_FAELLIG, faellig); window.clearTimeout(start); window.clearInterval(minute); document.removeEventListener("visibilitychange", sicht); for (const e of EINGABEN) window.removeEventListener(e, beruehrt, { capture: true }); };
   }, [akte, appVersion]);
 }
 
@@ -175,7 +187,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
       if (!behebenWartend || !geladen || !ampel) return; behebenWartend = false;
       const ziel = ampel.stufe === "leer" ? "waehlen" : ampel.ziel;
       setBeheben(BEHEBEN_SATZ[ziel]);
-      const sel = ziel === "jetzt" ? "[data-zweiter-ort-jetzt]" : ziel === "anderer" ? "[data-zweiter-ort-anderer]" : "[data-zweiter-ort-waehlen]";
+      const sel = ziel === "tresor" && document.querySelector("[data-pro-tresor-entsperren]") ? "[data-pro-tresor-entsperren]" : ziel === "jetzt" || ziel === "tresor" ? "[data-zweiter-ort-jetzt]" : ziel === "anderer" ? "[data-zweiter-ort-anderer]" : "[data-zweiter-ort-waehlen]";
       window.setTimeout(() => hierZumZiel(sel), 60);
     };
     f(); window.addEventListener(ORT_NEU_JETZT, f); return () => window.removeEventListener(ORT_NEU_JETZT, f);
