@@ -95,14 +95,15 @@ type Eigen = { code: string; schluessel: Uint8Array; /** Die Verbindung, für di
 async function codeVon(id: string): Promise<Eigen | null> { const v = await tippLesen<Verwahrt | null>(codeKey(id), null); if (!v) return null; const d = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: v.iv as BufferSource }, v.riegel, v.ct))) as { code: string; schluessel: number[]; bindung?: string }; return { code: d.code, schluessel: Uint8Array.from(d.schluessel), bindung: d.bindung }; }
 async function codeMerken(id: string, code: string, bindung: string, alt: Eigen | null): Promise<void> { const schluessel = alt?.code === code ? alt.schluessel : await codeSchluessel(code, NAMEN.zweck), riegel = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]), iv = crypto.getRandomValues(new Uint8Array(12));
   await tippen(codeKey(id), { riegel, iv, ct: await crypto.subtle.encrypt({ name: "AES-GCM", iv }, riegel, enc.encode(JSON.stringify({ code, schluessel: [...schluessel], bindung }))) } satisfies Verwahrt); }
-/** Der Code, der beim Einschalten gilt: der in dieser Verbindung schon bestätigte, sonst der, mit dem die Geräte verbunden sind (ein Code für alles), sonst der bisherige. */
-const geltend = (k: Kopplung | null, c: Eigen | null) => c && (!k?.appCode || c.bindung === k.bindung) ? c.code : k?.appCode || "";
+/** Der Code, der beim Einschalten gilt: der in dieser Verbindung schon bestätigte, sonst der, mit dem die Geräte verbunden sind (ein Code für alles). ⛔ Nie einer aus einer früheren Verbindung: den kann ein anderer Mensch kennen (Fund HS-GELD 30.12.2026). */
+const geltend = (k: Kopplung | null, c: Eigen | null) => k && c?.bindung === k.bindung ? c.code : k?.appCode || "";
 /* ⛔ Der Haken gehört zu genau EINER Verbindung (Fund HS-WPP 30.12.2026): wer sein Gerät abmeldet und sich mit dem Portemonnaie eines anderen Menschen verbindet, dessen Haken stand noch auf „an“, und mit dem Code des anderen gingen
    alle Briefe hinüber und herüber, ohne Frage. Darum: jede neue Verbindung ist aus, eingeschaltet wird nur nach der Frage, und in einer Runde wird nie ein Code übernommen. */
 async function istAn(id: string, k: Kopplung | null): Promise<boolean> {
-  const v = await tippLesen<boolean | string>(anKey(id), false); if (typeof v === "string") return !!k && v === k.bindung; if (!v) return false;
-  // Haken aus 2.28.155 und früher: er gilt für die Verbindung von damals. Damals gab es noch keinen Code der Geräte; ist einer da oder gar keine Verbindung, ist sie nicht mehr dieselbe
-  if (!k || k.appCode) { await tippen(anKey(id), false); return false; } const c = await codeVon(id); if (c) await codeMerken(id, c.code, k.bindung, c); await tippen(anKey(id), k.bindung); return true;
+  const v = await tippLesen<boolean | string>(anKey(id), false), c = await codeVon(id);
+  // Haken und Code aus 2.28.155 und früher tragen noch keine Verbindung: sie gelten für die von damals. Damals gab es noch keinen Code der Geräte; ist einer da oder gar keine Verbindung, ist sie nicht mehr dieselbe
+  if (c && c.bindung === undefined) { const hier = k && !k.appCode ? k.bindung : ""; await codeMerken(id, c.code, hier, c); if (v === true) await tippen(anKey(id), hier || false); return v === true && !!hier; }
+  return typeof v === "string" && !!k && v === k.bindung;
 }
 const nochAn = async (id: string, b: { bindung: string }) => { const k = await kopplung(id); return k?.bindung === b.bindung && await istAn(id, k); };
 export const codeVorschlagen = async () => codeZeigen(await codeNeu());

@@ -156,11 +156,11 @@ export function abgleichBauen(haushalt: Haushalt, kennzeichen?: () => Promise<st
   const tuerBauen = async (b: Bund, geheim: Uint8Array, person: string, code: string): Promise<Uint8Array> => { const t = await tuerSchluessel(person, code), tb = await bund(t); try { await antwort(await ruf(`/${b.fach}/tuer`, { method: "POST", json: { fach: tb.fach, token: tb.token }, kopf: mitFach(b) })); } catch (e) { throw e instanceof Satz && e.art === "doppelt" ? new Satz(DOPPELT, "doppelt") : e; } await tuerLegen(t, geheim); return t; };
   const codePruefen = (person: string, code: string) => { geklaert(); if (!personForm(person)) throw new Satz("Bitte deinen Namen eingeben."); const c = eigenerCode(code); if (!c) throw new Satz(SCHWACH, "schwach"); return c; };
 
-  /** Ein neues Fach mit dem Code der App: mit einer Einladung oder nach den vier Ziffern. `vorhanden`: der Code, den die Briefe schon haben – dann gilt genau der. */
-  const einrichten = async (zugang: { kennung: string } | { pass: string }, name: string, wo: string, vorhanden: string): Promise<Lage> => {
+  /** Ein neues Fach mit dem Code der App: mit einer Einladung oder nach den vier Ziffern. ⛔ Immer mit einem frisch gewürfelten: einen aus einer früheren Verbindung kann eine andere Person kennen. */
+  const einrichten = async (zugang: { kennung: string } | { pass: string }, name: string, wo: string): Promise<Lage> => {
     const geheim = zufall(32), b = await bund(geheim); if (await laden()) throw new Satz("Dieses Gerät ist schon verbunden."); ort = wo; const hier = ort === SERVER ? "" : ort;
     await antwort(await ruf("/faecher", { method: "POST", json: { ...zugang, bereich: BEREICH, fach: b.fach, token: b.token } }));
-    let t!: Uint8Array, code!: string; try { ({ t, code } = await appTuerBauen(b, geheim, vorhanden)); } catch (e) { await ruf(`/${b.fach}`, { method: "DELETE", kopf: mitFach(b) }).catch(() => {}); throw e; }
+    let t!: Uint8Array, code!: string; try { ({ t, code } = await appTuerBauen(b, geheim, "")); } catch (e) { await ruf(`/${b.fach}`, { method: "DELETE", kopf: mitFach(b) }).catch(() => {}); throw e; }
     await anlegen(geheim, name, false, hier ? { server: hier } : {}); await appMerken(code, t, Date.now()); return jetzt();
   };
   /** Die Tür zum Code der App. Gibt es sie schon (das andere Gerät war schneller, mit demselben Code der Briefe), wird sie genommen, wenn wirklich dieses Buch dahinter liegt; sonst würfelt die App einen neuen. */
@@ -192,9 +192,9 @@ export function abgleichBauen(haushalt: Haushalt, kennzeichen?: () => Promise<st
     /** Die vier Ziffern: richtig → der Server ist frei, und `neuNachZiffern` legt ein eigenes Buch an. Geöffnet wird damit nichts Vorhandenes. */
     async freischalten(ziffern: string, server = ""): Promise<void> { if (!/^\d{4}$/.test(ziffern)) throw new Satz(SAETZE.vier_ziffern!, "vier_ziffern"); if (await laden()) throw new Satz("Dieses Gerät ist schon verbunden."); schein = null; ort = server; schein = { pass: (await antwort<{ pass: string }>(await ruf(`/frei/${BEREICH}`, { method: "POST", json: { ziffern } }))).pass, server }; },
     /** Erstes Gerät nach den vier Ziffern */
-    async neuNachZiffern(name: string, vorhanden = ""): Promise<Lage> { geklaert(); if (!schein) throw new Satz(SAETZE.pass!, "pass"); const l = await einrichten({ pass: schein.pass }, name, schein.server, vorhanden); schein = null; return l; },
+    async neuNachZiffern(name: string): Promise<Lage> { geklaert(); if (!schein) throw new Satz(SAETZE.pass!, "pass"); const l = await einrichten({ pass: schein.pass }, name, schein.server); schein = null; return l; },
     /** Erstes Gerät mit einer Einladung, der Code kommt von der App */
-    async neuMitEinladung(eingabe: string, name: string, server = "", vorhanden = ""): Promise<Lage> { geklaert(); const z = zugangLesen(eingabe); if (!z) throw new Satz("Die Einladung ist nicht vollständig. Der Zugangscode darin hat zwölf Zeichen, in drei Gruppen zu vier."); return einrichten({ kennung: await codeKennung(z.code) }, name, z.server || server, vorhanden); },
+    async neuMitEinladung(eingabe: string, name: string, server = ""): Promise<Lage> { geklaert(); const z = zugangLesen(eingabe); if (!z) throw new Satz("Die Einladung ist nicht vollständig. Der Zugangscode darin hat zwölf Zeichen, in drei Gruppen zu vier."); return einrichten({ kennung: await codeKennung(z.code) }, name, z.server || server); },
     /** Weiteres Gerät mit dem Code der App. „vertippt“ fällt hier auf, ohne den Server zu fragen. */
     async mitCode(eingabe: string, name: string, leeren = false, server = "", andere = false): Promise<Lage> { geklaert(); const c = await codeLesen(eingabe); if (!c) throw new Satz("Der Code ist vertippt. Er hat 16 Zeichen, in vier Gruppen zu vier.", "vertippt"); return dazukommen(GERAETE, c, true, name, leeren, server, andere); },
     istCode: async (t: string) => !!(await codeLesen(t)),
