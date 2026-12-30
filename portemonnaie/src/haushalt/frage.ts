@@ -31,7 +31,10 @@ export const zeitWahl = (heute: string): Array<Zeitraum & { knopf: string }> => 
 
 type Punkt = Zeitraum & { /** das Jahr stand dabei */ fest: boolean; /** dasselbe in einem anderen Jahr */ in?: (j: number) => Punkt | null };
 /** Was nach Zeit aussieht. Bleibt davon etwas übrig, hat die App den Zeitraum nicht ganz verstanden – dann nennt sie keine Summe. */
-const ZEITWORT = new RegExp(`(?<![\\p{L}\\d&])(?:tage?[ns]?|wochen?|wochenenden?|monate?[ns]?|monats|quartale?[ns]?|halbjahre?[ns]?|vierteljahre?[ns]?|halbe[nsmr]? jahre?s?|jahre?[ns]?|jahrzehnte?n?|heute|gestern|vorgestern|morgen|übermorgen|(?:mon|diens|donners|frei|sams|sonn)tage?n?s?|mittwochs?|sonnabends?|${M}|feb|mrz|apr|jun|jul|aug|sept?|okt|nov|dez|(?:vor)?letzte[nrsm]?|vorige[nrsm]?|vergangene[nrsm]?|nächste[nrsm]?|kommende[nrsm]?|vor|seit(?:dem)?|bis|ab|zwischen|nach (?=de[mnr] )|anfang|ende|mitte|jahres(?:anfang|beginn|ende|wechsel)|neulich|kürzlich|zuletzt|früher|damals)(?![\\p{L}\\d&])`, "gu"), ANLASS = /(?<!\p{L})(?:frühling|frühjahr|sommer|herbst|winter|weihnachten|ostern|pfingsten|silvester|neujahr|fasching|karneval|jan)(?!\p{L})/u, ZAHLWORT = /(?<![\p{L}\d&,.])\d[\d.,/-]*(?![\p{L}\d&.,/-]| ?%)/gu;
+const ZEITWORT = new RegExp(`(?<![\\p{L}\\d&])(?:tage?[ns]?|wochen?|wochenenden?|monate?[ns]?|monats|quartale?[ns]?|halbjahre?[ns]?|vierteljahre?[ns]?|halbe[nsmr]? jahre?s?|jahre?[ns]?|jahrzehnte?n?|heute|gestern|vorgestern|morgen|übermorgen|(?:mon|diens|donners|frei|sams|sonn)tage?n?s?|mittwochs?|sonnabends?|${M}|feb|mrz|apr|jun|jul|aug|sept?|okt|nov|dez|(?:vor)?letzte[nrsm]?|vorige[nrsm]?|vergangene[nrsm]?|nächste[nrsm]?|kommende[nrsm]?|vor|seit(?:dem)?|bis|ab|zwischen|nach (?=de[mnr] )|anfang|ende|mitte|jahres(?:anfang|beginn|ende|wechsel)|neulich|kürzlich|zuletzt|früher|damals|während|zeitraums?|in der zeit)(?![\\p{L}\\d&])`, "gu"), ANLASS = /(?<!\p{L})(?:frühling|frühjahr|sommer|herbst|winter|weihnachten|ostern|pfingsten|silvester|neujahr|fasching|karneval|advents?|adventszeit|\p{L}*ferien|(?:sommer|winter|urlaubs|weihnachts|oster|fasten)zeit|saison|feiertage?n?|jan)(?!\p{L})/u, ZAHLWORT = /(?<![\p{L}\d&,.])\d[\d.,/-]*(?![\p{L}\d&.,/-]| ?%)/gu;
+/** Verschrieben oder verhört („Febuar“, „Jannuar“, „letze“): genau ein Buchstabe fehlt, ist zu viel, falsch oder vertauscht, der erste stimmt. */
+const einFehler = (a: string, b: string): boolean => { if (a === b || a[0] !== b[0] || Math.abs(a.length - b.length) > 1) return false; let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2)); };
+const LANGE_MONATE = MONATE.filter((m) => m.length > 4), ZEITNAH = ["letzte", "letzten", "letztes", "letzter", "letztem", "vorletzte", "vorletzten", "quartal", "halbjahr", "vierteljahr", "gestern", "vorgestern", "monate", "monaten", "wochen", "weihnachten"], KEIN_MONAT = new Set(["jaguar"]);
 const NTE: Record<string, number> = { erste: 1, zweite: 2, dritte: 3, vierte: 4 };
 const tageIn = (m: string) => Number(letzterTag(m).slice(8)), voll = (j: string) => (j.length === 2 ? `20${j}` : j), zwei = (n: number | string) => String(n).padStart(2, "0");
 
@@ -49,6 +52,7 @@ export function zeitLesen(frage: string, heute: string): { zeit: Zeitraum | null
   const wocheVor = (n: number, name: string): Punkt => { const v = tagPlus(heute, -wochentag(heute) - 7 * n); return fest({ von: v, bis: tagPlus(v, 6), name }); }, tagVor = (n: number, name: string): Punkt => fest({ von: tagPlus(heute, -n), bis: tagPlus(heute, -n), name });
   const MK = `${M}|feb|mrz|apr|okt|nov|dez|sept`, MJ = `${MK}|jan|jun|jul|aug|sep`, J = "(?: (?:des jahres |von |im jahr |in )?(20\\d\\d))", NACH = "[nrsm]?", VOR = (w: string) => (/^vorl/.test(w) ? 2 : 1), N = `(\\d{1,3}|${Object.keys(ZAHL).join("|")}|einem|einer|beiden)`, n = (x: string) => Number(x) || ZAHL[x] || (x === "beiden" ? 2 : 1);
   let t = ` ${klein(frage).replace(/[⟦⟧]/g, " ").replace(/[–—]/g, "-").replace(/(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d)/g, "$3.$2.$1").replace(/(?<=\d)-(?=\d)|(?<=\d\.?) ?- ?(?=\d)/g, " bis ").replace(/[(),]/g, (x, i, s) => (x === "," && /\d/.test(s[i - 1] || "") && /\d/.test(s[i + 1] || "") ? x : x === "," ? " , " : " ")).replace(/\s+/g, " ")} `;
+  t = t.replace(/(?<= )\p{L}{5,}(?= )/gu, (w) => (KEIN_MONAT.has(w) ? w : LANGE_MONATE.find((m) => einFehler(w, m)) || w)).replace(/ m(?:ae|e)rz /g, " märz ").replace(/ (vor)?letz(?:e|et|t)([nrsm]?)(?= )/g, " $1letzte$2");
   const nimm = (muster: string | RegExp, bau: (x: RegExpMatchArray) => Punkt | null) => { const r = new RegExp(typeof muster === "string" ? `(?<= )(?:${muster})(?= )` : muster.source, "gu"); t = t.replace(r, (...x) => marke(bau(x as unknown as RegExpMatchArray), x[0])); };
   // Jahre in Worten werden Zahlen, damit „März letzten Jahres“ und „letztes Jahr im März“ dasselbe sind
   t = t.replace(new RegExp(`(?<= )(${DIES}|(?:vor)?${LETZT}|vorletzte[nrsm]?|nächste[nrsm]?|kommende[nrsm]?) (jahr(?:es|e)?)(?= )`, "gu"), (_, w: string) => String(/^(?:vorletzt|vorvorig|vorvergangen)/.test(w) ? j - 2 : /^(?:n|k)/.test(w) ? j + 1 : new RegExp(`^${DIES}$`, "u").test(w) ? j : j - 1)).replace(/ heuer /g, ` ${j} `)
@@ -71,16 +75,19 @@ export function zeitLesen(frage: string, heute: string): { zeit: Zeitraum | null
   fuege(`(?:seit|ab) ${ART}${P}`, (x) => { const p = punkte[+x[1]]; return p.von <= heute ? fest({ von: p.von, bis: p.bis > heute && p.von > heute ? p.bis : heute, name: `seit ${p.name}` }) : null; });
   const davor = (p: Punkt, bis: string, wort: string) => { const von = p.fest ? ALLES.von : `${bis.slice(0, 4)}-01-01`; return von <= bis ? fest({ von, bis, name: p.fest ? `${wort} ${p.name}` : `${datum(von)} bis ${datum(bis)}` }) : null; };
   fuege(`bis ⟦(\\d+)⟧`, (x) => { const p = punkte[+x[1]]; return p.name === "heute" ? fest({ von: `${j}-01-01`, bis: heute, name: `${datum(`${j}-01-01`)} bis heute` }) : davor(p, p.bis, "bis"); }); fuege(`bis (?:ende )?${ART}${P}`, (x) => davor(punkte[+x[1]], punkte[+x[1]].bis, "bis")); fuege(`vor ${ART}${P}`, (x) => davor(punkte[+x[1]], tagPlus(punkte[+x[1]].von, -1), "vor")); fuege(`nach ${ART}${P}`, (x) => { const p = punkte[+x[1]], von = tagPlus(p.bis, 1); return von <= heute ? fest({ von, bis: heute, name: `nach ${p.name}` }) : null; });
+  // „nur 2025, nicht 2026“: was ausgeschlossen ist, zählt nicht mit. Liegt es mitten im Zeitraum, lässt sich das nicht als ein Stück sagen – dann wird gefragt.
+  const raus: Punkt[] = []; t = t.replace(new RegExp(`(?<= )(?:aber |und |, )*(?:nicht(?: mehr)?|ohne|außer|ausser|ausgenommen|statt|anstatt) (?:(?:im|in|für|aus|von) )?${ART}(⟦\\d+⟧(?: (?:und|oder|,|bis) ⟦\\d+⟧)*)(?= )`, "gu"), (_, l: string) => { for (const x of l.matchAll(/\d+/g)) raus.push(punkte[+x[0]]); return " "; }).replace(/ sondern /g, " ").replace(/\s+/g, " ");
   // Mehrere Angaben gelten nur zusammen, wenn sie lückenlos aneinander liegen („2024 und 2025“)
   const da = [...t.matchAll(/⟦(\d+)⟧/g)].map((x) => punkte[+x[1]]); let zeit: Zeitraum | null = null;
   if (da.length) { for (let i = da.length - 2; i >= 0; i--) if (!da[i].fest && da[i].in && da[i + 1].bis.slice(0, 4) !== da[i].bis.slice(0, 4)) da[i] = da[i].in!(Number(da[i + 1].von.slice(0, 4))) || da[i];
     const l = [...da].sort((a, b) => a.von.localeCompare(b.von) || a.bis.localeCompare(b.bis)); let bis = l[0].bis; for (const p of l.slice(1)) { if (p.von !== tagPlus(bis, 1) && !(p.von === l[0].von && p.bis === bis)) unklar = true; if (p.bis > bis) bis = p.bis; }
     zeit = l.length === 1 || bis === l[0].bis ? l[0] : { von: l[0].von, bis, name: `${l[0].name} bis ${l[l.length - 1].name}` }; }
+  if (raus.length && (!zeit || raus.some((p) => !p.fest || (p.von <= zeit!.bis && p.bis >= zeit!.von)))) unklar = true;
   t = t.replace(/⟦\d+⟧(?: (?:und|oder|sowie|,|&|\/) (?=⟦))?/g, " ").replace(/\s+/g, " ");
   if (!zeit) { const a = / (?:insgesamt|überhaupt|jemals|schon immer|seit (?:immer|beginn|anfang)|alles zusammen) /; if (a.test(t)) { zeit = ALLES; t = t.replace(a, " "); } }
   // Rest: „im Monat“, „pro Jahr“ fragt nach dem Schnitt, das ist kein Zeitraum
   t = t.replace(/(?<= )(?:pro|je|im|jede[nrsm]?|am|in der) (?:tag|woche|monat|jahr)(?= )/g, " ").replace(/ bis(?:her| jetzt) /g, " ").replace(/\s+/g, " ");
-  const uebrig = t.replace(ZEITWORT, " ").replace(ZAHLWORT, " "); if (uebrig !== t || ANLASS.test(t)) unklar = true;
+  const uebrig = t.replace(ZEITWORT, " ").replace(ZAHLWORT, " "); if (uebrig !== t || ANLASS.test(t) || t.split(" ").some((w) => w.length > 4 && ZEITNAH.some((z) => einFehler(w, z)))) unklar = true;
   return { zeit: unklar || !zeit ? null : { von: zeit.von, bis: zeit.bis, name: zeit.name }, rest: uebrig.replace(/\s+/g, " ").trim(), unklar };
 }
 
@@ -131,12 +138,12 @@ function themenAus(begriff: string, faecher: Fach[]): Thema[] {
   if (aus.length) return aus.filter((t, i) => aus.findIndex((x) => x.name === t.name) === i); // „neue Winterreifen fürs Auto“: das erkannte Thema gilt
   const teil = lebend.find((f) => f.name.split(/\s*(?:&|,|\/|\bund\b)\s*/).some((n) => { const x = worteVon(n); return x.length === worte.length && x.every((w, i) => stamm(w) === stamm(worte[i])); }));
   if (teil) return [{ name: teil.name, fach: teil.id }];
-  return [{ name: begriff.split(/\s+/).filter((w) => !FUELL.has(grund(w)) && !/^\d+$/.test(w)).map((w) => w[0].toLocaleUpperCase("de") + w.slice(1)).join(" "), worte: frei }];
+  return [{ name: begriff.split(/\s+/).filter((w) => w && !FUELL.has(grund(w)) && !/^\d+$/.test(w)).map((w) => w[0].toLocaleUpperCase("de") + w.slice(1)).join(" ") || frei.join(" "), worte: frei }];
 }
 const begriffe = (t: string) => t.split(/\s*(?:,|&|\/|\bund\b|\boder\b|\bsowie\b|\bplus\b)\s*/).filter(Boolean);
 export function frageLesen(frage: string, heute: string, faecher: Fach[], zeit?: Zeitraum): Gefragt {
   const z = zeitLesen(frage.slice(0, 300), heute); let t = z.rest;
-  const bei: string[] = []; t = t.replace(/\b(?:bei|beim)\s+(?:der |dem |den )?([\p{L}\p{N}&.-]+)/gu, (_, w: string) => { bei.push(...worteVon(w)); return " "; });
+  const bei: string[] = []; t = t.replace(/\b(?:bei|beim)\s+(?:der |dem |den )?([\p{L}\p{N}&.-]+)/gu, (_, w: string) => { bei.push(...worteVon(w)); return " "; }).replace(/(?<!\p{L})(?:bei|beim)(?!\p{L})/gu, " "); // „Kaffee bei“, noch nicht zu Ende geschrieben
   const rein = REIN.test(t) || worteVon(t).some((w) => REIN_WORT.test(w)) && !/ausgegeben|kosten|ausgabe/.test(t); t = t.replace(REIN, " ");
   const [mit, ...raus] = t.split(/\bohne\b/), weg = raus.flatMap(begriffe).flatMap((b) => themenAus(b, faecher)), themen = begriffe(mit).flatMap((b) => themenAus(b, faecher)).filter((x, i, l) => l.findIndex((y) => y.name === x.name) === i);
   const name = [themen.map((x) => x.name).join(", ") || (rein ? "Eingenommen" : "Ausgegeben"), ...(weg.length ? [`ohne ${weg.map((x) => x.name).join(", ")}`] : []), ...(bei.length ? [`bei ${bei.map((w) => w[0].toLocaleUpperCase("de") + w.slice(1)).join(" ")}`] : [])].join(" ");
