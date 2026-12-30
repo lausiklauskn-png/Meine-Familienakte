@@ -48,20 +48,10 @@ try {
     if (!(await assist.count())) return `nur ${n} Dossier-Knöpfe, kein „Vorgang klären“`;
     await assist.click(); await page.waitForTimeout(400);
     const feld = await page.locator("[data-ki-wunsch]").first().inputValue().catch(() => "");
-    const ok = (await page.locator(".ki-dialog").count()) > 0 && /^Vorgang „/.test(feld) && (await page.locator(".breadcrumb").innerText()).includes("Vorgänge");
+    const ok = (await page.locator(".ki-dialog").count()) > 0 && /^Vorgang „/.test(feld) && (await page.locator(".breadcrumb").innerText()).includes("Läuft noch");
     await schliesseDialoge(page);
     await footer(page, "Cockpit"); // wie der frühere Schritt: frisches Cockpit für die nächsten Schritte
     return ok ? feld.slice(0, 60) : false;
-  });
-  await step("Cockpit: Zusammenhangs-Vorschlag „Verknüpfen“ / „Nicht verknüpfen“", async () => {
-    const r = page.locator("#context-review");
-    if (!(await r.count())) return "kein offener Vorschlag (Beispieldaten sind schon verknüpft)";
-    // 2.28.143: die Vorschläge stehen zugeklappt mit Zahl – erst „Ansehen“
-    if (await r.locator("button", { hasText: "Nicht verknüpfen" }).count()) throw new Error("Vorschläge stehen ungefragt offen");
-    await r.locator("[data-zusammenhaenge-ansehen]").click();
-    const nein = r.locator("button", { hasText: "Nicht verknüpfen" }).first();
-    await nein.click(); await page.waitForTimeout(500);
-    return true;
   });
   await step("Cockpit: Dossier schließen (✕)", async () => {
     const x = page.locator('button[aria-label="Detailansicht schließen"]');
@@ -137,7 +127,7 @@ try {
     for (let i = 0; i < Math.min(await augen.count(), 15) && !(await link.count()); i++) { await augen.nth(i).click(); await page.waitForTimeout(100); }
     if (!(await link.count())) return "kein Verweis sichtbar";
     await link.click(); await page.waitForTimeout(300);
-    return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge");
+    return (await page.locator(".breadcrumb").innerText()).includes("Läuft noch");
   });
 
   // ---------- Tagebuch ----------

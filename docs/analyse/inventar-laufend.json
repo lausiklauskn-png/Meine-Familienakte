@@ -6,7 +6,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -186,7 +186,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge · 4 offen",
+    "text": "Mappen",
     "disabled": false,
     "cls": "hero-cockpit-link"
    },
@@ -319,7 +319,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -1586,7 +1586,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -2847,13 +2847,13 @@
   ]
  },
  {
-  "ort": "Termine & Aufgaben › Vorgänge",
+  "ort": "Termine & Aufgaben › Läuft noch",
   "umgebung": "desktop",
-  "anzahl": 62,
+  "anzahl": 60,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152 Sucht Zusammenhänge …",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -3045,7 +3045,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge erklären",
+    "text": "Läuft noch erklären",
     "disabled": false,
     "cls": "start-info-trigger"
    },
@@ -3183,18 +3183,6 @@
    },
    {
     "art": "Knopf",
-    "text": "Dokumente, Tagebuch-Einträge und Vorgänge erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ansehen (1)",
-    "disabled": false,
-    "cls": "button secondary"
-   },
-   {
-    "art": "Knopf",
     "text": "Rückfragen zu gespeicherten Einträgen erklären",
     "disabled": false,
     "cls": "start-info-trigger"
@@ -3232,7 +3220,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -3731,7 +3719,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -3959,7 +3947,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge anzeigen Vorgänge und Objektakten zu diesem Bereich",
+    "text": "Läuft noch anzeigen Vorgänge und Objektakten zu diesem Bereich",
     "disabled": false,
     "cls": ""
    },
@@ -4014,7 +4002,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -4242,7 +4230,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge anzeigen Vorgänge und Objektakten zu diesem Bereich",
+    "text": "Läuft noch anzeigen Vorgänge und Objektakten zu diesem Bereich",
     "disabled": false,
     "cls": ""
    },
@@ -4267,7 +4255,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -4501,7 +4489,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge anzeigen Aktuelle Vorgänge",
+    "text": "Läuft noch anzeigen Aktuelle Vorgänge",
     "disabled": false,
     "cls": ""
    },
@@ -4526,7 +4514,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -4760,7 +4748,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge anzeigen Vorgänge und nächste Schritte",
+    "text": "Läuft noch anzeigen Vorgänge und nächste Schritte",
     "disabled": false,
     "cls": ""
    },
@@ -4785,7 +4773,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -5007,7 +4995,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge anzeigen Laufende Vorgänge öffnen",
+    "text": "Läuft noch anzeigen Laufende Vorgänge öffnen",
     "disabled": false,
     "cls": ""
    },
@@ -5032,7 +5020,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -5230,7 +5218,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Gemeinsame Vorgänge",
+    "text": "Läuft noch",
     "disabled": false,
     "cls": "bereich-chip"
    },
@@ -5687,7 +5675,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -5885,7 +5873,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Gemeinsame Vorgänge",
+    "text": "Läuft noch",
     "disabled": false,
     "cls": "bereich-chip"
    },
@@ -6342,7 +6330,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -6624,9 +6612,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Familie & persönliche Dokumente",
+    "text": "Mappe Familie · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -6666,9 +6654,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Finanzen & Konten",
+    "text": "Mappe Bank & Kredite · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -6708,9 +6696,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -6750,9 +6738,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -6792,9 +6780,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesundheit & Pflege",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -6834,9 +6822,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesundheit & Pflege",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -6876,9 +6864,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungen",
+    "text": "Mappe Versicherungen · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -6918,9 +6906,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Auto & Mobilität",
+    "text": "Mappe Fahrzeuge · Auf dem Brief steht kein Kennzeichen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7039,7 +7027,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -7321,9 +7309,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Finanzen & Konten",
+    "text": "Mappe Bank & Kredite · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7369,9 +7357,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7417,9 +7405,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungen",
+    "text": "Mappe Versicherungen · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7465,9 +7453,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Haus & Wohnung",
+    "text": "Mappe Wohnung · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7513,9 +7501,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Familie & persönliche Dokumente",
+    "text": "Mappe Familie · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7555,9 +7543,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Finanzen & Konten",
+    "text": "Mappe Bank & Kredite · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7597,9 +7585,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7639,9 +7627,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7681,9 +7669,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesundheit & Pflege",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7723,9 +7711,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesundheit & Pflege",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7765,9 +7753,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungen",
+    "text": "Mappe Versicherungen · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7807,9 +7795,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Auto & Mobilität",
+    "text": "Mappe Fahrzeuge · Auf dem Brief steht kein Kennzeichen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -7928,7 +7916,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8150,7 +8138,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge und Objekte Vorgänge und Objektakten – unter „Vorgänge“ auf diesen Bere",
+    "text": "Läuft noch und Objekte Vorgänge und Objektakten – unter „Läuft noch“ auf diesen ",
     "disabled": false,
     "cls": ""
    },
@@ -8223,7 +8211,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8445,7 +8433,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge und Objekte Vorgänge und Objektakten – unter „Vorgänge“ auf diesen Bere",
+    "text": "Läuft noch und Objekte Vorgänge und Objektakten – unter „Läuft noch“ auf diesen ",
     "disabled": false,
     "cls": ""
    },
@@ -8518,7 +8506,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -8740,7 +8728,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge und Objekte Vorgänge und Objektakten – unter „Vorgänge“ auf diesen Bere",
+    "text": "Läuft noch und Objekte Vorgänge und Objektakten – unter „Läuft noch“ auf diesen ",
     "disabled": false,
     "cls": ""
    },
@@ -8813,7 +8801,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -9035,7 +9023,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge und Objekte Vorgänge und Objektakten – unter „Vorgänge“ auf diesen Bere",
+    "text": "Läuft noch und Objekte Vorgänge und Objektakten – unter „Läuft noch“ auf diesen ",
     "disabled": false,
     "cls": ""
    },
@@ -9108,7 +9096,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -9360,7 +9348,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge und Objekte Vorgänge und Objektakten – unter „Vorgänge“ auf diesen Bere",
+    "text": "Läuft noch und Objekte Vorgänge und Objektakten – unter „Läuft noch“ auf diesen ",
     "disabled": false,
     "cls": ""
    },
@@ -9427,7 +9415,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -9643,7 +9631,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugakten Objektakten unter „Vorgänge“, auf Fahrzeuge gefiltert",
+    "text": "Fahrzeugakten Objektakten unter „Läuft noch“, auf Fahrzeuge gefiltert",
     "disabled": false,
     "cls": ""
    },
@@ -9716,7 +9704,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -9932,7 +9920,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugakten Objektakten unter „Vorgänge“, auf Fahrzeuge gefiltert",
+    "text": "Fahrzeugakten Objektakten unter „Läuft noch“, auf Fahrzeuge gefiltert",
     "disabled": false,
     "cls": ""
    },
@@ -10005,7 +9993,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10221,7 +10209,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugakten Objektakten unter „Vorgänge“, auf Fahrzeuge gefiltert",
+    "text": "Fahrzeugakten Objektakten unter „Läuft noch“, auf Fahrzeuge gefiltert",
     "disabled": false,
     "cls": ""
    },
@@ -10294,7 +10282,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10510,7 +10498,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugakten Objektakten unter „Vorgänge“, auf Fahrzeuge gefiltert",
+    "text": "Fahrzeugakten Objektakten unter „Läuft noch“, auf Fahrzeuge gefiltert",
     "disabled": false,
     "cls": ""
    },
@@ -10583,7 +10571,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -10829,7 +10817,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugakten Objektakten unter „Vorgänge“, auf Fahrzeuge gefiltert",
+    "text": "Fahrzeugakten Objektakten unter „Läuft noch“, auf Fahrzeuge gefiltert",
     "disabled": false,
     "cls": ""
    },
@@ -10896,7 +10884,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11130,7 +11118,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Objektakten Geräte- und Reparaturakten – unter „Vorgänge“ auf diesen Bereich gef",
+    "text": "Objektakten Geräte- und Reparaturakten – unter „Läuft noch“ auf diesen Bereich g",
     "disabled": false,
     "cls": ""
    },
@@ -11203,7 +11191,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11437,7 +11425,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Objektakten Geräte- und Reparaturakten – unter „Vorgänge“ auf diesen Bereich gef",
+    "text": "Objektakten Geräte- und Reparaturakten – unter „Läuft noch“ auf diesen Bereich g",
     "disabled": false,
     "cls": ""
    },
@@ -11510,7 +11498,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -11744,7 +11732,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Objektakten Geräte- und Reparaturakten – unter „Vorgänge“ auf diesen Bereich gef",
+    "text": "Objektakten Geräte- und Reparaturakten – unter „Läuft noch“ auf diesen Bereich g",
     "disabled": false,
     "cls": ""
    },
@@ -11817,7 +11805,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -12051,7 +12039,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Objektakten Geräte- und Reparaturakten – unter „Vorgänge“ auf diesen Bereich gef",
+    "text": "Objektakten Geräte- und Reparaturakten – unter „Läuft noch“ auf diesen Bereich g",
     "disabled": false,
     "cls": ""
    },
@@ -12124,7 +12112,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -12388,7 +12376,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Objektakten Geräte- und Reparaturakten – unter „Vorgänge“ auf diesen Bereich gef",
+    "text": "Objektakten Geräte- und Reparaturakten – unter „Läuft noch“ auf diesen Bereich g",
     "disabled": false,
     "cls": ""
    },
@@ -12455,7 +12443,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -12701,9 +12689,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Familie & persönliche Dokumente",
+    "text": "Mappe Familie · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -12743,9 +12731,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Finanzen & Konten",
+    "text": "Mappe Bank & Kredite · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -12785,9 +12773,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -12827,9 +12815,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -12869,9 +12857,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesundheit & Pflege",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -12911,9 +12899,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesundheit & Pflege",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -12953,9 +12941,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungen",
+    "text": "Mappe Versicherungen · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -12995,9 +12983,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Auto & Mobilität",
+    "text": "Mappe Fahrzeuge · Auf dem Brief steht kein Kennzeichen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13110,13 +13098,386 @@
   ]
  },
  {
+  "ort": "Dokumente › Mappen",
+  "umgebung": "desktop",
+  "anzahl": 61,
+  "elemente": [
+   {
+    "art": "Knopf",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
+    "disabled": false,
+    "cls": "site-brand"
+   },
+   {
+    "art": "Knopf",
+    "text": "Erinnerung",
+    "disabled": false,
+    "cls": "icon-button notiz-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mein Kalender",
+    "disabled": false,
+    "cls": "icon-button kalender-knopf-schalter"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ablegen",
+    "disabled": false,
+    "cls": "icon-button ablegen-knopf-schalter"
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "image/*",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Datei-Eingang",
+    "text": "",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Dateien hineingeben – ganze Dateien oder Ordner, öffnet den Datei-Organizer",
+    "disabled": false,
+    "cls": "icon-button kl-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Portemonnaie – Haushaltsbuch mit Bons, Konto und Einkäufen",
+    "disabled": false,
+    "cls": "icon-button kl-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Postfach öffnen",
+    "disabled": false,
+    "cls": "icon-button brief-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Internet für die App: aus – antippen zum Einschalten",
+    "disabled": false,
+    "cls": "icon-button netz-schalter netz-aus"
+   },
+   {
+    "art": "Knopf",
+    "text": "Schriftgröße",
+    "disabled": false,
+    "cls": "pro-schrift-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Discovery",
+    "disabled": false,
+    "cls": "icon-button discovery-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Neue Fassung der App laden",
+    "disabled": false,
+    "cls": "icon-button pwa-aktualisieren"
+   },
+   {
+    "art": "Knopf",
+    "text": "Weitere Knöpfe",
+    "disabled": false,
+    "cls": "icon-button kl-mehr"
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Termine & Aufgaben",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit & Arbeit",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie & Personen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Wohnen",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Käufe & Garantien",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente",
+    "disabled": false,
+    "cls": "active"
+   },
+   {
+    "art": "Knopf",
+    "text": "Hilfe",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste aufklappen",
+    "disabled": false,
+    "cls": "menue-einklappen"
+   },
+   {
+    "art": "Knopf",
+    "text": "In der Familienakte suchen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Suche: Diktat starten",
+    "disabled": true,
+    "cls": "dictation-button "
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur vorherigen Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Zur nächsten Ansicht",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Startseite",
+    "disabled": false,
+    "cls": "pfad-start"
+   },
+   {
+    "art": "Knopf",
+    "text": "Dokumente",
+    "disabled": false,
+    "cls": ""
+   },
+   {
+    "art": "Knopf",
+    "text": "Mappen erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Läuft noch 4",
+    "disabled": false,
+    "cls": "mappe-wahl"
+   },
+   {
+    "art": "Knopf",
+    "text": "Alle",
+    "disabled": false,
+    "cls": "mappe-wahl an"
+   },
+   {
+    "art": "Knopf",
+    "text": "Jonna Lindqvist-Arenberg",
+    "disabled": false,
+    "cls": "mappe-wahl"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mattis Lindqvist-Arenberg",
+    "disabled": false,
+    "cls": "mappe-wahl"
+   },
+   {
+    "art": "Knopf",
+    "text": "Ella Lindqvist-Arenberg",
+    "disabled": false,
+    "cls": "mappe-wahl"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fiete Lindqvist-Arenberg",
+    "disabled": false,
+    "cls": "mappe-wahl"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gerlinde Arenberg",
+    "disabled": false,
+    "cls": "mappe-wahl"
+   },
+   {
+    "art": "Knopf",
+    "text": "8 neue Briefe brauchen dich Ansehen",
+    "disabled": false,
+    "cls": "mappen-neue-kopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Arbeit & Rente aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Arbeit & Rente",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bank & Kredite aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bank & Kredite",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Versicherungen",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Wohnung aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Wohnung",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Fahrzeuge",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Gesundheit",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Steuern & Behörden",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Belege aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Belege",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie aufklappen",
+    "disabled": false,
+    "cls": "akten-klapp"
+   },
+   {
+    "art": "Knopf",
+    "text": "Familie",
+    "disabled": false,
+    "cls": "akten-name"
+   },
+   {
+    "art": "Knopf",
+    "text": "Seitenleiste öffnen: alle auf/zu, nach oben, zurück …",
+    "disabled": false,
+    "cls": "seitenleiste-griff"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mit KI arbeiten",
+    "disabled": false,
+    "cls": "ki-fab"
+   }
+  ]
+ },
+ {
   "ort": "Dokumente › Dokumentenbibliothek",
   "umgebung": "desktop",
   "anzahl": 109,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -13362,9 +13723,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Familie & persönliche Dokumente",
+    "text": "Mappe Familie · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13404,9 +13765,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Finanzen & Konten",
+    "text": "Mappe Bank & Kredite · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13446,9 +13807,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13488,9 +13849,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13530,9 +13891,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesundheit & Pflege",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13572,9 +13933,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Gesundheit & Pflege",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13614,9 +13975,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Versicherungen",
+    "text": "Mappe Versicherungen · Der Absender ließ sich nicht lesen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13656,9 +14017,9 @@
    },
    {
     "art": "Knopf",
-    "text": "Auto & Mobilität",
+    "text": "Mappe Fahrzeuge · Auf dem Brief steht kein Kennzeichen.. Ändern",
     "disabled": false,
-    "cls": "library-zeile-bereich"
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -13777,7 +14138,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -14138,7 +14499,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -14337,7 +14698,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -14722,7 +15083,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -14988,7 +15349,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -15210,7 +15571,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge anzeigen Vorgänge und nächste Schritte",
+    "text": "Läuft noch anzeigen Vorgänge und nächste Schritte",
     "disabled": false,
     "cls": ""
    },
@@ -15273,11 +15634,11 @@
  {
   "ort": "Dokumente › Tresor & Backup",
   "umgebung": "desktop",
-  "anzahl": 60,
+  "anzahl": 62,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -15493,6 +15854,18 @@
    },
    {
     "art": "Knopf",
+    "text": "Abgleich über den Server erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Geräte verbinden ›",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
     "text": "Backup erklären",
     "disabled": false,
     "cls": "start-info-trigger"
@@ -15541,7 +15914,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geräte abgleichen …",
+    "text": "Festplatte, Paket oder Netz …",
     "disabled": false,
     "cls": "button secondary"
    },
@@ -15640,11 +16013,11 @@
  {
   "ort": "Hilfe › Bereich öffnen",
   "umgebung": "desktop",
-  "anzahl": 287,
+  "anzahl": 286,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -16793,12 +17166,6 @@
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
    },
    {
     "art": "Knopf",
@@ -17369,11 +17736,11 @@
  {
   "ort": "Hilfe › Hilfe & erste Schritte",
   "umgebung": "desktop",
-  "anzahl": 287,
+  "anzahl": 286,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -18789,12 +19156,6 @@
    },
    {
     "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
@@ -19098,11 +19459,11 @@
  {
   "ort": "Hilfe › Tresor & Backup",
   "umgebung": "desktop",
-  "anzahl": 60,
+  "anzahl": 62,
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -19318,6 +19679,18 @@
    },
    {
     "art": "Knopf",
+    "text": "Abgleich über den Server erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Geräte verbinden ›",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
     "text": "Backup erklären",
     "disabled": false,
     "cls": "start-info-trigger"
@@ -19366,7 +19739,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geräte abgleichen …",
+    "text": "Festplatte, Paket oder Netz …",
     "disabled": false,
     "cls": "button secondary"
    },
@@ -19469,7 +19842,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -19850,7 +20223,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -20973,7 +21346,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -21364,7 +21737,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -21733,7 +22106,7 @@
   "elemente": [
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Basic Version 2.28.152",
+    "text": "FAMILIENAKTE Basic Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -22240,7 +22613,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -22324,7 +22697,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge · 4",
+    "text": "Mappen",
     "disabled": false,
     "cls": "hero-cockpit-link"
    },
@@ -22463,7 +22836,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -23334,7 +23707,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -23448,7 +23821,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge anzeigen Vorgänge und Objektakten zu diesem Bereich",
+    "text": "Läuft noch anzeigen Vorgänge und Objektakten zu diesem Bereich",
     "disabled": false,
     "cls": ""
    },
@@ -23479,7 +23852,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -23569,7 +23942,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Gemeinsame Vorgänge",
+    "text": "Läuft noch",
     "disabled": false,
     "cls": "bereich-chip"
    },
@@ -24032,7 +24405,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24146,7 +24519,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge und Objekte Vorgänge und Objektakten – unter „Vorgänge“ auf diesen Bere",
+    "text": "Läuft noch und Objekte Vorgänge und Objektakten – unter „Läuft noch“ auf diesen ",
     "disabled": false,
     "cls": ""
    },
@@ -24225,7 +24598,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24333,7 +24706,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Fahrzeugakten Objektakten unter „Vorgänge“, auf Fahrzeuge gefiltert",
+    "text": "Fahrzeugakten Objektakten unter „Läuft noch“, auf Fahrzeuge gefiltert",
     "disabled": false,
     "cls": ""
    },
@@ -24412,7 +24785,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24538,7 +24911,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Objektakten Geräte- und Reparaturakten – unter „Vorgänge“ auf diesen Bereich gef",
+    "text": "Objektakten Geräte- und Reparaturakten – unter „Läuft noch“ auf diesen Bereich g",
     "disabled": false,
     "cls": ""
    },
@@ -24605,9 +24978,9 @@
   ]
  },
  {
-  "ort": "Dokumente › Dokumentenbibliothek",
+  "ort": "Dokumente › Mappen",
   "umgebung": "handy",
-  "anzahl": 59,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
@@ -24617,7 +24990,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -24695,261 +25068,165 @@
    },
    {
     "art": "Knopf",
-    "text": "Dokumentenbibliothek erklären",
+    "text": "Mappen erklären",
     "disabled": false,
     "cls": "start-info-trigger"
    },
    {
     "art": "Knopf",
-    "text": "Dokumente durchsuchen erklären",
+    "text": "Läuft noch 4",
     "disabled": false,
-    "cls": "start-info-trigger"
+    "cls": "mappe-wahl"
    },
    {
     "art": "Knopf",
-    "text": "Dokumentensuche: Diktat starten",
-    "disabled": true,
-    "cls": "dictation-button "
+    "text": "Alle",
+    "disabled": false,
+    "cls": "mappe-wahl an"
    },
    {
     "art": "Knopf",
-    "text": "Alle ansehen",
+    "text": "Jonna Lindqvist-Arenberg",
     "disabled": false,
-    "cls": "button secondary"
+    "cls": "mappe-wahl"
    },
    {
     "art": "Knopf",
-    "text": "Neue Unterlage",
+    "text": "Mattis Lindqvist-Arenberg",
     "disabled": false,
-    "cls": "button primary"
-   },
-   {
-    "art": "Auswahlliste",
-    "text": "Neueste zuerst Älteste zuerst Titel A–Z Bereich Zuletzt bearbeitet Nach Jahr",
-    "disabled": false,
-    "cls": ""
+    "cls": "mappe-wahl"
    },
    {
     "art": "Knopf",
-    "text": "Filter",
+    "text": "Ella Lindqvist-Arenberg",
     "disabled": false,
-    "cls": "library-filter-knopf"
+    "cls": "mappe-wahl"
    },
    {
     "art": "Knopf",
-    "text": "Neueste Dokumente zuklappen",
+    "text": "Fiete Lindqvist-Arenberg",
     "disabled": false,
-    "cls": "klapp-pfeil"
+    "cls": "mappe-wahl"
    },
    {
     "art": "Knopf",
-    "text": "Elternbrief_Schulausflug_Wolkensee.pdf",
+    "text": "Gerlinde Arenberg",
     "disabled": false,
-    "cls": "library-zeile-titel"
+    "cls": "mappe-wahl"
    },
    {
     "art": "Knopf",
-    "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ ganz ansehen",
+    "text": "8 neue Briefe brauchen dich Ansehen",
     "disabled": false,
-    "cls": "icon-button auge-knopf"
+    "cls": "mappen-neue-kopf"
    },
    {
     "art": "Knopf",
-    "text": "Mehr",
+    "text": "Arbeit & Rente aufklappen",
     "disabled": false,
-    "cls": "icon-button"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "Kontoauszug_Familienkonto.pdf",
+    "text": "Arbeit & Rente",
     "disabled": false,
-    "cls": "library-zeile-titel"
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
-    "text": "„Kontoauszug_Familienkonto.pdf“ ganz ansehen",
+    "text": "Bank & Kredite aufklappen",
     "disabled": false,
-    "cls": "icon-button auge-knopf"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "Mehr",
+    "text": "Bank & Kredite",
     "disabled": false,
-    "cls": "icon-button"
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
-    "text": "Antrag_Teilzeit_Jonna.pdf",
+    "text": "Versicherungen aufklappen",
     "disabled": false,
-    "cls": "library-zeile-titel"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "„Antrag_Teilzeit_Jonna.pdf“ ganz ansehen",
+    "text": "Versicherungen",
     "disabled": false,
-    "cls": "icon-button auge-knopf"
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
-    "text": "Mehr",
+    "text": "Wohnung aufklappen",
     "disabled": false,
-    "cls": "icon-button"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "Gehaltsabrechnung_Jonna.pdf",
+    "text": "Wohnung",
     "disabled": false,
-    "cls": "library-zeile-titel"
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
-    "text": "„Gehaltsabrechnung_Jonna.pdf“ ganz ansehen",
+    "text": "Fahrzeuge aufklappen",
     "disabled": false,
-    "cls": "icon-button auge-knopf"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "Mehr",
+    "text": "Fahrzeuge",
     "disabled": false,
-    "cls": "icon-button"
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
-    "text": "Beleg_Brille_Mattis.pdf",
+    "text": "Gesundheit aufklappen",
     "disabled": false,
-    "cls": "library-zeile-titel"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
+    "text": "Gesundheit",
     "disabled": false,
-    "cls": "icon-button auge-knopf"
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
-    "text": "Mehr",
+    "text": "Steuern & Behörden aufklappen",
     "disabled": false,
-    "cls": "icon-button"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "Impfpass_Ella_Kopie.pdf",
+    "text": "Steuern & Behörden",
     "disabled": false,
-    "cls": "library-zeile-titel"
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
-    "text": "„Impfpass_Ella_Kopie.pdf“ ganz ansehen",
+    "text": "Belege aufklappen",
     "disabled": false,
-    "cls": "icon-button auge-knopf"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "Mehr",
+    "text": "Belege",
     "disabled": false,
-    "cls": "icon-button"
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
-    "text": "Versicherungsschein_Hausrat.pdf",
+    "text": "Familie aufklappen",
     "disabled": false,
-    "cls": "library-zeile-titel"
+    "cls": "akten-klapp"
    },
    {
     "art": "Knopf",
-    "text": "„Versicherungsschein_Hausrat.pdf“ ganz ansehen",
+    "text": "Familie",
     "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Mehr",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
-    "disabled": false,
-    "cls": "library-zeile-titel"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Fahrzeugschein_Brummwerk_Kombi_300.pdf“ ganz ansehen",
-    "disabled": false,
-    "cls": "icon-button auge-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Mehr",
-    "disabled": false,
-    "cls": "icon-button"
-   },
-   {
-    "art": "Knopf",
-    "text": "Alle aufklappen",
-    "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Eigener Bereich",
-    "disabled": false,
-    "cls": "text-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Familie & persönliche Dokumente 1 Dokument",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Finanzen & Konten 1 Dokument",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Versicherungen 1 Dokument",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Steuern & Behörden 1 Dokument",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Haus & Wohnung 3 Dokumente",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Käufe & Garantien 4 Dokumente",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Gesundheit & Pflege 2 Dokumente",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Rente, Arbeit & Sozialversicherung 2 Dokumente",
-    "disabled": false,
-    "cls": ""
-   },
-   {
-    "art": "Knopf",
-    "text": "Fahrzeuge 1 Dokument",
-    "disabled": false,
-    "cls": ""
+    "cls": "akten-name"
    },
    {
     "art": "Knopf",
@@ -24968,7 +25245,7 @@
  {
   "ort": "Hilfe › Hilfe & erste Schritte",
   "umgebung": "handy",
-  "anzahl": 270,
+  "anzahl": 269,
   "elemente": [
    {
     "art": "Knopf",
@@ -24978,7 +25255,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -25203,66 +25480,6 @@
     "text": "",
     "disabled": false,
     "cls": "button secondary"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Dokumente – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "„Alle ansehen“ – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "button secondary hilfe-bild-ziel"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bild der Stelle in der App zeigen",
-    "disabled": false,
-    "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "Oben suchen – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-normal ablauf-link"
-   },
-   {
-    "art": "Knopf",
-    "text": "Bibliothek filtern – hierhin springen",
-    "disabled": false,
-    "cls": "ablauf-knoten art-gut ablauf-link"
    },
    {
     "art": "Knopf",
@@ -25590,6 +25807,18 @@
    },
    {
     "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
     "text": "Schreiben oder diktieren – hierhin springen",
     "disabled": false,
     "cls": "ablauf-knoten art-normal ablauf-link"
@@ -25683,6 +25912,12 @@
     "text": "",
     "disabled": false,
     "cls": "button secondary hilfe-bild-ziel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
    },
    {
     "art": "Knopf",
@@ -25872,6 +26107,30 @@
    },
    {
     "art": "Knopf",
+    "text": "Dokumente – hierhin springen",
+    "disabled": false,
+    "cls": "ablauf-knoten art-normal ablauf-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "„Alle ansehen“ – hierhin springen",
+    "disabled": false,
+    "cls": "ablauf-knoten art-normal ablauf-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "",
+    "disabled": false,
+    "cls": "button secondary hilfe-bild-ziel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
     "text": "Vorgänge – hierhin springen",
     "disabled": false,
     "cls": "ablauf-knoten art-hervor ablauf-link"
@@ -25881,6 +26140,24 @@
     "text": "",
     "disabled": false,
     "cls": "button secondary hilfe-bild-ziel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bild der Stelle in der App zeigen",
+    "disabled": false,
+    "cls": "hv-knopf"
+   },
+   {
+    "art": "Knopf",
+    "text": "Oben suchen – hierhin springen",
+    "disabled": false,
+    "cls": "ablauf-knoten art-normal ablauf-link"
+   },
+   {
+    "art": "Knopf",
+    "text": "Bibliothek filtern – hierhin springen",
+    "disabled": false,
+    "cls": "ablauf-knoten art-gut ablauf-link"
    },
    {
     "art": "Knopf",
@@ -26013,12 +26290,6 @@
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
-   },
-   {
-    "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
    },
    {
     "art": "Knopf",
@@ -26595,7 +26866,7 @@
  {
   "ort": "Menü › Vorgänge",
   "umgebung": "handy",
-  "anzahl": 44,
+  "anzahl": 42,
   "elemente": [
    {
     "art": "Knopf",
@@ -26605,7 +26876,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152 Sucht Zusammenhänge …",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -26683,7 +26954,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Vorgänge erklären",
+    "text": "Läuft noch erklären",
     "disabled": false,
     "cls": "start-info-trigger"
    },
@@ -26821,18 +27092,6 @@
    },
    {
     "art": "Knopf",
-    "text": "Dokumente, Tagebuch-Einträge und Vorgänge erklären",
-    "disabled": false,
-    "cls": "start-info-trigger"
-   },
-   {
-    "art": "Knopf",
-    "text": "Ansehen (1)",
-    "disabled": false,
-    "cls": "button secondary"
-   },
-   {
-    "art": "Knopf",
     "text": "Rückfragen zu gespeicherten Einträgen erklären",
     "disabled": false,
     "cls": "start-info-trigger"
@@ -26866,7 +27125,7 @@
  {
   "ort": "Menü › Dokumentenbibliothek",
   "umgebung": "handy",
-  "anzahl": 59,
+  "anzahl": 67,
   "elemente": [
    {
     "art": "Knopf",
@@ -26876,7 +27135,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -27008,6 +27267,12 @@
    },
    {
     "art": "Knopf",
+    "text": "Mappe Familie · Der Absender ließ sich nicht lesen.. Ändern",
+    "disabled": false,
+    "cls": "mappe-schild unsicher"
+   },
+   {
+    "art": "Knopf",
     "text": "„Elternbrief_Schulausflug_Wolkensee.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
@@ -27023,6 +27288,12 @@
     "text": "Kontoauszug_Familienkonto.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mappe Bank & Kredite · Der Absender ließ sich nicht lesen.. Ändern",
+    "disabled": false,
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -27044,6 +27315,12 @@
    },
    {
     "art": "Knopf",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
+    "disabled": false,
+    "cls": "mappe-schild unsicher"
+   },
+   {
+    "art": "Knopf",
     "text": "„Antrag_Teilzeit_Jonna.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
@@ -27059,6 +27336,12 @@
     "text": "Gehaltsabrechnung_Jonna.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mappe Arbeit & Rente · Der Absender ließ sich nicht lesen.. Ändern",
+    "disabled": false,
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -27080,6 +27363,12 @@
    },
    {
     "art": "Knopf",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
+    "disabled": false,
+    "cls": "mappe-schild unsicher"
+   },
+   {
+    "art": "Knopf",
     "text": "„Beleg_Brille_Mattis.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
@@ -27095,6 +27384,12 @@
     "text": "Impfpass_Ella_Kopie.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mappe Gesundheit · Der Absender ließ sich nicht lesen.. Ändern",
+    "disabled": false,
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -27116,6 +27411,12 @@
    },
    {
     "art": "Knopf",
+    "text": "Mappe Versicherungen · Der Absender ließ sich nicht lesen.. Ändern",
+    "disabled": false,
+    "cls": "mappe-schild unsicher"
+   },
+   {
+    "art": "Knopf",
     "text": "„Versicherungsschein_Hausrat.pdf“ ganz ansehen",
     "disabled": false,
     "cls": "icon-button auge-knopf"
@@ -27131,6 +27432,12 @@
     "text": "Fahrzeugschein_Brummwerk_Kombi_300.pdf",
     "disabled": false,
     "cls": "library-zeile-titel"
+   },
+   {
+    "art": "Knopf",
+    "text": "Mappe Fahrzeuge · Auf dem Brief steht kein Kennzeichen.. Ändern",
+    "disabled": false,
+    "cls": "mappe-schild unsicher"
    },
    {
     "art": "Knopf",
@@ -27237,7 +27544,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -27498,7 +27805,7 @@
  {
   "ort": "Menü › Tresor & Backup",
   "umgebung": "handy",
-  "anzahl": 41,
+  "anzahl": 43,
   "elemente": [
    {
     "art": "Knopf",
@@ -27508,7 +27815,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -27610,6 +27917,18 @@
    },
    {
     "art": "Knopf",
+    "text": "Abgleich über den Server erklären",
+    "disabled": false,
+    "cls": "start-info-trigger"
+   },
+   {
+    "art": "Knopf",
+    "text": "Geräte verbinden ›",
+    "disabled": false,
+    "cls": "button secondary"
+   },
+   {
+    "art": "Knopf",
     "text": "Backup erklären",
     "disabled": false,
     "cls": "start-info-trigger"
@@ -27652,7 +27971,7 @@
    },
    {
     "art": "Knopf",
-    "text": "Geräte abgleichen …",
+    "text": "Festplatte, Paket oder Netz …",
     "disabled": false,
     "cls": "button secondary"
    },
@@ -27761,7 +28080,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -28632,7 +28951,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -28953,7 +29272,7 @@
  {
   "ort": "Menü › Hilfe",
   "umgebung": "handy",
-  "anzahl": 270,
+  "anzahl": 269,
   "elemente": [
    {
     "art": "Knopf",
@@ -28963,7 +29282,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },
@@ -30265,12 +30584,6 @@
    },
    {
     "art": "Knopf",
-    "text": "",
-    "disabled": false,
-    "cls": "hilfe-sprung"
-   },
-   {
-    "art": "Knopf",
     "text": "Bild der Stelle in der App zeigen",
     "disabled": false,
     "cls": "hv-knopf"
@@ -30590,7 +30903,7 @@
    },
    {
     "art": "Knopf",
-    "text": "FAMILIENAKTE Version 2.28.152",
+    "text": "FAMILIENAKTE Version 2.28.154",
     "disabled": false,
     "cls": "site-brand"
    },

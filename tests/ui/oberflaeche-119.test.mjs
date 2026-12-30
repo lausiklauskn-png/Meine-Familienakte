@@ -34,7 +34,7 @@ try {
       return soll(!/Privater Aktenschrank|Alles Wichtige an einem Ort/i.test(text) && n >= 1 && n <= 2, { n, text: text.slice(0, 80) });
     });
     await step(`${name} b: „Vorgänge“ und „E-Mail schreiben“ im Knopfmaß – nicht höher als die Kästen darunter`, async () => {
-      const v = await mass("[data-hero-cockpit]"), m = await mass('[data-schnell="mail"]'), k = await mass('[data-ak="kal"]');
+      const v = await mass("[data-hero-mappen]"), m = await mass('[data-schnell="mail"]'), k = await mass('[data-ak="kal"]');
       const soll_h = handy ? 32 : 36;
       return soll(v && k && v.h <= soll_h && v.h <= k.h && (!m || m.h <= soll_h), { v, m, k });
     });

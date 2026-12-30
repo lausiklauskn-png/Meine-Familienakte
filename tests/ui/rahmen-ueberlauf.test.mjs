@@ -138,13 +138,12 @@ try {
   // Bausitzung D (08.12.2026), Klaus' Korrektur (a) zur Vorschau: in der Steuermappe erzeugt kein Text eine zusätzliche Zeile.
   await seite("Steuermappe (Kategorie und Situation offen)", page, async () => { await menuEintrag(page, "Steuermappe"); await page.locator("[data-steuer-kachel]").first().click(); await page.locator("[data-steuer-situation-aendern]").click(); await page.waitForTimeout(300); });
   await seite("Kalender & Fristen", page, async () => { await menuEintrag(page, "Kalender & Fristen"); });
-  // 2.28.143: „Mögliche Zusammenhänge“ ist zugeklappt – zum Messen aufklappen (die Zahl kommt nebenbei)
-  const zusammenhaengeAuf = async () => { const k = page.locator('[data-zusammenhaenge-ansehen][aria-expanded="false"]'); await k.waitFor({ timeout: 15000 }).catch(() => undefined); if (await k.count()) await k.click(); };
   // 2.28.147: ein Vorschlag braucht jetzt einen echten Grund – die Beispiele haben keinen offenen mehr, also zwei Unterlagen mit derselben Schadennummer (erfunden, langer Name)
   await vaultFixture(page); await page.evaluate(async () => { const f = window.__vaultFixture, h = await f.browserVault(), text = "Musterversicherung\nSchadennummer 4711-22/09\nSehr geehrte Damen und Herren,", neu = async (name) => (await f.saveLocalDocument(h, new File([name], name, { type: "text/plain" }), { category: "Archiv", documentDate: "2026-11-02", notes: "FaWoGa: Archiv", textAuszug: text })).id;
     const id = await neu("Schadenmeldung.txt"); await neu("Haftpflichtschadenregulierungsbestaetigung_Musterversicherung.txt"); const i = await f.vaultInternalsForTests.readIndex(h), fall = i.records.find((r) => r.recordType === "case" && r.status === "offen"); i.relations = i.relations.filter((r) => r.fromId !== id); i.relations.push({ id: "probe-rahmen", fromType: "document", fromId: id, toType: "case", toId: fall.id, relationType: "gehört zu", createdAt: "2026-11-02T00:00:00Z", source: "Probe", notes: null }); await f.vaultInternalsForTests.writeIndex(h, i); });
   await page.reload({ waitUntil: "networkidle" }); await ready(page);
-  await seite("Vorgänge", page, async () => { await menuEintrag(page, "Vorgänge"); await zusammenhaengeAuf(); });
+  await seite("Mappen", page, async () => { await menuEintrag(page, "Mappen"); });
+  await seite("Vorgänge", page, async () => { await menuEintrag(page, "Vorgänge"); });
   // Bausitzung G (08.12.2026): Liste mit Auge und Auswahl, Arbeitsplatz eines Vorgangs, Fenster „Vorgang weitergeben“, Zusammen ansehen.
   const vgListe = async () => { await menuEintrag(page, "Vorgänge"); await page.locator("[data-vorgang-zeile]").first().waitFor(); };
   await seite("Vorgänge mit Auge und Auswahl", page, async () => { await vgListe(); await page.locator("[data-vorgang-auge]").first().click(); await page.locator("[data-vorgang-haken]").nth(0).check(); await page.locator("[data-vorgang-haken]").nth(1).check(); await page.locator("[data-vorgang-zusammenfuehren]").click(); await page.waitForTimeout(200); });
@@ -158,13 +157,13 @@ try {
 
   // Gegenprobe: der alte Stand (CSS vor Bausitzung C) an drei behobenen Stellen wird wieder eingesetzt → die Messung muss Funde haben.
   const ALT = {
-    "Vorgänge": ".context-review-list > article { grid-template-columns: 1fr !important; } .context-review-list > article > div { min-width: auto !important; } .context-review-list > article strong { overflow-wrap: normal !important; }",
+    "Mappen": ".mappen { grid-template-columns: auto !important; }", // so war es: viele Personen schoben die ganze Seite über die Kante
     "Steuermappe": ".sm-flach { white-space: normal !important; overflow: visible !important; overflow-wrap: normal !important; } .sm-zwei { grid-template-columns: 1fr 1fr !important; }",
     "Kalender & Fristen": ".flach-e { flex: 0 0 auto !important; overflow: visible !important; text-overflow: clip !important; } .fz-kopf .mk-text > strong { text-overflow: clip !important; } .flach-e, .fz-kopf .mk-text > strong { min-width: max-content !important; white-space: nowrap !important; }", // seit „Feste Höhen“ (schmalere Knöpfe) passt der Titel sonst auch mit dem alten CSS
   };
   for (const [ort, css] of Object.entries(ALT)) {
     await step(`Gegenprobe ${ort}: mit altem CSS bei 320px rot, ohne wieder grün`, async () => {
-      await page.setViewportSize({ width: 1000, height: 900 }); await menuEintrag(page, ort); if (ort === "Vorgänge") await zusammenhaengeAuf();
+      await page.setViewportSize({ width: 1000, height: 900 }); await menuEintrag(page, ort);
       await page.setViewportSize({ width: 320, height: 900 }); await page.waitForTimeout(250);
       await page.evaluate((css) => { const st = document.createElement("style"); st.id = "rahmen-alt"; st.textContent = css; document.head.appendChild(st); }, css);
       await page.waitForTimeout(250); const alt = await messen(page);

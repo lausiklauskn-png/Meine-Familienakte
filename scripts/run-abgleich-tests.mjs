@@ -127,4 +127,22 @@ gruen("Fingerabdruck: gleiche Inhalte gleich, unabhängig von der Feldreihenfolg
   gruen("Gerätelokale Felder: anderer Pfad kein Unterschied; Titel wird übernommen, eigener Pfad bleibt");
 }
 
+// 2.28.154: dieselbe Sicherung mehrmals einlesen. Die Buchungen eines Kontoauszugs haben alle dieselbe Anlagezeit, und beim Umnummerieren wandert die Kontonummer im Eintrag mit.
+// GEGEN=1 vergleicht nur den Inhalt (Stand vor der Berichtigung) → rot
+if (process.env.GEGEN === "1") globalThis.__frueherAlt = true;
+for (const alt of [false, true]) {
+  const zeit = "2026-12-01T08:00:00.000Z", satz = (id, recordType, createdAt, data) => ({ id, recordType, createdAt, updatedAt: createdAt, status: "aktiv", source: null, notes: null, data });
+  const buchung = (id, c, konto, text, cent) => satz(id, "payment", c, { portemonnaie: true, konto, title: text, cent, schluessel: `${konto.slice(-8)}|${text}|${cent}` });
+  const dort = leer(); dort.records = [satz("KONTO-000001", "account", zeit, { portemonnaie: true, name: "Girokonto A" }), ...["Strom", "Gehalt", "Miete"].map((t, i) => buchung(`ZAHL-00000${i + 1}`, zeit, "KONTO-000001", t, 100 * (i + 1)))];
+  const start = leer(); start.records = [satz("KONTO-000001", "account", "2026-11-01T08:00:00.000Z", { portemonnaie: true, name: "Girokonto C" }), buchung("ZAHL-000001", "2026-11-01T08:00:00.000Z", "KONTO-000001", "Eis", 300)];
+  let akte = a.abgleichAnwenden(a.abgleichPlanen(start, structuredClone(dort))).akte; const bild = () => akte.records.map((r) => `${r.id} ${r.data.konto || ""} ${r.data.name || r.data.title}`).sort(), erst = bild();
+  assert.equal(akte.records.length, 6, "zwei Konten, vier Buchungen");
+  if (alt) akte = { ...akte, records: akte.records.map((r) => { const o = { ...r }; delete o.ursprung; return o; }) }; // zusammengeführt mit einer Fassung vor 2.28.154: keine feste Kennung
+  else { const s = akte.records.find((r) => r.data.title === "Strom"); s.data = { ...s.data, notiz: "von Hand" }; s.updatedAt = "2026-12-20T08:00:00.000Z"; } // inzwischen von Hand ergänzt
+  for (let i = 0; i < 3; i++) akte = a.abgleichAnwenden(a.abgleichPlanen(akte, structuredClone(dort)), {}).akte;
+  assert.deepEqual(bild(), erst, "noch dreimal dieselbe Sicherung: nichts doppelt, nichts weg");
+  if (!alt) assert.equal(akte.records.find((r) => r.data.title === "Strom").data.notiz, "von Hand", "die eigene Ergänzung bleibt");
+  gruen(`Dieselbe Sicherung viermal eingelesen, Buchungen mit gleicher Anlagezeit${alt ? " (zuerst mit einer älteren Fassung)" : ""}: jede Buchung steht genau einmal da`);
+}
+
 console.log(`\nAbgleich: ${n} Proben grün.`);

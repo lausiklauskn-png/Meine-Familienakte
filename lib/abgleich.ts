@@ -15,24 +15,24 @@
 /** Felder, die je Gerät verschieden sein dürfen, ohne dass der Eintrag als geändert gilt. */
 import { originalMitOrt, originalOhneOrt } from "./original-fassung.ts";
 import { termineEntdoppeln } from "./kalender-doppelte.ts";
-import { doppelteKennungenTrennen, zaehlerNachziehen } from "./kennungen.ts";
+import { doppelteKennungenTrennen, uidVon, zaehlerNachziehen } from "./kennungen.ts";
 import { aktenBereicheZusammenfuehren, type AktenBereiche } from "./akten-bereiche.ts";
 import { haushaltsbuecherVereinen, istHaushaltsbuch, portemonnaieUmschreiben } from "./portemonnaie-saetze.ts";
 
 export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe", "gegengelesen"] as const;
 export function ohneLokaleFelder(bereich: Bereich, x: Item): Item {
-  if (bereich !== "documents") return x;
-  const o: Item = { ...x }; for (const f of LOKALE_DOKUMENTFELDER) delete o[f]; if (o.original) o.original = originalOhneOrt(o.original); return o;
+  if (bereich !== "documents") { if (x.ursprung === undefined) return x; const { ursprung: _u, ...rest } = x; void _u; return rest as Item; } // die feste Kennung (lib/kennungen.ts) ist kein Unterschied
+  const o: Item = { ...x }; delete o.ursprung; for (const f of LOKALE_DOKUMENTFELDER) delete o[f]; if (o.original) o.original = originalOhneOrt(o.original); return o;
 }
 /** Übernimmt `dort`, behält aber die gerätelokalen Felder von `hier`. */
 export function mitLokalenFeldern(bereich: Bereich, dort: Item, hier: Item | undefined): Item {
-  if (bereich !== "documents" || !hier) return dort;
-  const o: Item = { ...dort }; for (const f of LOKALE_DOKUMENTFELDER) { if (hier[f] !== undefined) o[f] = hier[f]; else delete o[f]; } if (o.original) o.original = originalMitOrt(o.original, hier.original); return o;
+  if (!hier) return dort; if (bereich !== "documents") { if (hier.ursprung === undefined && dort.ursprung === undefined) return dort; const o: Item = { ...dort }; if (hier.ursprung !== undefined) o.ursprung = hier.ursprung; else delete o.ursprung; return o; }
+  const o: Item = { ...dort }; if (hier.ursprung !== undefined) o.ursprung = hier.ursprung; else delete o.ursprung; for (const f of LOKALE_DOKUMENTFELDER) { if (hier[f] !== undefined) o[f] = hier[f]; else delete o[f]; } if (o.original) o.original = originalMitOrt(o.original, hier.original); return o;
 }
 
 export type Bereich = "documents" | "records" | "relations" | "memoryDrafts" | "linkDecisions";
 export const BEREICHE: Bereich[] = ["documents", "records", "relations", "memoryDrafts", "linkDecisions"];
-type Item = { id: string } & Record<string, unknown>;
+export type Item = { id: string } & Record<string, unknown>;
 export type Akte = { [B in Bereich]: Item[] } & { sequences?: Record<string, number>; auditLog?: Item[];
   /** Eigene Lebensbereiche und Unterpunkte (S1, 07.12.2026): reisen mit; beim Zusammenführen wird nur ergänzt. */
   aktenBereiche?: AktenBereiche };
@@ -81,7 +81,7 @@ export function basisAus(akte: Akte): Basis {
 const fa = (bereich: Bereich, x: Item) => fingerabdruck(ohneLokaleFelder(bereich, x));
 
 const NUMMER = /^([A-Z]{2,5})-(\d{6})$/;
-const zeitVon = (x: Item) => (typeof x.updatedAt === "string" && x.updatedAt) || (typeof x.createdAt === "string" && x.createdAt) || (typeof x.addedAt === "string" && x.addedAt) || null;
+export const zeitVon = (x: Item) => (typeof x.updatedAt === "string" && x.updatedAt) || (typeof x.createdAt === "string" && x.createdAt) || (typeof x.addedAt === "string" && x.addedAt) || null;
 export function titelVon(bereich: Bereich, x: Item): string {
   if (bereich === "documents") return `Dokument: ${String(x.titel || x.originalName || x.id)}`;
   if (bereich === "relations") return "Verknüpfung";
@@ -93,7 +93,7 @@ export function titelVon(bereich: Bereich, x: Item): string {
 }
 
 /** Ersetzt in allen Zeichenketten eines Werts genau gleiche Kennungen (keine Teilwörter). */
-function kennungenErsetzen<T>(wert: T, tabelle: Record<string, string>): T {
+export function kennungenErsetzen<T>(wert: T, tabelle: Record<string, string>): T {
   if (typeof wert === "string") return (tabelle[wert] ?? wert) as T;
   if (Array.isArray(wert)) return wert.map((v) => kennungenErsetzen(v, tabelle)) as T;
   if (wert && typeof wert === "object") { const o: Record<string, unknown> = {}; for (const [k, v] of Object.entries(wert)) o[k] = kennungenErsetzen(v, tabelle); return o as T; }
@@ -108,7 +108,7 @@ function naechsteNummer(praefix: string, belegt: Set<string>, seq: Record<string
 
 /** 2.28.147: Verknüpfungen zu Personen, die HIER durch eine andere Person ersetzt wurden (Protokoll `ersetzt`, ohne Zurückgenommenes): ein älterer Stand bringt sie
  *  nicht zusätzlich zurück. Vor 2.28.147 stand nur der Name im Protokoll („Person „A“ → „B““) – dann zählt die Verknüpfung, die davor entstand und auf A zeigt. */
-function ersetzteBezuege(hier: Akte, dort: Akte): Set<string> {
+export function ersetzteBezuege(hier: Akte, dort: Akte): Set<string> {
   const weg = new Set<string>(); if ((globalThis as { __personErsetztAlt?: boolean }).__personErsetztAlt) return weg;
   const log = (hier.auditLog || []) as Array<Item & { zurueckIds?: string[]; ersetzt?: string[]; recordId?: string; action?: string; details?: string; at?: string }>, zurueck = new Set(log.flatMap((e) => e.zurueckIds || [])), da = new Set(hier.relations.map((r) => r.id));
   const name = new Map(dort.records.filter((r) => r.recordType === "person").map((r) => { const d = (r.data || {}) as Record<string, unknown>; return [r.id, String(d.displayName || d.name || "").trim()]; }));
@@ -124,7 +124,7 @@ function ersetzteBezuege(hier: Akte, dort: Akte): Set<string> {
 type Doc = Item & { checksum?: string; ausDatei?: Record<string, unknown> | null };
 /** Ein Eintrag, der nur aus der Datei entstand (`ausDatei`), und der wirkliche Eintrag derselben Datei: der wirkliche gilt, mit seiner Kennung. Was inzwischen von Hand geändert wurde, bleibt:
  *  Titel laut Protokoll, Bereich, Tag, Notiz und Stand, wo sie vom damals Eingetragenen abweichen, Steuer und Ausfüllen, sowie eine hier bearbeitete Datei samt Original. Was nur hier steht (z. B. gelesener Text), kommt dazu. */
-function wirklicherEintrag(nur: Doc, echt: Doc, log: Item[]): Item {
+export function wirklicherEintrag(nur: Doc, echt: Doc, log: Item[]): Item {
   const damals = nur.ausDatei!, hand = new Set(log.filter((e) => e.recordId === nur.id).map((e) => String(e.action))), o: Item = { ...echt };
   for (const [k, v] of Object.entries(nur)) if (k !== "id" && k !== "ausDatei" && v !== null && v !== undefined && (o[k] === null || o[k] === undefined) && !(k === "notes" && v === damals.notes)) o[k] = v;
   if (hand.has("Titel geändert") && nur.titel) o.titel = nur.titel;
@@ -176,12 +176,17 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
   for (const r of [...hier.records, ...dort.records]) { const m = NUMMER.exec(r.id); if (m) seq[m[1]] = Math.max(seq[m[1]] || 0, Number(m[2])); }
   const hierRec = new Map(hier.records.map((r) => [r.id, r]));
   // Früher umbenannte Einträge findet ein späterer Abgleich an Art und Anlagezeit wieder.
-  const nachAnlage = new Map(hier.records.filter((r) => typeof r.createdAt === "string").map((r) => [`${String(r.recordType)}|${String(r.createdAt)}`, r]));
+  // 2.28.154: Beim Einlesen eines Kalenders bekommen viele Termine dieselbe Anlagezeit. Dann entscheidet der Inhalt, sonst zeigte „früher umbenannt“ auf einen falschen Termin und einer ging verloren.
+  const anlageArt = (r: Item) => `${String(r.recordType)}|${String(r.createdAt)}`, gruppe = (l: Item[]) => { const m = new Map<string, Item[]>(); for (const r of l) if (typeof r.createdAt === "string") m.set(anlageArt(r), [...(m.get(anlageArt(r)) || []), r]); return m; }, hierGruppe = gruppe(hier.records), dortGruppe = gruppe(dort.records), vergebenHier = new Set<string>();
+  const frueherVon = (r: Item): Item | undefined => { const k = anlageArt(r), h = hierGruppe.get(k) || [], d = dortGruppe.get(k) || []; if (h.length === 1 && d.length === 1) return h[0]; const frei = h.filter((x) => !vergebenHier.has(x.id) && !d.some((y) => y.id === x.id)), f = stabil(r.data ?? null), ohneNr = (s: string) => s.replace(/[A-Z]{0,7}-\d{6}/g, "#");
+    // Die feste Kennung zuerst; danach der Inhalt, zuletzt der Inhalt ohne Nummern (beim Umnummerieren wandern auch die Verweise im Eintrag mit, z. B. das Konto einer Buchung). Sonst stünde dieselbe Buchung nach dem zweiten Einlesen doppelt da.
+    if ((globalThis as { __frueherAlt?: boolean }).__frueherAlt) return frei.find((x) => stabil(x.data ?? null) === f); // Schalter: Gegenprobe
+    return frei.find((x) => uidVon("records", x) === uidVon("records", r)) || frei.find((x) => stabil(x.data ?? null) === f) || frei.find((x) => ohneNr(stabil(x.data ?? null)) === ohneNr(f)); };
   for (const r of dort.records) {
     const da = hierRec.get(r.id), m = NUMMER.exec(r.id);
     if (!m || (da && da.createdAt === r.createdAt)) continue;
-    const frueher = nachAnlage.get(`${String(r.recordType)}|${String(r.createdAt)}`);
-    if (frueher && frueher.id !== r.id && typeof r.createdAt === "string") { umbenannt[r.id] = frueher.id; continue; }
+    const frueher = typeof r.createdAt === "string" ? frueherVon(r) : undefined;
+    if (frueher && frueher.id !== r.id) { vergebenHier.add(frueher.id); umbenannt[r.id] = frueher.id; continue; }
     if (!da) continue;
     umbenannt[r.id] = naechsteNummer(m[1], belegt, seq);
     liste.push({ art: "neu-nummeriert", bereich: "records", titel: titelVon("records", r) });
@@ -190,6 +195,7 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
   const doppelt = new Set(Object.keys(umbenannt).filter((alt) => dort.documents.some((d) => d.id === alt)));
   const dortAngepasst = kennungenErsetzen({ ...dort, documents: dort.documents.filter((d) => !doppelt.has(d.id)) }, umbenannt) as Akte;
   { const altRec = dort.records; dortAngepasst.records = dortAngepasst.records.map((r, i) => portemonnaieUmschreiben(altRec[i] as Item & { data?: unknown }, r as Item & { data?: unknown }, umbenannt)); } // 2.28.149: Kontostände und Umsatz-Schlüssel des Portemonnaies
+  dortAngepasst.records = dortAngepasst.records.map((r, i) => { const alt = dort.records[i]; return alt && r.id !== alt.id && !r.ursprung ? { ...r, ursprung: uidVon("records", alt) } : r; }); // 2.28.154: neu nummeriert, bleibt aber derselbe Eintrag
   const weg = ersetzteBezuege(hier, dortAngepasst); if (weg.size) dortAngepasst.relations = dortAngepasst.relations.filter((r) => !weg.has(r.id));
   for (const r of dortAngepasst.records) { const m = NUMMER.exec(r.id); if (m) seq[m[1]] = Math.max(seq[m[1]] || 0, Number(m[2])); }
   // Zähler je Art („deadline“), nicht je Präfix („FRIST“) – sonst vergab die Akte danach schon belegte Nummern (Kalender-Fehler 04.12.2026).

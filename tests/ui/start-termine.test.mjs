@@ -20,23 +20,23 @@ try {
 
   await step("Startseite: kein „Neue Dokumente erfassen“, kein „Was ist heute passiert?“; ein Kasten „Eingang“ (kein „Neue Unterlagen“, kein „Neu in der Akte“)", async () => {
     // Überschriften der Kästen tragen kürzere Fassungen als <span>; sichtbar ist eine – darum innerText.
-    const r = await page.evaluate(() => ({ alt: /Neue Dokumente erfassen|Was ist heute passiert\?/.test(document.querySelector("main")?.textContent || ""), kasten: document.querySelector('[data-ak="eingang"] b')?.innerText.trim(), neu: !!document.querySelector('[data-ak="neu"]'), altTitel: /Neue Unterlagen|Neu in der Akte/.test([...document.querySelectorAll("[data-ak] b")].map((b) => b.innerText).join("|")), cockpit: document.querySelector("[data-hero-cockpit]")?.textContent || "" }));
-    return soll(!r.alt && r.kasten === "Eingang" && !r.neu && !r.altTitel && /Vorgänge/.test(r.cockpit) && !/Cockpit/.test(r.cockpit), r);
+    const r = await page.evaluate(() => ({ alt: /Neue Dokumente erfassen|Was ist heute passiert\?/.test(document.querySelector("main")?.textContent || ""), kasten: document.querySelector('[data-ak="eingang"] b')?.innerText.trim(), neu: !!document.querySelector('[data-ak="neu"]'), altTitel: /Neue Unterlagen|Neu in der Akte/.test([...document.querySelectorAll("[data-ak] b")].map((b) => b.innerText).join("|")), cockpit: document.querySelector("[data-hero-mappen]")?.textContent || "" }));
+    return soll(!r.alt && r.kasten === "Eingang" && !r.neu && !r.altTitel && /Mappen/.test(r.cockpit) && !/Cockpit/.test(r.cockpit), r);
   });
 
   await step("Menü „Termine & Aufgaben“: „Kalender & Fristen“, „Vorgänge“, „Tagebuch“ – kein „Cockpit“, kein zweites „Mein Kalender“", async () => {
     await page.locator(".main-navigation .nav-cluster > button", { hasText: "Termine & Aufgaben" }).click();
     const punkte = await page.locator(".mega-group button strong").allInnerTexts();
     await page.keyboard.press("Escape").catch(() => {});
-    return soll(punkte.join("|") === "Kalender & Fristen|Vorgänge|Tagebuch", punkte);
+    return soll(punkte.join("|") === "Kalender & Fristen|Läuft noch|Tagebuch", punkte);
   });
 
   await step("„Vorgänge“: Seite heißt so, zeigt Vorgänge, Objektakten und Rückfragen – nicht „Was ist jetzt wichtig?“ und keine To-do-Liste", async () => {
-    await page.locator(".mega-group button", { hasText: "Vorgänge" }).first().click();
+    await page.locator(".mega-group button", { hasText: "Läuft noch" }).first().click();
     await page.locator("#cockpit-cases").waitFor();
     const text = await page.locator("main").innerText();
     const r = { titel: await h1(), pfad: await page.locator("[data-pfad]").innerText(), wichtig: /Was ist jetzt wichtig\?/.test(text), todo: /To-do-Liste/.test(text), objekte: await page.locator("#cockpit-objects").count(), rueck: await page.locator("#cockpit-rueckfragen").count() };
-    return soll(r.titel === "Vorgänge" && /Vorgänge/.test(r.pfad) && !/Cockpit/.test(r.pfad) && !r.wichtig && !r.todo && r.objekte === 1 && r.rueck === 1, r);
+    return soll(r.titel === "Läuft noch" && /Läuft noch/.test(r.pfad) && !/Cockpit/.test(r.pfad) && !r.wichtig && !r.todo && r.objekte === 1 && r.rueck === 1, r);
   });
 
   await step("Kopf-Knopf Kalender → „Kalender & Fristen“ mit offenem Kalender und der Liste der offenen Fristen", async () => {

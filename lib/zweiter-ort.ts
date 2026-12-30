@@ -215,10 +215,11 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
     if (zugriffFehlt(a.letzte.grund)) return { stufe: "rot", ziel: "jetzt", satz: zugriffSatz(a.name) };
     return { stufe: "rot", ziel: "anderer", satz: `Sicherung auf „${a.name}“ nicht gelungen: ${a.letzte.grund || "unbekannter Grund"}` };
   }
-  if (!a.letzteGelungen) return { stufe: "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – noch keine Sicherung dort.` };
+  const tageOhne = Number.isFinite(seit) ? Math.floor((a.jetzt - seit) / 864e5) : 0; // 2.28.153: beginnt beim Verlassen nie eine Sicherung (Tresor zu, Android lässt den Dienst nicht zu), gibt es keinen gescheiterten Lauf – nach sieben Tagen mit Änderungen steht es trotzdem rot da
+  if (!a.letzteGelungen) return { stufe: tageOhne >= ROT_TAGE ? "rot" : "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – ${tageOhne >= ROT_TAGE ? `seit ${tageOhne} Tagen` : "noch"} keine Sicherung dort.` };
   if (a.letzteGelungen.fehlen && a.zurueckgelegt && a.zurueckgelegt > a.letzteGelungen.zeit) return { stufe: "hinweis", ziel: "jetzt", satz: ZURUECK_SATZ };
   if (a.letzteGelungen.fehlen) return { stufe: "rot", ziel: "fehlen", satz: `Gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}, aber ${fehlenSatz(a.letzteGelungen.fehlenNamen || [], a.letzteGelungen.fehlen)} Ältere Sicherungen bleiben darum liegen.` };
-  const offen = a.stand && seitSicherungSatz(a.stand, wannText(a.letzteGelungen.zeit, a.jetzt)); if (offen) return { stufe: "hinweis", ziel: "jetzt", satz: offen };
+  const offen = a.stand && seitSicherungSatz(a.stand, wannText(a.letzteGelungen.zeit, a.jetzt)); if (offen) return tageOhne >= ROT_TAGE ? { stufe: "rot", ziel: "jetzt", satz: `Seit ${tageOhne} Tagen nicht gesichert. ${offen}` } : { stufe: "hinweis", ziel: "jetzt", satz: offen };
   if (a.stand === null) return { stufe: "hinweis", ziel: "jetzt", satz: nichtGeprueftSatz(wannText(a.letzteGelungen.zeit, a.jetzt)) };
   if (alt) return { stufe: "hinweis", ziel: "jetzt", satz: `Zuletzt gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)} – seitdem nichts geändert oder noch nicht wieder gesichert.` };
   return { stufe: "gut", ziel: "jetzt", satz: `✓ Deine Akte ist sicher – gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}${a.letzteGelungen.dateien ? `, ${a.letzteGelungen.dateien} ${a.letzteGelungen.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""}` };

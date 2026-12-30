@@ -11,7 +11,7 @@ import { dokumentBereich } from "../lib/document-library.ts";
 import { cockpitRecordLabel } from "../lib/family-cockpit.ts";
 import { geordnet, zurueckOrdnung } from "../lib/seitenfolge.ts";
 import { FELD_WORT, HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, artAusNotiz, handFelder, notizMitFeld, notizSetzen, notizWert, unterlagenAusRegister, type AkteFeld, type AkteUnterlage, type EinordnenVorschlag } from "../lib/akte-vorbild.ts";
-import { schemaVorschlaege } from "../lib/titel-schema.ts";
+import { schemaTitel, schemaVorschlaege } from "../lib/titel-schema.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
@@ -28,7 +28,7 @@ import { endeFehlt, fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, ty
 import { geholterTermin, kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { ergaenzung, lebenderTermin, merkerAus, recordSchluessel, schonDa } from "../lib/kalender-doppelte.ts";
-import { doppelteKennungenTrennen } from "../lib/kennungen.ts";
+import { uidVon, doppelteKennungenTrennen } from "../lib/kennungen.ts";
 import { offenerVorgangNamens, uebergabeVorgaenge, vorgangSchluessel, zusammenfuehrenPlan, type AufraeumVorgang } from "../lib/vorgang.ts";
 import { fehlendeVerknuepfungen, type NachtragEintrag } from "../lib/verknuepfung-nachtrag.ts";
 import { abgleichAnwenden, abgleichPlanen, stabil, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
@@ -41,6 +41,7 @@ import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../l
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
+import { artBerichtigungen } from "../lib/art-berichtigen.ts";
 import { MARKE_DATEI, markeLesen } from "../lib/zweiter-ort.ts";
 import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
@@ -151,12 +152,14 @@ export type VaultAuditEntry = {
   ersetzt?: string[];
   /** 2.28.151: Kennungen, die mit „Papierkorb geleert“ endgültig gingen */
   geloescht?: string[];
+  /** dasselbe als feste Kennungen (lib/kennungen.ts) */ geloeschtKennungen?: string[];
 };
 
 type VaultIndex = {
   version: 5;
   /** Zähler je Schreibvorgang (A3): wer ein älteres Register zurückschreibt, bekommt einen Konflikt statt die Änderungen anderer zu überschreiben. */
   revision: number;
+  /** 2.28.154: wechselt, wenn ein früheres Verzeichnis zurückgeholt wurde – daran merkt der Abgleich über den Server, dass dieser Stand älter ist als der zuletzt abgeglichene */ linie?: string;
   proTresorId?: string | null;
   modelVersion: typeof FAMILY_DATA_MODEL_VERSION;
   updatedAt: string;
@@ -1296,6 +1299,7 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
   }
   // Wiederherstellung („beliebig“) schreibt die Sicherung unverändert zurück, auch ihren Stand; sonst zählt der Stand hoch.
   index.revision = options?.revision === "beliebig" ? (index.revision ?? 0) : existingRevision + 1;
+  if (options?.rettung) index.linie = crypto.randomUUID();
   // 2.28.122 (Erledigt-Merker): Merkmale erledigter/archivierter/gelöschter Termine nachziehen – an EINER Stelle für jedes Schreiben
   if (Array.isArray(index.records)) { const m = merkerPflegen(index.kalenderErledigt as ErledigtMerker[] | undefined, index.records); if (m.length || index.kalenderErledigt) index.kalenderErledigt = m; }
   index.version = 5;
@@ -3973,6 +3977,18 @@ export async function dokumenteTitelNachtragen(handle: FileSystemDirectoryHandle
 
 /** 2.28.124: einmalige Titel-Reparatur (lib/titel-reparatur.ts) – nur der Titel, Protokoll „Titel bereinigt“ alt → neu. Ein Titel, der je
  *  „Titel geändert“ wurde (von Hand oder bestätigter KI-Vorschlag), bleibt unberührt. */
+/** 2.28.154: falsch als Gehaltsabrechnung Abgelegtes still berichtigen (lib/art-berichtigen.ts). Zählt nicht als von Hand; jede Änderung steht im Protokoll. */
+export async function dokumenteArtBerichtigen(handle: FileSystemDirectoryHandle): Promise<number> {
+  return kurzErneut(async () => {
+    const index = await readIndex(handle), am = new Date().toISOString(), titelHand = new Set(index.auditLog.filter((e) => e.action === "Titel geändert").map((e) => e.recordId));
+    const liste = artBerichtigungen(index.documents.filter((d) => !d.aussortiert && d.textAuszug && /Abrechnung/i.test(artAusNotiz(d.notes) || "")).map((d) => { const b = index.relations.find((r) => istPersonBezug(r, d.id)), p = b && index.records.find((r) => r.id === b.toId);
+      return { id: d.id, titel: d.titel || null, notes: d.notes, category: d.category, documentDate: d.documentDate, person: p ? cockpitRecordLabel(p) : null, text: d.textAuszug || "", hand: { ...handFelder(index.auditLog, d.id), titel: titelHand.has(d.id) } }; }));
+    if (!liste.length || !(await requestVaultPermission(handle))) return 0;
+    for (const x of liste) { const d = index.documents.find((y) => y.id === x.id)!, zeilen = [`Art „${artAusNotiz(d.notes)}“ → „${x.art}“`]; d.notes = notizMitFeld(d.notes, "art", x.art); if (x.bereich) { zeilen.push(`Bereich „${d.category}“ → „${x.bereich}“`); d.notes = notizMitFeld(d.notes, "bereich", x.bereich); d.category = x.bereich; } if (x.titel) { zeilen.push(`Titel „${d.titel}“ → „${x.titel}“`); d.titel = x.titel; } d.updatedAt = am;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Art berichtigt", recordId: d.id, details: `${zeilen.join(" · ")} (${x.grund}).`.slice(0, 900) }); }
+    await writeIndex(handle, index); return liste.length;
+  });
+}
 export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
   return kurzErneut(async () => {
     if (!titel.length) return 0;
@@ -4139,25 +4155,28 @@ export async function titelSchemaVorschlaege(handle: FileSystemDirectoryHandle):
   return schemaVorschlaege(index.documents, index.auditLog, (id) => person.get(id) || null);
 }
 
-export type FeldSetzen = { id: string; feld: AkteFeld; wert: string };
+export type FeldSetzen = { id: string; feld: AkteFeld | /** 2.28.153: von Hand gewählte Mappe (lib/mappen.ts); leer = Angabe weg */ "mappe"; wert: string };
 /** Stand VOR einer Änderung – genug, um sie zurückzunehmen. */
-export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[]; protokoll?: string[]; /** 2.28.146: was die Änderung hinterließ – hat seitdem jemand anderes an der Notiz geändert, bleibt das */ nachher?: { notes: string | null; category: string; /** 2.28.147: Verknüpfungen zu Personen danach */ personen?: string[] } };
+export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[]; protokoll?: string[]; /** 2.28.153: Titel vorher, wenn er mitging */ titel?: string | null; /** 2.28.146: was die Änderung hinterließ – hat seitdem jemand anderes an der Notiz geändert, bleibt das */ nachher?: { notes: string | null; category: string; titel?: string | null; /** 2.28.147: Verknüpfungen zu Personen danach */ personen?: string[] } };
 
 /**
  * 2.28.131: Absender, Art, Bereich oder Person einer oder mehrerer Unterlagen setzen – nur das Register; Originale (auch im Pro-Tresor) bleiben, wo sie sind.
  * `vorbild` gesetzt = mitgeändert nach einem Vorbild (Protokoll „Aus Vorbild übernommen“, zählt nicht als von Hand); sonst von Hand („Absender geändert“ …).
  * Person ersetzt die bisherige Person-Zuordnung („betrifft“). Gibt den Stand vorher für „Rückgängig“ zurück.
  */
-export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }, o: { personDazu?: boolean } = {}) {
+export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }, o: { personDazu?: boolean; /** 2.28.153: ein Titel nach dem Schema („Art · Absender · Datum“) zieht mit; ein selbst vergebener bleibt */ titelMit?: boolean } = {}) {
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle); const am = new Date().toISOString();
+    const schemaJetzt = (d: VaultIndex["documents"][number]) => { const b = index.relations.find((r) => istPersonBezug(r, d.id)), p = b && index.records.find((r) => r.id === b.toId); return schemaTitel({ art: artAusNotiz(d.notes), absender: notizWert(d.notes, "Absender"), datum: d.documentDate, person: p ? cockpitRecordLabel(p) : null, text: d.textAuszug }); };
+    const schemaVorher = new Map<string, string>();
     const rueck: FeldRueck[] = []; let n = 0;
     const personName = (id: string | null) => { const r = id ? index.records.find((x) => x.id === id) : null; return r ? cockpitRecordLabel(r) : (id || "–"); };
     for (const a of liste) {
       const document = index.documents.find((d) => d.id === a.id); const wert = a.wert.replace(/\s+/g, " ").trim().slice(0, 160);
-      if (!document || !wert) continue;
+      if (!document || !wert && a.feld !== "mappe") continue;
       const personen = index.relations.filter((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "person" && (!r.relationType || r.relationType === "betrifft"));
+      if (o.titelMit && !schemaVorher.has(document.id)) schemaVorher.set(document.id, document.titel && document.titel === schemaJetzt(document) ? document.titel : "");
       if (!rueck.some((r) => r.id === document.id)) rueck.push({ id: document.id, notes: document.notes, category: document.category, personen: personen.map((r) => ({ ...r })) });
       let alt: string | null;
       if (a.feld === "person") {
@@ -4168,6 +4187,9 @@ export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, l
         if (o.personDazu && personen.some((r) => r.toId === wert)) continue;
         if (!o.personDazu) index.relations = index.relations.filter((r) => !personen.includes(r));
         index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: document.id, toType: "person", toId: wert, relationType: "betrifft", createdAt: am, source: vorbild ? "Vorbild-Abgleich" : "Bibliothek", notes: null });
+      } else if (a.feld === "mappe") {
+        alt = notizWert(document.notes, "Mappe"); if ((alt || "") === wert) continue;
+        document.notes = notizSetzen(document.notes, "Mappe", wert || null);
       } else {
         alt = a.feld === "bereich" ? dokumentBereich(document as unknown as Parameters<typeof dokumentBereich>[0]) : null;
         const neu = notizMitFeld(document.notes, a.feld, wert);
@@ -4178,12 +4200,13 @@ export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, l
       document.updatedAt = am; n++;
       const ersetzt = a.feld === "person" && !o.personDazu ? personen.map((r) => r.id) : [];
       const eintragId = crypto.randomUUID(); rueck.find((r) => r.id === document.id)!.protokoll = [...(rueck.find((r) => r.id === document.id)!.protokoll || []), eintragId];
-      const feldText = `${FELD_WORT[a.feld]} „${alt ?? "–"}“ → „${a.feld === "person" ? personName(wert) : wert}“`;
+      const feldText = `${FELD_WORT[a.feld]} „${alt ?? "–"}“ → „${a.feld === "person" ? personName(wert) : wert || "–"}“`;
       index.auditLog.unshift(vorbild
         ? { id: eintragId, at: am, action: vorbild.aktion || VORBILD_AKTION, recordId: document.id, details: vorbild.aktion ? `${feldText} (${vorbild.grund}).` : `${feldText} wie „${vorbild.von}“ (${vorbild.grund}).`, ...(ersetzt.length ? { ersetzt } : {}) }
-        : { id: eintragId, at: am, action: HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.`, ...(ersetzt.length ? { ersetzt } : {}) });
+        : { id: eintragId, at: am, action: a.feld === "mappe" ? "Mappe geändert" : HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.`, ...(ersetzt.length ? { ersetzt } : {}) });
     }
-    for (const r of rueck) { const d = index.documents.find((x) => x.id === r.id)!; r.nachher = { notes: d.notes, category: d.category, personen: index.relations.filter((x) => istPersonBezug(x, r.id)).map((x) => x.id) }; }
+    for (const [id, war] of schemaVorher) { const d = index.documents.find((x) => x.id === id)!, neu = war && schemaJetzt(d); if (neu && neu !== war) { rueck.find((r) => r.id === id)!.titel = war; d.titel = neu; } }
+    for (const r of rueck) { const d = index.documents.find((x) => x.id === r.id)!; r.nachher = { ...(r.titel !== undefined ? { titel: d.titel } : {}), notes: d.notes, category: d.category, personen: index.relations.filter((x) => istPersonBezug(x, r.id)).map((x) => x.id) }; }
     if (n) await writeIndex(handle, index);
     return { n, rueck };
   });
@@ -4300,9 +4323,10 @@ export async function dokumenteFelderZurueck(handle: FileSystemDirectoryHandle, 
     for (const r of rueck) {
       const document = index.documents.find((d) => d.id === r.id); if (!document) continue;
       // seitdem anderswo geändert (Beträge, Steuer …): nur die vier Marken zurück, der Rest der Notiz bleibt
-      if (r.nachher && document.notes !== r.nachher.notes) { for (const m of ["FaWoGa", "Absender", "Art", "Dokumentart"]) if (notizWert(document.notes, m) === notizWert(r.nachher.notes, m)) document.notes = notizSetzen(document.notes, m, notizWert(r.notes, m)); }
+      if (r.nachher && document.notes !== r.nachher.notes) { for (const m of ["FaWoGa", "Absender", "Art", "Dokumentart", "Mappe"]) if (notizWert(document.notes, m) === notizWert(r.nachher.notes, m)) document.notes = notizSetzen(document.notes, m, notizWert(r.notes, m)); }
       else document.notes = r.notes;
       if (!r.nachher || document.category === r.nachher.category) document.category = r.category;
+      if (r.titel !== undefined && document.titel === r.nachher?.titel) document.titel = r.titel;
       document.updatedAt = am;
       index.relations = personenZurueck(index.relations, r);
       index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VORBILD_ZURUECK, recordId: r.id, details: "Angaben wie vorher.", ...(r.protokoll?.length ? { zurueckIds: r.protokoll } : {}), ...((weg) => weg.length ? { ersetzt: weg } : {})(r.personen.map((x) => x.id).filter((id) => !index.relations.some((x) => x.id === id))) });
@@ -5367,10 +5391,10 @@ async function sicherungZusammenfuehren(aktiv: FileSystemDirectoryHandle, probe:
 }
 
 /** Stufe C (Plan 08.11.): Akte für den Abgleich mit der gemeinsamen Festplatte – nur die Bereiche, die zwischen Geräten wandern. */
-export async function akteFuerAbgleich(handle: FileSystemDirectoryHandle): Promise<{ akte: AbgleichAkte; revision: number }> {
+export async function akteFuerAbgleich(handle: FileSystemDirectoryHandle): Promise<{ akte: AbgleichAkte; revision: number; linie: string }> {
   const index = await readIndex(handle);
   const akte = { documents: index.documents, records: index.records, relations: index.relations, memoryDrafts: index.memoryDrafts, linkDecisions: index.linkDecisions, sequences: index.sequences, aktenBereiche: aktenBereicheLesen(index.aktenBereiche), auditLog: index.auditLog } as unknown as AbgleichAkte;
-  return { akte: structuredClone(akte), revision: index.revision ?? 0 };
+  return { akte: structuredClone(akte), revision: index.revision ?? 0, linie: index.linie || "" };
 }
 /** Schreibt das Ergebnis eines Abgleichs; bricht ab, wenn die Akte seit dem Lesen geändert wurde (nichts wird halb geschrieben). */
 export async function akteNachAbgleichSchreiben(handle: FileSystemDirectoryHandle, akte: AbgleichAkte, revisionVorher: number, action: string, details: string) {
@@ -7143,7 +7167,7 @@ async function papierkorbEndgueltigEinmal(handle: FileSystemDirectoryHandle, ein
   const weg = papierkorbListe(index).filter((x) => eintragIds.includes(x.id));
   if (!weg.length) return 0;
   index.papierkorb = papierkorbListe(index).filter((x) => !eintragIds.includes(x.id));
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Papierkorb geleert", details: `${weg.length} Eintr${weg.length === 1 ? "ag" : "äge"} endgültig gelöscht.`, geloescht: [...new Set(weg.flatMap((e) => [...e.recordIds, ...e.records.map((r) => r.id), ...e.relations.map((r) => r.id)]))] });
+  index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Papierkorb geleert", details: `${weg.length} Eintr${weg.length === 1 ? "ag" : "äge"} endgültig gelöscht.`, geloescht: [...new Set(weg.flatMap((e) => [...e.recordIds, ...e.records.map((r) => r.id), ...e.relations.map((r) => r.id)]))], /* 2.28.154: feste Kennungen, damit sie auch nach einem verlorenen Merker nicht vom anderen Gerät zurückkommen */ geloeschtKennungen: [...new Set(weg.flatMap((e) => [...e.records.map((r) => uidVon("records", r)), ...e.relations.map((r) => uidVon("relations", r))]))] });
   await writeIndex(handle, index);
   for (const e of weg) if (e.medienId) {
     try { const mediaRoot = await (await root(handle)).getDirectoryHandle("03_Erinnerungsmedien"); await mediaRoot.removeEntry(e.medienId, { recursive: true }); } catch { /* keine Medien */ }

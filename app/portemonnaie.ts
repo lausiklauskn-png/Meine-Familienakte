@@ -72,6 +72,8 @@ function bauen(erst: PortemonnaieHuelle, kennung: string) {
     wirt,
     huelle(neu: PortemonnaieHuelle) { h = neu; },
     auf() { s.offen = "geld"; pm.oeffnen(); const f = $("astinhalt")!.parentElement!; f.scrollTop = 0; f.focus({ preventScroll: true }); },
+    /** 2.28.154: gleich „Mit anderen Geräten abgleichen“ zeigen (Knopf „Geräte verbinden“ in „Tresor & Backup“) */
+    async zeigeGeraete() { for (let i = 0; i < 60 && s.offen && !still; i++) { const k = (q: string) => baum.querySelector<HTMLElement>(q), fach = k("[data-a=pm-fach][data-f=konto]"), karte = k("[data-a=hb-menue][data-m=gleich]"); if (karte) { if (karte.getAttribute("aria-expanded") !== "true") karte.click(); return; } (fach || k("[data-a=hb-form][data-f=ohne-start]"))?.click(); await new Promise((r) => window.setTimeout(r, 100)); } },
     /** Zurück ins Fenster, wenn die Tabulatortaste es verlässt (dahinter liegt die verdeckte Seite) */ fokus() { $("astinhalt")!.parentElement!.focus({ preventScroll: true }); },
     /** Die Akte ist zu oder eine andere: nichts läuft mehr, nichts zeichnet mehr. */
     stilllegen() { if (still) return; pm.zusammen(); still = true; s.offen = null; abgleich.abbrechen(); einkaufsliste.abbrechen(); ende.abort(); uhren.forEach((u) => window.clearInterval(u)); wirt.remove(); },

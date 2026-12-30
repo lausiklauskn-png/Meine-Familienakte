@@ -53,7 +53,7 @@ const ORTE: Ort[] = [
   ] },
   { titel: "Zurückholen", unter: "„Sicherung einlesen“ unter „Tresor & Backup“", ziel: "vollsicherung", punkte: [
     { titel: "Erst die Probe", unter: "liest jede Datei per Prüfsumme, schreibt nichts" },
-    { titel: "Nur in eine leere Akte", unter: "z. B. nach Neuinstallation; nichts wird zusammengeführt" },
+    { titel: "Auch in eine benutzte Akte", unter: "Neues kommt dazu, bei Unterschieden wählst du; gelöscht wird nichts" },
   ] },
   { titel: "Zweiter Ort", unter: "Sicherheit › Auto-Backup · OneDrive-Ordner, USB-Stick, SD-Karte, Netzordner", ziel: "zweiter-ort", punkte: [
     { id: "kopie", titel: "Zweiten Ort eingerichtet", unter: "sichert von selbst bei Änderungen, höchstens einmal am Tag, wenn du die App verlässt, und auf Knopf" },

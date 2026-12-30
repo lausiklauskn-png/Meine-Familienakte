@@ -41,9 +41,9 @@ const eng = async (page, marke) => { await page.setViewportSize({ width: 360, he
 try {
   const ctx = await browser.newContext(DESKTOP), page = await ctx.newPage(); page.setDefaultTimeout(30000);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page); await page.reload({ waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
-  await step("Übergabe alter Briefe: ein neuer Vorgang statt fünf, der Name steht sonst in der Notiz; nur Fristen mit ausgeschriebenem Jahr", async () => {
+  await step("Übergabe alter Briefe: kein neuer Vorgang von selbst (2.28.153, vorher einer), der Name steht in der Notiz; nur Fristen mit ausgeschriebenem Jahr", async () => {
     const s = await uebergabe(page, "Regel", false);
-    return soll(s.docs === 6 && s.faelle.join() === "Mieterhoehung Probe Regel" && s.notiert === 4 && s.fristen.join() === [`${JAHR + 1}-12-31`, `${JAHR + 4}-09-30`].join(), s) && `1 Vorgang, Fristen ${s.fristen.join(", ")}`;
+    return soll(s.docs === 6 && !s.faelle.length && s.notiert === 6 && s.fristen.join() === [`${JAHR + 1}-12-31`, `${JAHR + 4}-09-30`].join(), s) && `kein Vorgang, Fristen ${s.fristen.join(", ")}`;
   });
   let alt;
   await step("Gegenprobe 2.28.142 (__vorgangImmerAlt, __fristJahrAlt): fünf Vorgänge, drei Fristen mit erfundenem Jahr", async () => {
@@ -54,11 +54,11 @@ try {
     if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/start-1280.png` });
     return soll(!/Alt [1-4]/.test(r.jetzt) && /prüfen$/.test(r.kasten || "") && Number(r.zahl) >= 7, r) && `${r.zahl} · ${r.kasten}`;
   });
-  await step("Vorgänge: Zeile zählt die überflüssigen, „Archivieren“ in EINEM Schreiben, Briefe bleiben, „Rückgängig“ stellt alles wieder her", async () => {
+  await step("Vorgänge: Zeile zählt die überflüssigen, „Wegräumen“ in EINEM Schreiben, Briefe bleiben, „Rückgängig“ stellt alles wieder her", async () => {
     await seite(page, "#cockpit"); const z = page.locator("[data-sammelzeile=vorgaenge]"); await z.waitFor(); const satz = await z.locator("[data-sz-satz]").innerText(); await z.locator("[data-sz-ansehen]").click(); await eng(page, "vorgaenge");
-    soll(/^4 Vorgänge aus einer Übergabe/.test(satz) && await z.locator("[data-sz-eintrag]").count() === 4, satz);
+    soll(/^5 alte Vorgänge aus dem Datei-Organizer/.test(satz) && await z.locator("[data-sz-eintrag]").count() === 5, satz);
     const vor = await stand(page, "Gegen"); await z.locator("[data-sz-los]").click(); await z.locator("[data-sz-fertig]").waitFor(); const nach = await stand(page, "Gegen");
-    soll(nach.faelle.join() === "Mieterhoehung Probe Gegen" && nach.docs === 6 && nach.revision - vor.revision === 1, { vor, nach });
+    soll(!nach.faelle.length && nach.docs === 6 && nach.revision - vor.revision === 1, { vor, nach });
     await z.locator("[data-sz-zurueck]").click(); await z.locator("[data-sz-zurueckgenommen]").waitFor(); const z2 = await stand(page, "Gegen");
     return soll(z2.faelle.length === 5 && z2.rel === vor.rel, { nachher: z2.rel, vorher: vor.rel, weg: nach.rel, n: z2.faelle.length }) && satz;
   });

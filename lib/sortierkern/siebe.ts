@@ -1,4 +1,4 @@
-import { arbeitgeberZeile, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
+import { arbeitgeberZeile, darlehenTitel, nieLohn, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
 import { anzeigeName, personZuordnen, schreibweisenAkte, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
 import { istArbeitsagentur, absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istRolle, nieAbsender, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
@@ -75,6 +75,7 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     else if (istLohnsteuerBeleg(voll)) setze(d, "kategorie", { wert: "Steuern & Behörden", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte", quelle: "regel" });
     else if (istMeldebescheinigung(voll)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" });
     else if (istGehaltsabrechnung(voll) || /^Gehaltsabrechnung erkannt \(\d+ Lohnwörter/.test(d.felder.schriftstueck?.grund || "")) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Gehaltsabrechnung", quelle: "regel" });
+    else if (!d.email && nieLohn(voll) && /darlehen|kredit/i.test(darlehenTitel(voll) || "")) setze(d, "kategorie", { wert: "Finanzen & Konten", sicher: true, grund: `Überschrift „${darlehenTitel(voll)!.slice(0, 40)}“`, quelle: "regel" }); // 0.4.68
     else setze(d, "kategorie", bereichMitModell(erkenneKategorie(`${d.email?.betreff || ""}\n${kopf}`, d.email?.von || erkenneAbsender(kopf)?.wert || absenderAusGruss(voll)?.wert || "", d.felder.schriftstueck?.wert), `${d.email?.betreff || ""}\n${voll}`));
     // 0.4.58 (Klaus 23.12.): ein Brief der Bundesagentur nennt oft Krankenkasse und Arzt – er gehört trotzdem nicht zu „Gesundheit & Pflege“
     if (d.felder.kategorie?.wert === "Gesundheit & Pflege" && istArbeitsagentur(kopf)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Briefkopf der Agentur für Arbeit bzw. des Jobcenters", quelle: "regel" });

@@ -13,7 +13,7 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // 2.28.143 (HS-WPP nach Klaus' Gerätetest): Kasten „Eingang“ nennt, was wartet („Fristen prüfen“ statt „noch nicht abgelegt“) – Referenz neu gesetzt.
 // Leerer Speicher (HS-NEU 29.12.2026): „Unterlagen –“ statt 0, wenn der Akte etwas fehlt – Referenz neu gesetzt.
 // 2.28.152 (Klaus 30.12.2026 am Handy, über HS-WPP): „Vorgänge · n offen“ zählt nur Vorgänge, bei denen etwas wartet; „E-Mail schreiben“ steht so klein und blau daneben; Reihenfolge am Handy nur im CSS.
-export const START_PAGE_REFERENCE_SHA256 = "3984dd0bb4cd292f5317ef86fd6a016af83e88624968937b42e6c5eec40ea06d";
+export const START_PAGE_REFERENCE_SHA256 = "dc5a76a82deecce189c45da7012ae8a8f8102ccb567bdf8454090ea43e6acc4c";
 // Plan HS 07.12.2026 (S2): Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Kasten „Neue Unterlagen“ und „Neu in der Akte“.
 
 export type MenuSection =
@@ -66,13 +66,13 @@ export const menuPageActions = {
   family: [
     { label: "Tagebuch und Erinnerungen", detail: "Ereignisse festhalten und offene Punkte klären", section: "memory" },
     { label: "Personen", detail: "Personen, Organisationen und Objekte – anlegen und öffnen", section: "family", anker: "#familie-stamm" },
-    { label: "Gemeinsame Vorgänge", detail: `Vorgänge unter „${VORGAENGE_NAME}“`, section: "cockpit", anker: "#cockpit-cases" },
+    { label: VORGAENGE_NAME, detail: "Was du selbst verfolgst", section: "cockpit", anker: "#cockpit-cases" },
     { label: "Termine und Fristen", detail: "Offene, fällige und erledigte Punkte", section: "reminders" },
     { label: "Familienunterlagen", detail: "Dokumente dieses Lebensbereichs", section: "documents", area: "Familie & persönliche Dokumente" },
   ],
   home: [
     { label: "Dokumente", detail: "Unterlagen zu Haus und Wohnung", section: "documents", area: "Haus & Wohnung" },
-    { label: "Vorgänge und Objekte", detail: `Vorgänge und Objektakten – unter „${VORGAENGE_NAME}“ auf diesen Bereich gefiltert`, section: "cockpit", targetId: `${COCKPIT_BEREICH}home`, anker: "#cockpit-cases" },
+    { label: `${VORGAENGE_NAME} und Objekte`, detail: `Vorgänge und Objektakten – unter „${VORGAENGE_NAME}“ auf diesen Bereich gefiltert`, section: "cockpit", targetId: `${COCKPIT_BEREICH}home`, anker: "#cockpit-cases" },
     { label: KALENDER_SEITE_NAME, detail: "Termine und Wiedervorlagen", section: "reminders" },
   ],
   vehicles: [

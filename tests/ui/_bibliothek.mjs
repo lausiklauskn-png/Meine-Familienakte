@@ -84,9 +84,7 @@ export async function zeilenHandlung(zeile, was) {
   await zeile.page().locator(`[data-bibliothek-mehr-${was}]`).first().click();
 }
 
-/** Bereich einer Zeile: aus der Bereichs-Spalte, wo sie steht, sonst aus dem Tooltip des Titels („Titel · Bereich“). */
+/** Bereich einer Zeile: aus dem Tooltip des Titels („Titel · Bereich“). */
 export async function zeilenBereich(zeile) {
-  const spalte = zeile.locator(".library-zeile-bereich");
-  if (await spalte.isVisible().catch(() => false)) return (await spalte.innerText()).trim();
   return ((await zeile.locator(".library-zeile-titel").getAttribute("title")) || "").split(" · ").pop().trim();
 }

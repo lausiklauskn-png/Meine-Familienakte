@@ -4,7 +4,8 @@
  * Hilfe und Sprungziele lesen ihn von hier. Die interne Seitenkennung bleibt "cockpit" (Merker, Proben, Sprünge).
  * Ohne Importe, damit Kern und Oberfläche ihn gleich nutzen.
  */
-export const VORGAENGE_NAME = "Vorgänge";
+/** 2.28.153 (Klaus 30.12.2026): geordnet wird in „Mappen“; hier steht nur noch, was man selbst verfolgen will. */
+export const VORGAENGE_NAME = "Läuft noch";
 
 /** Kalender und „Fristen und Aufgaben“ sind EIN Ort (S2): Menü, Kopf-Knöpfe „Kalender“/„Fristen“ und Pfad heißen so. */
 export const KALENDER_SEITE_NAME = "Kalender & Fristen";

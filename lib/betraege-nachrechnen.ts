@@ -34,7 +34,7 @@ export function notizBetrag(notes: string | null | undefined): number | null {
   const f = textFunde(w); return f.length === 1 && f[0].sicher && f[0].cent > 0 ? f[0].cent : null;
 }
 /** Zeilen, in denen eine Zahl steht, die nicht der Betrag des Briefs ist. */
-const NICHT_DER_BETRAG = /konto-?\s?stand|saldo|guthaben|verf[üu]gbar|dispo|limit|kredit(?:rahmen|linie)|restschuld|darlehen|versicherungssumme|deckungssumme|streitwert|jahres(?:brutto|entgelt|gehalt)|[üu]bertrag|zwischensumme|h[öo]chstens|\bbis zu\b|\bmax(?:imal|\.)|kunden-?\s?(?:nr|nummer)|rechnungs-?\s?(?:nr|nummer)|vertrags-?\s?(?:nr|nummer)|iban|akten-?\s?zeichen/i;
+const NICHT_DER_BETRAG = /konto-?\s?stand|ersparnis|\bge?spar(?:t|en)\b|schulden(?:stand)?|forderungs-?\s?stand|offene[nr]?\s+forderung|saldo|guthaben|verf[üu]gbar|dispo|limit|kredit(?:rahmen|linie)|restschuld|darlehen|versicherungssumme|deckungssumme|streitwert|jahres(?:brutto|entgelt|gehalt)|[üu]bertrag|zwischensumme|h[öo]chstens|\bbis zu\b|\bmax(?:imal|\.)|kunden-?\s?(?:nr|nummer)|rechnungs-?\s?(?:nr|nummer)|vertrags-?\s?(?:nr|nummer)|iban|akten-?\s?zeichen/i;
 /** 2.28.152: darf ein Vorschlag angehakt sein? Nur der eine Fehler, der sich am Text beweisen lässt: vorn fehlte ein Stück der Zahl. Dazu steht der neue Betrag mit Cent und mit € oder EUR da, nie
  *  in einer Zeile mit Kontostand, Limit, Nummern und dergleichen, und kein zweiter Betrag mit demselben Ende kommt in Frage. Alles andere zeigt die App, anhaken musst du es selbst. */
 export function vorgewaehlt(text: string, alt: number, neu: number): boolean {

@@ -113,7 +113,7 @@ try {
       // 2.28.75: Lebensbereiche und die Wege im Bereich Familie sind kleine Knöpfe.
       await page.locator('[data-bereich-chip="Familie & Personen"]').click(); await page.waitForTimeout(500);
       const personen = await page.locator("main .bereich-chip").filter({ hasText: /Personenakten/ }).count();
-      const knopf = page.locator("main .bereich-chip").filter({ hasText: "Gemeinsame Vorgänge" }).first();
+      const knopf = page.locator("main .bereich-chip").filter({ hasText: "Läuft noch" }).first();
       const m = await springe(page, knopf, "#cockpit-cases");
       return soll(m.hash === "#cockpit" && m.imBild && m.markiert && personen === 0, { m, personen });
     });

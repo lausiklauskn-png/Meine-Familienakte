@@ -1,5 +1,6 @@
 import type { Wert } from "./typen.ts";
 import { WORTMODELL_ART, WORTMODELL_BEREICH } from "./wortmodell-daten.ts";
+import { nieLohn } from "./gehalt.ts";
 import { artVorhersage, ARTMODELL_MIN, ARTMODELL_SICHER, ARTMODELL_VOR_REGEL } from "./artmodell.ts";
 
 /**
@@ -66,6 +67,7 @@ export function artMitModell(regel: Wert | undefined, text: string): Wert | unde
   const v = artVorhersage(text);
   if (!v) return regel;
   if (regel?.sicher && regel.wert === v.wert) return regel;
+  if (regel && v.wert === "Abrechnung" && nieLohn(text)) return regel; // 0.4.68: Darlehen, Bescheid – „Auszahlung“ und „Lohnsteuer“ darin machen keine Abrechnung
   if ((!regel?.sicher && v.abstand >= ARTMODELL_MIN) || v.abstand >= ARTMODELL_VOR_REGEL) {
     const wort = v.grund.length ? `gelernt: ${v.grund.map((g) => `„${g}“`).join(", ")}` : "gelerntes Art-Modell";
     return { wert: v.wert, sicher: v.abstand >= ARTMODELL_SICHER, grund: v.abstand >= ARTMODELL_SICHER ? wort : `${wort} (knapp vor „${v.zweites}“)`, quelle: "regel" };

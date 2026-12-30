@@ -19,7 +19,7 @@ import { notizTeil } from "./notiz-teil.ts";
 export type AkteFeld = "absender" | "person" | "bereich" | "art";
 export const AKTE_FELDER: readonly AkteFeld[] = ["absender", "person", "bereich", "art"];
 const ZU_KERN: Record<AkteFeld, VorbildFeld> = { absender: "absender", person: "betrifft", bereich: "kategorie", art: "schriftstueck" };
-export const FELD_WORT: Record<AkteFeld | "titel", string> = { absender: "Absender", person: "Person", bereich: "Bereich", art: "Art", titel: "Titel" };
+export const FELD_WORT: Record<AkteFeld | "titel" | "mappe", string> = { mappe: "Mappe", absender: "Absender", person: "Person", bereich: "Bereich", art: "Art", titel: "Titel" };
 
 /** Eine Unterlage, wie die Akte sie dem Abgleich gibt. `person` ist die Kennung des Personen-Datensatzes (für den Kern nur ein Wert). */
 export type AkteUnterlage = {

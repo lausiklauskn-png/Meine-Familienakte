@@ -1,6 +1,7 @@
 import type { Nummer, Wert } from "./typen.ts";
 import { beschriftung, betragFunde, centAus, ENDSUMME, NIE_HAUPT, rechenprobe, textFunde, ZAHLEN_DANACH, zweiteEndsumme, zweiteLesart, type TextFund } from "./betraege.ts";
 import { KATEGORIE_WOERTER, UNKLAR } from "./kategorien.ts";
+import { darlehenTitel, nieLohn } from "./gehalt.ts";
 
 /**
  * Regeln für Sieb 2 bis 5 – schnell, nachvollziehbar, ohne Sprachmodell. Jede Erkennung trägt ihren Grund.
@@ -16,7 +17,7 @@ const ART_REGELN: Array<{ art: string; muster: RegExp; wort: string }> = [
   { art: "Mahnung", muster: /\b(\d\.\s*)?mahnung\b|zahlungserinnerung|letzte zahlungsaufforderung/, wort: "Mahnung" },
   { art: "Kontoauszug", muster: /kontoauszug/, wort: "Kontoauszug" },
   { art: "Abrechnung", muster: /\w*abrechnung\b/, wort: "Abrechnung" },
-  { art: "Bescheid", muster: /\bbescheid\b|steuerbescheid|bewilligungsbescheid/, wort: "Bescheid" },
+  { art: "Bescheid", muster: /\bbescheid\b|steuerbescheid|bewilligungsbescheid|rentenbescheid/, wort: "Bescheid" },
   { art: "Kündigung", muster: /\bkündigung\b|kündigungsbestätigung/, wort: "Kündigung" },
   { art: "Befund", muster: /\bbefund|arztbrief|laborwerte|laborbefund|entlassungsbrief/, wort: "Befund" },
   { art: "Rechnung", muster: /\brechnung\b|rechnungsnummer|rechnungsbetrag|beitragsrechnung|rechnungsdatum|zahlbar bis|your receipt|\binvoice\b|\breceipt (from|number|no\b|#)|amount (due|paid)|total due|bill to\b/, wort: "Rechnung" },
@@ -30,8 +31,11 @@ const ART_REGELN: Array<{ art: string; muster: RegExp; wort: string }> = [
 
 /** kopf = Anfang des Textes (Betreff steht dort), betreff = E-Mail-Betreff falls vorhanden */
 export function erkenneSchriftstueck(kopf: string, betreff = ""): Wert {
-  const vorne = klein(`${betreff}\n${kopf.slice(0, 700)}`);
-  const alles = klein(kopf);
+  // 0.4.68: in Darlehen und Bescheiden ist „Gehaltsabrechnung“ nur ein erwähntes Papier
+  const ohne = nieLohn(kopf) ? kopf.replace(/(?:gehalts|lohn|entgelt|verdienst)abrechnung(?:en)?/gi, " ") : kopf, vorne = klein(`${betreff}\n${ohne.slice(0, 700)}`);
+  const alles = klein(ohne);
+  const darlehen = !(globalThis as { __artLohnAlt?: boolean }).__artLohnAlt && darlehenTitel(kopf); // 0.4.68: „bitte Gehaltsabrechnung beilegen“ steht oft gleich darunter
+  if (darlehen && /vertrag|antrag|zusage/i.test(darlehen)) return w("Vertrag", /vertrag/i.test(darlehen), `Überschrift „${darlehen.slice(0, 40)}“`);
   for (const r of ART_REGELN) if (r.muster.test(vorne)) return w(r.art, true, `„${r.wort}“ im Kopf oder Betreff`);
   for (const r of ART_REGELN) if (r.muster.test(alles)) return w(r.art, false, `„${r.wort}“ erst weiter unten im Text`);
   if (/sehr geehrte|liebe |hallo /.test(alles)) return w("Brief", false, "Anrede gefunden, aber kein klares Wort für die Art");

@@ -9,6 +9,7 @@ import type { DocumentLibraryItem } from "./document-library.ts";
 import { artAusNotiz, notizWert, type AkteFeld } from "./akte-vorbild.ts";
 import { gleichePerson } from "./ich-abgleich.ts";
 import { alleNamen } from "./person-namen.ts";
+import type { MappenZiel } from "./mappen.ts";
 
 export const OHNE_ART = "Ohne Art";
 export const OHNE_PERSON = "Keiner Person zugeordnet";
@@ -18,9 +19,11 @@ export type Ziel =
   | { art: "person"; id: string; name: string }
   | { art: "bereich"; bereich: string }
   | { art: "art"; bereich: string; dokumentart: string }
-  | { art: "vorgang"; id: string; name: string };
+  | { art: "vorgang"; id: string; name: string }
+  /** 2.28.153: Mappe bzw. Gruppe von Mappen (lib/mappen.ts); was sich ändert, hängt von der Unterlage ab */
+  | MappenZiel | { art: "gruppe"; gruppe: string };
 
-export type AktenKnoten = { /** eindeutig im Baum */ key: string; art: "person" | "ohne" | "bereich" | "art" | "vorgang"; name: string; ids: string[]; /** null = hierhin lässt sich nichts legen */ ziel: Ziel | null; kinder: AktenKnoten[]; /** Kennung der Person bzw. des Vorgangs */ id?: string };
+export type AktenKnoten = { /** eindeutig im Baum */ key: string; art: "person" | "ohne" | "bereich" | "art" | "vorgang" | "mappe"; name: string; ids: string[]; /** null = hierhin lässt sich nichts legen */ ziel: Ziel | null; kinder: AktenKnoten[]; /** Kennung der Person bzw. des Vorgangs */ id?: string };
 export type AktenBaum = { personen: AktenKnoten[]; ohne: AktenKnoten | null; eigene: AktenKnoten[]; vorgaenge: AktenKnoten[] };
 
 type Item = Pick<DocumentLibraryItem, "id" | "area" | "references"> & { source: { notes?: string | null } };
@@ -84,7 +87,7 @@ export function zielFelder(z: Ziel): Array<{ feld: AkteFeld; wert: string }> {
   if (z.art === "art") return [{ feld: "bereich", wert: z.bereich }, { feld: "art", wert: z.dokumentart }];
   return [];
 }
-export const zielText = (z: Ziel) => z.art === "person" ? `Person ${z.name}` : z.art === "vorgang" ? `Vorgang ${z.name}` : z.art === "bereich" ? `Bereich ${z.bereich}` : `Bereich ${z.bereich}, Art ${z.dokumentart}`;
+export const zielText = (z: Ziel) => z.art === "mappe" ? `Mappe „${z.name}“` : z.art === "gruppe" ? `„${z.gruppe}“` : z.art === "person" ? `Person ${z.name}` : z.art === "vorgang" ? `Vorgang ${z.name}` : z.art === "bereich" ? `Bereich ${z.bereich}` : `Bereich ${z.bereich}, Art ${z.dokumentart}`;
 export const unterlagenZahl = (n: number) => `${n} ${n === 1 ? "Unterlage" : "Unterlagen"}`;
 
 // ---------- „88 Unterlagen gehören niemandem. Alle dir zuordnen?“ – nur bei genau einer Person, nie geraten ----------

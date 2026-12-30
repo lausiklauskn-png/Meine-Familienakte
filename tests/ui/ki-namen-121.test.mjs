@@ -73,9 +73,9 @@ try {
     await page.locator("[data-organizer-zurueck]").click();
     let z = 0; for (let i = 0; i < 60 && !z; i++) { await bibliothekSuchen(page, "DEKRA"); z = await listenZeilen(page, "Bescheinigung · DEKRA · 02.04.2024").count(); if (!z) await page.waitForTimeout(500); }
     const zeile = listenZeilen(page, "Bescheinigung · DEKRA · 02.04.2024").first();
-    const bereich = (await zeile.locator(".library-zeile-bereich").innerText()).trim();
+    const bereich = (await zeile.locator("[data-mappe-schild]").getAttribute("title")).split(/ › | · /)[0];
     const brief = await listenZeilen(page, "Brief 9 von 10").count();
-    return soll(z === 1 && bereich === "Auto & Mobilität" && brief === 0, { z, bereich, brief });
+    return soll(z === 1 && bereich === "Fahrzeuge" && brief === 0, { z, bereich, brief });
   });
 
   await step("Punkt 10: Titel und Bereich an der Eingangszeile → Zeile zeigt sie, das Prüf-Fenster öffnet damit vorbelegt", async () => {

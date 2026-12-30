@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { istHaushaltsbuch } from "../lib/portemonnaie-saetze";
 import { akteWechseln } from "../portemonnaie/anschluss.ts";
 import { readLocalVaultData } from "./local-vault";
+import { portemonnaieZiel as ziel } from "./portemonnaie-ziel";
 import { portemonnaieFuer, type Portemonnaie, type PortemonnaieHuelle } from "./portemonnaie";
 
 /**
@@ -34,7 +35,7 @@ export default function PortemonnaieSeite({ offen, handle, geladen, zumTresor, .
     return () => { document.removeEventListener("keydown", taste, true); document.removeEventListener("focusin", fokus); document.documentElement.classList.remove("portemonnaie-offen"); vorher?.focus?.({ preventScroll: true }); };
   }, [offen]);
   useLayoutEffect(() => {
-    if (!offen || !pm) return; ort.current!.append(pm.wirt); pm.auf();
+    if (!offen || !pm) return; ort.current!.append(pm.wirt); pm.auf(); if (ziel.geraete) { ziel.geraete = false; void pm.zeigeGeraete(); }
     const fokus = (e: FocusEvent) => { if (!document.querySelector(".modal-backdrop") && !(e.target as Element).closest?.(".pm-ort")) pm.fokus(); }; document.addEventListener("focusin", fokus);
     return () => { document.removeEventListener("focusin", fokus); pm.zu(); pm.wirt.remove(); };
   }, [offen, pm]);

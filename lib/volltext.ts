@@ -9,7 +9,7 @@ export type VolltextQuelle = "organizer" | "eingang" | "stapel" | "genau";
 /** Inhalt der Datei: Text und je Seite der Bereich im Text ([von, bis) – „Zeilen-Stand je Seite“), Quelle, Zeitpunkt. */
 export type VolltextDatei = { format: "volltext"; fassung: 1; dokument: string; quelle: VolltextQuelle; am: string; text: string; seiten: Array<[number, number]> };
 /** Verweis im Register (klein): wo die Datei liegt, wie lang, woher. */
-export type VolltextVerweis = { pfad: string; zeichen: number; seiten: number; quelle: VolltextQuelle; am: string };
+export type VolltextVerweis = { pfad: string; zeichen: number; seiten: number; quelle: VolltextQuelle; am: string; /** 2.28.154: Prüfsumme der Datei, aus der er gelesen wurde – steht nur da, wenn inzwischen eine andere Fassung vom anderen Gerät gilt; dann passt der Text nicht mehr */ summe?: string };
 
 /** Obergrenze je Dokument (rund 300 volle Seiten); was darüber liegt, wird abgeschnitten. */
 export const VOLLTEXT_MAX = 1_000_000;

@@ -64,7 +64,7 @@ try {
   });
 
   await step("Fund 8: ⟳ „Aktualisieren“ im blauen Feld neben „Vorgänge“", async () => {
-    const r = await page.evaluate(() => { const k = document.querySelector("[data-hero] [data-aktualisieren]"), v = document.querySelector("[data-hero-cockpit]");
+    const r = await page.evaluate(() => { const k = document.querySelector("[data-hero] [data-aktualisieren]"), v = document.querySelector("[data-hero-mappen]");
       return { da: !!k, nachbar: !!k && !!v && k.parentElement === v.parentElement, label: k?.getAttribute("aria-label") }; });
     return soll(r.da && r.nachbar && /Tresor/.test(r.label) && /Kalender/.test(r.label), r);
   });

@@ -1,6 +1,7 @@
 // Bausitzung G (Klaus 08.12.2026: „Ja, genau so machen.“): Vorgang als eigener Arbeitsplatz – reine Regeln ohne Browser.
 // Weitergeben (Liste mit Haken, sprechende Namen, Deckblatt), Auge in der Liste, Zusammen ansehen / Zusammenführen,
 // Vorschlag „Gehört zum Vorgang …?“ für alle Vorgänge (Versicherungsfall aus lib/versicherungsfall.ts zuerst), Suchbegriffe für Mails.
+import { absenderKern, absenderVon as absenderDerNotiz } from "./mappen.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
 import { aelterAls, briefTag, dokJeFrist, fristBrief } from "./fristen-sicher.ts";
 import { ohneStandard } from "./zusammenhang-merkmale.ts";
@@ -205,7 +206,8 @@ export const vorgangSchluessel = (name: unknown) => String(name || "").toLocaleL
 export function vorgangNeuErlaubt(eintraege: Array<{ vorgang?: string | null; datum?: string | null; von?: "ki" | "du" }>, heute: string): Set<string> {
   const je = new Map<string, { zahl: number; neu: boolean; vonDir: boolean }>();
   for (const e of eintraege) { const k = e.von ? vorgangSchluessel(e.vorgang) : ""; if (!k) continue; const x = je.get(k) || { zahl: 0, neu: false, vonDir: false }; x.zahl++; x.neu ||= !!tag(e.datum) && !aelterAls(tag(e.datum)!, heute); x.vonDir ||= e.von === "du"; je.set(k, x); }
-  return new Set([...je].filter(([, x]) => x.vonDir || (x.zahl >= 2 && x.neu)).map(([k]) => k));
+  // 2.28.153: geordnet wird in Mappen – ein Vorgang entsteht nur noch, wenn ihn der Mensch selbst benannt hat
+  return new Set([...je].filter(([, x]) => x.vonDir || ((globalThis as { __vorgangKiAlt?: boolean }).__vorgangKiAlt && x.zahl >= 2 && x.neu)).map(([k]) => k));
 }
 
 export type AufraeumVorgang = { id: string; titel: string; zusatz: string; bearbeitet: boolean };
@@ -224,8 +226,9 @@ export function uebergabeVorgaenge(akte: { records: FamilyRecordUnion[]; relatio
   const aus: AufraeumVorgang[] = [];
   for (const [id, r] of faelle) {
     const l = an.get(id) || [], tage = l.map((d) => briefTag(d, heute)).filter((x): x is string => !!x).sort(), neuester = tage[tage.length - 1];
-    if (l.length >= 2 && neuester && !aelterAls(neuester, heute)) continue;
-    aus.push({ id, titel: eintragName(r), zusatz: `${l.length} ${l.length === 1 ? "Brief" : "Briefe"}${neuester ? ` · ${neuester.slice(0, 4)}` : ""}`, bearbeitet: selbst.has(id) || !!r.notes || String(r.status) !== "aktiv" });
+    // 2.28.153: alle – die Briefe liegen in ihren Mappen. Mehrere Briefe verschiedener Absender hat jemand bewusst zusammengestellt: dann nicht angehakt.
+    const gemischt = l.length >= 2 && new Set(l.map((d) => absenderKern(absenderDerNotiz((d as { notes?: string | null }).notes)))).size > 1;
+    aus.push({ id, titel: eintragName(r), zusatz: `${l.length} ${l.length === 1 ? "Brief" : "Briefe"}${neuester ? ` · ${neuester.slice(0, 4)}` : ""}`, bearbeitet: gemischt || selbst.has(id) || !!r.notes || String(r.status) !== "aktiv" });
   }
   return aus.sort((a, b) => a.titel.localeCompare(b.titel, "de"));
 }

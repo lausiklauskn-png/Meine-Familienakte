@@ -1,0 +1,54 @@
+// 2.28.153 Mappen (lib/mappen.ts): jede Unterlage in genau einer Mappe, Schreibweisen einer Firma zusammen, Altbestand ohne Frage, eine Korrektur hilft den anderen. Alle Daten erfunden.
+// Gegenproben: GEGEN=1 Schreibweisen getrennt · 2 jede ähnliche Bezeichnung zusammen · 3 Altbestand wird gefragt – jede muss rot werden.
+import assert from "node:assert/strict";
+const M = await import("../lib/mappen.ts"), { notizSetzen } = await import("../lib/akte-vorbild.ts");
+let gruen = 0, rot = 0; async function probe(n, f) { try { const x = await f(); console.log(`🟢 ${n}${x ? ` – ${x}` : ""}`); gruen++; } catch (e) { console.log(`🔴 ${n}: ${String(e.message).slice(0, 600)}`); rot++; } }
+const HEUTE = Date.parse("2026-12-30T10:00:00Z"), u = (id, area, absender, mehr = {}) => ({ id, area, title: mehr.titel || id, date: mehr.date === undefined ? "2025-03-01" : mehr.date, source: { notes: [absender && `Absender: ${absender}`, mehr.art && `Dokumentart: ${mehr.art}`, mehr.mappe && `Mappe: ${mehr.mappe}`].filter(Boolean).join(" · ") || null, textAuszug: mehr.text || null, createdAt: mehr.am || "2025-03-02T08:00:00Z", addedAt: mehr.am || "2025-03-02T08:00:00Z" } });
+const G = process.env.GEGEN, rechnen = (l, o) => M.mappenRechnen(G === "1" ? l.map((i, n) => ({ ...i, source: { ...i.source, notes: i.source.notes?.replace(/Absender: ([^·]+)/, (_, a) => `Absender: ${a.trim()} x${n}y${n}z`) } })) : l, o);
+const wo = (s, id) => { const p = s.platz.get(id); return `${p.gruppe} › ${p.name}`; };
+
+await probe("Dieselbe Firma in verschiedenen Schreibweisen ist EINE Mappe; ähnlich klingende bleiben getrennt", () => {
+  const gleich = [["Beispielbank AG", "BEISPIELBANK"], ["Muster Werke GmbH & Co. KG", "Muster-Werke Personalabteilung"], ["Allianz", "Allianz Versicherung"], ["TK", "Techniker Krankenkasse"], ["Beispielbahk AG", "Beispielbank"], ["Müller Logistik GmbH", "Mueller Logistik"], ["Vodafone", "Vodafone West GmbH"]];
+  const getrennt = [["Sparkasse", "Sparkasse Beispielstadt"], ["Sparkasse Musterstadt", "Sparkasse Beispielstadt"], ["Stadtwerke Musterstadt", "Stadtwerke Beispielstadt"], ["Dr. Muster", "Dr. Meister"], ["Autohaus Nord", "Autohaus Süd"], ["Finanzamt Musterstadt", "Finanzamt"], ["Agentur für Arbeit", "Agentur Muster"], ["Muster Nr 11", "Muster Nr 12"]];
+  const g = (a, b) => G === "2" ? M.absenderKern(a).split(" ")[0] === M.absenderKern(b).split(" ")[0] : M.gleicherAbsender(M.absenderKern(a), M.absenderKern(b));
+  for (const [a, b] of gleich) assert.ok(g(a, b) && g(b, a), `${a} = ${b}`); for (const [a, b] of getrennt) assert.ok(!g(a, b) && !g(b, a), `${a} ≠ ${b}`);
+  const s = rechnen([u("1", "Finanzen & Konten", "Beispielbank AG"), u("2", "Finanzen & Konten", "Beispielbank AG"), u("3", "Finanzen & Konten", "BEISPIELBANK"), u("4", "Finanzen & Konten", "Beispielbahk AG")]);
+  assert.deepEqual(s.gruppen.map((x) => [x.name, x.mappen.map((m) => `${m.name}:${m.ids.length}`)]), [["Bank & Kredite", ["Beispielbank AG:4"]]]);
+});
+await probe("Jede Unterlage genau einmal; Gruppen in fester Reihenfolge, eigener Bereich als eigene Gruppe, „Ohne Absender“ zuletzt", () => {
+  const l = [u("a", "Korrespondenz", null), u("b", "Korrespondenz", "Zeta GmbH"), u("c", "Hobby", "Verein Alpha"), u("d", "Haus & Wohnung", "Hausverwaltung Muster"), u("e", "Energie & Versorgung", "Stadtwerke Musterstadt"), u("f", "Bereich unklar", "Zeta GmbH"), u("g", "Rente, Arbeit & Sozialversicherung", "Muster Werke")];
+  const s = rechnen(l, { eigene: ["Hobby"] }), alle = s.gruppen.flatMap((g) => g.mappen.flatMap((m) => m.ids)); assert.deepEqual([...alle].sort(), l.map((i) => i.id)); assert.equal(new Set(alle).size, l.length);
+  assert.deepEqual(s.gruppen.map((g) => g.name), ["Arbeit & Rente", "Wohnung", "Sonstige Briefe", "Hobby", M.OHNE_GRUPPE]); assert.deepEqual(s.gruppen[2].mappen.map((m) => m.art), ["firma", "ohne"]); assert.match(s.platz.get("a").frage, /Absender/); assert.match(s.platz.get("f").frage, /Bereich/); assert.equal(s.platz.get("e").frage, undefined);
+});
+await probe("Fahrzeuge nach Kennzeichen, nicht nach Werkstatt; ohne Kennzeichen unsicher, mit den Fahrzeugen als Vorschlag", () => {
+  const s = rechnen([u("1", "Auto & Mobilität", "Autohaus Nord", { text: "Rechnung Inspektion\nAmtl. Kennzeichen: MU-ST 123" }), u("2", "Auto & Mobilität", "Reifen Süd", { titel: "Winterreifen MU-ST 123" }), u("3", "Auto & Mobilität", "Autohaus Nord", { text: "Kostenvoranschlag" }), u("4", "Versicherungen", "Muster Versicherung", { text: "Kennzeichen MU-ST 123" })], { fahrzeuge: ["MU-ST 123"] });
+  assert.deepEqual([wo(s, "1"), wo(s, "2"), wo(s, "3"), wo(s, "4")], ["Fahrzeuge › MU-ST 123", "Fahrzeuge › MU-ST 123", `Fahrzeuge › ${M.OHNE_FAHRZEUG}`, "Versicherungen › Muster Versicherung"]); assert.match(s.platz.get("3").frage, /kein Kennzeichen/); assert.deepEqual(s.platz.get("3").auch, ["Fahrzeuge/k:MUST123"]); assert.deepEqual(s.platz.get("4").auch, ["Fahrzeuge/k:MUST123"]);
+});
+await probe("Von Hand gewählte Mappe gilt; für andere Briefe des Absenders erst nach zwei gleichen Bestätigungen und nie bei Widerspruch", () => {
+  const b = (id, mappe, ab = "Beispielbank") => u(id, "Finanzen & Konten", ab, { mappe }), eins = rechnen([b("1", "Hausbau"), b("2"), b("3")]);
+  assert.equal(wo(eins, "1"), "Bank & Kredite › Hausbau"); assert.equal(eins.platz.get("1").hand, true); assert.equal(wo(eins, "2"), "Bank & Kredite › Beispielbank");
+  assert.deepEqual(M.weitereDesAbsenders(eins, "1", eins.platz.get("1").mappe).sort(), ["2", "3"]);
+  const zwei = rechnen([b("1", "Hausbau"), b("2", "Hausbau"), b("neu")]); assert.equal(wo(zwei, "neu"), "Bank & Kredite › Hausbau"); assert.equal(zwei.platz.get("neu").hand, undefined);
+  const streit = rechnen([b("1", "Hausbau"), b("2", "Hausbau"), b("3", "Auto"), b("neu")]); assert.equal(wo(streit, "neu"), "Bank & Kredite › Beispielbank");
+  assert.equal(M.weitereDesAbsenders(rechnen([b("1", "Hausbau"), b("2", "Auto")]), "1", "Bank & Kredite/n:hausbau").length, 0, "von Hand woanders Hingelegtes bleibt");
+});
+await probe("Umlegen: Bereich und Absender bzw. Mappe, nie Datum oder Betrag; danach liegt der Brief wirklich dort, zweimal ändert nichts", () => {
+  const l = [u("1", "Korrespondenz", "Unklar GmbH", { art: "Rechnung" }), u("2", "Finanzen & Konten", "Beispielbank AG"), u("3", "Finanzen & Konten", "Beispielbank AG"), u("4", "Auto & Mobilität", "Autohaus", { text: "Kennzeichen: MU-ST 123" }), u("5", "Garten & Grundstück", "Baumarkt")], s = M.mappenRechnen(l);
+  const anwenden = (i, f) => { let area = i.area, notes = i.source.notes; for (const x of f) { if (x.feld === "bereich") area = x.wert; if (x.feld === "absender") notes = notizSetzen(notes, "Absender", x.wert); if (x.feld === "mappe") notes = notizSetzen(notes, M.MAPPE_LABEL, x.wert); } return { ...i, area, source: { ...i.source, notes } }; };
+  const ziel = (st, id) => { const m = st.mappe.get(st.platz.get(id).mappe); return { art: "mappe", key: m.key, gruppe: m.gruppe, name: m.name, mappenArt: m.art }; };
+  for (const [z, erwartet] of [["2", ["bereich", "absender"]], ["4", ["bereich", "mappe"]]]) { const f = M.mappenFelder(l[0], ziel(s, z)); assert.deepEqual(f.map((x) => x.feld), erwartet); assert.ok(!f.some((x) => /datum|betrag/i.test(x.feld))); const neu = anwenden(l[0], f), s2 = M.mappenRechnen([neu, ...l.slice(1)]); assert.equal(s2.platz.get("1").mappe, s.platz.get(z).mappe, `liegt bei ${z}`); assert.equal(s2.platz.get("1").frage, undefined); assert.deepEqual(M.mappenFelder(neu, ziel(s2, z)), []); assert.match(neu.source.notes, /Dokumentart: Rechnung/); }
+  const eigen = { art: "mappe", key: "", gruppe: "Wohnung", name: "Umbau Bad", mappenArt: "eigen" }; assert.deepEqual(M.mappenFelder(l[4], eigen), [{ feld: "mappe", wert: "Umbau Bad" }], "Garten gehört schon zu Wohnung"); const n5 = anwenden(l[4], M.mappenFelder(l[4], eigen)); assert.equal(wo(M.mappenRechnen([n5]), "5"), "Wohnung › Umbau Bad");
+  const zurueck = M.mappenFelder({ ...l[1], source: { ...l[1].source, notes: `${l[1].source.notes} · Mappe: Hausbau` } }, ziel(s, "2")); assert.deepEqual(zurueck, [{ feld: "mappe", wert: "" }]); const w = anwenden({ ...l[1], source: { ...l[1].source, notes: `${l[1].source.notes} · Mappe: Hausbau` } }, zurueck); assert.equal(w.source.notes, l[1].source.notes);
+});
+await probe("Nur neue Briefe fragen: Altbestand, Stapel eines Tages, alte Briefe, Sicheres und Erledigtes nicht", () => {
+  const neu = "2026-12-28T09:00:00Z", stapel = "2026-12-27T09:00:00Z", l = [u("neu", "Korrespondenz", null, { am: neu, date: "2026-12-20" }), u("ohneDatum", "Korrespondenz", null, { am: neu, date: null }), u("alterBrief", "Korrespondenz", null, { am: neu, date: "2019-01-01" }), u("sicher", "Korrespondenz", "Zeta", { am: neu, date: "2026-12-20" }), u("frueher", "Korrespondenz", null, { am: "2026-11-01T09:00:00Z", date: "2026-10-30" }), u("fertig", "Korrespondenz", null, { am: neu, date: "2026-12-20" }), ...Array.from({ length: 200 }, (_, n) => u(`s${n}`, "Korrespondenz", null, { am: stapel, date: "2026-12-01" }))];
+  const s = rechnen(l), f = G === "3" ? l.filter((i) => s.platz.get(i.id).frage).map((i) => i.id) : M.neueMitFrage(l, s, HEUTE, new Set(["fertig"])); assert.deepEqual(f, ["neu", "ohneDatum"]);
+});
+await probe("Liegt ein einzelner Brief anders als alle anderen dieses Absenders, wird er gekennzeichnet – die Mehrheit nicht", () => {
+  const s = rechnen([...Array.from({ length: 6 }, (_, n) => u(`b${n}`, "Finanzen & Konten", "Beispielbank")), u("aus", "Einkäufe, Rechnungen & Garantien", "Beispielbank AG")]); assert.match(s.platz.get("aus").frage || "", /Bank & Kredite/); assert.deepEqual(s.platz.get("aus").auch, ["Bank & Kredite/f:beispielbank"]); assert.equal(s.platz.get("b0").frage, undefined);
+});
+await probe("Unterordner erst ab sechs Briefen; Bank nach Konto und Darlehen", () => {
+  const l = [["Kontoauszug", 3], ["Darlehensvertrag", 2], ["Mitteilung", 1]].flatMap(([art, n]) => Array.from({ length: n }, (_, k) => u(`${art}${k}`, "Finanzen & Konten", "Beispielbank", { art }))), m = rechnen(l).gruppen[0].mappen[0]; assert.deepEqual(m.unter.map((x) => `${x.name}:${x.ids.length}`), ["Darlehen & Kredite:2", "Konto:3", "Mitteilung:1"]); assert.equal(rechnen(l.slice(0, 5)).gruppen[0].mappen[0].unter.length, 0);
+});
+await probe("Schnell genug für große Akten", () => { const l = Array.from({ length: 2000 }, (_, n) => u(`x${n}`, n % 7 ? "Finanzen & Konten" : "Auto & Mobilität", `Firma ${"abcdefghij"[n % 10]}${"klmnopqrst"[Math.floor(n / 10) % 10]}werk ${"uvwxyzabcd"[Math.floor(n / 100) % 3]}`, { text: "Sehr geehrte Damen und Herren, ".repeat(100) })), t = performance.now(); const s = M.mappenRechnen(l); const ms = performance.now() - t; assert.ok(ms < 1500, `${ms} ms`); return `2000 Unterlagen, ${s.mappe.size} Mappen in ${Math.round(ms)} ms`; });
+console.log(`${gruen} grün · ${rot} rot`); process.exit(rot ? 1 : 0);

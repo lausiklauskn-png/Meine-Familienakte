@@ -25,8 +25,24 @@ const zeile = (t: string, wort: string) => {
   return undefined;
 };
 
+const LOHN_TITEL = /(?:lohn|gehalts|entgelt|bezüge|bezuege|verdienst)[\p{L}]*\s*-?\s*(?:ab|be)rechnung|verdienst(?:bescheinigung|nachweis)|abrechnung der (?:brutto|bezüge|lohn|gehalts)/iu;
+const DARLEHEN_TITEL = /^(?:[\p{L}-]+\s+){0,2}[\p{L}-]*(?:darlehens?|kredit|finanzierungs?)[\s-]*(?:vertrag|antrag|angebot|zusage|bestätigung|kündigung|abrechnung)/iu;
+/** Darlehensvertrag, Kreditantrag und Ähnliches am Zeilenanfang der ersten Zeilen – die Überschrift, nicht ein Wort im Satz. */
+export const darlehenTitel = (text: string): string | null => { for (const z of text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 10)) { const m = DARLEHEN_TITEL.exec(z); if (m && !/\b(bitte|senden|reichen|legen|ihre?n?)\b/i.test(m[0])) return m[0]; } return null; };
+/** 0.4.68 (Klaus 30.12.2026: Darlehensvertrag stand als „Gehaltsabrechnung“ da): Banken fragen nach Gehalt, Netto und Versicherung, Rentenbescheide nennen Brutto, Netto und Beiträge.
+ *  Die Überschrift entscheidet; fehlt sie, zählen Wörter, die nur in Darlehen stehen (Zins, Darlehensnehmer) – ein Arbeitgeberdarlehen auf der Abrechnung hat sie nicht. */
+export function nieLohn(text: string): boolean {
+  if ((globalThis as { __artLohnAlt?: boolean }).__artLohnAlt) return false;
+  const zeilen = text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12), titel = zeilen.findIndex((z) => LOHN_TITEL.test(z) && !/\b(bitte|letzten?|senden|reichen|legen|vorlage|prüfung)\b/i.test(z));
+  if (darlehenTitel(text)) return true; if (titel >= 0) return false;
+  if (zeilen.some((z) => z.length <= 80 && /^(?:[\p{L}-]+\s+){0,2}[\p{L}-]*bescheid\b/iu.test(z))) return true;
+  const t = text.toLowerCase(), nurKredit = /(?:effektiver?|gebundener)\s+(?:jahreszins|sollzins)|sollzins|darlehensnehmer|kreditnehmer|nettodarlehen/.test(t);
+  return nurKredit && [/darlehen|kredit/, /tilgung/, /\braten?\b|ratenzahlung/, /jahreszins/, /sollzins/, /restschuld/, /(?:darlehens|kredit)(?:nehmer|betrag|summe)/].filter((r) => r.test(t)).length >= 3;
+}
+
 /** Ist das eine Gehaltsabrechnung? (Brutto und Netto/Auszahlung und mindestens ein Sozialversicherungs- oder Steuerwort) */
 export function istGehaltsabrechnung(text: string): boolean {
+  if (nieLohn(text)) return false;
   const t = text.toLowerCase();
   // Prüf-Sitzung 17.12. (Punkt 15): Krankengeld-/Elterngeld-Bescheid und Arbeitsvertrag nennen Brutto/Netto, sind aber keine Abrechnung
   const kopf = t.split("\n").slice(0, 8).join("\n");
@@ -74,7 +90,7 @@ export const hatRechnungsMerkmal = (text: string) => /(umsatzsteuer|\bust\b|\bus
  *  Nur als Korrektur einer „Rechnung“ – Steuerbescheide, Arbeitsverträge, Rentenbescheide tragen dieselben Wörter (Messung 17.12.). */
 export function rechnungIstLohn(text: string): boolean {
   // Rechnungsmerkmale (Umsatzsteuer, „Rechnung Nr.“, Rechnungsbetrag) gehen vor: ein Lohnbüro oder eine Steuerkanzlei stellt Lohnabrechnungen in Rechnung
-  if (hatRechnungsMerkmal(text)) return false;
+  if (hatRechnungsMerkmal(text) || nieLohn(text)) return false;
   return lohnWoerter(text) >= 2 && /\b(lohnsteuer|steuerklasse|monatslohn|stundenlohn|bruttolohn|nettolohn|gehalt\b|gehaltsabrechnung|lohnabrechnung|entgeltabrechnung)\b/i.test(text);
 }
 
