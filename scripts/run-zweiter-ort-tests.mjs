@@ -134,6 +134,9 @@ gruen("Zustand in einer Zeile");
   assert.match(z.sicherungsAmpel({ ...basis, stand: st("2026-12-24T18:20:00.000Z|65|901", [vor, waehrend]) }).satz, /^1 Unterlage seit/, "während des Laufs hinzugekommen zählt als neu, obwohl der Lauf später endete");
   assert.match(z.sicherungsAmpel({ ...basis, stand: st("2026-12-24T23:10:00.000Z|64|901", [vor]) }).satz, /hat sich etwas geändert · Jetzt sichern$/);
   assert.equal(z.sicherungsAmpel(basis).stufe, "gut", "Gegenprobe: ohne den heutigen Stand (alter Weg) bleibt es grün");
+  { const alt = { ...g, zeit: "2026-12-16T07:00:00" }, s = { ...basis, letzte: alt, letzteGelungen: alt }, r = z.sicherungsAmpel({ ...s, stand: st("2026-12-24T23:10:00.000Z|620|2000", [danach]) }); // 2.28.153: ohne gescheiterten Lauf (Tresor beim Verlassen immer zu)
+    assert.equal(r.stufe, "rot"); assert.match(r.satz, /^Seit 9 Tagen nicht gesichert\. 1 Unterlage seit/); assert.notEqual(z.sicherungsAmpel({ ...s, stand: st(g.fingerabdruck, [vor]) }).stufe, "rot", "nichts geändert: ruhig");
+    const nie = (tage) => z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: null, letzteGelungen: null, angelegt: new Date(J - tage * 864e5).toISOString(), jetzt: J }); assert.equal(nie(1).stufe, "hinweis"); assert.equal(nie(9).stufe, "rot"); assert.match(nie(9).satz, /seit 9 Tagen keine Sicherung dort/); }
   gruen("Ampel: 556 Unterlagen seit dem Beginn der letzten Sicherung neu → nicht grün; nur geändert → auch nicht; Gegenprobe ohne Stand grün");
 }
 {
