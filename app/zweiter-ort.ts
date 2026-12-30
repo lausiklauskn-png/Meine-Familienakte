@@ -389,7 +389,7 @@ async function tresorHindernis(daten: LocalVaultData, ohne?: ReadonlySet<string>
   if ((globalThis as { __quelleAlt?: boolean }).__quelleAlt || !proTresorVerfuegbar()) return null;
   const ids = new Set<string>(); for (const d of daten.documents) if (!ohne?.has(d.id)) for (const p of [d.storedPath, d.original?.pfad, ...(d.proScanOriginals || [])]) if (p && istProOriginal(p)) try { ids.add(proOriginalVaultId(p)); } catch { /* ein kaputter Verweis meldet sich beim Lesen */ }
   if (!ids.size) return null;
-  try { const s = await proTresor.zustand(); return [...ids].every((id) => tresorOffen(s, id)) ? null : s.status === "gesperrt" || s.status === "offen" ? "gesperrt" : "weg"; } catch { return "weg"; }
+  try { const s = await proTresor.zustand(); return [...ids].every((id) => tresorOffen(s, id)) ? null : s.status === "gesperrt" ? "gesperrt" : "weg" /* offen, aber ein anderer Tresor: Entsperren hülfe nicht */; } catch { return "weg"; }
 }
 
 /** Liegt genau dieser Stand schon fertig auf dem Gerät – von dieser Einrichtung und mit demselben Passwort und Notfallschlüssel? */
@@ -476,7 +476,7 @@ async function sichernLauf(akte: FileSystemDirectoryHandle, appVersion: string, 
   const hindernis = await tresorHindernis(daten, o.ohne); if (hindernis) return o.auto ? null : { zweit: { ok: false, entfernt: 0, quelle: hindernis, grund: quelleSatz(hindernis) }, geraet: { ok: false, ausgelassen: true, entfernt: 0, grund: "" } };
   laeuft = true; const versuch: Versuch = { beginn: new Date().toISOString(), schritt: "zweit", auto: o.auto }; versuchMerken(versuch);
   // 2.28.145: läuft bei dunklem Bildschirm weiter; der Dienst endet mit dem Lauf, auch nach einem Fehler
-  return mitDienst({ art: "sichern", titel: "Familienakte sichert", text: `nach „${zielName(z)}“` }, (dienst) => sichernMitDienst(dienst)).finally(() => { laeuft = false; versuchMerken(null); });
+  return mitDienst({ art: "sichern", titel: "Familienakte sichert", text: `nach „${zielName(z)}“` }, (dienst) => sichernMitDienst(dienst)).catch((e) => { if (o.auto) verweigertBis = Date.now() + RUHE_MS; throw e; /* 2.28.153: abgebrochen, bevor ein Ergebnis gemerkt war – das Ende der Aufgabe meldet wieder „verdeckt“, ohne Pause begänne es sofort neu */ }).finally(() => { laeuft = false; versuchMerken(null); });
   async function sichernMitDienst(dienst: Arbeit): Promise<LaufErgebnis | null> {
   // 2.28.152: ohne Dienst fröre der Lauf verdeckt ein und stünde danach als Fehler der SSD da. Die Pause ist nötig: Beginn und Ende einer Aufgabe melden der WebView „sichtbar“ und wieder „verdeckt“, sonst drehte sich das im Kreis.
   if (o.auto && verdeckt && dienst.verweigert()) { verweigertBis = Date.now() + RUHE_MS; return null; }
