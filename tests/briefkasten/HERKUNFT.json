@@ -1,1 +1,8 @@
-{ "quelle": "lausiklauskn-png/Datei-Post", "datei": "briefkasten.mjs", "sha256": "69103ccdccb119b01deab30a1a29d8a5b2348cd34afd652ecb92208520cd4f68" }
+{
+ "quelle": "lausiklauskn-png/Datei-Post",
+ "stand": "4cadfc1",
+ "dateien": {
+  "briefkasten.mjs": "ef1e7280291e776d360502ec6a96dc43383bd16573240228caf0e4d206db7a2a",
+  "freischalten.mjs": "e65c39fb41b6a2aa19d2aba8d3d11e84f527177dc48936920733027e4ccda75f"
+ }
+}
