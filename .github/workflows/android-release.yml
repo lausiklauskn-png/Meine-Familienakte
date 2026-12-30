@@ -180,8 +180,10 @@ jobs:
           umask 077; mkdir -p ~/.ssh; printf '%s\n' "$HOCHLADESCHLUESSEL" > ~/.ssh/upload
           # Server-Kennung fest (Klaus' Termux, 2026-10-28): eine fremde Gegenstelle bekommt nichts.
           echo '167.233.204.72 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIhzSmN0kY2Vk2oem2u6dH8rq04A8UXVZyay2WWRjOmR' > ~/.ssh/known_hosts
-          rsync -rt --delete-after --delay-updates --include='aktuell-android.json' --include='aktuell-android.json.sig' --include='Familienakte-android-v*.apk' --exclude='*' \
-            -e "ssh -i ~/.ssh/upload -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" hoch/ root@167.233.204.72:familienakte/
+          # Der Server nimmt nur ein Hochladen gleichzeitig an (rrsync); lädt gerade eine andere App hoch, noch einmal versuchen.
+          hochladen() { rsync -rt --delete-after --delay-updates --include='aktuell-android.json' --include='aktuell-android.json.sig' --include='Familienakte-android-v*.apk' --exclude='*' \
+            -e "ssh -i ~/.ssh/upload -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes" hoch/ root@167.233.204.72:familienakte/; }
+          for i in 1 2 3 4 5 6; do hochladen && break; [ $i -lt 6 ] || exit 1; sleep 30; done
           rm -f ~/.ssh/upload
           B=https://family-projekt.de/updates/familienakte
           curl -fsS "$B/aktuell-android.json" | cmp - hoch/aktuell-android.json
