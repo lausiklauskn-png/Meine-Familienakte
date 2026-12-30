@@ -92,7 +92,8 @@ export function bonAuswerten(text: string, heute: string): Bon {
   const kartenZahl = nachher.filter((z) => KARTE.test(z) && !NIE.test(z)).flatMap(betraege).filter((x) => x !== 0);
   if (summeSicher && c !== null) { const s = Math.abs(c), gab = gegeben.filter((g) => g > 0);
     if (nachher.some((z) => ANDERS.test(z) && betraege(z).some((x) => x !== 0)) || (kartenZahl.length && !kartenZahl.some((x) => Math.abs(x) === s)) || (gab.length && gab.reduce((a, b) => a + b, 0) < s && !kartenZahl.length) || (gab.length && rueck.some((r) => r > 0) && !gab.some((g) => rueck.some((r) => g - r === s)))) { summeSicher = false; grund = "bezahlt wurde ein anderer Betrag"; } }
-  const rueckgabe = c !== null && (c < 0 || /\b(?:retoure|r(?:ü|ue)ckgabe|storno|erstattung)\b/i.test(ganz));
+  // „Leergut Rückgabe -3,25“ mitten im Einkauf ist keine Rückgabe von Ware (Klaus 29.12.2026)
+  const rueckgabe = c !== null && (c < 0 || zeilen.some((z) => /\b(?:retoure|r(?:ü|ue)ckgabe|storno|erstattung)\b/i.test(z) && !/leergut|pfand/i.test(z)));
   // Text ohne Zeilen (manche PDFs): welcher Betrag zur Summe gehört, ist nicht zu sagen – dann lieber keiner als ein falscher
   if (zeilen.length < 3 && new Set(betraege(ganz)).size > 1) { c = null; summeSicher = false; grund = "Zeilen nicht erkannt"; }
   if (c === 0) { c = null; summeSicher = false; grund = "Endsumme ist null"; }

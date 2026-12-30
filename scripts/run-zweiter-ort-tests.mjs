@@ -155,8 +155,8 @@ gruen("Zustand in einer Zeile");
   assert.deepEqual(z.aufraeumen([halb(eben), fertig(c)], K, name(c), 1, [eben], J), [name(eben)], "von hier begonnen → sofort");
   assert.deepEqual(z.aufraeumen([halb(a, "99999999-0000-0000-0000-000000000000"), fertig(c)], K, name(c), 1, [a], J), [], "fremde Einrichtung nie");
   assert.equal(z.juengsteEinrichtung([halb(c), fertig(a)])?.name, name(a)); assert.equal(z.juengsteEinrichtung([halb(c)]), null);
-  assert.ok(z.platzReicht(null, 5e9) && z.platzReicht(5e9, 2e9) && !z.platzReicht(5e9, 3.5e9));
-  gruen("Halbfertige: nie als Einrichtung erkannt, nie statt einer guten behalten, eigene sofort und ältere nach einer Stunde entfernt; Platz mit 2 GB Reserve");
+  assert.ok(z.platzReicht(null, 5e9) && z.platzReicht(7e9, 2e9) && !z.platzReicht(7e9, 2.1e9));
+  gruen("Halbfertige: nie als Einrichtung erkannt, nie statt einer guten behalten, eigene sofort und ältere nach einer Stunde entfernt; Platz mit 5 GB Reserve");
 }
 {
   const e = { kennung: K, ort: "a", name: "SSD", angelegt: a }, v = (geraet, x = {}) => ({ name: name(a), marke: { ...m(a), ...(geraet ? { geraet } : {}), ...x } });
@@ -180,5 +180,39 @@ gruen("Zustand in einer Zeile");
   gruen("Fehlen Originale, bleibt jede ältere Sicherung – außer ihr fehlten genau dieselben");
   const n0 = z.sicherungsAmpel({ ...e, stand: null }); assert.equal(n0.stufe, "hinweis"); assert.match(n0.satz, /konnte nicht geprüft werden/); assert.ok(!/✓|sicher –/.test(n0.satz));
   gruen("Heutiger Stand nicht lesbar: nicht grün, sondern „konnte nicht geprüft werden“ (Gegenprobe: mit lesbarem Stand grün)");
+}
+{
+  // 29.12.2026: knapper Hauptspeicher – 700 MB Kopie passte nach der alten Regel, brachte das Gerät aber unter die Schwelle, bei der Android den Speicher der App räumt.
+  assert.equal(z.PLATZ_RESERVE, 5e9); assert.ok(!z.platzReicht(2.8e9, 0.7e9), "knappster Augenblick: alte und neue Kopie liegen zugleich da"); assert.ok(z.platzReicht(5.7e9, 0.7e9) && !z.platzReicht(5.69e9, 0.7e9));
+  assert.match(z.platzHinweis(1.94e9, null, "2026-12-29"), /^Auf diesem Gerät sind nur noch 1,9 GB frei\. Bitte Platz schaffen, sonst kann Android Daten der App löschen\.$/);
+  assert.equal(z.platzHinweis(1.9e9, "2026-12-29", "2026-12-29"), null); assert.ok(z.platzHinweis(1.9e9, "2026-12-28", "2026-12-29")); assert.equal(z.platzHinweis(5e9, null, "x"), null); assert.equal(z.platzHinweis(null, null, "x"), null);
+  gruen("Wenig Platz: 5 GB Reserve auch im knappsten Augenblick; Hinweis unter 5 GB, einmal am Tag, nie wenn nicht messbar");
+}
+{
+  // 29.12.2026: unter Last begann das Auto-Backup alle paar Minuten von vorn und schrieb jedes Mal die volle Kopie auf das Gerät.
+  const J = Date.parse("2026-12-29T21:00:00Z"), vorhin = { zeit: "2026-12-29T20:40:00Z", ordner: "", ok: false, fingerabdruck: "a|600|1", nichtErreichbar: true }, faellig = (letzte) => z.jetztFaellig({ letzte, letzteGelungen: null, fingerabdruck: "b|600|1", hatDaten: true, jetzt: J, abstand: z.abstandNach(letzte, true) });
+  assert.equal(faellig(vorhin), true, "nur nicht eingesteckt gewesen: sofort nachholen"); assert.equal(faellig({ ...vorhin, ausgefallen: true }), false, "mitten im Schreiben weg: nicht gleich wieder von vorn"); assert.equal(faellig({ ...vorhin, ausgefallen: true, zeit: "2026-12-29T19:59:00Z" }), true, "nach einer Stunde schon"); assert.equal(z.abstandNach(vorhin, false), undefined);
+  const k = { zeit: "x", ordner: "K", ok: true, fingerabdruck: "a|600|1" }; assert.ok(z.kopieAktuell(k, "a|600|1") && !z.kopieAktuell(k, "b|600|1") && !z.kopieAktuell({ ...k, ok: false }, "a|600|1") && !z.kopieAktuell({ ...k, fehlen: 1 }, "a|600|1") && !z.kopieAktuell(undefined, "a|600|1"));
+  gruen("Kein Kreislauf: nach einem Ausfall mitten im Schreiben erst nach einer Stunde wieder; unveränderte Kopie auf dem Gerät gilt weiter");
+}
+{
+  const J = Date.parse("2026-12-29T21:00:00Z"), v = (beginn, schritt = "zweit") => ({ beginn, schritt, auto: true }), weg = { zeit: "2026-12-29T18:00:00Z", ordner: "", ok: false, fingerabdruck: "x", nichtErreichbar: true };
+  assert.equal(z.vonSelbstErlaubt(v("2026-12-29T20:37:00Z"), null, J), false, "vor 23 Minuten begonnen, nicht beendet"); assert.equal(z.vonSelbstErlaubt(v("2026-12-29T20:37:00Z", "geraet"), weg, J), false, "auch wenn der Speicher wieder da ist"); assert.equal(z.vonSelbstErlaubt(v("2026-12-29T16:59:00Z"), null, J), true, "nach vier Stunden wieder"); assert.equal(z.vonSelbstErlaubt(null, weg, J), true); assert.equal(z.vonSelbstErlaubt(null, { ...weg, ausgefallen: true, zeit: "2026-12-29T20:30:00Z" }, J), false); assert.equal(z.vonSelbstErlaubt(v("2027-01-01T00:00:00Z"), null, J), true, "Uhr verstellt: nie für immer gesperrt");
+  assert.equal(z.versuchLesen("kaputt"), null); assert.equal(z.versuchLesen('{"beginn":"x","schritt":"zweit"}'), null); assert.deepEqual(z.versuchLesen(JSON.stringify(v("2026-12-29T20:37:00Z"))), v("2026-12-29T20:37:00Z"));
+  const gut = { zeit: "2026-12-29T20:00:00Z", ordner: "x", ok: true, fingerabdruck: "f" }, e = { eingerichtet: true, name: "SSD", letzte: gut, letzteGelungen: gut, jetzt: J }; assert.deepEqual(z.sicherungsAmpel({ ...e, unterbrochen: true }), { stufe: "hinweis", ziel: "jetzt", satz: "Die letzte Sicherung wurde unterbrochen · Jetzt sichern" }); assert.equal(z.sicherungsAmpel(e).stufe, "gut");
+  gruen("Unterbrochener Lauf: von selbst erst nach vier Stunden wieder, ruhige Zeile statt Neustart bei jedem Öffnen");
+}
+{
+  const m = (o = {}) => ({ format: "familienakte-zweiter-ort", kennung: "erfunden-0001", ziel: "zweit", erstellt: "2026-12-29T20:02:00Z", appVersion: "p", verschluesselt: true, hinweis: "", geraet: "hier", stand: "s1", fertig: true, ...o }), a = { kennung: "erfunden-0001", geraet: "hier", verschluesselt: true, stand: "s1" }, da = (o) => z.schonDort([{ name: "x", marke: m(o) }], a).length;
+  assert.equal(da(), 1); for (const o of [{ fertig: false }, { fertig: undefined }, { stand: "s2" }, { stand: undefined }, { kennung: "erfunden-0002" }, { geraet: "anderes" }, { geraet: undefined }, { ziel: "geraet" }, { verschluesselt: false }, { fehlt: "f" }]) assert.equal(da(o), 0, JSON.stringify(o));
+  assert.deepEqual(z.schonDort([{ name: "a", marke: m() }, { name: "b", marke: m({ erstellt: "2026-12-29T21:02:00Z" }) }, { name: "fremd", marke: null }], a).map((x) => x.name), ["b", "a"]); assert.equal(z.markeBauen({ kennung: "erfunden-0001", ziel: "zweit", erstellt: "x", appVersion: "p", verschluesselt: true, stand: "s1" }).stand, "s1");
+  gruen("Derselbe Speicher neu gewählt: nur eine fertige, vollständige Sicherung dieses Geräts, dieser Einrichtung und dieses Stands zählt");
+}
+{
+  const J = Date.parse("2026-12-29T21:00:00Z"), vor = (t) => ({ zeit: new Date(J - t * 864e5).toISOString(), ordner: "x", ok: true, fingerabdruck: "f" }), e = (o) => ({ eingerichtet: true, name: "SSD", letzte: vor(1), letzteGelungen: vor(1), jetzt: J, ...o });
+  assert.equal(z.sicherungsAmpel(e({ unterbrochen: true, letzte: vor(20), letzteGelungen: vor(20) })).stufe, "rot"); assert.match(z.sicherungsAmpel(e({ unterbrochen: true, letzte: vor(20), letzteGelungen: vor(20) })).satz, /^Seit 20 Tagen nicht gesichert\. Die letzte Sicherung wurde unterbrochen · Jetzt sichern$/); assert.equal(z.sicherungsAmpel(e({ unterbrochen: true, letzte: null, letzteGelungen: null, angelegt: vor(20).zeit })).stufe, "rot");
+  const weg = { ...vor(0), ok: false, nichtErreichbar: true }; assert.deepEqual(z.sicherungsAmpel(e({ unterbrochen: true, letzte: weg, letzteGelungen: vor(20) })), z.sicherungsAmpel(e({ letzte: weg, letzteGelungen: vor(20) })), "ein vorhandenes Rot bleibt, wie es ist"); assert.equal(z.sicherungsAmpel(e({ unterbrochen: true, letzte: { ...weg, ausgefallen: true } })).stufe, "rot"); assert.equal(z.sicherungsAmpel(e({ unterbrochen: true })).stufe, "hinweis");
+  const p = z.sicherungsAmpel(e({ pausiert: true })); assert.equal(p.stufe, "hinweis"); assert.match(p.satz, /viel weniger Unterlagen als in der letzten Sicherung/); assert.equal(z.sicherungsAmpel(e({ pausiert: true, letzte: vor(9), letzteGelungen: vor(9) })).stufe, "rot");
+  gruen("„Unterbrochen“ und „sichert nicht von selbst“ sind ruhig, überdecken aber nie ein Rot und werden nach sieben Tagen selbst rot");
 }
 console.log(`\n${n} Gruppen grün.`);

@@ -32,7 +32,7 @@ export function zeilenAus(roh: Wort[], dazu = 0): Zeile[] {
  *  genommen wird sie nur, wenn die Endsumme dann von einer zweiten Stelle bestätigt ist UND die Artikel sie ergeben. */
 function geradeText(z: Zeile[]): string {
   const t = alsText(z), b = bon(t); if (!b.istBon || b.summeSicher) return t;
-  const worte = z.flatMap((q) => q.w); for (const d of [0.6, -0.6, 1.2, -1.2]) { const u = alsText(zeilenAus(worte, d)), v = bon(u); if (v.istBon && v.summeSicher && v.cent !== null && artikelRest(artikelLesen(u), v.cent) === 0) return u; }
+  const worte = z.flatMap((q) => q.w); for (const d of [0.6, -0.6, 1.2, -1.2]) { const u = alsText(zeilenAus(worte, d)), v = bon(u); if (v.istBon && v.summeSicher && v.cent !== null && artikelRest(artikelLesen(u, v.cent), v.cent) === 0) return u; }
   return t;
 }
 const alsText = (z: Zeile[]) => z.map((q) => q.w.map((w) => w.t).join(" ").replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");

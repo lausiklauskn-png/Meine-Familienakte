@@ -45,15 +45,21 @@ try {
     await page.evaluate((o) => { const S = window.__ordner; S.ordner.delete(o); S.dateien.delete(`${o}/Zweiter_Ort.json`); }, jung);
     if (!/1 unvollständige übergangen/.test(text) || /2099/.test(text)) throw new Error(text.slice(0, 400)); return "1 unvollständige übergangen";
   });
-  await step("Akte leeren (wie Neuinstallation), Sicherung wieder einsetzen", async () => {
+  // 2.28.151, zwei Fälle: dasselbe Gerät, dessen Speicher leer geworden ist (der Merker im localStorage sagt, dass hier Unterlagen waren – der Fall vom Tablet), und ein neues Gerät ohne Merker.
+  // „Leer“ heißt beim ersten nicht mehr „0 Unterlagen“, sondern: das Verzeichnis fehlt und es wurde keins angelegt. Der Weg zum Einlesen ist in beiden derselbe.
+  const nichtsDa = async (merker) => { const z = await zaehlen().catch((e) => /Verzeichnis der Akte lässt sich gerade nicht lesen/.test(e.message) ? "fehlt" : Promise.reject(e)), datei = await page.evaluate(async () => { let o = await navigator.storage.getDirectory(); try { for (const n of [window.__vaultFixture.BROWSER_VAULT_NAME, "Me_Myself_and_I_Familienakte", "00_Register"]) o = await o.getDirectoryHandle(n); await o.getFileHandle("Familienakte_Register.json"); return true; } catch { return false; } });
+    if (merker ? z !== "fehlt" || datei : z === "fehlt" || z.dokumente || z.eintraege) throw new Error(JSON.stringify({ merker, z, datei })); };
+  for (const [geraet, merker] of [["Speicher leer geworden (Merker da)", true], ["Neues Gerät", false]]) {
+  await step(`${geraet}: Akte leeren, Sicherung wieder einsetzen`, async () => {
     await page.evaluate(async () => { const f = window.__vaultFixture; await (await navigator.storage.getDirectory()).removeEntry(f.BROWSER_VAULT_NAME, { recursive: true }); });
+    if (!merker) await page.evaluate(() => localStorage.removeItem("familienakte-bestand-v1"));
     // Ohne ready(): das legt in Proben von selbst die erfundene Familie an; hier soll die Akte leer bleiben.
     await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version", { timeout: 120000 });
     await vaultFixture(page).catch(async (e) => { throw new Error(`${e.message.slice(0, 60)} · ${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 400)}`); });
     await page.evaluate((d) => window.__ordnerEinsetzen(d, "T2"), sicherung);
-    const leer = await zaehlen(); if (leer.dokumente || leer.eintraege) throw new Error(JSON.stringify(leer));
+    await nichtsDa(merker);
   });
-  await step("Beschädigte Datei: Probe nennt den Fehler, Einlesen wird nicht angeboten, nichts geschrieben", async () => {
+  await step(`${geraet}: beschädigte Datei: Probe nennt den Fehler, Einlesen wird nicht angeboten, nichts geschrieben`, async () => {
     const schluessel = await page.evaluate(() => { const S = window.__ordner; const k = [...S.dateien.keys()].find((x) => x.includes("/Dateien/01_Dokumente/")); const u = S.dateien.get(k); S.__alt = u; const v = u.slice(); v[0] ^= 1; S.dateien.set(k, v); return k; });
     await footer(page, "Tresor & Backup");
     await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
@@ -61,21 +67,23 @@ try {
     if (await dialog.locator("[data-einlesen-start]").count()) throw new Error("Einlesen trotz Fehler angeboten");
     await dialog.locator("button", { hasText: "Abbrechen" }).click();
     await page.evaluate((k) => { const S = window.__ordner; S.dateien.set(k, S.__alt); }, schluessel);
-    if ((await zaehlen()).dokumente) throw new Error("geschrieben");
+    await nichtsDa(merker);
     return f.split("\n").slice(0, 2).join(" · ");
   });
-  await step("Leere Akte: Probe bestanden, „Jetzt einlesen“ übernimmt alles, Zahlen stimmen", async () => {
+  await step(`${geraet}: Probe bestanden, „Jetzt einlesen“ übernimmt alles ohne Umweg, Zahlen stimmen, danach ist die Akte frei`, async () => {
     await einlesenStarten(page); await dialog.waitFor({ timeout: 60000 });
     await dialog.locator("[data-einlesen-start]").click();
     await dialog.waitFor({ state: "detached", timeout: 120000 });
     const nachher = await zaehlen();
     if (nachher.dokumente !== vorher.dokumente || nachher.eintraege !== vorher.eintraege) throw new Error(`${JSON.stringify(vorher)} → ${JSON.stringify(nachher)}`);
+    if (await page.locator("[data-leer-hinweis]").count()) throw new Error("Hinweis steht nach dem Einlesen noch da"); await page.evaluate(async () => { const f = window.__vaultFixture; await f.createLocalScheduleBundle(await f.browserVault(), { recordType: "task", title: "Erfundene Aufgabe danach", dueAt: "2099-01-05", source: "Probe", references: [] }); });
     // Die Erfolgsmeldung kommt kurz nach dem Schließen des Fensters; bis dahin steht noch „Probe läuft“ da.
     await page.waitForFunction(() => [...document.querySelectorAll("[aria-live], .notice")].some((e) => /eingelesen/.test(e.textContent || "")), null, { timeout: 30000 }).catch(() => {});
     const m = (await page.locator("[aria-live], .notice").allInnerTexts()).join(" ");
     if (!/eingelesen/.test(m)) throw new Error(m.slice(0, 200));
     return m.match(/Sicherung[^.]*eingelesen[^.]*\./)?.[0] || m.slice(0, 120);
   });
+  }
   await step("Eingelesenes Original lässt sich öffnen und hat dieselbe Prüfsumme", async () => {
     const ok = await page.evaluate(async () => {
       const f = window.__vaultFixture, h = await f.browserVault(), d = await f.readLocalVaultData(h);

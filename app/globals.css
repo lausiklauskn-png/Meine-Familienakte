@@ -3723,6 +3723,11 @@ body.mk-voll-an { overflow: hidden; }
   border: 1px solid color-mix(in srgb, #b42318 50%, transparent); color: #b42318; background: color-mix(in srgb, #b42318 9%, #fff); }
 .einr-k[data-stand="gruen"] { border-color: color-mix(in srgb, #1f7a4d 50%, transparent); color: #1f7a4d; background: color-mix(in srgb, #1f7a4d 10%, #fff); }
 .einr-k[data-stand="grau"] { border-color: var(--line); color: var(--muted); background: color-mix(in srgb, var(--muted) 8%, #fff); font-weight: 500; }
+.leer-hinweis { margin: 0 0 10px; padding: 12px 14px; border-left: 4px solid #b7791f; }
+.platz-hinweis { display: flex; align-items: center; gap: 8px; }
+.leer-hinweis.platz-hinweis p { flex: 1; margin: 0; }
+.leer-hinweis p { margin: 0 0 6px; }
+.leer-hinweis .button-row { flex-wrap: wrap; gap: 8px; }
 .einr-bereit { margin: 4px 0 8px; padding: 6px 12px; border-radius: 999px; display: inline-flex; font-weight: 700; font-size: .82rem; color: #1f7a4d; background: color-mix(in srgb, #1f7a4d 10%, #fff); }
 /* Aktenschrank (Plan 02.12.2026 Punkt 5, Vorbild Private Akte): Kästen im blauen Feld, Termine klappen auf und rollen in sich. */
 /* Gerätetest 2.28.106 Fund 9 (Klaus 08.12.2026): Kästen immer in EINER Reihe (Spaltenzahl setzt die App), Zahlen unten auf einer Linie,

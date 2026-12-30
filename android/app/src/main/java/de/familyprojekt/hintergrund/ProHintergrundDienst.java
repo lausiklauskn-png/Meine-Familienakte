@@ -45,8 +45,14 @@ public class ProHintergrundDienst extends Service {
         if (intent != null && ABBRUCH.equals(intent.getAction())) { ProHintergrundPlugin.abbruchAlle("mitteilung"); return START_NOT_STICKY; }
         laufend = this;
         Notification n = mitteilung(this);
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NUMMER, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        else startForeground(NUMMER, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NUMMER, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            else startForeground(NUMMER, n);
+        } catch (RuntimeException verweigert) {
+            // Android 15: Sind die 6 h dataSync des Tages verbraucht (oder ist die App verdeckt), wirft erst dieser Aufruf, nicht schon
+            // startForegroundService. Ungefangen beendete das die App mitten in der Arbeit. Ohne Dienst läuft die Aufgabe weiter, solange die App offen ist.
+            laufend = null; stopSelf(startId); return START_NOT_STICKY;
+        }
         if (ProHintergrundPlugin.AUFGABEN.isEmpty()) anhalten(); // Aufgabe war schon fertig, bevor der Dienst stand
         return START_NOT_STICKY;
     }

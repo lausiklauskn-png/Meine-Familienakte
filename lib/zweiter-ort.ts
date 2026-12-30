@@ -12,8 +12,12 @@ export const MARKE_FORMAT = "familienakte-zweiter-ort";
 /** 2.28.144 (Hauptspeicher mit 123 von 128 GB voll): auch auf dem Gerät nur die neueste. Beim Schreiben liegen kurz zwei da – erst schreiben und prüfen, dann die alte löschen. */
 export const BEHALTEN = { zweit: 1, geraet: 1 } as const;
 /** So viel muss nach der Kopie auf dem Gerät noch frei bleiben, sonst entfällt sie (die auf dem gewählten Speicher zählt). */
-export const PLATZ_RESERVE = 2e9;
+/** 29.12.2026: 5 GB statt 2. Android darf den Speicher einer WebView räumen, wenn weniger als rund 2 GB frei sind – die eigene Kopie darf das Gerät nie in diese Nähe bringen.
+ *  `frei` wird gemessen, solange die alte Kopie noch daliegt; `frei - brauche` ist also der knappste Augenblick (alte UND neue Kopie da), nicht erst der Stand nach dem Aufräumen. */
+export const PLATZ_RESERVE = 5e9;
 export const platzReicht = (frei: number | null, brauche: number) => frei === null || frei - brauche >= PLATZ_RESERVE;
+/** Ruhiger Hinweis auf der Startseite, höchstens einmal am Tag; null = genug frei oder nicht messbar. */
+export const platzHinweis = (frei: number | null, zuletzt: string | null, heute: string): string | null => frei === null || frei >= PLATZ_RESERVE || zuletzt === heute ? null : `Auf diesem Gerät sind nur noch ${(frei / 1e9).toLocaleString("de-DE", { maximumFractionDigits: 1 })} GB frei. Bitte Platz schaffen, sonst kann Android Daten der App löschen.`;
 /** Halbfertige Sicherungen (Marke `fertig: false`) dieser Einrichtung gehen beim nächsten gelungenen Lauf – frühestens nach dieser Zeit, falls ein anderes Gerät gerade schreibt. */
 export const HALBFERTIG_MS = 60 * 60 * 1000;
 export type Ziel = keyof typeof BEHALTEN;
@@ -24,11 +28,11 @@ export const AUTO_ABSTAND_MS = 24 * 60 * 60 * 1000;
 export const SICHERUNG_NAME = /^(Familienakte|Private-Akte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
 export const istSicherungsName = (name: string) => SICHERUNG_NAME.test(name);
 
-export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean; /** 2.28.144: welches Gerät schrieb – zwei Geräte können dieselbe Einrichtung (Passwort, Kennung) am selben Speicher haben */ geraet?: string; /** 2.28.144: Fingerabdruck der Unterlagen, deren Datei beim Sichern fehlte (fehlt das Feld: keine) */ fehlt?: string };
+export type Marke = { format: typeof MARKE_FORMAT; kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; hinweis: string; /** Zahl der Unterlagen in dieser Sicherung */ unterlagen?: number; /** 29.12.2026: Stand der Akte, den diese Sicherung enthält (Zeitstempel des Verzeichnisses und Zahlen, keine Inhalte) */ stand?: string; /** false, solange geschrieben wird – bleibt so stehen, wenn der Lauf abbricht */ fertig?: boolean; /** 2.28.144: welches Gerät schrieb – zwei Geräte können dieselbe Einrichtung (Passwort, Kennung) am selben Speicher haben */ geraet?: string; /** 2.28.144: Fingerabdruck der Unterlagen, deren Datei beim Sichern fehlte (fehlt das Feld: keine) */ fehlt?: string };
 
-export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; geraet?: string }): Marke {
+export function markeBauen(a: { kennung: string; ziel: Ziel; erstellt: string; appVersion: string; verschluesselt: boolean; geraet?: string; unterlagen?: number; stand?: string }): Marke {
   if (!/^[A-Za-z0-9-]{8,80}$/.test(a.kennung)) throw new Error("Ungültige Kennung des zweiten Orts.");
-  return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt, ...(a.geraet ? { geraet: a.geraet } : {}),
+  return { format: MARKE_FORMAT, kennung: a.kennung, ziel: a.ziel, erstellt: a.erstellt, appVersion: a.appVersion, verschluesselt: a.verschluesselt, ...(a.geraet ? { geraet: a.geraet } : {}), ...(typeof a.unterlagen === "number" ? { unterlagen: a.unterlagen } : {}), ...(a.stand ? { stand: a.stand } : {}),
     hinweis: `Selbsttätige Sicherung ${BACKUP_NAMEN.derApp}. Die App räumt hier nur ihre eigenen älteren Sicherungen auf (gleiche Kennung).` };
 }
 
@@ -86,6 +90,28 @@ export function jetztFaellig(a: { letzte: Letzte; letzteGelungen: Letzte; finger
   return true;
 }
 
+/** 29.12.2026: Abstand nach einem Fehlschlag. Fehlte der Speicher nur, geht es sofort los, sobald er da ist. Brach er aber mitten im Schreiben weg (oder war das Gerät zu langsam),
+ *  hieß das bisher auch „sofort“ – unter Last begann die volle Sicherung alle paar Minuten von vorn. Dann erst nach einer Stunde. */
+export const NACH_AUSFALL_MS = 60 * 60 * 1000;
+export const abstandNach = (letzte: Letzte, wiederDa: boolean): number | undefined => wiederDa ? letzte?.ausgefallen ? NACH_AUSFALL_MS : 0 : undefined;
+/** 29.12.2026 (Tablet: die App wurde während der Sicherung immer wieder beendet und begann bei jedem Öffnen von vorn): ein begonnener Lauf wird VOR dem ersten Schreiben
+ *  gemerkt. Steht er beim nächsten Öffnen noch da, wurde er unterbrochen – von selbst beginnt dann erst nach vier Stunden wieder etwas; „Jetzt sichern“ geht immer. */
+export type Versuch = { beginn: string; /** zweit = der gewählte Speicher (zählt), geraet = nur noch die Kopie auf dem Gerät */ schritt: Ziel; auto: boolean };
+export const NACH_ABBRUCH_MS = 4 * 60 * 60 * 1000;
+export function versuchLesen(text: string | null): Versuch | null { try { const v = JSON.parse(text || "null") as Versuch | null; return v && Number.isFinite(Date.parse(v.beginn)) && (v.schritt === "zweit" || v.schritt === "geraet") ? v : null; } catch { return null; } }
+/** Darf jetzt etwas von selbst beginnen? (`offen`: nicht beendeter Lauf, `letzte`: letztes Ergebnis) */
+export function vonSelbstErlaubt(offen: Versuch | null, letzte: Letzte, jetzt: number): boolean {
+  if (offen) { const seit = jetzt - Date.parse(offen.beginn); if (seit >= 0 && seit < NACH_ABBRUCH_MS) return false; }
+  if (letzte && !letzte.ok && letzte.ausgefallen) { const seit = jetzt - Date.parse(letzte.zeit); if (seit >= 0 && seit < NACH_AUSFALL_MS) return false; }
+  return true;
+}
+export const UNTERBROCHEN_SATZ = "Die letzte Sicherung wurde unterbrochen · Jetzt sichern";
+export const PAUSIERT_SATZ = "Hier sind viel weniger Unterlagen als in der letzten Sicherung, darum sichert die App nicht von selbst · Jetzt sichern";
+/** Steht der jetzige Stand der Akte schon unverändert in der letzten guten Kopie? Dann wird sie nicht noch einmal geschrieben. */
+export const kopieAktuell = (letzte: Letzte | undefined, fingerabdruckJetzt: string) => !!letzte?.ok && !letzte.fehlen && !!letzte.ordner && letzte.fingerabdruck === fingerabdruckJetzt;
+/** 29.12.2026 (derselbe Speicher wurde neu gewählt, während die Sicherung lief: ihr Ergebnis galt als fremd, die Karte sagte „noch keine Sicherung dort“ und es folgte ein voller zweiter Lauf):
+ *  liegt am gewählten Speicher schon eine fertige Sicherung dieses Geräts und dieser Einrichtung mit genau diesem Stand? Neueste zuerst; Kopf und Dateien prüft die App danach. */
+export const schonDort = (vorhanden: Vorhanden[], a: { kennung: string; geraet: string; verschluesselt: boolean; stand: string }): Vorhanden[] => vorhanden.filter(({ marke: m }) => !!m && m.ziel === "zweit" && m.fertig === true && !m.fehlt && m.kennung === a.kennung && !!m.geraet && m.geraet === a.geraet && m.verschluesselt === a.verschluesselt && !!m.stand && m.stand === a.stand).sort((x, y) => y.marke!.erstellt.localeCompare(x.marke!.erstellt));
 /** Fingerabdruck des Akten-Stands: ändert sich bei jeder gespeicherten Änderung (Register-Zeitstempel, Anzahl). */
 export const fingerabdruck = (s: { updatedAt: string; documentCount: number; recordCount?: number }) => `${s.updatedAt}|${s.documentCount}|${s.recordCount ?? ""}`;
 
@@ -152,9 +178,13 @@ export const BACKUP_NAME = /^((familienakte|private-akte)_vollsicherung_.+|priva
 export const istBackupName = (name: string) => BACKUP_NAME.test(name);
 export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein Backup. Bitte den Speicher wählen, auf dem es liegt (z. B. den USB-Stick oder die Festplatte selbst) – kein Backup im Backup.`;
 /** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */
-export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.145: wann fehlende oder beschädigte Dateien zuletzt aus einer Sicherung zurückkamen */ zurueckgelegt?: string | null; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
+export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.145: wann fehlende oder beschädigte Dateien zuletzt aus einer Sicherung zurückkamen */ zurueckgelegt?: string | null; /** ein Lauf auf den gewählten Speicher wurde nicht zu Ende gebracht */ unterbrochen?: boolean; /** von selbst wird nicht gesichert: viel weniger Unterlagen als in der letzten Sicherung */ pausiert?: boolean; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
   if (!a.eingerichtet) return { stufe: "leer", satz: "Noch kein Speicher für die Sicherung gewählt.", ziel: "waehlen" };
   a = { ...a, letzte: letzteLesen(a.letzte) };
+  if (a.unterbrochen || a.pausiert) { // ruhig, solange die letzte Sicherung frisch ist; Rot überdeckt es nie
+    const { unterbrochen: _u, pausiert: _p, ...sonst } = a; void _u; void _p; const ohne = sicherungsAmpel(sonst), beginn = Date.parse(a.letzteGelungen?.zeit || a.angelegt || ""), tage = Math.floor((a.jetzt - beginn) / 864e5), satz = a.unterbrochen ? UNTERBROCHEN_SATZ : PAUSIERT_SATZ;
+    if (ohne.stufe === "rot") return ohne; return Number.isFinite(beginn) && tage >= ROT_TAGE ? { stufe: "rot", ziel: "jetzt", satz: `Seit ${tage} Tagen nicht gesichert. ${satz}` } : { stufe: "hinweis", ziel: "jetzt", satz };
+  }
   const seit = Date.parse(a.letzteGelungen?.zeit || a.angelegt || "");
   const alt = !Number.isFinite(seit) || a.jetzt - seit > ROT_TAGE * 864e5;
   if (a.letzte && !a.letzte.ok) {

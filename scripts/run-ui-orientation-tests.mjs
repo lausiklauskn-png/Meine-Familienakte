@@ -58,7 +58,7 @@ const dataModule = (source) => `data:text/javascript;base64,${Buffer.from(source
 const compile = (source, custom = {}) => ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/from "([^"]+)"/g, (_all, specifier) => `from ${JSON.stringify(custom[specifier] || (specifier === "../lib/browser-dictation" ? new URL("../lib/browser-dictation.ts", import.meta.url).href : import.meta.resolve(specifier)))}`);
 const activityModule = dataModule('export const useActivity = () => () => {};');
 // Spracherkennung auf dem Gerät (01.12.2026): hier bleibt das heutige Mikrofon (Google) – Whisper gestellt als „nicht gewählt“.
-const srModule = dataModule("export const EREIGNIS = 'familienakte:spracherkennung'; export const geraetAktiv = () => false; export const mikro = async () => true; export const srStandEinmal = async () => ({}); export const whisperKonstruktor = () => null;");
+const srModule = dataModule("export const EREIGNIS = 'familienakte:spracherkennung'; export const geraetAktiv = () => false; export const sprechSprache = () => 'de-DE'; export const mikro = async () => true; export const srStandEinmal = async () => ({}); export const whisperKonstruktor = () => null;");
 const denktModule = dataModule("export const denkt = () => {};");
 // Spracheingabe aus dem Familienbüro (02.12.2026): im Browser gibt es „Android“ nicht.
 const androidModule = dataModule("export const ANDROID_EREIGNIS = 'familienakte:android-diktat'; export const androidAktiv = () => false; export const androidKonstruktor = () => undefined;");

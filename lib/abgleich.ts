@@ -121,9 +121,45 @@ function ersetzteBezuege(hier: Akte, dort: Akte): Set<string> {
   return weg;
 }
 
+type Doc = Item & { checksum?: string; ausDatei?: Record<string, unknown> | null };
+/** Ein Eintrag, der nur aus der Datei entstand (`ausDatei`), und der wirkliche Eintrag derselben Datei: der wirkliche gilt, mit seiner Kennung. Was inzwischen von Hand geändert wurde, bleibt:
+ *  Titel laut Protokoll, Bereich, Tag, Notiz und Stand, wo sie vom damals Eingetragenen abweichen, Steuer und Ausfüllen, sowie eine hier bearbeitete Datei samt Original. Was nur hier steht (z. B. gelesener Text), kommt dazu. */
+function wirklicherEintrag(nur: Doc, echt: Doc, log: Item[]): Item {
+  const damals = nur.ausDatei!, hand = new Set(log.filter((e) => e.recordId === nur.id).map((e) => String(e.action))), o: Item = { ...echt };
+  for (const [k, v] of Object.entries(nur)) if (k !== "id" && k !== "ausDatei" && v !== null && v !== undefined && (o[k] === null || o[k] === undefined) && !(k === "notes" && v === damals.notes)) o[k] = v;
+  if (hand.has("Titel geändert") && nur.titel) o.titel = nur.titel;
+  if (hand.has("Bereich geändert") || nur.category !== damals.category) o.category = nur.category;
+  for (const k of ["documentDate", "status"] as const) if (nur[k] !== damals[k]) o[k] = nur[k];
+  const auto = String(damals.notes || ""), notiz = String(nur.notes || "").replace(auto, "").trim(); if (nur.notes !== damals.notes && notiz && !String(echt.notes || "").includes(notiz)) o.notes = [echt.notes, notiz].filter(Boolean).join("\n");
+  for (const k of ["steuer", "ausfuellen"] as const) if (nur[k] !== undefined && nur[k] !== null) o[k] = nur[k];
+  if (nur.original && nur.checksum !== echt.checksum) for (const k of ["checksum", "sizeBytes", "originalName", "mimeType", "original", "seitenFolge", "pdfRueckgabe", "textAuszug", "volltext"]) { if (nur[k] === undefined) delete o[k]; else o[k] = nur[k]; }
+  // Jünger als der wirkliche Eintrag ist er nur, wenn hier etwas von Hand geändert wurde – sonst gälte ein alter Stand als neu
+  const gleich = (["titel", "category", "documentDate", "status", "notes", "steuer", "ausfuellen", "checksum"] as const).every((k) => stabil(o[k] ?? null) === stabil(echt[k] ?? null)), zeit = gleich ? echt.updatedAt : [nur.updatedAt, echt.updatedAt].filter((x): x is string => typeof x === "string").sort().pop();
+  if (zeit) o.updatedAt = zeit; else delete o.updatedAt; delete o.ausDatei; return o;
+}
+/** Vor jedem Zusammenführen: Einträge nur aus der Datei gehen im wirklichen Eintrag auf, samt allem, was auf sie zeigt (Prüfung 29.12.2026: sonst verwarf das Einlesen die wirklichen Einträge, 12 von 20 ohne Titel). */
+function nurAusDateiAufloesen(hier: Akte, dort: Akte): { hier: Akte; dort: Akte; n: number } {
+  const seite = (nur: Akte, echt: Akte) => {
+    const ids = new Map(echt.documents.map((d) => [d.id, d as Doc])), summe = new Map(echt.documents.filter((d) => !(d as Doc).ausDatei).flatMap((d) => [d.checksum, d.bereinigtVon, (d.original as { checksum?: string } | null | undefined)?.checksum].filter((s): s is string => typeof s === "string" && !!s).map((s) => [s, d as Doc] as const)));
+    const tabelle: Record<string, string> = {}, neu = new Map<string, Item>(), vergeben = new Set<string>(), eigene = new Set(nur.documents.map((d) => d.id));
+    for (const d of nur.documents as Doc[]) { if (!d.ausDatei) continue; const o = (d.original as { checksum?: string } | null | undefined)?.checksum;
+      const e = [ids.get(d.id), typeof d.checksum === "string" ? summe.get(d.checksum) : undefined, o ? summe.get(o) : undefined].find((x) => x && !x.ausDatei); if (!e || vergeben.has(e.id) || (e.id !== d.id && eigene.has(e.id))) continue;
+      vergeben.add(e.id); neu.set(d.id, wirklicherEintrag(d, e, nur.auditLog || [])); if (e.id !== d.id) tabelle[d.id] = e.id; }
+    return { tabelle, neu };
+  };
+  let n = 0;
+  const anwenden = (nur: Akte, echt: Akte): [Akte, Akte] => {
+    const { tabelle, neu } = seite(nur, echt); if (!neu.size) return [nur, echt]; n += neu.size;
+    const ersetzt = nur.documents.map((d) => mitLokalenFeldern("documents", neu.get(d.id) || d, d)), rest = Object.keys(tabelle).length ? kennungenErsetzen({ ...nur, documents: [] }, tabelle) : nur, nachId = new Map([...neu.values()].map((d) => [d.id, d]));
+    return [{ ...rest, documents: ersetzt }, { ...echt, documents: echt.documents.map((d) => { const m = nachId.get(d.id); return m ? mitLokalenFeldern("documents", m, d) : d; }) }];
+  };
+  [hier, dort] = anwenden(hier, dort); [dort, hier] = anwenden(dort, hier); return { hier, dort, n };
+}
+
 /** Plant das Zusammenführen von `dort` in `hier`. Schreibt nichts. */
 export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = null): AbgleichPlan {
-  const umbenannt: Record<string, string> = {}, liste: Zeile[] = [];
+  const umbenannt: Record<string, string> = {}, liste: Zeile[] = [], echt = (globalThis as { __ausDateiAlt?: boolean }).__ausDateiAlt ? { hier, dort, n: 0 } : nurAusDateiAufloesen(hier, dort); ({ hier, dort } = echt); // Schalter: Gegenprobe
+  if (echt.n) liste.push({ art: "übernommen", bereich: "documents", titel: `${echt.n} ${echt.n === 1 ? "Eintrag" : "Einträge"} aus Dateien vervollständigt` });
   // 1. Dokumente: gleiche Prüfsumme unter anderer Kennung = dieselbe Datei.
   const hierDoc = new Map(hier.documents.map((d) => [d.id, d]));
   // 2.28.136: dieselbe Datei auch, wenn eine Seite sie beim Ablegen bereinigt hat (`bereinigtVon` = Prüfsumme davor).
@@ -166,7 +202,7 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
 
   // 3. Drei-Wege-Vergleich je Bereich.
   const konflikte: Konflikt[] = [];
-  let neu = 0, uebernommen = buchDazu, gleich = 0, nurHier = 0, hierGeaendert = 0;
+  let neu = 0, uebernommen = buchDazu, gleich = 0, nurHier = 0, hierGeaendert = 0; uebernommen += echt.n;
   for (const bereich of BEREICHE) {
     const a = new Map((hier[bereich] || []).map((x) => [x.id, x])), b = new Map((dortAngepasst[bereich] || []).map((x) => [x.id, x]));
     for (const [id, y] of a) {

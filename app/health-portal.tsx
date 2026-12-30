@@ -26,6 +26,8 @@ import { aktuelleGrenze, grenzeMessen, mbText } from "../lib/geraete-grenze";
 import { verkleinerbar } from "./verkleinern";
 import { programmBeilegen } from "./sicherung-programm";
 import { SicherungEinlesenDialog } from "./sicherung-einlesen";
+import { LeerHinweis, NachtragHinweis, PlatzHinweis, useLeerStand } from "./leer-hinweis";
+import type { GeraeteKopie } from "./zweiter-ort";
 import { NotfallblattDialog, PapierkorbLeerenDialog, SicherungAnlegenDialog, SicherungErinnerung, SicherungPasswortDialog } from "./sicherung-dialoge";
 import { LaufwerkKarteWennEingerichtet, abgleichWaehlen } from "./laufwerk-karte";
 import { KopfKnopf, Kopfleiste } from "./kopfleiste";
@@ -81,7 +83,7 @@ const QUELLE_GROSSE_KI = "große KI"; // = QUELLE_GROSSE_KI in lib/ki-sortieren-
 /** Sichtbar heißt die Herkunft „von KI“ (Klaus 29.11.2026), gespeichert bleibt QUELLE_GROSSE_KI. */
 const quelleSichtbar = (q: string) => (q === QUELLE_GROSSE_KI ? "von KI" : q);
 import { askChoice, askConfirm } from "./page-dialogs";
-import { EinstAbschnitt, useBedeutungZustand, useMaskeZustand, useProAppsZustand, useSpracheZustand, useTexterkennungZustand } from "./einstellungen-liste";
+import { EINST_OFFEN, EinstAbschnitt, useBedeutungZustand, useMaskeZustand, useProAppsZustand, useSpracheZustand, useTexterkennungZustand } from "./einstellungen-liste";
 import { entwuerfeAufraeumen, entwurfLesen, entwurfLoeschen } from "./wfpdf-entwurf";
 import type { WfpdfRaum } from "./workflow-pdf-seite";
 import { festerBackupOrdner, SPEICHER_HINWEIS, sicherungszielLesen, sicherungszielMerken, sicherungszielOeffnen, sicherungszielVergessen, zielAnzeige, type Sicherungsziel } from "./sicherungsziel";
@@ -92,7 +94,7 @@ import { Arbeitszeichen } from "./arbeitszeichen";
 import { arbeitBeginnt, nebenbei, ohneZeichen } from "@/lib/arbeit";
 import { fristSammlerAnbinden, terminStandSetzen } from "./frist-sammler";
 import { ErkanntMarke, fristBestaetigenOeffnen, FristenBestaetigen } from "./fristen-bestaetigen";
-import { fristBestaetigen } from "./local-vault";
+import { fristBestaetigen, registerRettung, rettungAbwarten } from "./local-vault";
 import { ankunftLesen, ankunftVerbinden, eingangAufFristenLesen, unterlageAufFristenLesen } from "./fristen-ankunft";
 import { postfachAufFristenLesen, postfachHeuteGeprueft } from "./postfach-fristen";
 import { mailGeraet } from "./claude-mail";
@@ -1013,7 +1015,8 @@ function HealthPortalContent() {
   // 2.28.39: Erinnerungen, die zu einer Aufgabe gehören, einmal in diese umziehen (Sicherung vorher); ein Fehler hält den Start nicht auf.
   const erinnerungenUmziehenLeise = async (handle: FileSystemDirectoryHandle) => {
     try { const n = await erinnerungenInAufgabenUmziehen(handle, kalenderEinstLesen()?.erinnerungen || ERINNERUNG_VORGABE); if (n) setNotice({ kind: "info", text: `${n} Erinnerung${n === 1 ? "" : "en"} stehen jetzt direkt in ihrer Aufgabe oder Frist. Vorher wurde eine Sicherung des Registers angelegt.` }); }
-    catch (error) { console.error("Umzug der Erinnerungen", error); }
+    catch (error) { // fehlt der Akte gerade etwas, wartet auch dieser Umzug, bis das geklärt ist
+      if (/^REGISTER_(?:FEHLT|RETTUNG)$/.test(String((error as { code?: string })?.code))) void rettungAbwarten(handle).then(() => erinnerungenUmziehenLeise(handle)).catch(() => undefined); else console.error("Umzug der Erinnerungen", error); }
   };
   const [aktenBereicheStand, setAktenBereicheStand] = useState<AktenBereiche | null>(null);
   // Runde 3 der Prüfung (M2): erst wenn die Daten der Akte geladen sind, gilt ihr Profil – vorher „nicht geprüft“, nichts senden.
@@ -1034,7 +1037,7 @@ function HealthPortalContent() {
     void akteAnbinden(aktenBereicheStand, (f) => aktenBereicheSpeichern(h, f), async (alt, neu) => {
       await bereichInAkteUmbenennen(h, alt, neu, [...FAMILY_CATEGORIES]);
       const { aktuell, wert: data } = await akteLesung.current(readLocalVaultData(h)); if (aktuell) applyLocalData(data); return data.aktenBereiche;
-    });
+    }, async () => !(await registerRettung(h)));
   }, [vaultHandle, aktenBereicheStand]);
   const refreshLocal = async (handle = vaultHandle, kind: "onedrive" | "local" = oneDriveHandle ? "onedrive" : "local") => {
     // (Lesungen der Akte: nur die zuletzt gestartete gilt – siehe akteLesung)
@@ -1046,6 +1049,7 @@ function HealthPortalContent() {
       if (aktuell) applyLocalData(data);
     }
   };
+  const leer = useLeerStand(vaultHandle, () => refreshLocal());
   // 2.28.143: bis die Akte gelesen ist, steht „Lädt …“ am Logo und „…“ statt einer falschen 0 im Startkasten
   const [startLaeuft, setStartLaeuft] = useState(true);
   useEffect(() => {
@@ -1074,7 +1078,7 @@ function HealthPortalContent() {
       setAkteFehler(null);
     }).catch((error) => {
       const f = speicherFehler(error); setAkteFehler(f);
-      setNotice(speicherMeldungAus(f, "Akte öffnen", AKTE_NEU_VERSUCHEN, "akte-lesen"));
+      if ((error as { code?: string } | null)?.code !== "REGISTER_FEHLT") setNotice(speicherMeldungAus(f, "Akte öffnen", AKTE_NEU_VERSUCHEN, "akte-lesen")); // sonst sagt es der Hinweis auf der Startseite, mit dem Knopf dazu
     }).finally(() => { fertig(); setStartLaeuft(false); });
   }, []);
   /** 2.28.121 A1 (Klaus 15.12.2026: voller Speicher beim Start → „Unterlagen 0“, „Tresor?“, Übergeben ging erst nach Neustart): die Akte
@@ -2026,6 +2030,16 @@ function HealthPortalContent() {
     } catch (error) { backupLaeuftMerken(null); if (error instanceof Error && angehalten(error.message)) setNotice({ kind: "info", text: "Sicherung von dir angehalten – sie ist unvollständig und zählt nicht." }); else if ((error as DOMException)?.name !== "AbortError") setNotice({ kind: "error", text: `Backup nicht erstellt: ${error instanceof Error ? ordnerFehlerText(error) : "unbekannter Fehler."}` }); else setNotice(null); }
     finally { setVaultBusy(false); vorgangEnde("sicherung"); }
   };
+  // 29.12.2026: Speicher der App leer geworden – die Sicherung auf dem Gerät einlesen, ohne Ordnerwahl und ohne Einrichtung
+  const runKopieEinlesen = async (k: GeraeteKopie) => {
+    if (!vaultHandle) return; setVaultBusy(true); setPruefLaeuft("einlesen");
+    try {
+      const art = await sicherungArt(k.ordner);
+      if (art.verschluesselt) { setPasswortDialog({ gewaehlt: k.ordner, name: art.name, stand: art.stand, hinweis: art.hinweis, fehler: "", laeuft: false, zweck: "einlesen" }); return; }
+      const probe = await probenMitDienst(k.ordner); setEinlesen({ gewaehlt: probe.handle, probe });
+    } catch (error) { setNotice({ kind: "error", text: `Einlesen fehlgeschlagen: ${error instanceof Error ? error.message : "Die Sicherung konnte nicht geprüft werden."}` }); }
+    finally { setVaultBusy(false); setPruefLaeuft(null); }
+  };
   // P6: Sicherung einlesen – Probe ohne Schreiben; leere Akte ganz, volle Akte zusammengeführt (Stufe A).
   const probenMitDienst = (ordner: FileSystemDirectoryHandle, zugang?: SicherungsZugang) => mitDienst({ art: "sichern", titel: "Sicherung wird geprüft" }, (dienst) => sicherungProben(ordner, vaultHandle!, zugang, { abbruch: dienst.signal, stand: (n, gesamt) => dienst.stand(`Datei ${n} von ${gesamt}`, n, gesamt) }));
   const runEinlesenProbe = async () => {
@@ -2068,7 +2082,7 @@ function HealthPortalContent() {
     if (!vaultHandle || !einlesen) return;
     const akte = vaultHandle;
     const r = await mitDienst({ art: "sichern", titel: "Sicherung wird eingelesen" }, (dienst) => sicherungEinlesen(einlesen.gewaehlt, akte, wahl, einlesen.probe.zusammen?.revision, einlesen.zugang, (n, gesamt) => { fortschritt?.(n, gesamt); dienst.stand(`Datei ${n} von ${gesamt}`, n, gesamt); }, dienst.signal));
-    setEinlesen(null); await refreshLocal();
+    setEinlesen(null); await refreshLocal(); setAkteFehler(null); void leer.neu();
     const z = r.zusammengefuehrt, zurueck = einlesen.probe.zusammen?.zurueck || 0; if (zurueck) zurueckgelegtMerken();
     pruefMerken("einlesen", true, z ? `Sicherung „${r.ordner}“ zusammengeführt: ${z.neu} neu, ${r.kopiert} Dateien kopiert. Nichts wurde gelöscht.` : `Sicherung „${r.ordner}“ eingelesen: ${r.zaehlung.documents} Unterlagen und ${r.zaehlung.records} Einträge.`);
     setNotice({ kind: "success", ...(r.warnungen.length > 2 ? { info: r.warnungen.slice(0, 40).join("\n") } : {}), ...(zurueck ? { knopf: { text: "Jetzt sichern", ereignis: SICHERUNG_BEHEBEN } } : {}), text: z
@@ -2862,7 +2876,7 @@ function HealthPortalContent() {
           </nav>
         </div>
         {query && <><SearchPanel query={query} wartet={query !== suchFrage} results={searchResults} interpretation={searchInterpretation} akte={vaultHandle} documents={aktenDokumente} records={familyRecords} onOpen={go} onDocuments={openDocumentLibrary}/></>}
-        {!query && active === "overview" && <Overview akteNichtLesbar={!!akteFehler} laedt={startLaeuft && !akteGeladen}
+        {!query && active === "overview" && <Overview akteNichtLesbar={!!akteFehler} leer={!!leer.stand && !localDocuments.length} laedt={startLaeuft && !akteGeladen}
           documents={documents} localDocuments={localDocuments}
           oneDriveName={oneDriveName} localVaultName={localVaultName}
           oneDriveReachable={oneDriveReachable} localVaultReachable={localVaultReachable && !browserStorage && !oneDriveHandle} vaultRemembered={vaultRemembered} proDestination={proDestination}
@@ -2875,7 +2889,7 @@ function HealthPortalContent() {
           letzteSicherung={letzteSicherung} onSichern={() => { go("security"); runFullBackup(); }}
          schnell={{ mail: () => postfachZeigen(true), postfach: () => postfachZeigen(false), ki: () => openChatGPTEdit() }}
           eingangListe={centralIntakeQueue} onAktualisieren={() => jetztAktualisieren()}
-          einrichten={demoActive() ? null : <EinrichtenLeiste tresor={tresorStand} backupMoeglich={!!vaultHandle} letzteSicherung={letzteSicherung} geaendert={geaendertZuletzt} ziele={einrichtenZiele}/>}/>}
+          einrichten={demoActive() ? null : <><PlatzHinweis/>{leer.stand && vaultHandle && <LeerHinweis stand={leer.stand} akte={vaultHandle} busy={vaultBusy} onKopie={(k) => void runKopieEinlesen(k)} onAndere={() => void runEinlesenProbe()} onFehler={(text) => setNotice({ kind: "error", text })} onFertig={async (text) => { setAkteFehler(null); await refreshLocal(); setNotice({ kind: "success", issue: "akte-lesen", text }); }}/>}{!leer.stand && vaultHandle && <NachtragHinweis akte={vaultHandle} busy={vaultBusy} onFehler={(text) => setNotice({ kind: "error", text })} onFertig={async (text) => { await refreshLocal(); setNotice({ kind: "success", text }); }}/>}<EinrichtenLeiste tresor={tresorStand} backupMoeglich={!!vaultHandle} letzteSicherung={letzteSicherung} geaendert={geaendertZuletzt} ziele={einrichtenZiele}/></>}/>}
         {!query && active === "health" && <HealthHub unterlagen={searchBeispiele ? null : bereichUnterlagen("health")} onGo={go} onDocuments={openDocumentLibrary}/>}
         {!query && active === "steuer" && <SteuermappeSeite dokumente={localDocuments} personen={steuerPersonen}
           speichern={vaultHandle ? async (liste) => { await dokumentSteuerSetzen(vaultHandle, liste); await refreshLocal(vaultHandle); } : undefined}
@@ -2884,7 +2898,7 @@ function HealthPortalContent() {
             ...(proTresorVerfuegbar() ? { bookledger: async (jahr: number, sit: Parameters<typeof mappeBauen>[2], ich: string | null) => { const t = await mappeAnBookLedger(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich); await refreshLocal(vaultHandle); return t; } } : {}) } : undefined}/>}
         {/* 2.28.149: das Portemonnaie nimmt die ganze Seite ein; geschlossen zählt es neue Bons, sobald in der Akte ein Haushaltsbuch liegt. */}
         {(active === "portemonnaie" || (vaultHandle && haushaltsbuch)) && <Suspense fallback={null}>
-          <PortemonnaieSeite offen={active === "portemonnaie"} handle={vaultHandle} geladen={akteGeladen} demo={demoActive()} dokumente={akteGeladen ? localDocuments : null} neuLaden={() => refreshLocal()} oeffnen={(id) => void openDocument(id)} zumTresor={() => go("security")}
+          <PortemonnaieSeite offen={active === "portemonnaie"} handle={vaultHandle} geladen={akteGeladen} demo={demoActive()} dokumente={akteGeladen ? localDocuments : null} neuLaden={() => refreshLocal()} oeffnen={(id) => void openDocument(id)} zumTresor={() => go("security")} spracheZeigen={() => { try { localStorage.setItem(EINST_OFFEN, "sprache"); } catch { /* dann ist der Abschnitt zu */ } go("einstellungen"); }}
             melden={(text) => reportActivity({ kind: "info", text })} ausgeben={dateiAusgeben} schliessen={() => { if (navigation.canBack) navigation.back(); else go("overview"); }}/></Suspense>}
         {gegenFenster && vaultHandle && <GegenlesenFenster handle={vaultHandle} onZu={() => setGegenFenster(false)} onNachrechnen={() => setBetraegeLauf((n) => n + 1)} onListe={() => setGegenAuf((n) => n + 1)} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)}/>}
         {seitenFenster && seitenAnschluss && (seitenFenster.art === "eins" ? <SeitenOrdnenFenster unterlage={seitenFenster.liste[0]} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/> : <SeitenFolgeFenster modus={seitenFenster.art} unterlagen={seitenFenster.liste} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/>)}
@@ -3279,10 +3293,12 @@ function HealthPortalContent() {
   );
 }
 
-function Overview({ akteNichtLesbar = false, laedt = false, documents, localDocuments, oneDriveName: _oneDriveName, localVaultName: _localVaultName, oneDriveReachable, localVaultReachable, vaultRemembered: _vaultRemembered, proDestination = null, familyRecords, familyRelations, busy: _busy, actionStates: _actionStates, onCompare: _onCompare, onUpdate: _onUpdate, onGo, onOpenLifeArea, systemReport: _systemReport, storageReady, incomingFiles, onErsterSchritt, letzteSicherung: _letzteSicherung = null, onSichern: _onSichern, schnell, einrichten, eingangListe = [], onAktualisieren }: {
+function Overview({ akteNichtLesbar = false, leer = false, laedt = false, documents, localDocuments, oneDriveName: _oneDriveName, localVaultName: _localVaultName, oneDriveReachable, localVaultReachable, vaultRemembered: _vaultRemembered, proDestination = null, familyRecords, familyRelations, busy: _busy, actionStates: _actionStates, onCompare: _onCompare, onUpdate: _onUpdate, onGo, onOpenLifeArea, systemReport: _systemReport, storageReady, incomingFiles, onErsterSchritt, letzteSicherung: _letzteSicherung = null, onSichern: _onSichern, schnell, einrichten, eingangListe = [], onAktualisieren }: {
   /** 2.28.121 A4: Akte da, aber nicht lesbar (voller Speicher) – „Unterlagen“ zeigt „nicht lesbar“ statt 0. */
   akteNichtLesbar?: boolean;
   /** 2.28.143: die Akte wird gerade gelesen – „…“ statt 0 */
+  /** 29.12.2026: es sollten Unterlagen da sein – „–“ statt 0, der Hinweis darüber sagt mehr */
+  leer?: boolean;
   laedt?: boolean;
   documents: UploadedDocument[]; localDocuments: LocalDocument[];
   oneDriveName: string; localVaultName: string; oneDriveReachable: boolean; localVaultReachable: boolean; vaultRemembered: boolean; proDestination?: ProDestination | null;
@@ -3389,7 +3405,7 @@ function Overview({ akteNichtLesbar = false, laedt = false, documents, localDocu
         ? <button type="button" key={k} className={`ak-z${termineAuf ? " auf" : ""}`} aria-expanded={termineAuf} onClick={() => termineUmschalten()} data-zieh="kal" data-ak="kal"><AkTitel l={["Termine & Fristen", "Termine/Fristen", "Termine"]}/><small>{faelligJetzt ? <span className="rot">{faelligJetzt} fällig</span> : "nichts fällig"}</small><em>{laedt ? "…" : offeneTermine.length}</em><i className="ak-pfeil" aria-hidden="true">{termineAuf ? "▾" : "▸"}</i></button>
         : k === "mail" ? <button type="button" key={k} className="ak-z" onClick={() => schnell?.postfach()} data-zieh="mail" data-ak="mail"><AkTitel l={["E-Mails", "Mails"]}/><small>alle Postfächer</small><em data-ak-mail-neu>{mailNeu === null ? "" : <>{mailNeu}<u>neu</u></>}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>
         : k === "eingang" ? <button type="button" key={k} className={`ak-z${eingangAuf ? " auf" : ""}`} aria-expanded={eingangAuf} onClick={eingangUmschalten} data-zieh="eingang" data-ak="eingang" title={neueUnterlagenText(neueUnterlagen)}><AkTitel l={["Eingang"]}/><small data-ak-neue-teile className={neueUnterlagen.gesamt ? "gr" : undefined}>{neueUnterlagenKurz(neueUnterlagen)}</small><em data-ak-neue-zahl>{neueUnterlagen.gesamt}</em><i className="ak-pfeil" aria-hidden="true">{eingangAuf ? "▾" : "▸"}</i></button>
-        : <button type="button" key={k} className="ak-z" onClick={() => onGo("documents")} data-zieh="unt" data-ak="unt"><AkTitel l={["Unterlagen", "Akte"]}/><small>{akteNichtLesbar ? "Akte nicht lesbar" : "in der Akte"}</small><em data-ak-unt-zahl data-nicht-lesbar={akteNichtLesbar || undefined} data-laedt={laedt || undefined}>{akteNichtLesbar ? "–" : laedt ? "…" : localDocuments.filter((d) => !d.aussortiert).length + documents.length}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>)}</div>
+        : <button type="button" key={k} className="ak-z" onClick={() => onGo("documents")} data-zieh="unt" data-ak="unt"><AkTitel l={["Unterlagen", "Akte"]}/><small>{akteNichtLesbar ? "Akte nicht lesbar" : "in der Akte"}</small><em data-ak-unt-zahl data-nicht-lesbar={akteNichtLesbar || undefined} data-laedt={laedt || undefined}>{akteNichtLesbar || leer ? "–" : laedt ? "…" : localDocuments.filter((d) => !d.aussortiert).length + documents.length}</em><i className="ak-pfeil" aria-hidden="true">›</i></button>)}</div>
       <AkPassen reihe={akRef} schluessel={`${akReihe.join()}|${mailNeu}|${neueUnterlagen.gesamt}|${offeneTermine.length}|${faelligJetzt}`}/>
       {termineAuf && <div className="ak-auf ak-termine" data-ak-termine>{offeneTermine.length ? <>{offeneTermine.map((t) => <button type="button" key={t.id} className={`ak-zeile${t.tag < heuteTag ? " vorbei" : ""}`} onClick={() => oeffne(t.art, t.id)} data-ak-termin={t.id} data-ak-art={t.art}><span className="ak-datum">{new Date(`${t.tag}T00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}</span><span className="ak-titel">{t.titel}</span><ChevronRight size={14}/></button>)}
         <button type="button" className="ak-zeile ak-alle" onClick={() => onGo("reminders", undefined, kalenderZiel(undefined, undefined, true))} data-ak-alle><strong>{offeneTermine.length > 5 ? `Alle ${offeneTermine.length} im Kalender ansehen` : "Kalender öffnen"}</strong><ChevronRight size={14}/></button></>
@@ -3410,7 +3426,7 @@ function Overview({ akteNichtLesbar = false, laedt = false, documents, localDocu
     </section>)}</div>
     {ersteOffen > 0 && <KlappKarte id="erste-schritte" titel="So fängst du an" zahl={`${3 - ersteOffen}/3`} unter={`${ersteOffen} Schritt${ersteOffen === 1 ? "" : "e"} offen`}><ErsteSchritte erledigt={ersteSchritte} onSchritt={onErsterSchritt} onAus={() => ersteNeu((n) => n + 1)}/></KlappKarte>}
     {/* 2.28.144: nur solange die Akte leer ist – zum Testen des Neuanfangs (lib/testaufzeichnung.ts) */}
-    {storageReady && !laedt && !akteNichtLesbar && !localDocuments.length && !familyRecords.length && <TestStartKnopf fassung={APP_FASSUNG}/>}
+    {storageReady && !laedt && !leer && !akteNichtLesbar && !localDocuments.length && !familyRecords.length && <TestStartKnopf fassung={APP_FASSUNG}/>}
     {/* Plan HS 07.12.2026 (S2, Punkt 7): „Neue Dokumente erfassen“ und „Was ist heute passiert?“ stehen nicht mehr hier – Ablegen und
         Tagebuch liegen in der Kopfleiste (ein Eingabefenster), Ziehen auf die Seite legt weiter ab. Entwürfe ergänzen: Seite Tagebuch. */}
   </>;

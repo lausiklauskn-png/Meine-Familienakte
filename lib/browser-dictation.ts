@@ -36,6 +36,8 @@ export function diktatZusammenfuegen(teile: string[]): string[] {
 export function createDictationSession(options: {
   constructor: () => SpeechConstructor | undefined;
   online: () => boolean;
+  /** In welcher Sprache gesprochen wird; ohne Angabe Deutsch. */
+  sprache?: () => string;
   onText: (text: string) => void;
   onState: (active: boolean) => void;
   /** `laut`: ein Hinweis, der sichtbar gehört (nicht nur in den Tooltip). */
@@ -67,7 +69,7 @@ export function createDictationSession(options: {
     try {
       const current = new Constructor();
       recognition = current;
-      current.lang = "de-DE";
+      current.lang = options.sprache?.() || "de-DE";
       current.interimResults = true;
       current.continuous = true;
       const priorFinal = finalText;

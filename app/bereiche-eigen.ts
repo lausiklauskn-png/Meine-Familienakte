@@ -51,13 +51,14 @@ export function aktuelleBereiche(): AktenBereiche { return akte ? akte.stand : g
  * Die geöffnete Akte meldet ihren Stand und Schreibweg an (null = keine Akte offen). Liegen auf dem Gerät noch eigene Bereiche
  * oder Unterpunkte von früher, die in der Akte fehlen, werden sie einmal in die Akte ergänzt und auf dem Gerät gelöscht.
  */
-export async function akteAnbinden(stand: AktenBereiche | null, schreiben: Schreiber | null, umbenennen: Umbenenner | null = null) {
+export async function akteAnbinden(stand: AktenBereiche | null, schreiben: Schreiber | null, umbenennen: Umbenenner | null = null, /** nur für den einmaligen Umzug vom Gerät: fehlt der Akte gerade etwas, wartet er bis zum nächsten Laden */ darf?: () => Promise<boolean>) {
   if (!stand || !schreiben) { if (akte) { akte = null; melden(); } return; }
   akte = { stand: aktenBereicheLesen(stand), schreiben, umbenennen: umbenennen || (async (alt, neu) => schreiben((s) => { const r = aktenBereichUmbenennen(s, alt, neu); return typeof r === "string" ? s : r; })) };
   const geraet = geraetLesen();
   if (geraet.eigene.length || Object.keys(geraet.unterpunkte).length) {
     const zusammen = aktenBereicheZusammenfuehren(akte.stand, geraet)!;
     if (JSON.stringify(zusammen) !== JSON.stringify(akte.stand)) {
+      if (darf && !(await darf().catch(() => false))) return melden(); // bleibt auf dem Gerät
       try { akte.stand = await schreiben((alt) => aktenBereicheZusammenfuehren(alt, geraet)!); geraetLeeren(); }
       catch { /* bleibt auf dem Gerät, nächster Versuch beim nächsten Öffnen */ }
     } else geraetLeeren();

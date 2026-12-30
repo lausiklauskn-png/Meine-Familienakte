@@ -95,8 +95,11 @@ try {
     soll(await page.locator('[data-pruef="test"] [data-pruef-meldung]').count() === 0 && await page.locator('[data-pruef="test"] [data-pruef-letzte]').count() === 1, "Schließen nahm die Zeile „Letzter Test“ mit oder ließ die Meldung stehen");
     return `${text.slice(0, 120)} · ${letzte} · ohne Ordnerwahl`;
   });
-  await step("Akte leeren; Einlesen fragt nach dem Passwort; falsch → Meldung, nichts geschrieben", async () => {
+  // 2.28.151, zwei Fälle: Speicher dieses Geräts leer geworden (Merker im localStorage, der Fall vom Tablet; das Verzeichnis „fehlt“ dann, statt „0“ zu melden) und neues Gerät.
+  for (const [geraet, merker] of [["Speicher leer geworden (Merker da)", true], ["Neues Gerät", false]]) {
+  await step(`${geraet}: Akte leeren; Einlesen fragt nach dem Passwort; falsch → Meldung, nichts geschrieben`, async () => {
     await page.evaluate(async () => { const f = window.__vaultFixture; await (await navigator.storage.getDirectory()).removeEntry(f.BROWSER_VAULT_NAME, { recursive: true }); });
+    if (!merker) await page.evaluate(() => localStorage.removeItem("familienakte-bestand-v1"));
     await page.reload({ waitUntil: "networkidle" }); await page.waitForSelector(".site-brand-version", { timeout: 120000 });
     await vaultFixture(page);
     await page.evaluate((d) => window.__ordnerEinsetzen(d, "T2"), sicherung);
@@ -110,18 +113,18 @@ try {
     await pw.locator("[data-zugang-wert]").fill("Falsches-Passwort-1"); await pw.locator("[data-zugang-los]").click();
     await pw.locator("[data-zugang-fehler]").waitFor({ timeout: 30000 });
     const f = await pw.locator("[data-zugang-fehler]").innerText();
-    const leer = await zaehlen();
-    soll(/Passwort ist falsch/.test(f) && leer.dokumente === 0, { f, leer });
+    const leer = await zaehlen().catch((e) => /Verzeichnis der Akte lässt sich gerade nicht lesen/.test(e.message) ? { dokumente: 0, fehlt: true } : Promise.reject(e));
+    soll(/Passwort ist falsch/.test(f) && leer.dokumente === 0 && !!leer.fehlt === merker, { f, leer });
     return f;
   });
-  await step("Richtiges Passwort: Probe bestanden, „Jetzt einlesen“ holt alles zurück, Zahlen stimmen, Original lesbar", async () => {
+  await step(`${geraet}: richtiges Passwort: Probe bestanden, „Jetzt einlesen“ holt alles zurück, Zahlen stimmen, Original lesbar, danach steht kein Hinweis mehr da`, async () => {
     const pw = page.locator("[data-sicherung-passwort-dialog]");
     await pw.locator("[data-zugang-wert]").fill(PASSWORT); await pw.locator("[data-zugang-los]").click();
     await dialog.waitFor({ timeout: 120000 });
     const text = (await dialog.innerText()).replace(/\s+/g, " ");
     soll(/per Prüfsumme geprüft/.test(text) && !/Fehler/.test(await dialog.locator("[data-einlesen-dateien]").innerText()), text.slice(0, 300));
     await dialog.locator("[data-einlesen-start]").click(); await dialog.waitFor({ state: "detached", timeout: 120000 });
-    const nach = await zaehlen();
+    const nach = await zaehlen(); soll(!await page.locator("[data-leer-hinweis]").count(), "Hinweis steht nach dem Einlesen noch da");
     soll(nach.dokumente === vorher.dokumente && nach.eintraege === vorher.eintraege, { vorher, nach });
     const ok = await page.evaluate(async () => {
       const f = window.__vaultFixture, h = await f.browserVault(), d = await f.readLocalVaultData(h);
@@ -131,6 +134,7 @@ try {
     });
     return soll(ok.gleich, ok) && `${nach.dokumente} Dokumente, ${nach.eintraege} Einträge · ${ok.name}`;
   });
+  }
   await step("Nochmal einlesen mit dem Notfallschlüssel (klein geschrieben): öffnet, volle Akte → nichts zusammenzuführen", async () => {
     await page.locator("[data-sicherung-einlesen-knopf]").click();
     await page.locator('.page-dialog button[type="submit"]').click();

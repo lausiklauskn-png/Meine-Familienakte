@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProp
 import { createPortal } from "react-dom";
 import { Info, Mic, MicOff, Search, X } from "lucide-react";
 import { createDictationSession, microphoneBlockedReason, speechConstructor, type SpeechBrowser } from "../lib/browser-dictation";
-import { EREIGNIS as SR_EREIGNIS, geraetAktiv, mikro, srStandEinmal, whisperKonstruktor } from "./spracherkennung";
+import { sprechSprache, EREIGNIS as SR_EREIGNIS, geraetAktiv, mikro, srStandEinmal, whisperKonstruktor } from "./spracherkennung";
 import { ANDROID_EREIGNIS, androidAktiv, androidKonstruktor } from "./android-erkennung";
 import { denkt } from "./denkt";
 import { useActivity } from "./ui-activity";
@@ -100,12 +100,12 @@ export function DictationButton({ value, onChange, label, append = true, onDicta
     const phase = (p: string) => denkt(ortRef.current, p === "laedt" ? "Modell lädt …" : p === "erkennt" ? "Modell erkennt …" : "");
     // 02.12.2026 (Spracheingabe aus dem Familienbüro): in der Android-App ab Werk „Android“ – ohne Fenster, Pausen erlaubt,
     // gewähltes Mikrofon (app/android-erkennung.ts). „Auf dem Gerät“ (Whisper) geht vor, sonst Google wie bisher.
-    const erkennung = () => (whisperKonstruktor(phase, (e) => { whisperRef.current = e; }) as unknown as ReturnType<typeof speechConstructor>) || (androidAktiv(geraetAktiv()) ? androidKonstruktor() : speechConstructor(window as unknown as SpeechBrowser));
-    const supported = () => geraetAktiv() || androidAktiv(false) || !!speechConstructor(window as unknown as SpeechBrowser);
+    const erkennung = () => (whisperKonstruktor(phase, (e) => { whisperRef.current = e; }, sprechSprache()) as unknown as ReturnType<typeof speechConstructor>) || (androidAktiv(geraetAktiv(sprechSprache())) ? androidKonstruktor() : speechConstructor(window as unknown as SpeechBrowser));
+    const supported = () => geraetAktiv(sprechSprache()) || androidAktiv(false) || !!speechConstructor(window as unknown as SpeechBrowser);
     // Internetschalter der App (Standard aus): Browser-Diktat nur mit eingeschaltetem Internet; ein natives Diktat
     // (Android/Windows, window.FamilienakteDiktat) arbeitet auf dem Gerät und bleibt auch bei „aus“ erlaubt.
-    const online = () => { if (geraetAktiv() || androidAktiv(false)) return true; const w = window as unknown as { PBNetwork?: { ready: boolean; offline: boolean }; FamilienakteDiktat?: { offlineFaehig?: boolean } }; if (w.FamilienakteDiktat?.offlineFaehig) return true; if (navigator.onLine === false) return false; return !w.PBNetwork || (w.PBNetwork.ready && !w.PBNetwork.offline); };
-    const session = createDictationSession({ constructor: erkennung, online, onText: (text) => latest.current.onChange(text), onState: (an) => { setListening(an); if (!an) whisperRef.current = null; }, onHint: (text, error, laut) => { setHint(text); if (text && laut) latest.current.report({ kind: "info", text: `Spracheingabe · ${text}` }); if (text && error) latest.current.report({ kind: "error", text: `Spracheingabe · ${text}` }); } });
+    const online = () => { if (geraetAktiv(sprechSprache()) || androidAktiv(false)) return true; const w = window as unknown as { PBNetwork?: { ready: boolean; offline: boolean }; FamilienakteDiktat?: { offlineFaehig?: boolean } }; if (w.FamilienakteDiktat?.offlineFaehig) return true; if (navigator.onLine === false) return false; return !w.PBNetwork || (w.PBNetwork.ready && !w.PBNetwork.offline); };
+    const session = createDictationSession({ constructor: erkennung, online, sprache: sprechSprache, onText: (text) => latest.current.onChange(text), onState: (an) => { setListening(an); if (!an) whisperRef.current = null; }, onHint: (text, error, laut) => { setHint(text); if (text && laut) latest.current.report({ kind: "info", text: `Spracheingabe · ${text}` }); if (text && error) latest.current.report({ kind: "error", text: `Spracheingabe · ${text}` }); } });
     sessionRef.current = session;
     const availability = () => { const reason = microphoneBlockedReason(); setBlocked(reason); setAvailable(supported() && online() && !reason); setHint(!online() ? (navigator.onLine !== false && (window as unknown as { PBNetwork?: { offline: boolean } }).PBNetwork?.offline ? "Internet für die App ist aus – oben einschalten oder tippen." : "Offline – bitte tippen.") : !supported() ? "Sprache nicht verfügbar – bitte tippen." : ""); };
     const offline = () => { session.offline(); availability(); };
@@ -127,7 +127,7 @@ export function DictationButton({ value, onChange, label, append = true, onDicta
     onDictationStart?.();
     // Whisper braucht die Aufnahme in der WebView: Erlaubnis vorher über die APK holen (geht die App dabei zu, verliert sie nichts).
     // Ein Tipp während der Frage bricht ab: danach geht kein Mikrofon mehr auf (22.12.2026).
-    if (geraetAktiv()) { const frage = Symbol("frage"); frageRef.current = frage; void mikro("diktat").then((ja) => { if (frageRef.current !== frage && !(window as { __aufnahmeAlt?: boolean }).__aufnahmeAlt) return; frageRef.current = null; if (ja) session.start(value, append); else setHint("Ohne Mikrofon-Erlaubnis geht es nicht – bitte tippen."); }); return; }
+    if (geraetAktiv(sprechSprache())) { const frage = Symbol("frage"); frageRef.current = frage; void mikro("diktat").then((ja) => { if (frageRef.current !== frage && !(window as { __aufnahmeAlt?: boolean }).__aufnahmeAlt) return; frageRef.current = null; if (ja) session.start(value, append); else setHint("Ohne Mikrofon-Erlaubnis geht es nicht – bitte tippen."); }); return; }
     session.start(value, append);
   };
   return <span className="dictation-control" ref={ortRef}>

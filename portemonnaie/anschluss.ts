@@ -36,8 +36,13 @@ export function sperre<T>(vorgang: () => Promise<T>): Promise<T> {
 const internetAus = () => { const b = (globalThis as unknown as { PBNetwork?: { ready: boolean; offline: boolean } }).PBNetwork; return !!b && (!b.ready || b.offline); };
 export const INTERNET_AUS = "Das Internet für die App ist aus.";
 type Lage = { an: boolean; fehler: string };
-type Abgleich = { lage: () => Promise<Lage>; jetzt: () => Promise<Lage>; beginnen: (...a: never[]) => Promise<unknown>; einladen: (...a: never[]) => Promise<unknown>; beitreten: (...a: never[]) => Promise<unknown>; beenden: (alle: boolean) => Promise<unknown> };
+type Abgleich = { lage: () => Promise<Lage>; jetzt: () => Promise<Lage>; beginnen: (...a: never[]) => Promise<unknown>; einladen: (...a: never[]) => Promise<unknown>; beitreten: (...a: never[]) => Promise<unknown>; beenden: (alle: boolean) => Promise<unknown>; verbinden: (...a: never[]) => Promise<unknown>; codeSetzen: (...a: never[]) => Promise<unknown> };
 export function nurMitInternet<A extends Abgleich>(a: A): A {
   const erst = <F extends (...x: never[]) => Promise<unknown>>(tun: F) => (async (...x: never[]) => { if (internetAus()) throw new Error(INTERNET_AUS); return tun(...x); }) as unknown as F;
-  return { ...a, jetzt: async () => { if (!internetAus()) return a.jetzt(); const l = await a.lage(); if (!l.an) return l; const aus = { ...l, fehler: INTERNET_AUS }; globalThis.dispatchEvent?.(new CustomEvent("privateakte:abgeglichen", { detail: { ...aus, neu: 0, anders: false } })); return aus; } /* die Karte bleibt zu sehen */, beginnen: erst(a.beginnen), einladen: erst(a.einladen), beitreten: erst(a.beitreten), beenden: erst(a.beenden) };
+  return { ...a, jetzt: async () => { if (!internetAus()) return a.jetzt(); const l = await a.lage(); if (!l.an) return l; const aus = { ...l, fehler: INTERNET_AUS }; globalThis.dispatchEvent?.(new CustomEvent("privateakte:abgeglichen", { detail: { ...aus, neu: 0, anders: false } })); return aus; } /* die Karte bleibt zu sehen */, beginnen: erst(a.beginnen), einladen: erst(a.einladen), beitreten: erst(a.beitreten), beenden: erst(a.beenden), verbinden: erst(a.verbinden), codeSetzen: erst(a.codeSetzen) };
+}
+/** Dasselbe für die Einkaufsliste (2.28.150): hinaus geht bei „aus“ schon wegen der Netzsperre der App nichts; hier steht nur der richtige Grund da statt „Server nicht zu erreichen“. */
+export function listeMitInternet<L extends { fehler: string }, E extends { lage: () => Promise<L>; verbinden: (...a: never[]) => Promise<unknown>; pruefen: (...a: never[]) => Promise<{ lage: L }> }>(e: E): E {
+  const satz = <T extends L>(l: T): T => internetAus() && "an" in l && l.an ? { ...l, fehler: INTERNET_AUS } : l;
+  return { ...e, lage: async () => satz(await e.lage()), pruefen: async (...a: never[]) => { const r = await e.pruefen(...a); return { ...r, lage: satz(r.lage) }; }, verbinden: async (...a: never[]) => { if (internetAus()) throw new Error(INTERNET_AUS); return e.verbinden(...a); } };
 }

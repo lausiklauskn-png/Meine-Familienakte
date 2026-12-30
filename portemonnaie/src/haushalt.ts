@@ -17,13 +17,14 @@ import { blaetterTeilen, type Blatt } from "./haushalt/blatt.ts";
 import { meldungLesen, nochmal, zurMeldung, type Roh } from "./haushalt/meldung.ts";
 import { bonMitCode, codeLesen } from "./haushalt/code.ts";
 import { merken as heftMerken, mischen, zwillinge, type Heft } from "./haushalt/gleich.ts";
-import { aendertHier, anwenden, flachAus, gidFehlt, gidSetzen, neueGid } from "./haushalt/gleich-akte.ts";
+import { aendertHier, anwenden, flachAus, gidFehlt, gidSetzen, neuanfangZurueck, neueGid } from "./haushalt/gleich-akte.ts";
 
 type Satz = { id: string; recordType: string; status: string; createdAt: string; updatedAt: string; source?: string | null; data: Record<string, unknown> };
 type Bezug = { id: string; fromType: string; fromId: string; toType: string; toId: string; relationType: string; source: string | null; notes: string | null; createdAt: string };
 type Akte = { records: Satz[]; relations: Bezug[]; sequences: never };
 export type Buch = { id: string | null; faecher: Fach[]; gelernt: Record<string, string>; regelmaessig: Regel[]; weg: string[]; anker: Record<string, Anker[]>; start: { am: string; zeit: string } | null; gesehen: Record<string, string>;
-  /** Gelesene Bons, zu denen noch eine Frage offen ist (0.9.70). Schlüssel: Unterlage, im Stapel „Unterlage#Nummer“. */ offen: Record<string, Offen>; /** So nennt der Nutzer eine Ware: Name vom Bon → sein Name */ namen: Record<string, string> };
+  /** Gelesene Bons, zu denen noch eine Frage offen ist (0.9.70). Schlüssel: Unterlage, im Stapel „Unterlage#Nummer“. */ offen: Record<string, Offen>; /** So nennt der Nutzer eine Ware: Name vom Bon → sein Name */ namen: Record<string, string>;
+  /** Bon und Einkaufsliste (0.9.77): „Name auf dem Bon|Zeile der Liste“ → ja oder nein */ liste: Record<string, string> };
 type Offen = { bon: Bon; titel: string; grund: string; artikel: Artikel[]; seite: number; teil?: number };
 type KontoKurz = { id: string; bank: string; name: string; iban: string; anfangCent: number; anfangAm: string };
 type Zeile = { valuta: string; buchung?: string; betragCent: number; richtung: string; zweck: string; gegen: string };
@@ -43,14 +44,14 @@ export function centLesen(eingabe: string): number | null {
   const c = Math.round(Number(/^\d+\.\d{1,2}$/.test(z) ? z : z.replace(/\./g, "").replace(",", ".")) * 100); return Number.isSafeInteger(c) ? (neg ? -c : c) : null;
 }
 
-const leeresBuch = (): Buch => ({ id: null, faecher: FAECHER_START.map((f) => ({ ...f })), gelernt: {}, regelmaessig: [], weg: [], anker: {}, start: null, gesehen: {}, offen: {}, namen: {} });
+const leeresBuch = (): Buch => ({ id: null, faecher: FAECHER_START.map((f) => ({ ...f })), gelernt: {}, regelmaessig: [], weg: [], anker: {}, start: null, gesehen: {}, offen: {}, namen: {}, liste: {} });
 const lebt = (r: Satz) => r.status !== "archiviert";
 function buchAus(records: Satz[]): Buch {
   const r = records.find((x) => x.recordType === "object" && lebt(x) && x.data.haushaltsbuch), b = leeresBuch(); if (!r) return b;
   const d = structuredClone(r.data) as Partial<Buch>;
-  return { id: r.id, faecher: Array.isArray(d.faecher) && d.faecher.length ? d.faecher : b.faecher, gelernt: d.gelernt || {}, regelmaessig: d.regelmaessig || [], weg: d.weg || [], anker: d.anker || {}, start: d.start || null, gesehen: d.gesehen || {}, offen: d.offen || {}, namen: d.namen || {} };
+  return { id: r.id, faecher: Array.isArray(d.faecher) && d.faecher.length ? d.faecher : b.faecher, gelernt: d.gelernt || {}, regelmaessig: d.regelmaessig || [], weg: d.weg || [], anker: d.anker || {}, start: d.start || null, gesehen: d.gesehen || {}, offen: d.offen || {}, namen: d.namen || {}, liste: d.liste || {} };
 }
-const buchDaten = (b: Buch) => ({ title: "Haushaltsbuch", haushaltsbuch: true, faecher: b.faecher, gelernt: b.gelernt, regelmaessig: b.regelmaessig, weg: b.weg, anker: b.anker, start: b.start, gesehen: b.gesehen, offen: b.offen, namen: b.namen });
+const buchDaten = (b: Buch) => ({ title: "Haushaltsbuch", haushaltsbuch: true, faecher: b.faecher, gelernt: b.gelernt, regelmaessig: b.regelmaessig, weg: b.weg, anker: b.anker, start: b.start, gesehen: b.gesehen, offen: b.offen, namen: b.namen, ...(Object.keys(b.liste).length ? { liste: b.liste } : {}) });
 /** Buchung mit dem, was auf dem Bon stand. `teil`/`seite`: der wievielte Bon in einem Stapel. */
 export type Einkauf = Buchung & { artikel?: Artikel[]; seite?: number; teil?: number; /** von der Bank-App gemeldet */ meldung?: boolean; /** Der Bon liegt auf dem anderen Gerät */ bonFern?: boolean };
 const mitBon = (b: Einkauf) => !!(b.bon || b.bonFern);
@@ -122,7 +123,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
   /** Liegen mehrere Bons in dieser Datei (Stapel aus dem Scanner, zwei nebeneinander)? Sonst null. */
   const stapelLesen = async (dok: string, f: File, schritt?: (seite: number, von: number) => void): Promise<Fund[] | null> => {
     const teile = blaetterTeilen(await o.seitenWorte(f, schritt)).map((t) => ({ ...t, bon: bonAuswerten(t.text, heuteTag()) })), bons = teile.filter((t) => t.bon.istBon); if (bons.length < 2) return null;
-    const aus: Fund[] = []; for (const [i, t] of bons.entries()) aus.push({ dok, teil: i + 1, seite: t.seite, bon: bons.filter((x) => x.seite === t.seite).length === 1 ? await mitCode(t.bon, f, t.seite) : t.bon, artikel: artikelLesen(t.text) }); return aus;
+    const aus: Fund[] = []; for (const [i, t] of bons.entries()) aus.push({ dok, teil: i + 1, seite: t.seite, bon: bons.filter((x) => x.seite === t.seite).length === 1 ? await mitCode(t.bon, f, t.seite) : t.bon, artikel: artikelLesen(t.text, t.bon.cent) }); return aus;
   };
   const grundVon = (b: Bon, bekannt: boolean, konten: number) => bekannt ? "Diesen Betrag gab es an dem Tag schon einmal." : b.rueckgabe ? "Das sieht nach einer Rückgabe aus." : b.zahlart === "gemischt" ? "Bar und Karte stehen beide darauf." : !b.zahlart ? "Wie bezahlt?" : b.grund === "bezahlt wurde ein anderer Betrag" ? "Bezahlt wurde ein anderer Betrag als die Summe."
     : b.grund.startsWith("Bon und Prüfcode") ? "Bon und Prüfcode nennen verschiedene Beträge." : b.zahlart === "karte" && konten > 1 ? "Mit welchem Konto bezahlt?" : !b.tag ? "Der Tag war nicht zu lesen." : "Stimmt der Betrag?";
@@ -188,7 +189,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     eintragen: async (e: { wo: string; cent: number; titel: string; am: string; fach?: string; wofuer?: string; stand?: Stand; bon?: File | null; bonText?: string; bonId?: string | null; regel?: string }) => {
       zahlung(e); let dok = e.bonId || null; // erst prüfen, dann den Bon ablegen
       if (e.bon) dok = (await saveLocalDocument(await browserVault(), e.bon, { category: BON_BEREICH, documentDate: e.am, notes: `Bon aus dem Portemonnaie – ${formatEuro(Math.abs(e.cent))}`, titel: `Bon ${text(e.titel) || "Einkauf"}`.slice(0, 200), textAuszug: e.bonText || null })).id;
-      return schreiben(e.cent > 0 ? "Einnahme eingetragen" : "Ausgabe eingetragen", ({ neu, verknuepfen, buch, buchungen }) => { const r = neu("payment", zahlung({ ...e, regel: e.regel || regelZu({ buch, buchungen }, e) }), "Portemonnaie"), a = e.bonText && e.cent < 0 ? artikelLesen(e.bonText) : []; if (a.length) r.data.artikel = a; if (dok) { verknuepfen(r.id, dok, "Beleg"); buch.gesehen[dok] = "ja"; } return { id: r.id, bon: dok }; });
+      return schreiben(e.cent > 0 ? "Einnahme eingetragen" : "Ausgabe eingetragen", ({ neu, verknuepfen, buch, buchungen }) => { const r = neu("payment", zahlung({ ...e, regel: e.regel || regelZu({ buch, buchungen }, e) }), "Portemonnaie"), a = e.bonText && e.cent < 0 ? artikelLesen(e.bonText, e.cent) : []; if (a.length) r.data.artikel = a; if (dok) { verknuepfen(r.id, dok, "Beleg"); buch.gesehen[dok] = "ja"; } return { id: r.id, bon: dok }; });
     },
     /** Geld abgehoben: Konto runter, Bargeld rauf – ein Schreiben, keine Ausgabe. */
     abheben: (cent: number, am: string, konto: string | null) => schreiben("Geld abgehoben", ({ neu }) => {
@@ -293,7 +294,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     }),
     // ---------- Bons ----------
     async bonLesen(f: File) { let t = /^text\//.test(f.type) ? await f.text() : ""; if (!t) { t = await o.pdfZeilen(f).catch(() => ""); if (t.replace(/\s/g, "").length < 20) t = (await o.textLesen(f)).text || ""; }
-      return { text: t, artikel: artikelLesen(t), bon: await mitCode(bonAuswerten(t, heuteTag()), /^text\//.test(f.type) ? null : f), stapel: !/^text\//.test(f.type) && stapelVerdacht(t) }; },
+      return { text: t, artikel: artikelLesen(t, bonAuswerten(t, heuteTag()).cent), bon: await mitCode(bonAuswerten(t, heuteTag()), /^text\//.test(f.type) ? null : f), stapel: !/^text\//.test(f.type) && stapelVerdacht(t) }; },
     bonAuswerten: (t: string) => bonAuswerten(t, heuteTag()), bonKlar,
     /** Bons, die seit dem Start auf irgendeinem Weg in die Akte kamen (Scan, Organizer, Datei hineingelegt), auch mehrere in einer Datei: Klares zählen, der Rest wird gefragt.
      *  `nur`: genau diese Unterlagen, auch ohne Anfangsstand (im Portemonnaie gewählt). `melde` sagt, was gerade gelesen wird. */
@@ -311,7 +312,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
           if (mehrere || (bild && bonVerdacht(roh))) f = await dateiVon(d.id).catch(() => null); if (bonVerdacht(roh)) t = await zeilenVon(d);
           if (mehrere && f) { const s = await stapelLesen(d.id, f, (n, von) => { if (von > 1) melde?.(`Bons werden gelesen, Seite ${n} von ${von}`); }).catch(() => null); if (s) { funde.push(...s); stapel.push(d.id); await weg(); continue; } }
           const bon = await mitCode(bonAuswerten(t, l.heute), f); if (!bon.istBon) { if (mehrere) kein.push(d.id); else keinBon.add(`${d.id}:${roh.length}`); continue; }
-          funde.push({ dok: d.id, seite: 1, bon, artikel: artikelLesen(t) }); if (funde.length >= 10) await weg();
+          funde.push({ dok: d.id, seite: 1, bon, artikel: artikelLesen(t, bon.cent) }); if (funde.length >= 10) await weg();
         }
         await weg();
       }
@@ -345,15 +346,19 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     async artikelNachtragen(n = 15): Promise<number> {
       const l = await H.lesen(), ohne = l.echte.filter((b) => b.bon && !b.teil && b.cent < 0 && !b.artikel); if (!ohne.length) return 0;
       const dok = new Map((await listLocalDocuments(await browserVault())).map((d) => [d.id, d])), aus = new Map<string, Artikel[]>();
-      for (const b of ohne.slice(0, n)) { const d = dok.get(b.bon!); aus.set(b.id, d ? artikelLesen(await zeilenVon(d)) : []); }
+      for (const b of ohne.slice(0, n)) { const d = dok.get(b.bon!); aus.set(b.id, d ? artikelLesen(await zeilenVon(d), b.cent) : []); }
       await schreiben("Artikel von Bons gelesen", ({ akte }) => { for (const r of akte.records) if (aus.has(r.id) && lebt(r) && !r.data.artikel) r.data.artikel = aus.get(r.id); }); return Math.max(0, ohne.length - n);
     },
     /** Artikel eines Einkaufs, von Hand berichtigt. Der Betrag der Buchung ändert sich dadurch nie. */
+    /** Einen herausgenommenen Artikel wieder an seinen Platz. Nur dieser eine: was sonst an der Liste geändert wurde, bleibt. */
+    artikelZurueck: (id: string, nr: number, a: Artikel) => schreiben("Artikel zurückgeholt", ({ satz }) => { const r = satz(id), l = alsArtikel(r.data.artikel); l.splice(Math.min(nr, l.length), 0, ...alsArtikel([a])); r.data.artikel = l; }),
     artikelSetzen: (id: string, l: Artikel[]) => schreiben("Artikel geändert", ({ satz }) => { satz(id).data.artikel = alsArtikel(l); }),
     /** So heißt die Ware künftig in der Liste, auch auf späteren Bons. Leer = wieder wie auf dem Bon. */
     wareNennen: (alt: string, neu: string) => schreiben("Ware benannt", ({ buch }) => { const k = artikelSchluessel(alt), n = text(neu, 60); if (!k) return;
       for (const [v, z] of Object.entries(buch.namen)) if (artikelSchluessel(z) === k) { if (n) buch.namen[v] = n; else delete buch.namen[v]; }
       if (n && artikelSchluessel(n) !== k) buch.namen[k] = n; else if (n && n !== alt) buch.namen[k] = n; else delete buch.namen[k]; }),
+    /** Bestätigt oder verneint: dieser Artikel ist diese Zeile der Einkaufsliste. `null` vergisst es wieder. */
+    listeLernen: (neu: Record<string, string | null>) => schreiben("Artikel der Einkaufsliste zugeordnet", ({ buch }) => { for (const [k, w] of Object.entries(neu)) if (w) buch.liste[k] = w; else delete buch.liste[k]; }),
     waren: (l: Lesung, monat: string | null) => waren(l.echte.filter((b) => !b.umbuchung), l.buch.namen, (b) => !monat || monatVon(b.am) === monat),
     artikelRest, stueckpreis, artikelSchluessel,
     /** Bon aus dem Portemonnaie ablegen; dieselbe Datei liegt nur einmal in der Akte. */
@@ -381,7 +386,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
     // ---------- Neu anfangen, hinaus ----------
     /** Leert Buchungen, Stände und Regelmäßiges. Fächer und Gelerntes bleiben, Bons und Auszüge bleiben in der Akte. Gibt zurück, was für „Rückgängig“ nötig ist. */
     neuAnfangen: () => schreiben("Portemonnaie neu angefangen", leerMachen),
-    neuAnfangenZurueck: (z: { ids: string[]; alt: Pick<Buch, "regelmaessig" | "weg" | "anker" | "start" | "gesehen" | "offen"> }) => schreiben("Neuanfang zurückgenommen", ({ akte, buch, jetzt }) => { for (const r of akte.records) if (z.ids.includes(r.id)) { r.status = "aktiv"; r.updatedAt = jetzt; } Object.assign(buch, z.alt); }),
+    neuAnfangenZurueck: (z: { ids: string[]; alt: Pick<Buch, "regelmaessig" | "weg" | "anker" | "start" | "gesehen" | "offen"> }) => schreiben("Neuanfang zurückgenommen", ({ akte, buch, jetzt }) => { for (const r of akte.records) if (z.ids.includes(r.id)) { r.status = "aktiv"; r.updatedAt = jetzt; } neuanfangZurueck(buch as never, z.alt as never); }),
     /** Monatsdatei für BookLedgerPro (Fassung 1). Geschätztes geht nie hinaus; ein nachgetragener Stand steht als eigener Posten darin, damit Anfang und Ende aufgehen. */
     monatsdatei(l: Lesung, monat: string) {
       const vor = letzterTag(monatPlus(monat, -1)), fach = (wo: string, start: number) => { const a = l.buch.anker[wo] || [];

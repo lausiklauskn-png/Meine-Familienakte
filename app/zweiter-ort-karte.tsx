@@ -17,7 +17,7 @@ import { abgleichZeigenErzwungen } from "./laufwerk-karte";
 import { hierZumZiel } from "./sprung";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { SICHERUNG_FAELLIG, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zurueckgelegtLesen, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { SICHERUNG_FAELLIG, sicherungPausiert, sicherungUnterbrochen, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zurueckgelegtLesen, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { BACKUP_ORDNER } from "../lib/backup-ordner";
 import { datentraegerLaden, Ort, useDatentraeger } from "./datentraeger";
 import { demoActive } from "../lib/demo-workspace";
@@ -53,7 +53,7 @@ export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
 const ampelMeldung = (a: Ampel): Notice => ({ kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: a.satz });
 export async function sicherungAmpelLesen(z?: ZweiterOrt | null, akte?: FileSystemDirectoryHandle | null): Promise<Ampel> {
   const w = z === undefined ? await zweiterOrtLesen() : z; await datentraegerLaden();
-  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w ? zielName(w) : undefined, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok && !w.geraet.letzte.fehlen ? w.geraet.letzte.zeit : null, zurueckgelegt: zurueckgelegtLesen(), stand: w && akte ? await standSeitSicherung(w, akte) : null, jetzt: Date.now() });
+  return sicherungsAmpel({ eingerichtet: Boolean(w), name: w ? zielName(w) : undefined, letzte: w?.letzte || null, letzteGelungen: w?.letzteGelungen || null, angelegt: w?.angelegt, geraetOk: w?.geraet?.letzte?.ok && !w.geraet.letzte.fehlen ? w.geraet.letzte.zeit : null, zurueckgelegt: zurueckgelegtLesen(), unterbrochen: Boolean(w) && await sicherungUnterbrochen(), pausiert: Boolean(w) && sicherungPausiert(), stand: w && akte ? await standSeitSicherung(w, akte) : null, jetzt: Date.now() });
 }
 
 export const ZWEITER_ORT_HILFE = {
@@ -68,8 +68,8 @@ const zeit = (iso?: string | null) => { if (!iso) return "–"; const d = new Da
 
 export function ergebnisText(r: LaufErgebnis, name: string) {
   const teile: string[] = [];
-  teile.push(r.zweit.ok ? `✓ gesichert ${uhr(new Date().toISOString())}${r.zweit.dateien ? `, ${r.zweit.dateien} ${r.zweit.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""} – „${name}“${r.zweit.entfernt ? `, ${r.zweit.entfernt} ältere entfernt` : ""}.` : `Zweiter Ort: ${r.zweit.grund}`);
-  teile.push(r.geraet.ok ? "Auf dem Gerät: neu geschrieben und geprüft." : r.geraet.ausgelassen ? r.geraet.grund! : `Auf dem Gerät: ${r.geraet.grund}`);
+  teile.push(r.zweit.ok && r.zweit.unveraendert ? `✓ Auf „${name}“ liegt schon die Sicherung vom jetzigen Stand${r.zweit.dateien ? `, ${r.zweit.dateien} ${r.zweit.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""}.` : r.zweit.ok ? `✓ gesichert ${uhr(new Date().toISOString())}${r.zweit.dateien ? `, ${r.zweit.dateien} ${r.zweit.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""} – „${name}“${r.zweit.entfernt ? `, ${r.zweit.entfernt} ältere entfernt` : ""}.` : `Zweiter Ort: ${r.zweit.grund}`);
+  teile.push(r.geraet.unveraendert ? "Auf dem Gerät: schon aktuell." : r.geraet.ok ? "Auf dem Gerät: neu geschrieben und geprüft." : r.geraet.ausgelassen ? r.geraet.grund! : `Auf dem Gerät: ${r.geraet.grund}`);
   return teile.join(" ");
 }
 

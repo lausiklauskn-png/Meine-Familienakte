@@ -4,7 +4,7 @@ import { einlesePlan, einleseZaehlung, fehlendeTermine, type EinleseSchritt, typ
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { ANBIETER, KalenderFehler, leseFenster } from "./kalender-anbieter";
 import { kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
-import { kalenderTermineEinlesen } from "./local-vault";
+import { kalenderTermineEinlesen, registerRettung } from "./local-vault";
 import type { Lauf } from "./lauf-anzeige";
 
 /** Nie zwei Kalenderläufe zugleich (automatischer Lauf und Knopf): jeder liest und schreibt das Register für sich. */
@@ -52,6 +52,8 @@ export async function einlesenAusfuehren(handle: FileSystemDirectoryHandle, eins
   const jeKalender = new Map<string, EinleseSchritt[]>();
   for (const s of vorschau.schritte) { const liste = jeKalender.get(s.kalenderName) || []; liste.push(s); jeKalender.set(s.kalenderName, liste); }
   const summe = { angelegt: 0, geaendert: 0, archiviert: 0, konflikteDort: 0, konflikteHier: 0, doppelt: 0, ergaenzt: 0, erledigt: 0 };
+  // Fehlt im Verzeichnis etwas, wird nichts übernommen und kein Merker weitergerückt: nach dem Zurückholen kommen dieselben Termine noch einmal
+  if (await registerRettung(handle)) return summe;
   let n = 0;
   for (const [name, liste] of jeKalender) {
     fortschritt?.({ text: "Termine werden übernommen: Kalender", n: n++, gesamt: jeKalender.size });

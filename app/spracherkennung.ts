@@ -24,6 +24,12 @@ const SCHLUESSEL = "familienakte-spracherkennung-v1";
 export const WEITER_SCHLUESSEL = "familienakte-sr-weiter-v1";
 export const EREIGNIS = "familienakte:spracherkennung";
 
+/** In welcher Sprache gesprochen wird (Klaus 29.12.2026), gewählt unter Einstellungen › Spracherkennung, gilt für jedes Mikrofon der App. */
+export const SPRECH_SPRACHEN: Array<[string, string]> = [["de-DE", "Deutsch"], ["en-GB", "English"], ["ru-RU", "Русский"], ["tr-TR", "Türkçe"], ["pl-PL", "Polski"], ["uk-UA", "Українська"], ["ar-SA", "العربية"], ["fr-FR", "Français"], ["es-ES", "Español"], ["it-IT", "Italiano"], ["pt-PT", "Português"]];
+const SPRECH_SCHLUESSEL = "familienakte-sprech-sprache-v1";
+export const sprechSprache = (): string => { try { const w = localStorage.getItem(SPRECH_SCHLUESSEL) || ""; return SPRECH_SPRACHEN.some(([x]) => x === w) ? w : "de-DE"; } catch { return "de-DE"; } };
+export const sprechSpracheSetzen = (w: string) => { try { localStorage.setItem(SPRECH_SCHLUESSEL, w); } catch { /* privat */ } melden(); };
+
 export type Wahl = { weg: "google" | "geraet"; stufe: Stufe; jeSprache: Record<string, "google" | "geraet"> };
 export type SrStand = { da: Record<Stufe, boolean>; platz: Record<Stufe, number>; ablage: { moeglich: boolean; gewaehlt: boolean; ort: string; von: Partial<Record<Stufe, string>> } };
 
@@ -69,8 +75,8 @@ export const geraetAktiv = (sprache = "de-DE") => { const w = wahl(); return weg
 
 /** Erkennung fürs Diktat: bei „Auf dem Gerät“ eine Klasse mit der Schnittstelle der Browser-Erkennung (Whisper), sonst null
  *  (dann bleibt das heutige Mikrofon). Einmal-Erkennung (oneShot): ein Satz je Tipp, wie das Sprachfenster der App. */
-export function whisperKonstruktor(beiPhase: (p: "hoert" | "laedt" | "erkennt" | "") => void, merken: (e: { stop: () => void } | null) => void = () => {}) {
-  if (!geraetAktiv()) return null;
+export function whisperKonstruktor(beiPhase: (p: "hoert" | "laedt" | "erkennt" | "") => void, merken: (e: { stop: () => void } | null) => void = () => {}, sprache = "de-DE") {
+  if (!geraetAktiv(sprache)) return null;
   // Das gewählte Mikrofon (auch USB/Bluetooth unter Windows) gilt in jedem Feld, nicht nur nach dem Besuch der Karte (02.12.2026).
   mikrofonVorschalten(window);
   const Basis = geraetErkennung({ stufe: wahl().stufe, beiPhase, aufnahme: aufnehmenSicher });
