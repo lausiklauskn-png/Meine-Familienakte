@@ -104,6 +104,8 @@ export function faecher(akte: Akte, l: Lage, buch: Buch): Record<string, Fachinh
   for (const u of Object.keys(buch.zeilen).sort()) if (buch.zeilen[u].tot) (in_("tot").tot ||= {})[u] = buch.zeilen[u].v;
   const tafel = tafelAus(l.uid); for (const p of akte.auditLog || []) { const u = l.uid.get(String(p.recordId || "")); if (!u || !l.e.has(u) || LOESCHUNG.test(String(p.action || "")) || p.geloescht) continue; (in_(`p${String(p.at || "").slice(0, 7)}`).auditLog ||= []).push(kennungenErsetzen(p, tafel)); }
   const da = (u: string) => l.e.has(zielVon(buch.gleich, u)) || l.buchungen.has(u), los = Object.keys(buch.zeilen).filter((u) => { const z = buch.zeilen[u]; return z.tot && z.k && z.k.every(da); }).sort(); if (los.length) in_("tot").los = los;
+  // gelöscht, bevor die anderen von der gemeinsamen Kennung erfuhren: der Vermerk gilt auch unter der, die sie noch benutzen
+  for (const x of Object.keys(buch.gleich).sort()) { const u = zielVon(buch.gleich, x), z = buch.zeilen[u]; if (!z?.tot || buch.zeilen[x]) continue; (in_("tot").tot ||= {})[x] = z.v; if (los.includes(u)) (in_("tot").los ||= []).push(x); }
   if (akte.aktenBereiche) aus.s.aktenBereiche = akte.aktenBereiche; if (buch.bereiche) aus.s.bereicheV = buch.bereiche.v; return aus;
 }
 /** Setzt den Stand eines anderen Geräts zusammen. */

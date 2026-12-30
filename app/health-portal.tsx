@@ -126,7 +126,7 @@ import type { Vorschau } from "./hilfe-vorschau";
 import { SEITEN_KARTEN } from "../lib/hilfe-seiten";
 import { Ablaufbild, BildThema, DatenmodellKarte, FristenKarte, KastenReihe, SichernKarte, sprung, ablaufAssistenz, ablaufEingang, ablaufExport, ablaufFoto } from "./hilfe-bilder";
 import { istProOriginal, proTresor, proTresorUebergaben, proUebergabeOrt, proTresorVerfuegbar } from "./pro-tresor";
-import { personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, verwechslungZuruecknehmen, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
+import { personZumNamen, aktenBereicheSpeichern, copyLocalDocumentToPro, verwechslungZuruecknehmen, dokumenteMailHerkunftSetzen, dokumentAusOrganizerAktualisieren, dokumentVerknuepfen, fehlendeVerknuepfungenLesen, papierkorbWiederherstellen, sammelInPapierkorb, uebergabeVorgaengeLesen, verknuepfungenNachtragen, verknuepfungenNachtragZurueck, dokumenteArtBerichtigen, dokumenteTitelBereinigen, dokumenteTitelNachtragen, dokumenteTitelSetzen, eigenenBereichUmbenennen as bereichInAkteUmbenennen } from "./local-vault";
 import { luft } from "../lib/arbeit";
 import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { befundOffen, eingangBefunde, wiedererkannt, zeilenText, type EingangBefund } from "../lib/eingang-befund";
@@ -1459,6 +1459,10 @@ function HealthPortalContent() {
     if (!liste.length) { fertig(); return; }
     void dokumenteTitelBereinigen(vaultHandle, liste).then((n) => { fertig(); if (n) { reportActivity({ kind: "info", text: `${n} Titel aus der Organizer-Übergabe bereinigt (Protokoll „Titel bereinigt“).` }); return refreshLocal(vaultHandle); } }).catch(() => undefined);
   }, [vaultHandle, localDocuments, familyRecords]);
+  // 2.28.154: ein Darlehensvertrag, der als „Gehaltsabrechnung“ dasteht, wird einmal je Sitzung still berichtigt (lib/art-berichtigen.ts)
+  const artBerichtigt = useRef<FileSystemDirectoryHandle | null>(null);
+  useEffect(() => { if (!vaultHandle || artBerichtigt.current === vaultHandle || demoActive() || !localDocuments.length) return; artBerichtigt.current = vaultHandle; const h = vaultHandle;
+    void dokumenteArtBerichtigen(h).then((n) => { if (n) { reportActivity({ kind: "info", text: `${n === 1 ? "1 Brief hatte" : `${n} Briefe hatten`} die falsche Art (Gehaltsabrechnung) und ${n === 1 ? "wurde" : "wurden"} berichtigt.` }); return refreshLocal(h); } }).catch(() => undefined); }, [vaultHandle, localDocuments]);
   // S12: Rückweg zur Mail an der Unterlage – aus dem übernommenen Eingang (Private Brain Pro, `herkunft`) und einmal aus einem sicheren
   // Anker in alten Notizen. Läuft nach jedem Ablegen; was eine Herkunft hat, wird nie überschrieben (kein zweites Schreiben).
   const herkunftLaeuft = useRef(false), herkunftVersucht = useRef(new Set<string>());

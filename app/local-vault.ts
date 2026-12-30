@@ -41,6 +41,7 @@ import { stammDaten, stammPruefen, type StammAngaben, type StammArt } from "../l
 import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
+import { artBerichtigungen } from "../lib/art-berichtigen.ts";
 import { MARKE_DATEI, markeLesen } from "../lib/zweiter-ort.ts";
 import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
@@ -3976,6 +3977,18 @@ export async function dokumenteTitelNachtragen(handle: FileSystemDirectoryHandle
 
 /** 2.28.124: einmalige Titel-Reparatur (lib/titel-reparatur.ts) – nur der Titel, Protokoll „Titel bereinigt“ alt → neu. Ein Titel, der je
  *  „Titel geändert“ wurde (von Hand oder bestätigter KI-Vorschlag), bleibt unberührt. */
+/** 2.28.154: falsch als Gehaltsabrechnung Abgelegtes still berichtigen (lib/art-berichtigen.ts). Zählt nicht als von Hand; jede Änderung steht im Protokoll. */
+export async function dokumenteArtBerichtigen(handle: FileSystemDirectoryHandle): Promise<number> {
+  return kurzErneut(async () => {
+    const index = await readIndex(handle), am = new Date().toISOString(), titelHand = new Set(index.auditLog.filter((e) => e.action === "Titel geändert").map((e) => e.recordId));
+    const liste = artBerichtigungen(index.documents.filter((d) => !d.aussortiert && d.textAuszug && /Abrechnung/i.test(artAusNotiz(d.notes) || "")).map((d) => { const b = index.relations.find((r) => istPersonBezug(r, d.id)), p = b && index.records.find((r) => r.id === b.toId);
+      return { id: d.id, titel: d.titel || null, notes: d.notes, category: d.category, documentDate: d.documentDate, person: p ? cockpitRecordLabel(p) : null, text: d.textAuszug || "", hand: { ...handFelder(index.auditLog, d.id), titel: titelHand.has(d.id) } }; }));
+    if (!liste.length || !(await requestVaultPermission(handle))) return 0;
+    for (const x of liste) { const d = index.documents.find((y) => y.id === x.id)!, zeilen = [`Art „${artAusNotiz(d.notes)}“ → „${x.art}“`]; d.notes = notizMitFeld(d.notes, "art", x.art); if (x.bereich) { zeilen.push(`Bereich „${d.category}“ → „${x.bereich}“`); d.notes = notizMitFeld(d.notes, "bereich", x.bereich); d.category = x.bereich; } if (x.titel) { zeilen.push(`Titel „${d.titel}“ → „${x.titel}“`); d.titel = x.titel; } d.updatedAt = am;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Art berichtigt", recordId: d.id, details: `${zeilen.join(" · ")} (${x.grund}).`.slice(0, 900) }); }
+    await writeIndex(handle, index); return liste.length;
+  });
+}
 export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
   return kurzErneut(async () => {
     if (!titel.length) return 0;
