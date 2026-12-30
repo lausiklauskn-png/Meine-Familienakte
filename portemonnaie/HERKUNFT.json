@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "554c2acbcabf8421c23cf644ea3aaf795782c473",
+ "commit": "d5087d87b2e0c409edcb5b69472c6677a35d155e",
  "stand": "2026-12-30",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -74,11 +74,11 @@
   "android/app/src/main/java/de/familyprojekt/familienakte/PaBankPlugin.java": "2e598215ed3424539164c5c7e5693ef54596419f6ef6f3fec3e588a8d2b071e6",
   "android/app/src/test/java/de/familyprojekt/familienakte/BankMeldungenTest.java": "2c63a47f240566f324b2fcf3c753aa942cccb5cac2f5c04df2d046f01453a150",
   "tests/bank-mitteilungen.tsv": "0fac8a1a8a4a784e1716ff3c072cd8b2ed9445ea9c8c27fcb79c183fadb17626",
-  "tests/briefkasten/briefkasten.mjs": "9cf4c417dcd03f0bea6c4c72534be845a94bd138a4cf1a6a7db6e488d8988704",
-  "tests/briefkasten/freischalten.mjs": "2b1b9a48fa7b3fb412bf719e33d9a6486a17e376166aed468726d5704161d205",
+  "tests/briefkasten/briefkasten.mjs": "991a64d75e3a64745299e356d86b2cb50b50ed9bee5fa12a1fb1eafdddb99ad4",
+  "tests/briefkasten/freischalten.mjs": "f995e20d856b80f179c4a34b33c52219b4509a2124470166048a28121126ce23",
   "tests/briefkasten/server.mjs": "64e2621912281d4eb853d97d1fe01d6a0df29e946d20bfcf45299aab43dab397",
-  "tests/briefkasten/HERKUNFT.json": "1f3f6bc0bf4409599e71176b7fbe2851c15aeb3805e7061e726df282df1c15be",
+  "tests/briefkasten/HERKUNFT.json": "01f65a5ad692103c71c9d6883a29c06e30c2a62f8ec6b5b391799cff519b9528",
   "src/bank.ts": "53b29383bb81338300f3c7cf3b833f66e952f8867cff8d824260270689bf0aa7",
-  "oberflaeche.js": "f4e8a37568ea8ca29e22de1868c2e39a75cd042c9f73bf6588a8f1299342b72d"
+  "oberflaeche.js": "ef2e1f3ec11de4e761191acbd5e61929251c987e1bdf5055e6c99db29ac5ff96"
  }
 }

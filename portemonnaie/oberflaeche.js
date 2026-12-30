@@ -260,7 +260,7 @@ const hbFamilie = () => !!hb.gl?.frei;
 async function hbZiffern(){
   const zeig = teil => { hbGleichNeu(teil); $('fensterort').querySelector('[name=z]')?.focus({ preventScroll:true }); };
   if (!hb.gl.l?.an) return zeig({ schritt:'ziffern' });
-  try { const f = await G().freiLage(); if (!f.darf) return toast(f.gesetzt ? 'Die vier Ziffern hat hier jemand anders festgelegt.' : 'Die vier Ziffern legt das Gerät fest, das zuerst eingeladen wurde.'); zeig({ schritt:'ziffern-neu', gesetzt:f.gesetzt, ruht:!!f.ruht }); } catch (e) { toast(fehlerText(e)); }
+  try { const f = await G().freiLage(); if (!f.darf) return toast(f.gesetzt ? 'Die vier Ziffern hat hier jemand anders festgelegt.' : 'Auf diesem Gerät geht das nicht. Leg die vier Ziffern in der Datei-Post fest.'); zeig({ schritt:'ziffern-neu', gesetzt:f.gesetzt, ruht:!!f.ruht }); } catch (e) { toast(fehlerText(e)); }
 }
 /** Der Code, den die Briefe auf diesem Gerät schon haben: dann gilt genau der auch hier. */
 const hbBriefeCode = () => (typeof br === 'undefined' ? '' : br.s?.code || '');
