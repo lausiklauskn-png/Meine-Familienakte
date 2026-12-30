@@ -33,6 +33,17 @@ export function notizBetrag(notes: string | null | undefined): number | null {
   const w = notizWert(notes, "Betrag"); if (!w) return null;
   const f = textFunde(w); return f.length === 1 && f[0].sicher && f[0].cent > 0 ? f[0].cent : null;
 }
+/** Zeilen, in denen eine Zahl steht, die nicht der Betrag des Briefs ist. */
+const NICHT_DER_BETRAG = /konto-?\s?stand|saldo|guthaben|verf[üu]gbar|dispo|limit|kredit(?:rahmen|linie)|restschuld|darlehen|versicherungssumme|deckungssumme|streitwert|jahres(?:brutto|entgelt|gehalt)|[üu]bertrag|zwischensumme|h[öo]chstens|\bbis zu\b|\bmax(?:imal|\.)|kunden-?\s?(?:nr|nummer)|rechnungs-?\s?(?:nr|nummer)|vertrags-?\s?(?:nr|nummer)|iban|akten-?\s?zeichen/i;
+/** 2.28.152: darf ein Vorschlag angehakt sein? Nur der eine Fehler, der sich am Text beweisen lässt: vorn fehlte ein Stück der Zahl. Dazu steht der neue Betrag mit Cent und mit € oder EUR da, nie
+ *  in einer Zeile mit Kontostand, Limit, Nummern und dergleichen, und kein zweiter Betrag mit demselben Ende kommt in Frage. Alles andere zeigt die App, anhaken musst du es selbst. */
+export function vorgewaehlt(text: string, alt: number, neu: number): boolean {
+  if (!abgeschnitten(alt, neu)) return false;
+  const zeilen = text.replace(/\r/g, "").split("\n"), funde = textFunde(text), stellen = funde.filter((f) => f.cent === neu);
+  if (!stellen.length || funde.some((f) => f.cent !== neu && abgeschnitten(alt, f.cent)) || funde.some((f) => f.cent === alt || f.vielleicht === alt)) return false;
+  return stellen.every((f) => { const z = zeilen[f.zeile] || "", davor = f.index < 12 ? zeilen[f.zeile - 1] || "" : ""; return f.sicher && !NICHT_DER_BETRAG.test(z) && !NICHT_DER_BETRAG.test(davor); })
+    && stellen.some((f) => { const z = zeilen[f.zeile] || ""; return /[,.]\s?\d{2}\s*$/.test(z.slice(f.index, f.ende).replace(/[\s€]*(?:eur(?:o)?)?$/i, "")) && (/^\s?(?:€|eur)/i.test(z.slice(f.ende)) || /(?:€|eur)\s?$/i.test(z.slice(0, f.index)) || /€|eur/i.test(z.slice(f.index, f.ende))); });
+}
 /** Die Zeile, in der `cent` steht (sicher gelesen vor unsicher, unten vor oben). */
 const stelleVon = (text: string, cent: number) => { const f = textFunde(text).filter((x) => x.cent === cent || x.vielleicht === cent), l = f.filter((x) => x.sicher); const w = l[l.length - 1] || f[f.length - 1]; return w ? textstelle(text, w) : ""; };
 const GESAMT = new Set(["betrag", "zu-zahlen", "rechnungsbetrag", "gesamt"]);
@@ -40,7 +51,7 @@ const GESAMT = new Set(["betrag", "zu-zahlen", "rechnungsbetrag", "gesamt"]);
 export function unterlagePruefen(u: PruefUnterlage): BetragVorschlag[] {
   const text = u.text || "", aus: BetragVorschlag[] = []; if (!/\d/.test(text)) return aus;
   const art = artAusNotiz(u.notes) || undefined, da = u.betraege || [], nurNotiz = da.length ? null : notizBetrag(u.notes);
-  const dazu = (stelle: number, rolle: string, alt: number, neu: number | null, grund: string, sicher: boolean, mehr: Partial<BetragVorschlag> = {}) => aus.push({ schluessel: `${u.id}|${stelle}`, id: u.id, titel: u.titel, stelle, rolle, alt, neu, textstelle: neu ? stelleVon(text, neu) : "", sicher: sicher && neu !== null, grund, ...(neu === null ? { nurHinweis: true as const } : {}), ...mehr });
+  const dazu = (stelle: number, rolle: string, alt: number, neu: number | null, grund: string, sicher: boolean, mehr: Partial<BetragVorschlag> = {}) => aus.push({ schluessel: `${u.id}|${stelle}`, id: u.id, titel: u.titel, stelle, rolle, alt, neu, textstelle: neu ? stelleVon(text, neu) : "", sicher: sicher && neu !== null && ((globalThis as { __vorwahlAlt?: boolean }).__vorwahlAlt || vorgewaehlt(text, alt, neu)), grund, ...(neu === null ? { nurHinweis: true as const } : {}), ...mehr });
   if (!u.vonHand && (da.length || nurNotiz)) {
     const liste = da.length ? da : [{ rolle: "betrag", cent: nurNotiz! }];
     for (const v of betraegePruefen(text, art, { betraege: liste }).vorschlaege) {

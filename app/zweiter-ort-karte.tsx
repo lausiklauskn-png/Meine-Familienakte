@@ -18,7 +18,7 @@ import { hierZumZiel } from "./sprung";
 import { androidFensterOffen } from "../lib/android-schritt";
 import { InfoPopover } from "./ui-controls";
 import { NotfallblattDialog } from "./sicherung-dialoge";
-import { SICHERUNG_FAELLIG, halbeKopienAufraeumen, sicherungPausiert, sicherungUnterbrochen, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zurueckgelegtLesen, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
+import { SICHERUNG_FAELLIG, halbeKopienAufraeumen, sicherungPausiert, sicherungUnterbrochen, BackupImBackup, GleicherSpeicher, geraetKann, istBackupOrdner, umziehbar, zweiterOrtUmziehen, notfallNeu, modusAendern, ortOeffnen, ortWaehlen, zweiterOrtBeenden, zweiterOrtEinrichten, zweiterOrtLesen, zweiterOrtLesenGeprueft, vorhandeneEinrichtung, type VorhandeneEinrichtung, zweiterOrtSichern, geraeteKopienBytes, standSeitSicherung, zurueckgelegtLesen, zielName, type LaufErgebnis, type LaufStand, type Modus, type ZweiterOrt } from "./zweiter-ort";
 import { BACKUP_ORDNER } from "../lib/backup-ordner";
 import { datentraegerLaden, Ort, useDatentraeger } from "./datentraeger";
 import { demoActive } from "../lib/demo-workspace";
@@ -121,11 +121,12 @@ function Wahl<T extends string>({ name, wert, optionen, onWahl, gesperrt }: { na
     </label>)}</div>;
 }
 
-const MEHR_MERKER = "familienakte-mehr-moeglichkeiten-v1";
-const mehrOffenLesen = () => { try { return localStorage.getItem(MEHR_MERKER) === "offen"; } catch { return false; } };
-/** „Mehr Möglichkeiten“: ein zugeklappter Bereich unter der Karte (Zustand je Gerät gemerkt). */
+/** 2.28.152: immer zu, wenn die Seite aufgeht (Klaus: „in der Privatakte ist es besser gelöst“) – gemerkt wird nichts mehr. Der Eintrag ist nur für Proben, die mit den Knöpfen darin arbeiten. */
+export const mehrOffenAbWerk = () => { try { return localStorage.getItem("probe-mehr-offen") === "1"; } catch { return false; } };
+/** „Mehr Möglichkeiten“: ein zugeklappter Bereich unter der Karte. */
 export function MehrMoeglichkeiten({ children }: { children: ReactNode }) {
-  return <details className="card mehr-moeglichkeiten" data-mehr-moeglichkeiten open={mehrOffenLesen()} onToggle={(e) => { try { localStorage.setItem(MEHR_MERKER, (e.currentTarget as HTMLDetailsElement).open ? "offen" : "zu"); } catch { /* nur jetzt */ } }}>
+  const [offen, setOffen] = useState(mehrOffenAbWerk);
+  return <details className="card mehr-moeglichkeiten" data-mehr-moeglichkeiten open={offen} onToggle={(e) => setOffen((e.currentTarget as HTMLDetailsElement).open)}>
     <summary><strong>Mehr Möglichkeiten</strong> <small>Zurückholen, testen, mehrere Geräte, Export, Tresor</small></summary>
     <div className="mehr-moeglichkeiten-inhalt">{children}</div>
   </details>;
@@ -144,8 +145,8 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const [geladen, setGeladen] = useState(false);
   const [art, setArt] = useState<"verschluesselt" | "lesbar">("verschluesselt");
   const [modus, setModus] = useState<Modus>("sichern");
-  const [pw, setPw] = useState<{ zweck: "einrichten" | "synchron"; handle?: FileSystemDirectoryHandle; vorhanden?: VorhandeneEinrichtung } | null>(null);
-  const [notfall, setNotfall] = useState<{ notfall: string; ordner: string; erstellt: string } | null>(null);
+  const [pw, setPw] = useState<{ zweck: "einrichten" | "synchron" | "notfall"; handle?: FileSystemDirectoryHandle; vorhanden?: VorhandeneEinrichtung } | null>(null);
+  const [notfall, setNotfall] = useState<{ notfall: string; ordner: string; erstellt: string; neu?: ZweiterOrt } | null>(null);
   const [arbeitsort, setArbeitsort] = useState("");
   const [mehrereGeraete, setMehrereGeraete] = useState(false);
   const [beheben, setBeheben] = useState<string | null>(null);
@@ -259,6 +260,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   };
   const pwLos = async (passwort: string) => {
     const p = pw; setPw(null); if (!p) return;
+    if (p.zweck === "notfall") { onBusy(true); try { const r = await notfallNeu(passwort); await laden(); setNotfall({ notfall: r.notfall, ordner: r.ort.name, erstellt: new Date().toISOString(), neu: r.ort }); } catch (e) { fehler(e, "Der Notfallschlüssel konnte nicht erneuert werden."); } finally { onBusy(false); } return; }
     if (p.zweck === "einrichten" && p.handle) { await einrichtenLos(p.handle, passwort, p.vorhanden); return; }
     onBusy(true);
     try { const r = await modusAendern("synchron", passwort, appVersion); await laden(); onNotice({ kind: "success", text: r.hinweis }); }
@@ -273,20 +275,21 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const a = ampel;
   const stufe = a?.stufe || "leer";
   const gleicherTraeger = Boolean(z && gleicherDatentraeger(z.ort, arbeitsort));
+  // 2.28.152: EIN Satz ganz oben, keine Überschrift, die dasselbe noch einmal sagt
+  const satzZeile = <p className={`sicherung-ampel entscheid-zustand${stufe === "rot" ? " warnung" : stufe === "gut" ? " gut" : ""}`} role="status" data-zweiter-ort-zustand>{geladen && a ? a.satz : "…"}</p>;
   const zeigeSynchron = mehrereGeraete || z?.modus === "synchron";
   return <>
   <article className={`card security-action-card zweiter-ort-karte sicherung-karte stufe-${stufe}`} data-zweiter-ort data-sicherung-karte data-hilfe-ziel="zweiter-ort" data-ampel={stufe}>
-    <div className="security-card-heading"><h2 data-sicherung-titel>{laeuft ? "Sicherung läuft …" : stufe === "gut" ? "Deine Akte ist sicher" : "Sicherung"}</h2><InfoPopover label="Sicherung erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
-    {laeuft ? <div className="sicherung-ampel entscheid-zustand" role="status" data-zweiter-ort-zustand data-sicherung-laeuft><Fortschritt name="Sicherung" {...(lauf && lauf.prozent !== null ? { n: lauf.prozent, gesamt: 100, kurz: `${lauf.prozent} %` } : { text: lauf?.text || "wird vorbereitet" })}/>
+    <div className="security-card-heading sicherung-kopf"><h2 className={laeuft ? undefined : "sr-only"} data-sicherung-titel>{laeuft ? "Sicherung läuft …" : stufe === "gut" ? "Deine Akte ist sicher" : "Sicherung"}</h2>{!laeuft && satzZeile}<InfoPopover label="Sicherung erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
+    {laeuft && <div className="sicherung-ampel entscheid-zustand" role="status" data-zweiter-ort-zustand data-sicherung-laeuft><Fortschritt name="Sicherung" {...(lauf && lauf.prozent !== null ? { n: lauf.prozent, gesamt: 100, kurz: `${lauf.prozent} %` } : { text: lauf?.text || "wird vorbereitet" })}/>
         {lauf && <small className="sicherung-stand" data-sicherung-stand>{lauf.prozent !== null && <span>{lauf.text}</span>}<span>{lauf.teil} von {lauf.teile} · {lauf.wohin}</span></small>}
         {lauf && <small className="sicherung-stand" data-sicherung-anlassen>Bitte die App offen und den Bildschirm anlassen, bis beides fertig ist.</small>}
-        {fehlt && <p className="sicherung-beheben" role="alert" data-ziel-ausgefallen>{fehlt}</p>}</div>
-      : <p className={`sicherung-ampel entscheid-zustand${stufe === "rot" ? " warnung" : stufe === "gut" ? " gut" : ""}`} role="status" data-zweiter-ort-zustand>{geladen && a ? a.satz : "…"}</p>}
+        {fehlt && <p className="sicherung-beheben" role="alert" data-ziel-ausgefallen>{fehlt}</p>}</div>}
     {tresorZu && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-tresor-zu>Pro-Tresor gesperrt – zuerst entsperren.</p>}
     {!kann.ordner ? <p className="sync-message warning" data-zweiter-ort-nicht-hier>{kann.satz}</p> : <>
       <dl className="sicherung-orte">
         <div data-sicherung-hier><dt>Hier arbeitest du</dt><dd>{arbeitsort ? <Ort ort={arbeitsort}/> : hier || "noch kein Tresor gewählt"}</dd></div>
-        <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{z ? <><Ort ort={z.ort} sonst={z.name} dazu={z.fest ? BACKUP_ORDNER : ""}/> · {z.verschluesselt ? "verschlüsselt" : "lesbar"}{z.modus === "synchron" ? " · synchron" : ""}</> : "noch nicht gewählt"}{!laeuft && z?.geraet?.letzte ? <small data-zweiter-ort-geraet> · auf dem Gerät {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}</small> : null}{!laeuft && kopien ? <small data-kopien-geraet> · Kopien auf diesem Gerät: {gross(kopien)}</small> : null}{!laeuft && z?.geraet?.ausgelassen ? <small data-kopie-ausgelassen> · {z.geraet.ausgelassen}</small> : null}</dd></div>
+        <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{z ? <><Ort ort={z.ort} sonst={z.name} dazu={z.fest ? BACKUP_ORDNER : ""}/> · {z.verschluesselt ? "verschlüsselt" : "lesbar"}{z.modus === "synchron" ? " · synchron" : ""}</> : "noch nicht gewählt"}</dd></div>
       </dl>
       {gleicherTraeger && <p className="sicherung-beheben" role="status" data-gleicher-traeger>Achtung: Akte und Sicherung liegen auf demselben Datenträger. Geht er kaputt oder verloren, ist beides weg. Bitte einen anderen Speicher wählen.</p>}
       {einstellungFehler ? <p role="alert" className="pro-tresor-meldung" data-zweiter-ort-lesefehler>Gemerkte Sicherung gerade nicht lesbar{speicherFehler(einstellungFehler).voll ? ": Speicher der App ist voll" : ""}. <InfoPopover text={`Technischer Grund: ${speicherFehler(einstellungFehler).grund}`} label="Technischer Grund"/>{" "}
@@ -308,6 +311,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
           { wert: "verschluesselt", titel: "Verschlüsselt (empfohlen)", satz: "Nur mit Passwort oder Notfallblatt lesbar.", icon: <ShieldCheck size={18}/> },
           { wert: "lesbar", titel: "Lesbar", satz: "Unterlagen liegen offen beim Speicherort.", icon: <TriangleAlert size={18}/> },
         ]}/>
+        {umziehbar(z) && <div className="button-row"><button type="button" className="button secondary" disabled={busy} onClick={() => setPw({ zweck: "notfall" })} data-notfall-neu>Neuer Notfallschlüssel …</button><InfoPopover label="Neuen Notfallschlüssel erklären" text={"Wenn dein Notfallblatt weg ist oder es jemand gesehen hat.\n• Du gibst das Passwort deiner Sicherung ein, es bleibt gleich.\n• Danach kommt das neue Blatt, und die App sichert gleich neu.\n• Das alte Blatt behalten, bis diese Sicherung fertig ist."}/></div>}
       </section>
       {zeigeSynchron && <section className="entscheid-block" data-block="modus">
         <span className="ui-heading-help"><h3><FolderSync size={17}/> Nur sichern oder synchron halten?</h3><InfoPopover label="Nur sichern oder synchron halten erklären" text={ZWEITER_ORT_HILFE.modus}/></span>
@@ -318,11 +322,12 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
         {modus === "synchron" && z.modus === "synchron" && <p className="fine-print" data-zweiter-ort-synchron>Abgleich unter „Gemeinsame Festplatte“ – die Sicherung läuft trotzdem mit.</p>}
       </section>}
       <p className="fine-print" data-zweiter-ort-mehr>Eingerichtet {zeit(z.angelegt)}{z.letzteGelungen ? ` · letzte Sicherung „${z.letzteGelungen.ordner}“` : ""}. <button type="button" className="text-button" disabled={busy} onClick={() => void beenden()} data-zweiter-ort-beenden>Sicherung an diesem Ort beenden</button></p>
+      {(z.geraet?.letzte || kopien || z.geraet?.ausgelassen) && <p className="fine-print" data-kopie-geraet-zeile>{z.geraet?.letzte && <span data-zweiter-ort-geraet>Kopie auf dem Gerät: {z.geraet.letzte.ok ? `zuletzt ${zeit(z.geraet.letzte.zeit)}` : "nicht gelungen"}. </span>}{kopien ? <span data-kopien-geraet>Kopien auf diesem Gerät: {gross(kopien)}. </span> : null}{z.geraet?.ausgelassen ? <span data-kopie-ausgelassen>{z.geraet.ausgelassen}</span> : null}</p>}
     </section>}
     {mehr}
   </MehrMoeglichkeiten>
-  {pw && <PasswortNeuDialog synchron={pw.zweck === "synchron" || !!pw.vorhanden} vorhanden={pw.vorhanden} onLos={(p) => void pwLos(p)} onClose={() => { setPw(null); if (z) { setArt(z.verschluesselt ? "verschluesselt" : "lesbar"); setModus(z.modus); } }}/>}
-  {notfall && <NotfallblattDialog notfall={notfall.notfall} ordner={notfall.ordner} erstellt={notfall.erstellt} appVersion={appVersion} onDrucken={onDrucken} onClose={() => setNotfall(null)}/>}
+  {pw && <PasswortNeuDialog synchron={pw.zweck !== "einrichten" || !!pw.vorhanden} vorhanden={pw.vorhanden} onLos={(p) => void pwLos(p)} onClose={() => { setPw(null); if (z) { setArt(z.verschluesselt ? "verschluesselt" : "lesbar"); setModus(z.modus); } }}/>}
+  {notfall && <NotfallblattDialog notfall={notfall.notfall} ordner={notfall.ordner} erstellt={notfall.erstellt} appVersion={appVersion} neu={!!notfall.neu} onDrucken={onDrucken} onClose={() => { const n = notfall.neu; setNotfall(null); if (n) void sichern(n); }}/>}
   </>;
 }
 

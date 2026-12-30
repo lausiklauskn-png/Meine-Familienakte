@@ -85,7 +85,7 @@ export function eingangOffenSkript() {
     if (localStorage.getItem("probe-werkstand")) return;
     if (localStorage.getItem("familienakte-eingang-zeilen-v1") === null) localStorage.setItem("familienakte-eingang-zeilen-v1", "offen");
     // Sicherung einfach (04.12.2026): „Mehr Möglichkeiten“ ist ab Werk zu; die älteren Proben arbeiten mit den Knöpfen darin.
-    if (localStorage.getItem("familienakte-mehr-moeglichkeiten-v1") === null) localStorage.setItem("familienakte-mehr-moeglichkeiten-v1", "offen");
+    if (localStorage.getItem("probe-mehr-offen") === null) localStorage.setItem("probe-mehr-offen", "1");
     // 2.28.136: Einstellungen sind eine Liste, ab Werk zugeklappt; die älteren Proben arbeiten mit den Karten darin.
     if (localStorage.getItem("familienakte-einst-offen-v1") === null) localStorage.setItem("familienakte-einst-offen-v1", "alle");
     const k = JSON.parse(localStorage.getItem("familienakte.klapp.v1") || "{}") || {};

@@ -40,7 +40,7 @@ function satz(l: Eintrag[]): string {
   const n = l.filter((e) => !e.nurHinweis).length, s = l.filter((e) => e.v.jahr).length, p = l.length - n - s;
   return [n && `${n} ${n === 1 ? "Betrag passt" : "Beträge passen"} nicht zum erkannten Text`, s && `${s} in der Steuermappe`, p && `${p} bitte selbst vergleichen`].filter(Boolean).join(" · ");
 }
-const HILFE = "Die App vergleicht gespeicherte Beträge mit dem Text, den sie aus dem Brief gelesen hat. Früher fehlte bei Zahlen ohne Punkt manchmal vorn ein Stück, aus 2150,00 wurde 150,00.\nAngehakt ist, was eindeutig ist. Vergleiche die anderen selbst. Geändert wird erst mit „Übernehmen“, danach geht „Rückgängig“.\nWas du selbst geändert hast, bleibt. Beträge in der Steuermappe zeigt die App nur, dort änderst du sie selbst.\nSpäter findest du es in der Bibliothek unter „Filter“.";
+const HILFE = "Die App vergleicht gespeicherte Beträge mit dem Text, den sie aus dem Brief gelesen hat. Früher fehlte bei Zahlen ohne Punkt manchmal vorn ein Stück, aus 2150,00 wurde 150,00.\nAngehakt ist nur, wo vorn sicher ein Stück fehlt. Alles andere vergleichst du selbst, auch „Alle“ hakt es nicht an. Geändert wird erst mit „Übernehmen“, danach geht „Rückgängig“.\nWas du selbst geändert hast, bleibt. Beträge in der Steuermappe zeigt die App nur, dort änderst du sie selbst.\nSpäter findest du es in der Bibliothek unter „Filter“.";
 
 /** `lauf` > 0: vom Nutzer gestartet (zählt hoch); 0 = die eine stille Prüfung nach dem Update. */
 export function BetraegeNachrechnen({ handle, lauf, onGeaendert, onOeffnen, onSteuer, onZu }: { handle: FileSystemDirectoryHandle; lauf: number; onGeaendert: () => Promise<void>; onOeffnen: (id: string) => void; onSteuer: () => void; onZu: () => void }) {

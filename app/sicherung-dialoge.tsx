@@ -49,7 +49,7 @@ function blattDrucken(text: string, drucken: () => void) {
   try { drucken(); } finally { setTimeout(aufraeumen, 60000); }
 }
 
-export function NotfallblattDialog({ notfall, ordner, erstellt, appVersion, onDrucken, onClose }: { notfall: string; ordner: string; erstellt: string; appVersion: string; onDrucken: () => void; onClose: () => void }) {
+export function NotfallblattDialog({ notfall, ordner, erstellt, appVersion, onDrucken, onClose, neu = false }: { /** ersetzt ein früheres Blatt */ neu?: boolean; notfall: string; ordner: string; erstellt: string; appVersion: string; onDrucken: () => void; onClose: () => void }) {
   const [bestaetigt, setBestaetigt] = useState(false); const [meldung, setMeldung] = useState("");
   const text = notfallblattText({ notfall, ordner, createdAt: erstellt, appVersion });
   const speichern = async () => {
@@ -59,8 +59,9 @@ export function NotfallblattDialog({ notfall, ordner, erstellt, appVersion, onDr
   const kopieren = async () => { try { await navigator.clipboard.writeText(notfall); setMeldung("Notfallschlüssel kopiert."); } catch { setMeldung("Kopieren nicht möglich – bitte abschreiben."); } };
   return <div className="modal-backdrop" role="presentation">
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="notfallblatt-titel" data-notfallblatt>
-      <div className="modal-head"><div><span className="badge success">Sicherung fertig</span><h2 id="notfallblatt-titel">Notfallblatt</h2></div></div>
+      <div className="modal-head"><div><span className="badge success">{neu ? "Neuer Schlüssel" : "Sicherung fertig"}</span><h2 id="notfallblatt-titel">Notfallblatt</h2></div></div>
       <p>Die Sicherung <strong>{ordner}</strong> ist verschlüsselt. Dieser Schlüssel öffnet sie auch, wenn das Passwort vergessen ist. <strong>Er wird nur jetzt angezeigt.</strong></p>
+      {neu && <p data-notfall-altes-blatt><strong>Altes Blatt behalten, bis die nächste Sicherung fertig ist.</strong> Was schon gesichert ist, geht nur mit dem alten Schlüssel oder dem Passwort auf.</p>}
       <p className="notfall-schluessel" data-notfall-schluessel>{notfall}</p>
       <div className="button-row">
         <button className="button secondary" onClick={() => blattDrucken(text, onDrucken)} data-notfall-drucken><Printer size={16}/> Drucken</button>

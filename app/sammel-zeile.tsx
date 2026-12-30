@@ -50,6 +50,8 @@ export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, s
   const da = useMemo(() => { const weg = new Set(zu); return liste.filter((e) => !weg.has(e.id)); }, [liste, zu]);
   const gruppen = useMemo(() => { const m = new Map<string, E[]>(); for (const e of da) { const g = e.gruppe || ""; m.set(g, [...(m.get(g) || []), e]); } return [...m]; }, [da]);
   const waehlbar = useMemo(() => da.filter((e) => !e.nurHinweis), [da]);
+  /** 2.28.152: was nicht vorgewählt ist (von dir geändert, nicht eindeutig), hakt auch „Alle“ nicht an – nur ein Tipp auf den Eintrag selbst */
+  const klar = useMemo(() => waehlbar.filter((e) => !e.ab), [waehlbar]), einzeln = waehlbar.length - klar.length;
   const wahl = useMemo(() => new Set(waehlbar.filter((e) => anders.get(e.id) ?? !e.ab).map((e) => e.id)), [waehlbar, anders]);
   const [gezeigt, mehrZeigen] = useSeiten(da.length, marke);
   const setWahl = (w: Set<string>) => setAnders(new Map(da.map((e) => [e.id, w.has(e.id)])));
@@ -72,9 +74,9 @@ export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, s
       {waehlbar.length > 0 && <button type="button" className="button primary" aria-busy={laeuft || undefined} {...sperrKnopf(!wahl.size ? { grund: `Erst auf „Ansehen“ tippen und mindestens ${wort[0] === "Frist" || wort[0] === "Unterlage" ? `eine ${wort[0]}` : `einen ${wort[0]}`} anhaken.`, ziel: () => setAuf(true) } : null, los)} data-sz-los>{knopf}{wahl.size < waehlbar.length || onZu ? ` (${wahl.size})` : ""}</button>}
       <button type="button" className="icon-button" aria-label="Zeile schließen" title="Zeile schließen – für diese Einträge erscheint sie nicht mehr" onClick={schliessen} data-sz-schliessen><X size={16}/></button>
     </div>
-    {auf && <>{waehlbar.length > 0 && <div className="vorbild-reihe"><Haken ids={waehlbar.map((e) => e.id)} wahl={wahl} setWahl={setWahl} marke="alle">Alle ({wahl.size} gewählt)</Haken></div>}
+    {auf && <>{waehlbar.length > 0 && <div className="vorbild-reihe">{klar.length > 0 && <Haken ids={klar.map((e) => e.id)} wahl={wahl} setWahl={setWahl} marke="alle">Alle ({wahl.size} gewählt)</Haken>}{einzeln > 0 && <small data-sz-einzeln>{klar.length ? `${einzeln} nicht dabei, bitte einzeln anhaken` : "Bitte einzeln anhaken"}</small>}</div>}
       <ul className="vorbild-liste" data-sz-liste>{gruppen.map(([g, l]) => { if (!g) return (darunter ? l.slice(0, gezeigt) : l).map(zeile); const ist = offen.includes(g); return <li key={g} data-sz-gruppe={g}>
-        <div className="nachtrag-gruppe"><Haken ids={l.map((e) => e.id)} wahl={wahl} setWahl={setWahl} marke="gruppe"><span className="vorbild-titel" title={g}>{g}</span></Haken>
+        <div className="nachtrag-gruppe"><Haken ids={(l.some((e) => !e.ab) ? l.filter((e) => !e.ab) : l).map((e) => e.id)} wahl={wahl} setWahl={setWahl} marke="gruppe"><span className="vorbild-titel" title={g}>{g}</span></Haken>
           <button type="button" className="text-link" aria-expanded={ist} aria-label={`${ist ? "Zuklappen" : "Aufklappen"}: ${g}`} onClick={() => setOffen(ist ? offen.filter((x) => x !== g) : [...offen, g])} data-sz-auf>{menge(l.length)} {ist ? <ChevronDown size={16} aria-hidden="true"/> : <ChevronRight size={16} aria-hidden="true"/>}</button></div>
         {ist && <ul className="nachtrag-briefe">{l.map(zeile)}</ul>}
       </li>; })}{darunter && gezeigt < da.length && <li><WeitereAnzeigen gezeigt={gezeigt} gesamt={da.length} onMehr={mehrZeigen}/></li>}</ul></>}

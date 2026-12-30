@@ -9,7 +9,7 @@ import { BACKUP_IM_BACKUP, BEHALTEN, bleibtWegenFehlender, GLEICHER_SPEICHER, MA
 import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { datentraegerLaden, ortText } from "./datentraeger";
-import { schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
+import { notfallErneuern, schluesselExportieren, schluesselImportieren, tresorAnlegen, tresorOeffnen, type SicherungsKopf } from "../lib/sicherung-krypto";
 import { altePasst, bestandGelesen, bestandVerloren, bestandZurueck, darfSelbstSichern, erwartet, geschrumpft, vollste, zahlAusFingerabdruck, type Bestand } from "../lib/bestand";
 import { androidApp, bestandMerker, bestandSetzen, geloeschtLautProtokoll, sicherungAufgehoben, standGewechselt, type LocalVaultData, isBrowserVault, registerRettung, rettungBelegeSetzen, sicherungAnsehen, type RegisterRettung, fileChecksum, folderPickerSupported, getVaultSummary, istProTresorOrdner, readLocalVaultData, sicherungEnthalten, sicherungNachpruefen, writeFullFamilyBackup, type SicherungsFortschritt } from "./local-vault";
 import { fristAbgelaufen, mitFrist, NativerOrdner, istNativerOrdner, ordnerFehlerText, ordnerPlugin } from "./nativer-ordner";
@@ -528,6 +528,20 @@ async function sichernLauf(akte: FileSystemDirectoryHandle, appVersion: string, 
   }
 }
 
+/** 2.28.152 (Klaus, Vorbild Private Akte): neuer Notfallschlüssel mit dem Passwort der Sicherung. Danach ist eine Sicherung fällig, damit auch am Speicher eine liegt, die er öffnet; bis dahin gilt dort das alte Blatt.
+ *  Nicht während einer Sicherung: sie trüge am Ende noch den alten Kopf. „Synchron halten“ teilt sich den Kopf mit anderen Geräten, dort gibt es den Knopf nicht (`umziehbar`). */
+export async function notfallNeu(passwort: string): Promise<{ ort: ZweiterOrt; notfall: string }> {
+  if (demoActive()) throw new Error("In der Demo gibt es keine Sicherung.");
+  const tun = async (frei: unknown) => {
+    if (!frei || laeuft) throw new Error("Es läuft gerade eine Sicherung. Bitte warten, bis sie fertig ist.");
+    const z = await zweiterOrtLesen(); if (!z || !umziehbar(z)) throw new Error("Es ist keine verschlüsselte Sicherung eingerichtet.");
+    const { kopf, notfall } = await notfallErneuern(z.kopf!, passwort).catch((e) => { throw e instanceof Error && e.message === "PASSWORT_FALSCH" ? new Error("Das Passwort passt nicht zu deiner Sicherung. Es wurde nichts geändert.") : e; });
+    // Der Stand gilt als geändert, die Zahl der Unterlagen darin bleibt: an ihr erkennt die App einen Verlust.
+    const l = z.letzteGelungen, ort: ZweiterOrt = { ...z, kopf, letzteGelungen: l && { ...l, fingerabdruck: ["neuer-notfallschluessel", ...l.fingerabdruck.split("|").slice(1)].join("|") } };
+    await merken(ort); window.dispatchEvent(new Event("familienakte:zweiter-ort")); return { ort, notfall };
+  };
+  return globalThis.navigator?.locks ? navigator.locks.request(SPERRE, { ifAvailable: true }, tun) : tun(true);
+}
 /** Zweiten Ort beenden: die Sicherungen dort bleiben liegen; nur dieses Gerät vergisst Ort und Schlüssel. */
 export async function zweiterOrtBeenden() {
   sitzungsHandle = null;

@@ -74,6 +74,8 @@ export type CockpitCaseItem = {
   objects: CockpitReference[];
   organisations: CockpitReference[];
   documents: CockpitReference[];
+  /** 2.28.152: hier wartet wirklich etwas – eine offene Aufgabe oder bestätigte Frist, die am Vorgang selbst oder an einer seiner Unterlagen hängt (nicht nur an derselben Person) */
+  offen: boolean;
   nextTask: CockpitTodoItem | null;
   nextDeadline: CockpitPriorityItem | null;
   sensitive: boolean;
@@ -401,6 +403,9 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
   });
 
   const caseRecords = input.records.filter((record): record is Extract<FamilyRecordUnion, { recordType: "case" }> => record.recordType === "case" && !["erledigt", "archiviert"].includes(record.status));
+  const nachbarn = new Map<string, Set<string>>(), dokIds = new Set(input.documents.map((d) => d.id));
+  for (const r of input.relations) for (const [a, b] of [[r.fromId, r.toId], [r.toId, r.fromId]]) { let s = nachbarn.get(a); if (!s) nachbarn.set(a, s = new Set()); s.add(b); }
+  const amVorgang = (id: string) => { const nah = nachbarn.get(id) || new Set<string>(), aus = new Set(nah); for (const n of nah) if (dokIds.has(n)) for (const x of nachbarn.get(n) || []) aus.add(x); return aus; };
   const cases: CockpitCaseItem[] = caseRecords.map((record) => {
     const sensitive = sensitiveIds.has(record.id);
     const connectedToCase = connectedFamilyIds(record.id, input.relations, 3);
@@ -421,8 +426,9 @@ export function buildFamilyCockpit(input: FamilyCockpitInput): FamilyCockpitSnap
       nextTask: caseTasks[0] || null,
       nextDeadline: caseDeadline ? prioritaetJe.get(caseDeadline.id) || null : null,
       sensitive,
+      offen: caseSchedules.some((item) => !brief.get(item.id) && (amVorgang(record.id).has(item.id))),
     };
-  }).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }).sort((a, b) => Number(b.offen) - Number(a.offen) || b.updatedAt.localeCompare(a.updatedAt));
 
   const objects: CockpitObjectItem[] = input.records.filter((record): record is Extract<FamilyRecordUnion, { recordType: "object" }> => record.recordType === "object").map((record) => {
     const related = contextIds(record.id, input.relations, 2);
