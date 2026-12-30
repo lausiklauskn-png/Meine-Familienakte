@@ -2,29 +2,29 @@
   "hinweis": "Bausteine aus Workflow PDF Pro; nur mit tools/wfpdf-pro-nachziehen.mjs, nie von Hand ändern.",
   "quelle": "lausiklauskn-png/Workflow-PDF-Pro",
   "pfad": "native/",
-  "commit": "66e0cf547a20c545f599ba32dbffb6077f1a5ff4",
+  "commit": "294e9ad42a2e620107a5cc8667a01fabc8a8546b",
   "dateien": {
     "pro-pdf-rein.js": "e0ad3d257e825dfdfd39a5a0584f6a906fc232a2ce53c5d117acdd98636bc828",
-    "native-pdf-rein.js": "c900796f92bdecd9ef35bebc4b5d220813a5cf3d3c36fd5476fd53c02e3885b0",
-    "pro-markieren.js": "955d5fb8bf4361840f98dae818197deb3180bc9dfffb9abee281767493b0c425",
-    "pro-markieren.css": "840f6a387e3946b5e486e2d417b93b0af920452939dd15b498a396eee4dd8b77",
+    "native-pdf-rein.js": "abfff93752fa7c527713312d6615e0932d7b9e76cdde33a367cb3963eaa2cb0e",
+    "pro-markieren.js": "f866f3aa70546a6d71eb7100a5002e525cfc9aeccf25dfde504cc708db9a1405",
+    "pro-markieren.css": "404aae9ae2e53115716ba843085cc5c6a31cf95eaefbbfd1a69417a290f9baaf",
     "pro-ziehen.js": "2f66bdf34bd39fed8b0aff16ba570c968ef2a015f7dec961a810301062cb21ea",
     "pro-zusammen.js": "82cce920bc260f0be661542092f09771c2804626a65ca84f786c5b0f6587534f",
     "pro-zusammen.css": "e527dd4e83924a6bbb3bea8813c093f99940251fff7a895b9c6dc553399ebcb8",
-    "native-dokument.js": "01035e04f24f1c6324f3cbcfd9b00762a9cc570f6209dd8b7249b9f0dc8d2a11",
-    "native-dokument.css": "3c470e6a14def24422527038381302ea4cc9890b02f807c84836a1a39e968805",
+    "native-dokument.js": "64b58e25a7f34d4cefe3cd274e41cd0d7274698ec23e1a799a720504c2ac330a",
+    "native-dokument.css": "43dfeaa99d890427a5651c0fe234151267aa9d1d1e42ab7e488dc1c3b6f92a10",
     "native-scan-gerade.js": "c99e570e9f4976bc6182869b64289ee670bc1b25f093a0e6501c2b44cee26fea",
     "native-seiten-gerade.js": "31ec0610b81f2744d456fcc6c44654c53d945394326cd3fbc5bcee7b35cf7281",
     "schriften/NotoSansArabic-Regular.ttf": "252629ca0e87b6233851249b8cbf7b43445211a8caf199f1b306a19202251508",
     "schriften/OFL-NotoSansArabic.txt": "07fc70bfeb985cc1a87a8587d0a0c80bab11c86c9dc3fd95b6f0cb332f983e96",
-    "pro-text-aendern.js": "0570933179eab9b15919cd0765858876db47d90d09b49efc3895e3117890518b",
-    "pro-text-aendern.css": "9364d32255a6434da70c76e0c12d5cda135f01cd4af9ed735d4f7ec7b13ccb8a",
-    "textkern/text-kern.js": "4e64477f85f14cc0dc0d8fb0baeb13a38df5bd5df94a26402824f99ab60c7427",
-    "textkern/text-bild.js": "02724392699e34540599ce73cdddf85d1ab0a6e8cc51c76e2d5749c4be76cce5",
-    "textkern/text-aendern.js": "97584bf17e9332f89373ae1025dd1b5d73802afdba4fcdd83c9bb1dcb1c7aa32",
+    "pro-text-aendern.js": "95de7c7d6202c53d021fdfb5c275573df0e88b6ef5525aad68f63de0bd1793fc",
+    "pro-text-aendern.css": "7f24028c0ca6e2416a25e9cbf788bd281deafd4a310d02a2c37533b65ff4cc48",
+    "textkern/text-kern.js": "cb4b14eb872f60838668ace991fc5ec884ca50481b390992ff5b6fa7bdde2db4",
+    "textkern/text-bild.js": "c0d899a1f67e292aa61fe2d112e9240f6efc53bd04ad105643d7c1760561f732",
+    "textkern/text-aendern.js": "69cd65e9ba050970ebb86374b48786b19afc4cb10779956f0462ce170ca71874",
     "textkern/text-umgebung.js": "1f743fea8d593c4320ff745a5d6d374cc986300de3daa2e076f934fb98327008",
-    "textkern/HERKUNFT.json": "3a0fa336edc818e41374274fb96e1856c7bf6e8265b0455eae10121f1109205a",
-    "textkern/SCHNITTSTELLE.md": "ff7406a4aba0ddb8afb2eb6b02130cdd4869c3ecbf62a91a3ed87f4bccfad0d5",
+    "textkern/HERKUNFT.json": "9fcdfe62ce47ed57e3f8e4e874b3c324b7dee1890b5799c8f2a6553a3545a349",
+    "textkern/SCHNITTSTELLE.md": "6c7a58e03c1ed2d560694d8547c6b3ca64acfa20edadf2d01bf69e347e45feae",
     "textkern/schriften/LiberationSans-Regular.ttf": "4659bc0c58c5028dd488ec928d41d9265db43d9b669fc14ca8b0832daca7b144",
     "textkern/schriften/LiberationSans-Bold.ttf": "3973aa5054fb467dd5627245d3dc82e37bf16fe075756156a570455871351582",
     "textkern/schriften/LiberationSans-Italic.ttf": "830c5fa600505fb4c1a271b4271c53c44bae43f492b2a240d0e98a3a7a380121",
@@ -43,12 +43,12 @@
     "textkern/schriften/Carlito-BoldItalic.ttf": "b32928186c119599e03ca6a1ffc680fdcb7fac95772f4b95d989cf6cd3861517",
     "textkern/schriften/OFL-Liberation.txt": "f32df582a2aab128c07b2f7e36e7b928dc5f6bd82657b905c04f91459f9e5cf9",
     "textkern/schriften/OFL-Carlito.txt": "207ec1cf5426235729d4a5b869377e41b6aacf17abd181480096a1a05ef80b65",
-    "schreiben.js": "cb754ddcf76c87cad0d86ce97450ec54996540abeddeefa198e779b250599687"
+    "schreiben.js": "32c48f7835e38e1dd5fc6325bb1e077f16cc781a255d60f1bb4896f51676df84"
   },
   "ausschnitte": {
     "schreiben.js": {
       "aus": "native-ocr.js",
-      "quelle": "7144784f7f96186bef541c65abe4b884f5cfd6a831b304e7a0f3c7db300a28e2"
+      "quelle": "24f73bd144812e7823ba757cb89f22d4924dbff17d8de6bcd39d927797c36dce"
     }
   }
 }
