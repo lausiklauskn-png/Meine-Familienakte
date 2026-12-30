@@ -38,7 +38,7 @@ const fernLesen = (k: string, g: string, f: string) => tx<{ summe: string; inhal
 // ---------- Schlüssel ----------
 const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b as ArrayBuffer)].map((x) => x.toString(16).padStart(2, "0")).join(""), sha = async (b: Uint8Array | string) => hex(await crypto.subtle.digest("SHA-256", (typeof b === "string" ? enc.encode(b) : b) as BufferSource));
 const hkdf = async (geheim: Uint8Array, salz: string, wozu: string, bytes = 32) => new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: enc.encode(salz), info: enc.encode(wozu) }, await crypto.subtle.importKey("raw", geheim as BufferSource, "HKDF", false, ["deriveBits"]), bytes * 8));
-type Bund = { fach: string; token: string; inhalt: CryptoKey; namen: CryptoKey; server: string };
+type Bund = { fach: string; token: string; inhalt: CryptoKey; namen: CryptoKey; server: string; /** Wer über die vier Ziffern kam, hat weniger Platz (Bytes); der Server nennt ihn */ platz?: number };
 type Kopplung = { geheim: Uint8Array; server: string; /** Code der App, mit dem die Geräte verbunden sind; leer bei Name und eigenem Code */ appCode: string };
 /** Der lange Schlüssel aus dem Portemonnaie-Abgleich dieses Geräts (portemonnaie/src/abgleich.ts), oder null: nicht verbunden. */
 async function kopplung(kennung: string): Promise<Kopplung | null> {
@@ -69,7 +69,7 @@ async function gut<T>(r: Response): Promise<T> { const d = await r.json().catch(
 const pfad = (b: Bund, name = "") => `/tuer/${b.fach}${name ? `/teil/${name}` : ""}`;
 /** Was auf dem Server liegt. Gibt es das Fach noch nicht, wird es neben dem des Portemonnaies angelegt. */
 async function liste(b: Bund, k: Kopplung): Promise<Map<string, number>> {
-  const lies = async () => new Map(Object.entries((await gut<{ teile: Record<string, number> }>(await ruf(b, pfad(b), { token: b.token }))).teile));
+  const lies = async () => { const d = await gut<{ teile: Record<string, number>; platz?: number }>(await ruf(b, pfad(b), { token: b.token })); b.platz = d.platz; return new Map(Object.entries(d.teile)); };
   try { return await lies(); } catch (e) { if (!(e instanceof Satz && e.art === "fach")) throw e; }
   const p = "private-akte-abgleich-1", haupt = { fach: hex(await hkdf(k.geheim, p, "fach", 16)), token: hex(await hkdf(k.geheim, p, "token")) }, r = await ruf(b, `/${haupt.fach}/tuer`, { method: "POST", json: { fach: b.fach, token: b.token }, token: haupt.token }); if (r.status !== 409) await gut(r); return lies();
 }
@@ -196,8 +196,9 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
     const menge = offen.reduce((n, s) => n + groesse(s), 0);
     if (offen.length && sparen && menge > MOBIL_FREI) sagen("", { geben: offen.length, wartetWlan: fortschritt.wartetWlan + menge });
     else if (offen.length) await (offen.length > 3 || menge > 5_000_000 ? mitDienst : async (_o: unknown, f: (a: { stand: (t: string, n?: number, g?: number) => void; signal: AbortSignal }) => Promise<void>) => f({ stand: () => undefined, signal: new AbortController().signal }))({ art: "abgleich", titel: "Briefe gehen zum anderen Gerät" }, async (a) => {
-      let blieb = 0, liegt = Object.values(m.dateien).reduce((n, e) => n + e.bytes, 0);
-      for (const [i, s] of offen.entries()) { if (a.signal.aborted || liegt > FENSTER || !(await istAn(id))) { blieb += offen.length - i; break; } const text = `Schickt Brief ${i + 1} von ${offen.length} …`; sagen(text, { geben: offen.length - i }); a.stand(text, i, offen.length);
+      // Höchstens die Hälfte des Platzes: das andere Gerät braucht ihn auch, sonst stünde der Abgleich
+      const fenster = Math.min(FENSTER, (b.platz || Infinity) / 2); let blieb = 0, liegt = Object.values(m.dateien).reduce((n, e) => n + e.bytes, 0);
+      for (const [i, s] of offen.entries()) { if (a.signal.aborted || (liegt && liegt + groesse(s) > fenster) || !(await istAn(id))) { blieb += offen.length - i; break; } const text = `Schickt Brief ${i + 1} von ${offen.length} …`; sagen(text, { geben: offen.length - i }); a.stand(text, i, offen.length);
         const d = docVon.get(s)!, f = d.checksum === s ? await dokumentDateiOderNull(handle, d) : await originalDatei(handle, d.original!).catch(() => null); if (!f || await fileChecksum(f) !== s) { blieb++; continue; /* z. B. Pro-Tresor zu: beim nächsten Mal */ } const teile = await legeDatei(b, s, f, da); m.dateien[s] = { teile, bytes: f.size, am: Date.now() }; liegt += f.size; await merken(id, m); /* sonst räumte sie nach einem Abbruch niemand weg */ }
       sagen("", { geben: blieb }); });
     m.zuletzt = Date.now(); m.fehler = ""; await merken(id, m);
