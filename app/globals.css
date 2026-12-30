@@ -5179,3 +5179,81 @@ html.portemonnaie-offen { overflow: hidden; }
 html.portemonnaie-offen :is(.ki-fab, .seitenleiste, .kl-menue) { display: none; }
 @media print { .pm-ort { position: static; } html.portemonnaie-offen #root { display: none; } }
 .pm-warten { display: grid; justify-items: center; gap: .5rem; padding: .25rem .75rem; } .pm-warten > .icon-button { justify-self: end; } .pm-warten > p { margin: 1.5rem 0 0; }
+
+/* ---------- Mappen (2.28.153) ---------- */
+.mappen { display: grid; gap: 8px; }
+.mappen-oben { display: flex; gap: 8px; align-items: center; }
+.mappe-suche { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 17px; background: #fff; color: var(--muted); }
+.mappe-suche input[aria-label] { flex: 1; width: auto; min-width: 0; height: 30px; min-height: 0; margin: 0; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; font-size: .95rem; }
+.mappe-suche input[aria-label]:focus { outline: none !important; }
+.mappe-suche:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
+.mappe-reihe { display: flex; flex-wrap: wrap; gap: 6px; }
+.mappen-personen { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.mappe-wahl { flex: none; max-width: 100%; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 1px solid var(--line); border-radius: 15px; background: #fff; color: var(--navy); font: inherit; font-size: .88rem; cursor: pointer; }
+.mappe-wahl > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mappe-wahl small { flex: none; color: var(--muted); font-size: .78rem; }
+.mappe-wahl.an { border-color: var(--navy); background: var(--navy); color: #fff; }
+.mappe-wahl.an small { color: #d9e6ef; }
+.mappe-wahl.neu { border-style: dashed; }
+.mappen-neue { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.mappen-neue-kopf { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; padding: 2px 6px 2px 12px; border: 0; background: none; color: var(--navy); font: inherit; font-size: .92rem; text-align: left; cursor: pointer; }
+.mappen-knopf { flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; font-size: .84rem; font-weight: 700; }
+.mappen-neue ul { list-style: none; margin: 0; padding: 0; }
+.mappen-neue li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 5px 8px 5px 12px; border-top: 1px solid var(--line); }
+.mappen-neue .akten-datei-titel { grid-area: auto; }
+.mappen-neue li > small { grid-column: 1; color: var(--muted); font-size: .82rem; }
+.mappen-neu-tun { grid-area: 1 / 2 / span 2; display: flex; align-items: center; gap: 6px; }
+.mappen-zwei { display: grid; grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr); gap: 10px; align-items: start; }
+.app-shell .mappen-links, .app-shell .mappen-rechts { padding: 6px; }
+.mappen-links .akten-baum { max-height: max(22rem, calc(var(--fenster) - 15rem)); overflow-y: auto; overscroll-behavior: contain; }
+.mappen-links .akten-name { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.mappen-kopf { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px; }
+.app-shell .mappen-kopf h2 { flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 6px; margin: 0; font-size: 1.05rem; }
+.mappen-kopf h2 > small { flex: 0 2 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-weight: 400; font-size: .84rem; }
+.mappen-kopf h2 > small:empty { display: none; }
+.mappen-kopf h2 > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mappen-name { cursor: text; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.app-shell .mappen-name-feld { flex: 1; min-width: 0; max-width: 26rem; height: 32px; min-height: 0; padding: 0 8px; font-size: 1.02rem; font-weight: 700; }
+.mappen-zurueck { display: none; }
+.mappen-waehlen { margin: 0; padding: 10px; }
+.mappe-schild { position: relative; justify-self: start; min-width: 0; max-width: 100%; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; border: 1px solid #bfe0dd; border-radius: 12px; background: var(--teal-soft); color: #07605c; font: inherit; font-size: .8rem; line-height: 1; cursor: pointer; }
+.mappe-schild::after { content: ""; position: absolute; inset: -5px 0; }
+.mappe-schild > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.mappe-schild.unsicher { border-color: #efd9a4; background: #fff7e3; color: #7a5200; }
+span.mappe-schild { cursor: default; }
+.akten-datei.mit-schild { grid-template-columns: 32px minmax(0, 1fr) auto fit-content(11rem) auto; }
+.akten-datei.mit-schild > .mappe-schild { justify-self: end; }
+.library-zeile-bereich.mit-schild { display: flex; min-width: 0; padding: 0; background: none; border: 0; }
+.modal.mappe-blatt { width: min(34rem, calc(100vw - 24px)); max-height: calc(var(--fenster) - 24px); overflow-y: auto; padding: 12px; }
+.mappe-blatt .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 0 6px; padding: 0; }
+.mappe-blatt .modal-head .icon-button { flex: none; margin: 0; }
+.app-shell .mappe-blatt .modal-head h2, .mappe-blatt .modal-head h2 { min-width: 0; margin: 0; font-size: 1.02rem; overflow-wrap: anywhere; }
+.modal-backdrop.mappe-hinten { z-index: 130; }
+.vorschau-mappe { display: flex; margin-top: 4px; }
+.mappe-frage { margin: 0 0 8px; color: #7a5200; font-size: .88rem; }
+.mappe-teil { display: grid; gap: 6px; margin-top: 8px; }
+.mappe-wort { color: var(--muted); font-size: .8rem; }
+.mappe-blatt select { height: 32px; min-height: 0; max-width: 100%; padding: 0 8px; }
+.mappe-neu { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mappe-neu label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mappe-weitere-liste { list-style: none; margin: 0 0 10px; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.mappe-weitere-liste label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; align-items: center; min-height: 36px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+.mappe-weitere-liste li:last-child label { border-bottom: 0; }
+.mappe-weitere-liste label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mappe-weitere-liste label > small { grid-column: 2; color: var(--muted); font-size: .82rem; }
+.ordnen-meldung.mit-mehr { flex-wrap: wrap; }
+.ordnen-mehr { flex-basis: 100%; display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid currentColor; }
+.ordnen-mehr > span { flex: 1; min-width: 0; }
+@media (max-width: 760px) {
+  /* Handy: erst alle Mappen, dann die eine – nie beides untereinander */
+  .mappen-zwei { grid-template-columns: minmax(0, 1fr); }
+  .mappen[data-hier] .mappen-links, .mappen:not([data-hier]) .mappen-rechts, .mappen[data-hier] .mappen-neue { display: none; }
+  .mappen-zurueck { display: inline-flex; flex: none; }
+  .mappen-links .akten-baum, .mappen-rechts .akten-dateien { max-height: none; }
+  .mappen-neue li { grid-template-columns: minmax(0, 1fr); } .mappen-neu-tun { grid-area: auto; padding-top: 4px; }
+  .akten-datei.mit-schild { grid-template-columns: 28px minmax(0, 1fr) fit-content(9rem) auto; grid-template-areas: "w t t m" "w d s m"; }
+  .ordnen-meldung.mit-mehr { left: 8px; right: 76px; width: auto; max-width: none; }
+  .akten-datei.mit-schild > .mappe-schild { grid-area: s; }
+  .modal-backdrop.mappe-hinten { place-items: end stretch; align-items: end; padding: 0; }
+  .modal.mappe-blatt { width: 100%; max-width: none; border-radius: 16px 16px 0 0; max-height: 88vh; }
+}

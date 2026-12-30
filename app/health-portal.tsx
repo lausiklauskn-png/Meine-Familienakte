@@ -181,6 +181,9 @@ import { pdfHerkunft } from "./pdf-herkunft";
 import { useFingerabdruckListe } from "./fingerabdruck-liste";
 import { absenderAusNotiz, type AktenEintrag } from "../lib/aehnlich-in-akte";
 import { PersonenAnsicht, personVorwaehlen } from "./personen-ansicht";
+import { MAPPEN_HILFE, MappeSchild, MappenRahmen, MappenSeite, WeitereFenster, useMappen, type MappenAenderung, type MappenKontextWert, type MappenTun } from "./mappen-seite";
+import { bereichFuerGruppe, mappenFelder, mappenRechnen, weitereDesAbsenders, type MappenZiel } from "../lib/mappen";
+import { akteFahrzeuge } from "../lib/fahrzeug-erkennung";
 import { OrdnenMeldung, useUnterlagenOrdnen, type OrdnenMeldungStand, type OrdnenTun } from "./akten-ansicht";
 import { ohnePersonListe, unterlagenZahl as unterlagenWort, zielFelder, zielText } from "../lib/akten-ordnung";
 import { anschriftText, erkenneBetrifft } from "../lib/sortierkern/erkennen";
@@ -232,7 +235,7 @@ import healthData from "./health-data.json";
  *  (health-data.json) gibt es nur in der Demo – sonst ist der Bestand leer. */
 const GESUNDHEIT_LEER: typeof healthData = { ...healthData, meta: { ...healthData.meta, owner: "", title: "", privacy: "", note: "" }, keyFacts: [], currentDiagnoses: [], doctors: [], auTimeline: [], oldAuWithoutCodes: [], sickPay: [], blockCases: [], priorCases: [], employerPriorPeriods: [], workHistory: [], correspondence: [], openItems: [], sources: [] };
 import { assessmentGroups, categories, coreDocuments, portalAreas } from "./portal-data";
-import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalOriginal, originalWiederherstellen, dokumentGenauSetzen, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, contextAblehnungZurueck, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
+import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalOriginal, originalWiederherstellen, dokumentGenauSetzen, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
 import { sicherungsOrdnerWaehlbar } from "./local-vault";
 import type { Verknuepfung } from "./local-vault";
 import { SammelZeile } from "./sammel-zeile";
@@ -291,7 +294,7 @@ const AusfuellenDialog = lazy(() => import("./ausfuellen-dialog").then((m) => ({
 const DocumentScanDialog = lazy(() => import("./document-scan-dialog").then((m) => ({ default: m.DocumentScanDialog })));
 import { STIMMUNGEN, type Stimmung, buildMemoryAnalysis, erinnerungAusText, erinnerungsTitel, buildMemoryOpenPoints, buildTodayMemorySummary, isMemoryRecord, memoryData, runFamilyMemorySelfTests, runMemoryQueueSelfTests, sortMemoryDraftQueue, type MemoryAnalysis, type MemoryCaptureType, type MemoryDraftEntry, type MemoryDraftStatus, type MemoryOpenStatus, type MemoryStatementKind } from "@/lib/family-memory";
 import { useZusammenhaenge } from "./zusammenhaenge";
-import { KontextZeile, type KontextStand } from "./kontext-zeile";
+import { KontextZeile } from "./kontext-zeile";
 import { buildCaseOpenSummary, buildCaseTimeline, buildRelatedContext, runContextLinkingSelfTests, suggestIncomingDocumentContext, suggestIncomingMemoryContext, zusammenhangVorwaermen, type ContextDocument, type ContextLinkDecision, type ContextLinkSuggestion, type ContextSourceType } from "@/lib/family-context-linking";
 import { StoredSystemCheck, SystemCheckArea, SystemCheckLevel, SystemCheckProblem, SystemCheckReport, systemCheckLevelLabel, systemCheckOverall, systemCheckOverallLabel } from "@/lib/system-check";
 import { isSensitiveHealthText, protectedFamilyLabel } from "@/lib/family-privacy";
@@ -403,7 +406,7 @@ const topNavigation: Array<{
   { id: "termine", label: "Termine & Aufgaben", landing: "reminders", groups: [
     { title: "Termine & Aufgaben", items: [
       { id: "reminders", label: KALENDER_SEITE_NAME, detail: "Kalender, offene, bald fällige und überfällige Fristen und Aufgaben", kalender: true },
-      { id: "cockpit", label: VORGAENGE_NAME, detail: "Vorgänge, Objektakten, Formulare zum Ausfüllen und Rückfragen" },
+      { id: "cockpit", label: VORGAENGE_NAME, detail: "Was du selbst verfolgst, Objektakten, Formulare zum Ausfüllen und Rückfragen" },
       { id: "memory", label: "Tagebuch", detail: "Ereignisse, Beobachtungen und offene Punkte festhalten" },
     ] },
   ] },
@@ -450,6 +453,7 @@ const topNavigation: Array<{
   ] },
   { id: "documents", label: "Dokumente", landing: "documents", groups: [
     { title: "Dokumentenablage", items: [
+      { id: "mappen", label: "Mappen", detail: "Alle Briefe geordnet: nach Bereich, Firma, Bank, Fahrzeug" }, // 2.28.153
       { id: "documents", label: "Dokumentenbibliothek", detail: "Suchen, Neueste Dokumente und alle Dokumentbereiche" },
       // Bausitzung D (08.12.2026): Belege eines Steuerjahres sammeln und weitergeben.
       { id: "steuer", label: "Steuermappe", detail: "Belege eines Steuerjahres sammeln, an BookLedger oder als PDF + Tabelle" },
@@ -483,7 +487,7 @@ const sectionLabels: Record<SectionId, string> = {
   overview: "Startseite", health: "Gesundheit & Arbeit", medical: "Diagnosen, AU & ICD-Codes",
   benefits: "Krankenkasse & Leistungen", work: "Arbeit & Arbeitgeber", assessment: "Anträge & Bescheide",
   correspondence: "Anfragen & Antworten", assistant: "Assistenz", family: "Familie & Personen", home: "Wohnen",
-  vehicles: "Fahrzeuge", purchases: "Käufe & Garantien", documents: "Dokumentenbibliothek", steuer: "Steuermappe", portemonnaie: "Portemonnaie", inventory: "Bestand prüfen", inbox: "Eingang",
+  vehicles: "Fahrzeuge", purchases: "Käufe & Garantien", documents: "Dokumentenbibliothek", mappen: "Mappen", steuer: "Steuermappe", portemonnaie: "Portemonnaie", inventory: "Bestand prüfen", inbox: "Eingang",
   reminders: KALENDER_SEITE_NAME, cockpit: VORGAENGE_NAME,
   memory: "Tagebuch",
   sources: "Unterlagen & Quellen", directory: "Gesamtes Verzeichnis",
@@ -2482,8 +2486,8 @@ function HealthPortalContent() {
   const gegenlesenOeffnen = vaultHandle && localDocuments.length > 0 && !demoActive() ? () => { const z = gegenZustand(); if (z.aktiv || (z.lauf && z.lauf.stand !== "fertig")) setGegenAuf((n) => n + 1); else setGegenFenster(true); } : undefined;
   const gegenZeile = vaultHandle && localDocuments.length > 0 && !demoActive() ? <GegenlesenZeile key="gegenlesen" handle={vaultHandle} auf={gegenAuf} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)} onOeffnen={(id) => void openDocument(id)} onSeiten={(id) => { const liste = seitenListe([id]); if (liste.length) setSeitenFenster({ art: "eins", liste }); }}/> : null;
   // 2.28.143 (Gerätetest: 28 → 175 Vorgänge): offene Vorgänge, die nur aus einer Übergabe alter oder einzelner Briefe stammen
-  const vorgangAufraeumen = vaultHandle && !demoActive() ? <SammelZeile marke="vorgaenge" key="vorgaenge" stand={`${localDocuments.length}|${familyRelations.length}|${familyRecords.length}`} satz={(l) => l.length === 1 ? "1 Vorgang aus einer Übergabe hat nur einen oder nur alte Briefe" : `${l.length} Vorgänge aus einer Übergabe haben nur einen oder nur alte Briefe`} knopf="Archivieren" wort={["Vorgang", "Vorgänge"]} fertig="archiviert"
-    hilfe="Diese Vorgänge hat die Akte beim Übernehmen aus dem Datei-Organizer angelegt, meist aus der Überschrift eines Briefs. „Archivieren“ nimmt sie aus der Liste; die Briefe bleiben, wie und wo sie sind. Zurückholen geht mit „Rückgängig“ und später im Papierkorb unter „Vorgänge“. Woran du selbst etwas geändert hast, ist nicht angehakt."
+  const vorgangAufraeumen = vaultHandle && !demoActive() ? <SammelZeile marke="vorgaenge" key="vorgaenge" stand={`${localDocuments.length}|${familyRelations.length}|${familyRecords.length}`} satz={(l) => l.length === 1 ? "1 alter Vorgang aus dem Datei-Organizer – seine Briefe liegen in Mappen" : `${l.length} alte Vorgänge aus dem Datei-Organizer – ihre Briefe liegen in Mappen`} knopf="Wegräumen" wort={["Vorgang", "Vorgänge"]} fertig="weggeräumt"
+    hilfe="Diese Vorgänge hat die Akte beim Übernehmen aus dem Datei-Organizer angelegt, meist aus der Überschrift eines Briefs. Du brauchst sie nicht mehr: Jeder Brief liegt jetzt in seiner Mappe. „Wegräumen“ nimmt sie aus der Liste; die Briefe bleiben, wie und wo sie sind. Zurückholen geht mit „Rückgängig“ und später im Papierkorb unter „Vorgänge“. Woran du selbst etwas geändert hast, ist nicht angehakt."
     laden={async () => (await uebergabeVorgaengeLesen(vaultHandle, heuteOrt(), [ORGANIZER_ABLAGE_QUELLE])).map((v) => ({ id: v.id, titel: v.titel, zusatz: v.zusatz + (v.bearbeitet ? " · von dir bearbeitet" : ""), ab: v.bearbeitet }))}
     uebernehmen={async (liste) => { const r = await sammelInPapierkorb(vaultHandle, "vorgang", liste.map((e) => e.id), `${liste.length} ${liste.length === 1 ? "Vorgang" : "Vorgänge"} aus einer Übergabe`); await refreshLocal(vaultHandle).catch(() => undefined); return r; }}
     zurueck={async (rueck) => { await papierkorbWiederherstellen(vaultHandle, rueck); await refreshLocal(vaultHandle).catch(() => undefined); }}/> : null;
@@ -2517,6 +2521,32 @@ function HealthPortalContent() {
     ordnen: async (id, ordnung, rechne, texte) => { const e = await entwurfLesen((await beginLocalPdfEdit(vaultHandle, id)).quelle).catch(() => null); if (e) throw new Error(`Zu „${e.name}“ gibt es noch ungespeicherte Änderungen (Entwurf). Bitte zuerst „Bearbeiten“ öffnen und speichern oder verwerfen.`); return dokumentSeitenOrdnen(vaultHandle, id, ordnung, rechne, texte); },
     fertig: async (text, rueck) => { await refreshLocal(vaultHandle); rueckAnbieten(text, async () => { const schief: string[] = []; for (const x of rueck) try { await dokumentSeitenZurueck(vaultHandle, x); } catch (e) { schief.push(e instanceof Error ? e.message : "nicht zurückgenommen"); } await refreshLocal(vaultHandle); if (schief.length) throw new Error(rueck.length === 1 ? schief[0] : `${schief.length} von ${rueck.length} nicht zurückgenommen: ${schief[0]}`); }); },
   } : null;
+  // 2.28.153 Mappen: gerechnet, sobald eine Seite sie zeigt; Schild, Blatt und Ziehen gehen über denselben Weg mit „Rückgängig“
+  const [mappenWeitere, setMappenWeitere] = useState<{ ids: string[]; ziel: MappenZiel } | null>(null);
+  const mappenItems = useMemo(() => active === "mappen" || active === "documents" || active === "family" || vorschauOffen || mappenWeitere ? buildDocumentLibraryItems(bibliothekDokumente, familyRecords, familyRelations) : null, [active, vorschauOffen, mappenWeitere, bibliothekDokumente, familyRecords, familyRelations]);
+  const mappenStand = useMemo(() => mappenItems && mappenRechnen(mappenItems, { eigene: eigeneBereicheListe, fahrzeuge: akteFahrzeuge(familyRecords).flatMap((f) => f.kennzeichen) }), [mappenItems, eigeneBereicheListe, familyRecords]);
+  const mappenItem = (id: string) => mappenItems?.find((i) => i.id === id);
+  const gruppeFelder = (id: string, gruppe: string): FeldSetzen[] => { const i = mappenItem(id), b = i && bereichFuerGruppe(gruppe, i.area); return b && b !== i!.area ? [{ id, feld: "bereich", wert: b }] : []; };
+  const personenVon = (id: string) => mappenItem(id)?.references.filter((r) => r.type === "person").map((r) => r.id) || [];
+  /** Innerhalb von `nacheinander`. Datum und Betrag bleiben; die Person kommt nur dazu, wenn der Brief noch keine hat und die ganze Mappe EINER Person gehört. */
+  const mappeSetzen = async (ids: string[], a: MappenAenderung, weitere = false) => {
+    if (!vaultHandle || !mappenStand) return; const z = a.mappe, zielIds = z ? mappenStand.mappe.get(z.key)?.ids.filter((x) => !ids.includes(x)) || [] : [], jePerson = zielIds.length >= 2 ? new Set(zielIds.map((x) => personenVon(x).join())) : new Set<string>(), eine = jePerson.size === 1 ? [...jePerson][0] : "";
+    const felder: FeldSetzen[] = ids.flatMap((id) => { const i = mappenItem(id); if (!i) return []; return [...(z ? mappenFelder(i, z).map((f) => ({ id, ...f })) : []), ...(z && eine && !eine.includes(",") && !personenVon(id).length ? [{ id, feld: "person" as const, wert: eine }] : []), ...(a.person ? [{ id, feld: "person" as const, wert: a.person }] : []), ...(a.art ? [{ id, feld: "art" as const, wert: a.art }] : [])]; });
+    const andere = z && !weitere && ids.length === 1 ? weitereDesAbsenders(mappenStand, ids[0], z.key || `${z.gruppe}/n:${z.name.toLocaleLowerCase("de")}`).filter((id) => eigeneIds([id]).length) : [];
+    const r = await dokumenteFelderSetzen(vaultHandle, felder, undefined, { titelMit: true }), geaendert = r.rueck.filter((x) => x.protokoll?.length), n = geaendert.length;
+    if (!n) return setOrdnenMeldung({ art: "info", text: z ? `${ids.length === 1 ? "Liegt" : "Alle liegen"} schon dort: ${z.name}.` : "Das steht schon so da." });
+    await refreshLocal(vaultHandle);
+    const mit = [z && `Mappe „${z.name}“`, (a.person || (z && felder.some((f) => f.feld === "person"))) && "Person", a.art && "Art", geaendert.some((x) => x.titel !== undefined) && "Name"].filter(Boolean) as string[], satz = `${mit.length > 1 ? `${mit.slice(0, -1).join(", ")} und ${mit[mit.length - 1]}` : mit[0]} angepasst`;
+    const von = andere.length ? notizWert(mappenItem(ids[0])?.source.notes, "Absender") || "diesem Absender" : "";
+    setOrdnenMeldung({ art: "success", text: n === 1 ? satz : `${unterlagenWort(n)}: ${satz}`, rueck: () => void nacheinander(async () => { await dokumenteFelderZurueck(vaultHandle, geaendert); await refreshLocal(vaultHandle); setOrdnenMeldung({ art: "info", text: "Rückgängig gemacht – alles wie vorher." }); }),
+      ...(z && andere.length ? { mehr: { text: andere.length === 1 ? `Auch der andere Brief von ${von}?` : `Auch die ${andere.length} anderen Briefe von ${von}?`, knopf: "Ansehen", los: () => setMappenWeitere({ ids: andere, ziel: z }) } } : {}) });
+  };
+  const mappenTun: MappenTun | null = vaultHandle ? {
+    setzen: (ids, a) => nacheinander(() => mappeSetzen(eigeneIds(ids), a)),
+    umbenennen: (m, name) => nacheinander(async () => { const ids = eigeneIds(m.ids), r = await dokumenteFelderSetzen(vaultHandle, ids.map((id) => ({ id, feld: "mappe" as const, wert: name }))), geaendert = r.rueck.filter((x) => x.protokoll?.length); if (!geaendert.length) return; await refreshLocal(vaultHandle); rueckAnbieten(`Mappe heißt jetzt „${name}“`, async () => { await dokumenteFelderZurueck(vaultHandle, geaendert); await refreshLocal(vaultHandle); }); }),
+  } : null;
+  const mappenPersonen = useMemo(() => familyRecords.filter((r) => r.recordType === "person" && r.status !== "archiviert").map((r) => ({ id: r.id, name: cockpitRecordLabel(r) })), [familyRecords]);
+  const mappenWert: MappenKontextWert | null = mappenItems && mappenStand ? { stand: mappenStand, items: new Map(mappenItems.map((i) => [i.id, i])), personen: mappenPersonen, tun: mappenTun, darf: (id) => localDocuments.some((d) => d.id === id && !d.aussortiert) } : null;
   const ordnenTun: OrdnenTun | null = vaultHandle ? {
     istPdf: (id) => istPdfDok(localDocuments.find((d) => d.id === id)), seiten: (ids) => { const liste = seitenListe(ids); if (liste.length) setSeitenFenster({ art: liste.length === 1 ? "eins" : "umkehren", liste }); },
     oeffnen: (id) => void openDocument(id),
@@ -2526,7 +2556,8 @@ function HealthPortalContent() {
       if (ids.length > 20) setOrdnenMeldung({ art: "info", text: `${unterlagenWort(ids.length)} werden eingeordnet …` });
       let n: number, rueck: () => Promise<unknown>;
       if (z.art === "vorgang") { const r = await dokumenteInVorgang(vaultHandle, ids, z.id); n = r.n; rueck = () => verknuepfungenNachtragZurueck(vaultHandle, r.rueck); }
-      else { const felder = zielFelder(z), r = await dokumenteFelderSetzen(vaultHandle, ids.flatMap((id) => felder.map((f) => ({ id, ...f })))), geaendert = r.rueck.filter((x) => x.protokoll?.length); n = geaendert.length; rueck = () => dokumenteFelderZurueck(vaultHandle, geaendert); }
+      else if (z.art === "mappe") return mappeSetzen(ids, { mappe: z });
+      else { const felder = z.art === "gruppe" ? [] : zielFelder(z), r = await dokumenteFelderSetzen(vaultHandle, z.art === "gruppe" ? ids.flatMap((id) => gruppeFelder(id, z.gruppe)) : ids.flatMap((id) => felder.map((f) => ({ id, ...f }))), undefined, { titelMit: true }), geaendert = r.rueck.filter((x) => x.protokoll?.length); n = geaendert.length; rueck = () => dokumenteFelderZurueck(vaultHandle, geaendert); }
       if (!n) return setOrdnenMeldung({ art: "info", text: `${ids.length === 1 ? "Liegt" : "Alle liegen"} schon dort: ${zielText(z)}.` });
       await refreshLocal(vaultHandle);
       rueckAnbieten(`${unterlagenWort(n)}: ${zielText(z)}${n < ids.length ? ` (${ids.length - n} ${ids.length - n === 1 ? "lag" : "lagen"} schon dort)` : ""}`, async () => { await rueck(); await refreshLocal(vaultHandle); });
@@ -2714,17 +2745,6 @@ function HealthPortalContent() {
     try { const rel = await confirmLocalContextLink(vaultHandle, { sourceType, sourceId, caseId, reason }); await refreshLocal(vaultHandle); if (leise) return rel.id; setNotice({ kind: "success", text: "Der Zusammenhang wurde bestätigt. Die beteiligten Datensätze bleiben getrennt erhalten." }); }
     catch (reasonValue) { setNotice({ kind: "error", text: reasonValue instanceof Error ? reasonValue.message : "Der Zusammenhang konnte nicht gespeichert werden." }); }
   };
-  const rejectContextLink = async (suggestion: ContextLinkSuggestion): Promise<string | void> => {
-    if (!vaultHandle) { go("security"); return; }
-    try { const nein = await rejectLocalContextLink(vaultHandle, { sourceType: suggestion.sourceType, sourceId: suggestion.sourceId, caseId: suggestion.caseId, contextHash: suggestion.contextHash }); await refreshLocal(vaultHandle); return nein.id; }
-    catch (reasonValue) { setNotice({ kind: "error", text: reasonValue instanceof Error ? reasonValue.message : "Die Entscheidung konnte nicht gespeichert werden." }); }
-  };
-  /** „Rückgängig“ bzw. „Lösen“ an der eben beantworteten Zeile: ohne Rückfrage, nimmt nur diese eine Antwort zurück. */
-  const kontextZurueck = async (art: KontextStand, id: string): Promise<boolean> => {
-    if (!vaultHandle) return false;
-    try { if (art === "verknuepft") await removeLocalContextLink(vaultHandle, id); else await contextAblehnungZurueck(vaultHandle, id); await refreshLocal(vaultHandle); return true; }
-    catch (e) { setNotice({ kind: "error", text: e instanceof Error ? e.message : "Nicht zurückgenommen." }); return false; }
-  };
   const unlinkContext = async (relationId: string) => {
     if (!vaultHandle || !await askConfirm("Nur diese Verbindung lösen? Dokument, Erinnerung und Vorgang bleiben vollständig erhalten.")) return;
     try { await removeLocalContextLink(vaultHandle, relationId); await refreshLocal(vaultHandle); setNotice({ kind: "success", text: "Nur die Verbindung wurde gelöst. Kein Datensatz und keine Originaldatei wurde gelöscht." }); }
@@ -2792,7 +2812,7 @@ function HealthPortalContent() {
     if (neu) void loadSampleData();
   }, [vaultHandle, demoGesperrt]);
   const demoLoeschen = async () => { if (await askConfirm("Den gesamten getrennten Demobestand einschließlich Testimporten löschen und zur eigenen Akte zurückkehren? Externe Sicherungen bleiben erhalten.")) { const url = new URL(location.href); url.searchParams.set("demo", "delete"); location.assign(url.href); } };
-  return (<BspProvider value={bspIds}>
+  return (<BspProvider value={bspIds}><MappenRahmen wert={mappenWert}>
     <div className="app-shell" onInputCapture={() => window.dispatchEvent(new Event("family-dictation-typed"))} onClick={() => megaOpen && setMegaOpen(null)}>
       <header className={`site-header${demoActive() ? " demo-mode" : ""}`} data-demo-bereit={demoGesperrt ? "nein" : "ja"} data-demo-beispiele={demoActive() && samplePresent ? "ja" : undefined} data-akte-beispiele={samplePresent ? "ja" : "nein"} onClick={(event) => event.stopPropagation()}>
         <div className="masthead">
@@ -2891,6 +2911,8 @@ function HealthPortalContent() {
           eingangListe={centralIntakeQueue} onAktualisieren={() => jetztAktualisieren()}
           einrichten={demoActive() ? null : <><PlatzHinweis/>{leer.stand && vaultHandle && <LeerHinweis stand={leer.stand} akte={vaultHandle} busy={vaultBusy} onKopie={(k) => void runKopieEinlesen(k)} onAndere={() => void runEinlesenProbe()} onFehler={(text) => setNotice({ kind: "error", text })} onFertig={async (text) => { setAkteFehler(null); await refreshLocal(); setNotice({ kind: "success", issue: "akte-lesen", text }); }}/>}{!leer.stand && vaultHandle && <NachtragHinweis akte={vaultHandle} busy={vaultBusy} onFehler={(text) => setNotice({ kind: "error", text })} onFertig={async (text) => { await refreshLocal(); setNotice({ kind: "success", text }); }}/>}<EinrichtenLeiste tresor={tresorStand} backupMoeglich={!!vaultHandle} letzteSicherung={letzteSicherung} geaendert={geaendertZuletzt} ziele={einrichtenZiele}/></>}/>}
         {!query && active === "health" && <HealthHub unterlagen={searchBeispiele ? null : bereichUnterlagen("health")} onGo={go} onDocuments={openDocumentLibrary}/>}
+        {!query && active === "mappen" && mappenWert && mappenItems && <MappenSeite key={`mappen-${navigation.visitKey}`} kopf={<PageTitle icon={<FolderHeart/>} title="Mappen" text={MAPPEN_HILFE}/>} wert={mappenWert} itemsListe={mappenItems} records={familyRecords} eigene={eigeneBereicheListe} ordnen={ordnenTun} laeuftNoch={familyRecords.filter((r) => r.recordType === "case" && !["erledigt", "archiviert"].includes(r.status)).length} onLaeuftNoch={() => go("cockpit")} umstellung={vorgangAufraeumen}/>}
+        {mappenWeitere && mappenWert && <WeitereFenster ids={mappenWeitere.ids} ziel={mappenWeitere.ziel} wert={mappenWert} onZu={() => setMappenWeitere(null)} onLos={(ids) => { const z = mappenWeitere.ziel; setMappenWeitere(null); void nacheinander(() => mappeSetzen(ids, { mappe: z }, true)); }}/>}
         {!query && active === "steuer" && <SteuermappeSeite dokumente={localDocuments} personen={steuerPersonen}
           speichern={vaultHandle ? async (liste) => { await dokumentSteuerSetzen(vaultHandle, liste); await refreshLocal(vaultHandle); } : undefined}
           onOpenDocument={openDocument} onBibliothek={() => go("documents")}
@@ -3066,7 +3088,7 @@ function HealthPortalContent() {
           documents={documents} localDocuments={localDocuments} records={familyRecords} relations={familyRelations} decisions={linkDecisions}
           initialFocusId={cockpitFocusId} onGo={go} onOpenDocument={openDocument} onFill={setFillDocId}
           onTaskStatus={updateCockpitTask} onTaskStatusDirekt={updateCockpitTaskDirekt} vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={setNotice} onAddNote={appendCockpitNote} onSaveContact={savePersonContact} onAssistant={(caseId) => go("assistant", caseId)}
-          onConfirmContext={confirmContextLink} onRejectContext={rejectContextLink} onKontextZurueck={kontextZurueck} onAddMemoryToCase={addMemoryToCase} onAddDocumentToCase={addDocumentToCase} onUnlink={unlinkContext} onChangeLink={changeContextLink}
+          onConfirmContext={confirmContextLink} onAddMemoryToCase={addMemoryToCase} onAddDocumentToCase={addDocumentToCase} onUnlink={unlinkContext} onChangeLink={changeContextLink}
           onWfpdf={(id, vorgangId) => void inWorkflowPdf(id, vorgangId)} onMailSchreiben={(m) => { if (postfachDa()) setPostfachEntwurf(m); else void inMailAppOeffnen({ ...m, anlagen: [] }); }} onVorgangStatus={vorgangStatus} onZusammenfuehren={zusammenfuehren}
         />}
         {!query && active === "memory" && <MemoryCenter
@@ -3289,7 +3311,7 @@ function HealthPortalContent() {
         onNotice={setNotice}
       />}
     </div>
-    </BspProvider>
+    </MappenRahmen></BspProvider>
   );
 }
 
@@ -3325,7 +3347,6 @@ function Overview({ akteNichtLesbar = false, leer = false, laedt = false, docume
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const cockpit = useMemo(() => buildFamilyCockpit({ records: familyRecords, relations: familyRelations, documents: cockpitDocuments(documents, localDocuments), versions: versionHistory, now: new Date() }), [familyRecords, familyRelations, documents, localDocuments, tagHeute]);
   const important = alsNaechstes(cockpit.priorities).slice(0, 6);
-  const openCases = cockpit.cases.filter((item) => item.offen); // 2.28.152: eine Mappe ohne Aufgabe und Frist ist nichts Unerledigtes (Klaus hielt „175 offen“ für 175 Aufgaben)
   const [, eigeneNeuStart] = useState(0);
   useEffect(() => { const h = () => eigeneNeuStart((n) => n + 1); window.addEventListener(EIGENE_WAHL_EREIGNIS, h); return () => window.removeEventListener(EIGENE_WAHL_EREIGNIS, h); }, []);
   const personalLifeAreas = (() => { const l = buildStoredPersonalLifeAreas([...localDocuments, ...documents]); const da = new Set([...l.map((a) => a.name), ...objectAreas.map((a) => a.title), ...FAMILY_CATEGORIES].map((n) => n.toLocaleLowerCase("de")));
@@ -3397,7 +3418,7 @@ function Overview({ akteNichtLesbar = false, leer = false, laedt = false, docume
     {ziehen && <div className="start-ziehen" role="status" data-start-ziehen><Upload size={28}/> Loslassen – die Dateien gehen in den Eingang</div>}
     <div className="startbloecke" data-zieh-gruppe="start">{startReihe.map((blk) => blk === "ak" ? <section key="ak" className="family-hero hero-flach" data-hero data-block="ak">
       <div className="hero-flach-kopf zieh-kopf">{/* Oberfläche 119 b/e (Klaus 14.12.2026): Kopftext weg – die Überschrift bleibt nur für Vorleser. */}<h1 className="sr-only">Alles Wichtige an einem Ort</h1>
-        <span className="hero-kopf-rechts">{/* 2.28.152 (Klaus): so klein und blau wie „Vorgänge“, eine Option, keine Hauptsache */}{schnell && <button type="button" className="hero-cockpit-link" onClick={schnell.mail} aria-label="E-Mail schreiben" title="E-Mail schreiben" data-schnell="mail"><Mail size={16}/> E-Mail<span className="knopf-lang"> schreiben</span></button>}<button type="button" className="hero-cockpit-link" onClick={() => onGo("cockpit")} data-hero-cockpit><FolderHeart size={18}/> {VORGAENGE_NAME}{openCases.length > 0 && <> · {openCases.length}<span className="knopf-lang"> offen</span></>} <ChevronRight size={16}/></button>{onAktualisieren && <AktualisierenKnopf onLos={onAktualisieren} hell/>}</span></div>
+        <span className="hero-kopf-rechts">{/* 2.28.152 (Klaus): so klein und blau wie „Vorgänge“, eine Option, keine Hauptsache */}{schnell && <button type="button" className="hero-cockpit-link" onClick={schnell.mail} aria-label="E-Mail schreiben" title="E-Mail schreiben" data-schnell="mail"><Mail size={16}/> E-Mail<span className="knopf-lang"> schreiben</span></button>}<button type="button" className="hero-cockpit-link" onClick={() => onGo("mappen")} data-hero-mappen><FolderHeart size={18}/> Mappen <ChevronRight size={16}/></button>{onAktualisieren && <AktualisierenKnopf onLos={onAktualisieren} hell/>}</span></div>
       {/* Plan 02.12.2026 Punkt 5 (Vorbild Aktenschrank der Privaten Akte): Kästen statt Zahlenband und schneller Wege; lange drücken = ziehen. */}
       {/* Fund 9 (Klaus 08.12.2026, Vorlage docs/vorschau/startseite-2026-12-08.html): vier Kästen in EINER Reihe; Zahlen auf einer Linie,
           gleich große Überschriften; passt ein Wort nicht, erst kleiner (bis 11px), dann das kürzere Wort (AkPassen, data-l). */}
@@ -5299,7 +5320,7 @@ function MailHerkunftZeile({ mail, id }: { mail: MailHerkunft; id: string }) {
 /** Kompakte Zeile der Bibliothek (2.28.39, Punkt 7): Datum · Titel · Bereich; Karten bleiben wählbar. */
 function DocumentLibraryZeile({ griffe, item, gewaehlt, onWahl, onOpen, onArea, onKi, onLoeschen, onBearbeiten, karte, startOffen, steuer, nameFrage = false, imBereich = false }: { /** 2.28.146: markieren, ziehen, Menü */ griffe?: ReturnType<ReturnType<typeof useUnterlagenOrdnen>["zeile"]>; /** 2.28.124: Liste zeigt schon diesen Bereich – keine Bereichs-Spalte */ imBereich?: boolean; nameFrage?: boolean; item: DocumentLibraryItem; gewaehlt?: boolean; onWahl?: () => void; onOpen: () => void; onArea: () => void; onKi?: () => void; onLoeschen?: () => void; onBearbeiten?: () => void; karte?: React.ReactNode; startOffen?: boolean; steuer?: React.ReactNode }) {
   // 2.28.97 (Klaus 03.12.): erst die Zeile, das Auge klappt die schlanke Ansicht auf (ohne großes Vorschaubild), Mülleimer direkt an der Zeile.
-  const [auf, setAuf] = useState(!!startOffen);
+  const [auf, setAuf] = useState(!!startOffen), mappen = useMappen().wert?.stand.platz.has(item.id);
   const steuerZelle = useRef<HTMLSpanElement>(null);
   // 2.28.124 (Klaus, geteilter Tablet-Bildschirm ≈ 1000 px: Titel auf 4–5 Zeichen gekürzt): Titel hat Vorrang. Die Bereichs-Spalte entfällt im
   // eigenen Bereich und bei schmaler Liste (Container-Abfrage, Bereich dann im Tooltip); die Symbolknöpfe klappen bei Tablet-Breite zu
@@ -5310,14 +5331,14 @@ function DocumentLibraryZeile({ griffe, item, gewaehlt, onWahl, onOpen, onArea, 
   const zeilenDatum = item.date ? fmtDate(item.date) : "";
   const titelHandy = zeilenDatum && item.title.endsWith(` · ${zeilenDatum}`) ? item.title.slice(0, -(zeilenDatum.length + 3)) : item.title;
   const titelText = titelHandy !== item.title ? <><span className="titel-breit"><FlachText text={item.title}/></span><span className="titel-handy"><FlachText text={titelHandy}/></span></> : <FlachText text={item.title}/>;
-  return <><article {...griffe} data-zf-id={griffe ? item.id : undefined} className={`library-zeile${griffe ? " zieh-zeile" : ""}${item.sensitive ? " sensitive" : ""}${gewaehlt ? " gewaehlt" : ""}${imBereich ? " ohne-bereich" : ""}`} data-bibliothek-zeile={item.id}><BspEcke id={item.id}/>
+  return <><article {...griffe} data-zf-id={griffe ? item.id : undefined} className={`library-zeile${griffe ? " zieh-zeile" : ""}${item.sensitive ? " sensitive" : ""}${gewaehlt ? " gewaehlt" : ""}${imBereich && !mappen ? " ohne-bereich" : ""}`} data-bibliothek-zeile={item.id}><BspEcke id={item.id}/>
     {onWahl ? <AuswahlKaestchen an={!!gewaehlt} onWechsel={onWahl} titel={item.title} data-bibliothek-wahl={item.id}/> : <span className="auswahl-platz"/>}
     <span className="library-zeile-datum">{item.date ? fmtDate(item.date) : "ohne Datum"}</span>
     {/* 2.28.121 B Punkt 11: das Schild „Name?“ sitzt in der Titelzelle (die Zeile ist ein festes Raster) */}
     {/* ohne Schild bleibt die Zeile wie bisher (Maß und Titelbreite); nur mit „Name?“ teilen sich Titel und Schild die Zelle */}
     {nameFrage ? <span className="library-zeile-titelzelle"><button type="button" className="library-zeile-titel" onClick={onOpen} title={titelTipp} data-ein-wort={/\s/.test(item.title.trim()) ? undefined : ""}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}{titelText}</button><button type="button" className="badge warning name-frage" onClick={onBearbeiten || onOpen} title="Der Titel sagt nichts (Zahl, Datum, „Brief n von m“) – antippen und benennen" data-name-frage={item.id}>Name?</button></span>
       : <button type="button" className="library-zeile-titel" onClick={onOpen} title={titelTipp} data-ein-wort={/\s/.test(item.title.trim()) ? undefined : ""}>{item.protectedHealth && <LockKeyhole size={13} aria-label="geschützt"/>}{titelText}</button>}
-    {!imBereich && <button type="button" className="library-zeile-bereich" onClick={onArea} title={`Alle aus „${item.area}“`}>{item.area}</button>}
+    {mappen ? <span className="library-zeile-bereich mit-schild"><MappeSchild id={item.id}/></span> : !imBereich && <button type="button" className="library-zeile-bereich" onClick={onArea} title={`Alle aus „${item.area}“`}>{item.area}</button>}
     {/* Auge wie in den übrigen Listen: klappt die volle Karte mit allen Knöpfen (Ausfüllen, Workflow PDF, Pro-Tresor …) darunter auf. */}
     <span className="library-zeile-knoepfe" data-aktionszeile>{/* Oberfläche 119 f (Klaus 14.12.2026): ✦ „An KI“ in der Farbe der Nachbarn. 2.28.124: bei Tablet-Breite bleiben nur Auge + „⋯“ (.nur-voll / .nur-schmal). */}
       {onKi && <button type="button" className="icon-button nur-voll" onClick={onKi} title="An KI – pseudonymisiert ins Pseudo-Fenster" aria-label={`An KI: „${item.title}“ (pseudonymisiert)`} data-bibliothek-ki={item.id}><Sparkles size={16}/></button>}
@@ -5575,7 +5596,7 @@ function DocumentLibrary({ onGegenlesen, onFalschHerum, ordnen = null, nachtrag 
         if (!geaendert.length) setVorbildPlaene([]);
         if (geaendert.length && sammel.unterlagen) {
           const alle = await sammel.unterlagen();
-          setVorbildPlaene(geaendert.map((g) => vorbildPlan(alle, g)).filter((p): p is VorbildPlan => !!p).map((plan) => ({ plan, von: e.titel.trim() || e.titelAlt })));
+          setVorbildPlaene(geaendert.map((g) => g.feld === "mappe" ? null : vorbildPlan(alle, { ...g, feld: g.feld })).filter((p): p is VorbildPlan => !!p).map((plan) => ({ plan, von: e.titel.trim() || e.titelAlt })));
         }
         // Titel wandern mit: aus dem neuen Titel ein Muster (Kern), „Auch n weitere so benennen?“ für dieselbe Gruppe
         if (e.titel.trim() && e.titel.trim() !== e.titelAlt && sammel.unterlagen && sammel.titelSetzen) {
@@ -5938,7 +5959,7 @@ function TerminErinnerungen({ record, vorgabe, kurz = false }: { record: FamilyR
   </div>;
 }
 
-function InteractiveCockpit({ nachtrag = null, documents, localDocuments, records, relations, decisions, initialFocusId, navigation, onGo, onOpenDocument, onFill, onTaskStatus, onTaskStatusDirekt, vaultHandle = null, onRefresh, onNotice, onAddNote, onSaveContact, onAssistant, onConfirmContext, onRejectContext, onKontextZurueck, onAddMemoryToCase, onAddDocumentToCase, onUnlink, onChangeLink, onWfpdf, onMailSchreiben, onVorgangStatus, onZusammenfuehren }: {
+function InteractiveCockpit({ nachtrag = null, documents, localDocuments, records, relations, decisions, initialFocusId, navigation, onGo, onOpenDocument, onFill, onTaskStatus, onTaskStatusDirekt, vaultHandle = null, onRefresh, onNotice, onAddNote, onSaveContact, onAssistant, onConfirmContext, onAddMemoryToCase, onAddDocumentToCase, onUnlink, onChangeLink, onWfpdf, onMailSchreiben, onVorgangStatus, onZusammenfuehren }: {
   /** 2.28.143: Zeile „n Briefe sind noch keinem Vorgang zugeordnet“ – nur da, wenn etwas fehlt */
   nachtrag?: ReactNode;
   navigation: PortalNavigation;
@@ -5965,8 +5986,6 @@ function InteractiveCockpit({ nachtrag = null, documents, localDocuments, record
   onSaveContact?: (id: string, kontakt: PersonKontakt) => Promise<boolean>;
   onAssistant: (caseId: string) => void;
   onConfirmContext: (sourceType: ContextSourceType, sourceId: string, caseId: string, reason?: string, leise?: boolean) => Promise<string | void>;
-  onRejectContext: (suggestion: ContextLinkSuggestion) => Promise<string | void>;
-  onKontextZurueck: (art: KontextStand, id: string) => Promise<boolean>;
   onAddMemoryToCase: (caseId: string) => void;
   onAddDocumentToCase: (caseId: string) => void;
   onUnlink?: (relationId: string) => Promise<void>;
@@ -6037,16 +6056,11 @@ function InteractiveCockpit({ nachtrag = null, documents, localDocuments, record
   // ohne Verknüpfung sagt es das an derselben Stelle.
   const zuordnungPruefen = () => setZuordnungAuf(true);
   const dossierRefs = useMemo(() => dossierGroups.flatMap((g) => g.items), [dossierGroups]);
-  // 2.28.143: gerechnet erst, wenn die Listen zu sehen sind oder „Zuordnung prüfen“ offen ist – nicht, wenn nur ein Eintrag geöffnet wird
-  const [zusammenhaengeAuf, setZusammenhaengeAuf] = useState(false);
-  const zusammenhaenge = useZusammenhaenge(contextInput, [documents, localDocuments, records, relations, decisions], !dossier || zuordnungAuf);
+  // 2.28.153 (Klaus): keine Liste „Mögliche Zusammenhänge“ mehr – geordnet wird in Mappen; Vorschläge stehen nur noch in „Zuordnung prüfen“ eines Eintrags
+  const zusammenhaenge = useZusammenhaenge(contextInput, [documents, localDocuments, records, relations, decisions], zuordnungAuf);
   // Nach jeder Antwort wird neu gerechnet; bis dahin bleibt die Liste stehen, sonst verschwände der ganze Kasten für einen Augenblick.
   const zuletztGerechnet = useRef<ContextLinkSuggestion[]>([]); if (zusammenhaenge) zuletztGerechnet.current = zusammenhaenge;
   const contextSuggestions = useMemo(() => (zusammenhaenge || zuletztGerechnet.current).filter((item) => !item.sensitive), [zusammenhaenge]);
-  /** eben beantwortet: die Zeile bleibt an ihrer Stelle stehen, mit Weg zurück, bis der Kasten zugeklappt wird */
-  const [beantwortet, setBeantwortet] = useState<Array<{ v: ContextLinkSuggestion; art: KontextStand; id: string; platz: number }>>([]), [kontextLaeuft, setKontextLaeuft] = useState("");
-  const kontextListe = useMemo(() => { const fertig = new Set(beantwortet.map((b) => b.v.id)), l: Array<{ v: ContextLinkSuggestion; b?: (typeof beantwortet)[number] }> = contextSuggestions.filter((v) => !fertig.has(v.id)).slice(0, 20).map((v) => ({ v })); for (const b of [...beantwortet].sort((x, y) => x.platz - y.platz)) l.splice(Math.min(b.platz, l.length), 0, { v: b.v, b }); return l; }, [contextSuggestions, beantwortet]);
-  const kontextAntwort = async (v: ContextLinkSuggestion, art: KontextStand, platz: number) => { if (kontextLaeuft) return; setKontextLaeuft(v.id); try { const id = art === "verknuepft" ? await onConfirmContext(v.sourceType, v.sourceId, v.caseId, v.reasons.join(", "), true) : await onRejectContext(v); if (id) setBeantwortet((l) => [...l.filter((x) => x.v.id !== v.id), { v, art, id, platz }]); } finally { setKontextLaeuft(""); } };
   const zuordnungVorschlaege = useMemo(() => {
     if (!dossier || dossier.type !== "case" || !zuordnungAuf) return [];
     const schon = new Set(dossierRefs.map((r) => r.id));
@@ -6139,11 +6153,6 @@ function InteractiveCockpit({ nachtrag = null, documents, localDocuments, record
       {zusammen.length >= 2 && <div className="vg-auswahl"><button type="button" className="button secondary compact-button" onClick={() => { setHaken([...zusammen]); setZielWahl(zusammen[0]); document.getElementById("cockpit-cases")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} data-vorgaenge-zusammen-fuehren>Zusammenführen …</button></div>}
     </section>}
     {!einzeln && offeneAusfuellungen(localDocuments).length > 0 && <article className="card cockpit-panel" id="cockpit-ausfuellen" data-cockpit-ausfuellen><div className="card-heading"><div><span className="eyebrow dark">Formulare</span><span className="ui-heading-help"><h2>Muss noch ausgefüllt werden</h2><InfoPopover label="Muss noch ausgefüllt werden erklären" text="Unterlagen, die beim Ausfüllen als „Später ausfüllen“ vorgemerkt wurden. Die Felder sind gemerkt; ein Klick öffnet das Ausfüllen."/></span></div><span className="badge neutral">{offeneAusfuellungen(localDocuments).length}</span></div><div className="cockpit-action-list">{offeneAusfuellungen(localDocuments).map((item) => <button key={item.id} onClick={() => onFill(item.id)}><span className="priority-dot urgency-attention"/><span><strong>{visibleDocumentTitle(item)}</strong><small>{item.category} · vorgemerkt {fmtDate((item.ausfuellen?.geaendertAm || "").slice(0, 10) || null)}</small></span><ChevronRight/></button>)}</div></article>}
-    {!einzeln && (contextSuggestions.length > 0 || beantwortet.length > 0) && <section className="card context-review-list" id="context-review"><div className="card-heading"><div><span className="eyebrow dark">Mögliche Zusammenhänge prüfen</span><span className="ui-heading-help"><h2>Dokumente, Tagebuch-Einträge und Vorgänge</h2><InfoPopover label="Dokumente, Tagebuch-Einträge und Vorgänge erklären" text={UI_HELP["Dokumente, Tagebuch-Einträge und Vorgänge"]}/></span></div><button type="button" className="button secondary" aria-expanded={zusammenhaengeAuf} onClick={() => { setZusammenhaengeAuf(!zusammenhaengeAuf); setBeantwortet([]); }} data-zusammenhaenge-ansehen>{zusammenhaengeAuf ? "Zuklappen" : `Ansehen (${contextSuggestions.length})`}</button></div>{zusammenhaengeAuf && kontextListe.map(({ v: suggestion, b }, platz) => b ? <article key={suggestion.id} className="beantwortet" data-kontext-vorschlag={suggestion.id}><div><strong>{suggestion.sourceLabel}</strong></div><KontextZeile stand={b.art} name={suggestion.caseLabel} schon was={suggestion.sourceType === "event" ? "diesen Eintrag" : "diese Unterlage"} laeuft={kontextLaeuft === suggestion.id} onZurueck={() => { if (kontextLaeuft) return; setKontextLaeuft(suggestion.id); void onKontextZurueck(b.art, b.id).then((ok) => { if (ok) setBeantwortet((l) => l.filter((x) => x.v.id !== suggestion.id)); }).finally(() => setKontextLaeuft("")); }}/></article> : <article key={suggestion.id} data-kontext-vorschlag={suggestion.id}><div><span className="badge neutral">{suggestion.confidence}</span><strong>{suggestion.sourceLabel}</strong><small>Wahrscheinlich zugehörig: {suggestion.caseLabel}</small><details><summary>Warum diese Zuordnung?</summary><ul>{suggestion.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul></details></div><AktionsLeiste aktionen={[
-        { id: "verknuepfen", text: "Verknüpfen", art: "haupt", onClick: () => void kontextAntwort(suggestion, "verknuepft", platz) },
-        { id: "oeffnen", text: "Vorgang öffnen", symbol: <ChevronRight size={16} aria-hidden="true"/>, art: "symbol", onClick: () => focus(suggestion.caseId) },
-        { id: "nicht", text: "Nicht verknüpfen", art: "mehr", onClick: () => void kontextAntwort(suggestion, "abgelehnt", platz) },
-      ]}/></article>)}</section>}
     {!einzeln && <section className="cockpit-context-grid">
       <article className="card cockpit-panel" id="cockpit-rueckfragen" data-cockpit-rueckfragen><div className="card-heading"><div><span className="eyebrow dark">Tagebuch</span><span className="ui-heading-help"><h2>Rückfragen zu gespeicherten Einträgen</h2><InfoPopover label="Rückfragen zu gespeicherten Einträgen erklären" text={UI_HELP["Rückfragen zu gespeicherten Einträgen"]}/></span></div><button className="text-link" onClick={() => onGo("memory")}>Ganzes Tagebuch</button></div>{snapshot.memoryOpenPoints.length ? <div className="cockpit-news-list">{snapshot.memoryOpenPoints.slice(0, 5).map((item) => <button key={item.id} onClick={() => onGo(item.sensitive ? "health" : "memory", item.sourceId)}><span className={`priority-dot urgency-${item.urgency}`}/><span><strong>{item.title}</strong><small>{item.detail}</small></span><ChevronRight/></button>)}</div> : <div className="empty-state compact-empty"><BookOpen size={28}/><strong>Keine Rückfragen</strong><span>Neue bestätigte Erinnerungspunkte erscheinen hier automatisch.</span></div>}</article>
     </section>}

@@ -11,7 +11,7 @@ import { dokumentBereich } from "../lib/document-library.ts";
 import { cockpitRecordLabel } from "../lib/family-cockpit.ts";
 import { geordnet, zurueckOrdnung } from "../lib/seitenfolge.ts";
 import { FELD_WORT, HAND_AKTION, VORBILD_AKTION, VORBILD_ZURUECK, artAusNotiz, handFelder, notizMitFeld, notizSetzen, notizWert, unterlagenAusRegister, type AkteFeld, type AkteUnterlage, type EinordnenVorschlag } from "../lib/akte-vorbild.ts";
-import { schemaVorschlaege } from "../lib/titel-schema.ts";
+import { schemaTitel, schemaVorschlaege } from "../lib/titel-schema.ts";
 import { aktenBereicheLesen, aktenBereichUmbenennen, type AktenBereiche } from "../lib/akten-bereiche.ts";
 import { workspaceName, demoActive } from "../lib/demo-workspace.ts";
 import type { MailHerkunft } from "../lib/akte-annahme.ts";
@@ -4139,25 +4139,28 @@ export async function titelSchemaVorschlaege(handle: FileSystemDirectoryHandle):
   return schemaVorschlaege(index.documents, index.auditLog, (id) => person.get(id) || null);
 }
 
-export type FeldSetzen = { id: string; feld: AkteFeld; wert: string };
+export type FeldSetzen = { id: string; feld: AkteFeld | /** 2.28.153: von Hand gewählte Mappe (lib/mappen.ts); leer = Angabe weg */ "mappe"; wert: string };
 /** Stand VOR einer Änderung – genug, um sie zurückzunehmen. */
-export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[]; protokoll?: string[]; /** 2.28.146: was die Änderung hinterließ – hat seitdem jemand anderes an der Notiz geändert, bleibt das */ nachher?: { notes: string | null; category: string; /** 2.28.147: Verknüpfungen zu Personen danach */ personen?: string[] } };
+export type FeldRueck = { id: string; notes: string | null; category: string; personen: FamilyRelation[]; protokoll?: string[]; /** 2.28.153: Titel vorher, wenn er mitging */ titel?: string | null; /** 2.28.146: was die Änderung hinterließ – hat seitdem jemand anderes an der Notiz geändert, bleibt das */ nachher?: { notes: string | null; category: string; titel?: string | null; /** 2.28.147: Verknüpfungen zu Personen danach */ personen?: string[] } };
 
 /**
  * 2.28.131: Absender, Art, Bereich oder Person einer oder mehrerer Unterlagen setzen – nur das Register; Originale (auch im Pro-Tresor) bleiben, wo sie sind.
  * `vorbild` gesetzt = mitgeändert nach einem Vorbild (Protokoll „Aus Vorbild übernommen“, zählt nicht als von Hand); sonst von Hand („Absender geändert“ …).
  * Person ersetzt die bisherige Person-Zuordnung („betrifft“). Gibt den Stand vorher für „Rückgängig“ zurück.
  */
-export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }, o: { personDazu?: boolean } = {}) {
+export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, liste: FeldSetzen[], vorbild?: { von: string; grund: string; aktion?: string }, o: { personDazu?: boolean; /** 2.28.153: ein Titel nach dem Schema („Art · Absender · Datum“) zieht mit; ein selbst vergebener bleibt */ titelMit?: boolean } = {}) {
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
     const index = await readIndex(handle); const am = new Date().toISOString();
+    const schemaJetzt = (d: VaultIndex["documents"][number]) => { const b = index.relations.find((r) => istPersonBezug(r, d.id)), p = b && index.records.find((r) => r.id === b.toId); return schemaTitel({ art: artAusNotiz(d.notes), absender: notizWert(d.notes, "Absender"), datum: d.documentDate, person: p ? cockpitRecordLabel(p) : null, text: d.textAuszug }); };
+    const schemaVorher = new Map<string, string>();
     const rueck: FeldRueck[] = []; let n = 0;
     const personName = (id: string | null) => { const r = id ? index.records.find((x) => x.id === id) : null; return r ? cockpitRecordLabel(r) : (id || "–"); };
     for (const a of liste) {
       const document = index.documents.find((d) => d.id === a.id); const wert = a.wert.replace(/\s+/g, " ").trim().slice(0, 160);
-      if (!document || !wert) continue;
+      if (!document || !wert && a.feld !== "mappe") continue;
       const personen = index.relations.filter((r) => r.fromType === "document" && r.fromId === document.id && r.toType === "person" && (!r.relationType || r.relationType === "betrifft"));
+      if (o.titelMit && !schemaVorher.has(document.id)) schemaVorher.set(document.id, document.titel && document.titel === schemaJetzt(document) ? document.titel : "");
       if (!rueck.some((r) => r.id === document.id)) rueck.push({ id: document.id, notes: document.notes, category: document.category, personen: personen.map((r) => ({ ...r })) });
       let alt: string | null;
       if (a.feld === "person") {
@@ -4168,6 +4171,9 @@ export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, l
         if (o.personDazu && personen.some((r) => r.toId === wert)) continue;
         if (!o.personDazu) index.relations = index.relations.filter((r) => !personen.includes(r));
         index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: document.id, toType: "person", toId: wert, relationType: "betrifft", createdAt: am, source: vorbild ? "Vorbild-Abgleich" : "Bibliothek", notes: null });
+      } else if (a.feld === "mappe") {
+        alt = notizWert(document.notes, "Mappe"); if ((alt || "") === wert) continue;
+        document.notes = notizSetzen(document.notes, "Mappe", wert || null);
       } else {
         alt = a.feld === "bereich" ? dokumentBereich(document as unknown as Parameters<typeof dokumentBereich>[0]) : null;
         const neu = notizMitFeld(document.notes, a.feld, wert);
@@ -4178,12 +4184,13 @@ export async function dokumenteFelderSetzen(handle: FileSystemDirectoryHandle, l
       document.updatedAt = am; n++;
       const ersetzt = a.feld === "person" && !o.personDazu ? personen.map((r) => r.id) : [];
       const eintragId = crypto.randomUUID(); rueck.find((r) => r.id === document.id)!.protokoll = [...(rueck.find((r) => r.id === document.id)!.protokoll || []), eintragId];
-      const feldText = `${FELD_WORT[a.feld]} „${alt ?? "–"}“ → „${a.feld === "person" ? personName(wert) : wert}“`;
+      const feldText = `${FELD_WORT[a.feld]} „${alt ?? "–"}“ → „${a.feld === "person" ? personName(wert) : wert || "–"}“`;
       index.auditLog.unshift(vorbild
         ? { id: eintragId, at: am, action: vorbild.aktion || VORBILD_AKTION, recordId: document.id, details: vorbild.aktion ? `${feldText} (${vorbild.grund}).` : `${feldText} wie „${vorbild.von}“ (${vorbild.grund}).`, ...(ersetzt.length ? { ersetzt } : {}) }
-        : { id: eintragId, at: am, action: HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.`, ...(ersetzt.length ? { ersetzt } : {}) });
+        : { id: eintragId, at: am, action: a.feld === "mappe" ? "Mappe geändert" : HAND_AKTION[a.feld], recordId: document.id, details: `${feldText}.`, ...(ersetzt.length ? { ersetzt } : {}) });
     }
-    for (const r of rueck) { const d = index.documents.find((x) => x.id === r.id)!; r.nachher = { notes: d.notes, category: d.category, personen: index.relations.filter((x) => istPersonBezug(x, r.id)).map((x) => x.id) }; }
+    for (const [id, war] of schemaVorher) { const d = index.documents.find((x) => x.id === id)!, neu = war && schemaJetzt(d); if (neu && neu !== war) { rueck.find((r) => r.id === id)!.titel = war; d.titel = neu; } }
+    for (const r of rueck) { const d = index.documents.find((x) => x.id === r.id)!; r.nachher = { ...(r.titel !== undefined ? { titel: d.titel } : {}), notes: d.notes, category: d.category, personen: index.relations.filter((x) => istPersonBezug(x, r.id)).map((x) => x.id) }; }
     if (n) await writeIndex(handle, index);
     return { n, rueck };
   });
@@ -4300,9 +4307,10 @@ export async function dokumenteFelderZurueck(handle: FileSystemDirectoryHandle, 
     for (const r of rueck) {
       const document = index.documents.find((d) => d.id === r.id); if (!document) continue;
       // seitdem anderswo geändert (Beträge, Steuer …): nur die vier Marken zurück, der Rest der Notiz bleibt
-      if (r.nachher && document.notes !== r.nachher.notes) { for (const m of ["FaWoGa", "Absender", "Art", "Dokumentart"]) if (notizWert(document.notes, m) === notizWert(r.nachher.notes, m)) document.notes = notizSetzen(document.notes, m, notizWert(r.notes, m)); }
+      if (r.nachher && document.notes !== r.nachher.notes) { for (const m of ["FaWoGa", "Absender", "Art", "Dokumentart", "Mappe"]) if (notizWert(document.notes, m) === notizWert(r.nachher.notes, m)) document.notes = notizSetzen(document.notes, m, notizWert(r.notes, m)); }
       else document.notes = r.notes;
       if (!r.nachher || document.category === r.nachher.category) document.category = r.category;
+      if (r.titel !== undefined && document.titel === r.nachher?.titel) document.titel = r.titel;
       document.updatedAt = am;
       index.relations = personenZurueck(index.relations, r);
       index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: VORBILD_ZURUECK, recordId: r.id, details: "Angaben wie vorher.", ...(r.protokoll?.length ? { zurueckIds: r.protokoll } : {}), ...((weg) => weg.length ? { ersetzt: weg } : {})(r.personen.map((x) => x.id).filter((id) => !index.relations.some((x) => x.id === id))) });

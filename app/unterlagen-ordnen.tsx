@@ -3,13 +3,13 @@
  * Maustaste bzw. langes Drücken = Menü. Dieselben Teile für „Familie & Personen“ und die Bibliothek; Regeln stehen in lib/akten-ordnung.ts, das Ziehen in app/ziehen-pro.ts.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Briefcase, ChevronDown, ChevronRight, FileText, Folder, UserRound, Users, X } from "lucide-react";
+import { Briefcase, FolderHeart, ChevronDown, ChevronRight, FileText, Folder, UserRound, Users, X } from "lucide-react";
 import { unterlagenZahl, type AktenBaum, type AktenKnoten, type Ziel } from "../lib/akten-ordnung";
 import { ziehenAnfangen, ziehtGerade, ZIEL_AUFKLAPPEN } from "./ziehen-pro";
 import { InfoPopover } from "./ui-controls";
 import { BspEcke } from "./bsp-ecke";
 
-const SYMBOL = { person: UserRound, ohne: Users, bereich: Folder, art: FileText, vorgang: Briefcase } as const;
+const SYMBOL = { person: UserRound, ohne: Users, bereich: Folder, art: FileText, vorgang: Briefcase, mappe: FolderHeart } as const;
 /** So viele Vorgänge stehen auf einmal da (Klaus: 175 auf einen Schlag). */
 const VORGAENGE_AUF_EINMAL = 40;
 

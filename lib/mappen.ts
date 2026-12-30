@@ -7,6 +7,7 @@
 import { kennzeichenImText } from "./sortierkern/erkennen.ts";
 import { artAusNotiz, notizWert } from "./akte-vorbild.ts";
 import { absenderAusNotiz } from "./aehnlich-in-akte.ts";
+import type { AktenBaum, AktenKnoten } from "./akten-ordnung.ts";
 
 /** Kurze Gruppen; `bereiche` sind die Lebensbereiche der Akte (family-categories), der erste gilt, wenn man etwas hierher legt. Reihenfolge = Reihenfolge auf der Seite. */
 export const MAPPEN_GRUPPEN: ReadonlyArray<{ name: string; bereiche: readonly string[]; /** worum sich eine Mappe dreht */ nach: "absender" | "fahrzeug" }> = [
@@ -74,6 +75,8 @@ export function unterordner(gruppe: string, art: string | null, titel = ""): str
   return art?.trim() || "Sonstiges";
 }
 export const absenderVon = (notes: string | null | undefined) => notizWert(notes, "Absender") || absenderAusNotiz(notes) || "";
+/** Klingt nach Auto: dann stehen die Fahrzeuge unter den Vorschlägen (nur Vorschlag, nie Zuordnung). */
+const NACH_FAHRZEUG = /\b(?:autohaus|auto|kfz|reifen\w*|inspektion|werkstatt|tuev|dekra|hauptuntersuchung|zulassung\w*)\b/;
 const kennungKfz = (s: string) => s.toUpperCase().replace(/[^A-ZÄÖÜ0-9]/g, "");
 
 /**
@@ -93,8 +96,9 @@ export function mappenRechnen(items: readonly MappenUnterlage[], o: { eigene?: r
   const namen = new Map<string, Map<string, number>>(); for (const z of zeilen) if (z.kern) { const m = namen.get(z.kern) || new Map<string, number>(); m.set(z.roh, (m.get(z.roh) || 0) + 1); namen.set(z.kern, m); }
   const firmenName = (k: string) => [...namen.get(k)!].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length || a[0].localeCompare(b[0], "de"))[0][0];
   // was der Mensch für einen Absender gewählt hat, gilt auch für neue Briefe, wenn er es an mindestens zwei so bestätigt hat und nirgends anders
-  const gewaehlt = new Map<string, Map<string, number>>(); for (const z of zeilen) if (z.hand && z.kern) { const m = gewaehlt.get(`${z.gruppe}|${z.kern}`) || new Map<string, number>(); m.set(z.hand, (m.get(z.hand) || 0) + 1); gewaehlt.set(`${z.gruppe}|${z.kern}`, m); }
-  const gelernt = (z: Zeile) => { const m = z.kern && gewaehlt.get(`${z.gruppe}|${z.kern}`); return m && m.size === 1 && [...m.values()][0] >= 2 ? [...m.keys()][0] : ""; };
+  const worum = (z: Zeile) => z.gruppe === "Fahrzeuge" ? z.kfz.length === 1 ? `${z.gruppe}|k:${kennungKfz(z.kfz[0])}` : "" : z.kern && `${z.gruppe}|${z.kern}`;
+  const gewaehlt = new Map<string, Map<string, number>>(); for (const z of zeilen) if (z.hand && worum(z)) { const m = gewaehlt.get(worum(z)) || new Map<string, number>(); m.set(z.hand, (m.get(z.hand) || 0) + 1); gewaehlt.set(worum(z), m); }
+  const gelernt = (z: Zeile) => { const m = worum(z) ? gewaehlt.get(worum(z)) : undefined; return m && m.size === 1 && [...m.values()][0] >= 2 ? [...m.keys()][0] : ""; };
   const mappe = new Map<string, Mappe>(), platz = new Map<string, MappenPlatz>(), kfzMappen = new Set(zeilen.flatMap((z) => z.gruppe === "Fahrzeuge" ? z.kfz : []));
   const legen = (z: Zeile, name: string, art: Mappe["art"], kennung: string): string => { const key = `${z.gruppe}/${kennung}`; let m = mappe.get(key); if (!m) mappe.set(key, m = { key, gruppe: z.gruppe, name, art, ids: [], unter: [] }); m.ids.push(z.i.id); return key; };
   for (const z of zeilen) {
@@ -111,7 +115,7 @@ export function mappenRechnen(items: readonly MappenUnterlage[], o: { eigene?: r
   const jeAbsender = new Map<string, Map<string, number>>(); for (const p of platz.values()) if (p.absender) { const m = jeAbsender.get(p.absender) || new Map<string, number>(); m.set(p.mappe, (m.get(p.mappe) || 0) + 1); jeAbsender.set(p.absender, m); }
   for (const z of zeilen) { const p = platz.get(z.i.id)!, m = p.absender ? [...jeAbsender.get(p.absender)!].sort((a, b) => b[1] - a[1]) : [], hier = m.find(([k]) => k === p.mappe)?.[1] || 0, sonst = m.find(([k]) => k !== p.mappe);
     if (!p.frage && !p.hand && sonst && hier <= 1 && sonst[1] >= 5 && mappe.get(p.mappe)!.gruppe !== mappe.get(sonst[0])!.gruppe) p.frage = `Die anderen Briefe dieses Absenders liegen in „${mappe.get(sonst[0])!.gruppe}“.`;
-    p.auch = [...new Set([...(z.kfz.map((k) => `Fahrzeuge/k:${kennungKfz(k)}`)), ...(p.gruppe === "Fahrzeuge" && !z.kfz.length ? [...mappe.values()].filter((x) => x.art === "fahrzeug").map((x) => x.key) : []), ...m.map(([k]) => k)])].filter((k) => k !== p.mappe && mappe.has(k) && mappe.get(k)!.art !== "ohne").slice(0, 3);
+    p.auch = [...new Set([...(z.kfz.map((k) => `Fahrzeuge/k:${kennungKfz(k)}`)), ...(!z.kfz.length && (p.gruppe === "Fahrzeuge" || m.some(([k]) => mappe.get(k)!.gruppe === "Fahrzeuge") || NACH_FAHRZEUG.test(klein(`${z.roh} ${z.i.title}`))) ? [...mappe.values()].filter((x) => x.art === "fahrzeug").map((x) => x.key) : []), ...m.map(([k]) => k)])].filter((k) => k !== p.mappe && mappe.has(k) && mappe.get(k)!.art !== "ohne").slice(0, 3);
     p.name = mappe.get(p.mappe)!.name; }
   const nach = new Map(zeilen.map((z) => [z.i.id, z.i]));
   for (const m of mappe.values()) { const u = new Map<string, string[]>(); for (const id of m.ids) { const i = nach.get(id)!, n = unterordner(m.gruppe, artAusNotiz(i.source.notes), i.title), l = u.get(n); if (l) l.push(id); else u.set(n, [id]); } if (u.size > 1 && m.ids.length > 5) m.unter = [...u].map(([name, ids]) => ({ name, ids })).sort((a, b) => Number(a.name === "Sonstiges") - Number(b.name === "Sonstiges") || a.name.localeCompare(b.name, "de")); }
@@ -141,3 +145,14 @@ export function mappenFelder(i: MappenUnterlage, z: MappenZiel): Array<{ feld: "
 }
 /** Die anderen Unterlagen desselben Absenders, die nach einer Korrektur mitgehen könnten: nicht schon dort, nicht von Hand woanders hingelegt. */
 export function weitereDesAbsenders(stand: MappenStand, id: string, ziel: string): string[] { const p = stand.platz.get(id); return !p?.absender ? [] : [...stand.platz].filter(([x, q]) => x !== id && q.absender === p.absender && q.mappe !== ziel && !q.hand).map(([x]) => x); }
+
+/** Der Baum für Seite, Ablegen und „Verschieben nach …“ (gleiche Bausteine wie „Akten“). `zeigen` begrenzt auf eine Person oder Treffer der Suche; leere Mappen fallen dann weg. */
+export function mappenBaum(stand: MappenStand, zeigen?: ReadonlySet<string> | null, /** Mappen, die auch ohne Treffer bleiben (Name passt zur Suche) */ auch?: (m: Mappe) => boolean): AktenBaum {
+  const f = (ids: string[]) => zeigen ? ids.filter((i) => zeigen.has(i)) : ids, gruppen: AktenKnoten[] = [];
+  for (const g of stand.gruppen) {
+    const kinder = g.mappen.flatMap((m): AktenKnoten[] => { const ids = auch?.(m) ? m.ids : f(m.ids); if (!ids.length) return []; const key = `g:${m.key}`, da = new Set(ids);
+      return [{ key, art: "mappe", name: m.name, ids, id: m.key, ziel: m.art === "ohne" ? null : { art: "mappe", key: m.key, gruppe: m.gruppe, name: m.name, mappenArt: m.art }, kinder: m.unter.flatMap((u): AktenKnoten[] => { const l = u.ids.filter((i) => da.has(i)); return l.length ? [{ key: `${key}/u:${u.name}`, art: "art", name: u.name, ids: l, ziel: null, kinder: [] }] : []; }) }]; });
+    if (kinder.length) gruppen.push({ key: `g:${g.name}`, art: "bereich", name: g.name, ids: kinder.flatMap((k) => k.ids), ziel: g.name === OHNE_GRUPPE ? null : { art: "gruppe", gruppe: g.name }, kinder });
+  }
+  return { personen: [], ohne: { key: "z", art: "ohne", name: "Mappen", ids: gruppen.flatMap((k) => k.ids), ziel: null, kinder: gruppen }, eigene: [], vorgaenge: [] };
+}

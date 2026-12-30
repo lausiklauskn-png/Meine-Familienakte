@@ -6,6 +6,6 @@ export type UploadedDocument = {
   notes: string | null; uploadedAt: string; downloadUrl: string;
 };
 
-export type SectionId = "overview" | "netz" | "workflowpdf" | "organizer" | "stapel" | "documents" | "steuer" | "portemonnaie" | "inventory" | "inbox" | "medical" | "benefits" | "work" |
+export type SectionId = "overview" | "netz" | "workflowpdf" | "organizer" | "stapel" | "documents" | "mappen" | "steuer" | "portemonnaie" | "inventory" | "inbox" | "medical" | "benefits" | "work" |
   "assessment" | "correspondence" | "assistant" | "sources" | "health" | "family" |
   "home" | "vehicles" | "purchases" | "reminders" | "memory" | "cockpit" | "directory" | "security" | "einstellungen" | "help" | "changelog" | "versions" | "systemcheck";
