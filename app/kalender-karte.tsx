@@ -7,7 +7,7 @@ import { abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERINNERUNG_VORGABE,
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { istSpeicherDruck, speicherMeldung } from "../lib/speicher-fehler";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
-import { kalenderAbgleichen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
+import { kalenderAbgleichen, nummernPruefen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 import { doppelteTermine } from "../lib/kalender-doppelte";
 import { erkanntStand } from "../lib/fristen-sicher";
@@ -211,7 +211,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
     zuletztGelaufen.current = kennung;
     laeuft.current = true;
     void exklusiv(() => kalenderAbgleichen(vaultHandle, records, relations, einst))
-      .then(async (r) => { if (r.fehler.length) zuletztGelaufen.current = ""; if (r.angelegt + r.geaendert + r.entfernt) await aktualisieren(); if (r.fehler.length) melden({ kind: "error", text: `Kalender: ${r.fehler[0]}` }); })
+      .then(async (r) => { if (r.fehler.length) zuletztGelaufen.current = ""; if (r.geprueft || r.angelegt + r.geaendert + r.entfernt) await aktualisieren(); if (r.fehler.length) melden({ kind: "error", text: `Kalender: ${r.fehler[0]}` }); })
       .catch((g) => { zuletztGelaufen.current = ""; melden({ kind: "error", text: `Kalender: ${g instanceof Error ? g.message : String(g)}` }); })
       .finally(() => { laeuft.current = false; });
     // Bewusst ohne letzterFehler/letzterAbgleich: ein Fehler wiederholt sich nicht von selbst, erst nach einer Änderung.
@@ -228,6 +228,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
       laeuft.current = true; zuletztGeholt.current = Date.now();
       try {
         await exklusiv(async () => {
+          if (await nummernPruefen(vaultHandle, einst)) await aktuell.current.aktualisieren();
           const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
           if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); offeneFragen = t.fragen; if (aenderungen(t.rest)) { await einlesenAusfuehren(vaultHandle, einst, t.rest); await aktuell.current.aktualisieren(); } aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? " wurde" : "e wurden"} hier und im Kalender geändert.`, knopf: { text: "Jetzt entscheiden", ereignis: KALENDER_FRAGEN } }); return; }
           if (aenderungen(v)) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); if (einleseGeaendert(z)) aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
@@ -389,6 +390,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   const jetztHolen = () => { setLauf({ text: "Termine werden geholt" }); return tun("holen", () => exklusiv(async () => {
     if (!einst || !vaultHandle || !einst.einlesen?.an) return;
     // Tipp auf „Jetzt holen“: was im Kalender steht, in der Akte aber gelöscht wurde, kommt wieder herein (Klaus 04.12.2026).
+    await nummernPruefen(vaultHandle, einst);
     const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst, setLauf, { geloeschteNeu: true });
     if (v.fehler.length && !v.schritte.length) throw new Error(v.fehler[0]);
     if (v.zaehlung.konflikte) { setHolVorschau(v); return; }
@@ -405,9 +407,11 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   const trennen = () => tun("trennen", async () => {
     if (!einst) return;
     const ziel = { anbieter: einst.anbieter, kalenderId: einst.kalenderId };
-    const mit = records.filter((r) => (kalenderFelder(r).kalender || []).some((z) => z.anbieter === ziel.anbieter && z.kalenderId === ziel.kalenderId));
     const a = ANBIETER[einst.anbieter];
-    if (einst.anbieter !== "ics" && mit.length && a.verbunden() && await askConfirm(`Auch die ${mit.length} eingetragenen Termine aus dem Kalender löschen? „Abbrechen“ lässt sie im Kalender stehen.`)) {
+    // Löschen heißt hier: nur, was die Akte selbst eingetragen hat. Aus dem Kalender geholte Termine gehören dem Nutzer und bleiben immer stehen; die Nummern sind vorher geprüft.
+    const frisch = vaultHandle && einst.anbieter === "geraet" && a.verbunden() && await nummernPruefen(vaultHandle, einst) ? (await readLocalVaultData(vaultHandle)).records : records;
+    const mit = frisch.filter((r) => !kalenderFelder(r).kalenderQuelle && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === ziel.anbieter && z.kalenderId === ziel.kalenderId));
+    if (einst.anbieter !== "ics" && mit.length && a.verbunden() && await askConfirm(`Auch die ${mit.length} von der Akte eingetragenen Termine aus dem Kalender löschen? Deine eigenen bleiben immer stehen. „Abbrechen“ lässt alle stehen.`)) {
       for (const r of mit) { const z = kalenderFelder(r).kalender!.find((x) => x.anbieter === ziel.anbieter && x.kalenderId === ziel.kalenderId)!; await a.entfernen(einst.kalenderId, z.eintragId).catch(() => undefined); }
       if (vaultHandle) { await updateLocalScheduleKalender(vaultHandle, mit.map((r) => ({ id: r.id, ziel, zuordnung: null }))); await onRefresh(); }
     }

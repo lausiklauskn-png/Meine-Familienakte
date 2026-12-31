@@ -1,0 +1,79 @@
+/**
+ * Nummern des Gerätekalenders gehören zu genau einem Gerät (Befund 31.12.2026, 2.28.157). Android vergibt Kalendern und Terminen eigene laufende Nummern; auf einem zweiten Gerät steht unter derselben
+ * Nummer ein ganz anderer Termin. Bis 2.28.156 reisten sie beim Abgleich mit: das andere Gerät hätte den fremden Termin geändert oder gelöscht und geholte Termine archiviert.
+ *  - Jede Nummer trägt das Gerät, das sie vergab (`geraet`). Alles Übrige sieht nur die eigenen (`kalenderFelder` in lib/kalender.ts).
+ *  - Beim Abgleich bleiben sie hier (`ohneNummern`, `mitNummern`).
+ *  - Nummern ohne oder mit fremdem Vermerk (ältere Fassung, eingelesene Sicherung) gelten erst, wenn der Eintrag im Kalender wirklich dieser Termin ist (`nummernKlaeren`), sonst fallen sie weg. Der Kalender wird dabei nie geändert.
+ * Google, Microsoft und Kalenderdatei haben Kennungen, die überall gelten; für sie ändert sich nichts. Reine Rechnung ohne Netz und Speicher.
+ */
+import { lokalStand } from "./kalender-einlesen.ts";
+import { istTermin, kalenderFelder, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
+import { eigeneNummer, geraetFuerNummern, mitVermerk } from "./kalender-geraet.ts";
+import type { FamilyRecordUnion } from "./family-data-model.ts";
+
+type Daten = Record<string, unknown> & KalenderFelder;
+type Eintrag = { id: string } & Record<string, unknown>;
+const vomGeraet = (z: { anbieter?: string } | null | undefined) => z?.anbieter === "geraet";
+const alt = () => !!(globalThis as { __nummernAlt?: boolean }).__nummernAlt; // Schalter: Gegenprobe
+const felder = (d: Daten) => { const x = d as { title?: string; dueAt?: string; dueTime?: string | null }; return { title: (x.title || "").trim(), dueAt: x.dueAt || "", dueTime: x.dueTime || null }; };
+const daten = (x: Eintrag): Daten | null => (x.data && typeof x.data === "object" ? (x.data as Daten) : null);
+
+/** Ein Datensatz, wie er dieses Gerät verlässt: ohne Nummern des Gerätekalenders. */
+export function ohneNummern<T extends Eintrag>(x: T): T {
+  const d = daten(x); if (!d || alt() || !(d.kalenderAnkunft !== undefined || vomGeraet(d.kalenderQuelle) || vomGeraet(d.kalenderWahl) || (Array.isArray(d.kalender) && d.kalender.some(vomGeraet)))) return x;
+  const n: Daten = { ...d }; delete n.kalenderAnkunft; if (vomGeraet(n.kalenderQuelle)) delete n.kalenderQuelle; if (vomGeraet(n.kalenderWahl)) delete n.kalenderWahl;
+  if (Array.isArray(n.kalender)) { const rest = n.kalender.filter((z) => !vomGeraet(z)); if (rest.length || !n.kalender.length) n.kalender = rest; else delete n.kalender; }
+  return { ...x, data: n };
+}
+/** Übernimmt `dort`; die Nummern dieses Geräts bleiben. Fehlt dort eine Verbindung zum Kalender ganz, bleibt die hiesige; `null` und die leere Liste heißen: dort bewusst gelöst. */
+export function mitNummern<T extends Eintrag>(dort: T, hier: Eintrag | undefined): T {
+  if (alt()) return dort; dort = ohneNummern(dort); const h = hier && daten(hier), d = daten(dort); if (!h || !d) return dort;
+  const n: Daten = { ...d }, eigene = (h.kalender || []).filter(vomGeraet), uebrige = d.kalender === undefined ? (h.kalender || []).filter((z) => !vomGeraet(z)) : d.kalender;
+  if (vomGeraet(h.kalenderQuelle) || d.kalenderQuelle === undefined) { if (h.kalenderQuelle !== undefined) n.kalenderQuelle = h.kalenderQuelle; }
+  // Einen geholten Termin ändert im Kalender nur das Gerät, an dem er geändert wurde; über das Konto kommt es ohnehin an. Was der Abgleich bringt, schreibt dieses Gerät nie in den echten Termin (es könnte ein
+  // überschriebener Eintrag aus 2.28.156 sein). Sind Titel und Tag beide anders, ist es gar nicht derselbe Termin: dann gehört auch die Nummer nicht mehr dazu.
+  const q = n.kalenderQuelle, neu = q && vomGeraet(q) ? felder(n) : null, vorher = felder(h); if (q && neu && lokalStand(neu) !== lokalStand(vorher)) { if (neu.title !== vorher.title && neu.dueAt !== vorher.dueAt) { delete n.kalenderQuelle; eigene.splice(0, eigene.length, ...eigene.filter((z) => z.eintragId !== q.eintragId)); } else n.kalenderQuelle = { ...q, standLokal: lokalStand(neu) }; }
+  if (eigene.length || uebrige.length) n.kalender = [...uebrige, ...eigene]; else if (h.kalender !== undefined && d.kalender === undefined) n.kalender = [];
+  if (h.kalenderAnkunft !== undefined) n.kalenderAnkunft = h.kalenderAnkunft;
+  if (d.kalenderWahl === undefined && vomGeraet(h.kalenderWahl)) n.kalenderWahl = h.kalenderWahl;
+  return { ...dort, data: n };
+}
+
+/** Eine Frist kommt neu von einem anderen Gerät. Hängen beide am selben Konto, steht sie bald auch hier im Kalender: so lange legt dieses Gerät keinen zweiten Eintrag an. */
+export function angekommen<T extends Eintrag>(x: T, jetzt: string): T { const d = daten(x); return d?.kalenderEintragen === true && !alt() ? { ...x, data: { ...d, kalenderAnkunft: jetzt } } : x; }
+export const WARTEN_MS = 2 * 3600_000;
+export const wartetNoch = (r: FamilyRecordUnion, jetzt = Date.now()) => { const am = Date.parse(kalenderFelder(r).kalenderAnkunft || ""); return am <= jetzt && jetzt - am < WARTEN_MS; };
+
+/** Was der Kalender unter einer Nummer wirklich hat. */
+export type ImKalender = { kalenderId: string; titel: string; beginn: string; ende: string | null; ganztags: boolean; beschreibung: string; uid: string };
+const ungeklaert = (z: { anbieter?: string; geraet?: string } | null | undefined) => vomGeraet(z) && !eigeneNummer(z as KalenderZuordnung);
+/** Nummern, die noch niemand geprüft hat. Leer = nichts zu tun. */
+export function offeneNummern(records: FamilyRecordUnion[]): string[] {
+  if (alt() || !geraetFuerNummern()) return []; const aus = new Set<string>();
+  for (const r of records) { if (!istTermin(r)) continue; const d = r.data as KalenderFelder; if (ungeklaert(d.kalenderQuelle)) aus.add(d.kalenderQuelle!.eintragId); for (const z of d.kalender || []) if (ungeklaert(z)) aus.add(z.eintragId); if (ungeklaert(d.kalenderWahl)) aus.add(""); }
+  return [...aus];
+}
+const kern = (t: unknown) => String(t || "").trim().slice(0, 200), AUS_DER_AKTE = /Aus der Familienakte/;
+const ortsTag = (t: Date) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+function geholtIstDieser(r: FamilyRecordUnion, q: KalenderQuelle, e: ImKalender | undefined): boolean {
+  if (!e || e.kalenderId !== q.kalenderId || AUS_DER_AKTE.test(e.beschreibung)) return false; const d = r.data as { title?: string; dueAt?: string; dueTime?: string | null };
+  // Nur wenn Titel, Tag und Uhrzeit alle stimmen. Weicht etwas ab, kann der Eintrag beim Abgleich überschrieben worden sein, und die App schriebe das Falsche in den echten Termin; lieber ohne Verbindung, das Holen findet ihn neu.
+  if (kern(e.titel) !== kern(d.title)) return false;
+  // eine Folge der Serie: ihr Beginn steht in der Kennung, unter der Nummer steht der Beginn der ganzen Serie
+  if (q.eintragId.includes("#")) { const b = new Date(Number(q.eintragId.split("#")[1])), s = (e.ganztags ? b.toISOString() : ortsTag(b)).slice(0, 10); return s === String(d.dueAt || "").slice(0, 10); }
+  const t = new Date(e.beginn), hhmm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`; return (e.ganztags ? e.beginn.slice(0, 10) : ortsTag(t)) === String(d.dueAt || "").slice(0, 10) && (e.ganztags ? "" : hhmm) === String(d.dueTime || "").slice(0, 5);
+}
+const eigenerIstDieser = (r: FamilyRecordUnion, z: KalenderZuordnung, e: ImKalender | undefined) => !!e && e.kalenderId === z.kalenderId && AUS_DER_AKTE.test(e.beschreibung) && kern(e.titel) === kern((r.data as { title?: string }).title);
+/** Prüft ungeklärte Nummern gegen den Kalender dieses Geräts und trägt sie als eigene ein oder nimmt sie weg. Ändert `records`; gibt an, was geschah. `kalender` = Kalender dieses Geräts (id, name). */
+export function nummernKlaeren(records: FamilyRecordUnion[], da: Map<string, ImKalender>, kalender: Array<{ id: string; name: string }>): { eigen: number; weg: Array<{ id: string; eintragId: string }>; wieder: string[] } {
+  const aus = { eigen: 0, weg: [] as Array<{ id: string; eintragId: string }>, wieder: [] as string[] };
+  for (const r of records) {
+    if (!istTermin(r)) continue; const d = r.data as unknown as Daten, q = d.kalenderQuelle; let geholt = false;
+    if (q && ungeklaert(q)) { if (geholtIstDieser(r, q, da.get(q.eintragId))) { d.kalenderQuelle = mitVermerk(q); geholt = true; aus.eigen++; } else { delete d.kalenderQuelle; aus.weg.push({ id: r.id, eintragId: q.eintragId }); } }
+    if ((d.kalender || []).some(ungeklaert)) d.kalender = d.kalender!.flatMap((z) => { if (!ungeklaert(z)) return [z]; if (geholt && z.eintragId === q!.eintragId) return [mitVermerk(z)]; if (eigenerIstDieser(r, z, da.get(z.eintragId))) { aus.eigen++; return [mitVermerk(z)]; } aus.weg.push({ id: r.id, eintragId: z.eintragId }); return []; });
+    const w = d.kalenderWahl; if (w && ungeklaert(w)) { const k = kalender.find((x) => x.id === w.kalenderId && x.name === w.name) || kalender.filter((x) => x.name === w.name)[0]; if (k) d.kalenderWahl = mitVermerk({ ...w, kalenderId: k.id }); else delete d.kalenderWahl; }
+    // Archiviert wird ein Termin nur, wenn er im Kalender fehlt (im Papierkorb trägt er `geloeschtAm`). Fand ihn das andere Gerät unter der fremden Nummer nicht, hier steht er aber noch, gilt er wieder.
+    if (geholt && r.status === "archiviert" && !d.geloeschtAm) { r.status = "offen"; aus.wieder.push(r.id); }
+  }
+  return aus;
+}

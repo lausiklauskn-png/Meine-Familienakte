@@ -6,6 +6,7 @@
 // ein neutraler Titel („Frist“) bleibt als ausdrückliche Wahl (opt.geschuetzt) möglich, wird aber nicht mehr selbst gesetzt.
 import { datumText } from "./datum-format.ts";
 import { erkanntStand } from "./fristen-sicher.ts";
+import { eigeneNummer } from "./kalender-geraet.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
 import { isSensitiveHealthText } from "./family-privacy.ts";
 
@@ -103,13 +104,15 @@ export type KalenderZuordnung = {
   /** Fingerabdruck des zuletzt geschriebenen Inhalts; ändert er sich, wird der Eintrag aktualisiert. */
   stand: string;
   am: string;
+  /** Nur Gerätekalender: das Gerät, das diese Nummer vergab (lib/kalender-nummern.ts). */
+  geraet?: string;
 };
 
 /** Stufe D: der Eintrag stammt aus dem Kalender (eingelesen). stand = Fingerabdruck beim Anbieter, standLokal = Fingerabdruck der
  *  Felder in der Akte beim letzten Einlesen; weichen sie ab, hat die jeweilige Seite geändert. */
 export type KalenderQuelle = { anbieter: KalenderAnbieter; kalenderId: string; eintragId: string; stand: string; standLokal: string; am: string; kalenderName?: string | null;
   /** 2.28.137: Titel und Zeit, wie die Akte sie zuletzt hinausgeschrieben hat (`zeitStand`) – kommt genau das zurück, ist es keine fremde Änderung. */
-  geschrieben?: string };
+  geschrieben?: string; /** wie bei der Zuordnung */ geraet?: string };
 
 export type KalenderFelder = {
   dueTime?: string;
@@ -122,8 +125,10 @@ export type KalenderFelder = {
   /** true = in den Kalender eintragen (Haken im Formular oder „Vorhandene übernehmen“); fehlt = nie still eintragen. */
   kalenderEintragen?: boolean;
   kalender?: KalenderZuordnung[];
+  /** Nur auf diesem Gerät: wann die Frist von einem anderen Gerät kam. Hängen beide am selben Konto, trägt jenes sie ein; hier erst nach einer Weile (lib/kalender-nummern.ts). */
+  kalenderAnkunft?: string;
   /** Eigener Kalender für diesen Eintrag (Klaus 2026-11-05); fehlt = der aus „Kalender verbinden“. Gilt nur beim selben Anbieter. */
-  kalenderWahl?: { anbieter: KalenderAnbieter; kalenderId: string; name?: string };
+  kalenderWahl?: { anbieter: KalenderAnbieter; kalenderId: string; name?: string; geraet?: string };
 };
 
 export type KalenderEintrag = {
@@ -148,7 +153,12 @@ export type KalenderEintrag = {
 
 type Termin = Extract<FamilyRecordUnion, { recordType: "deadline" | "task" }>;
 export function istTermin(record: FamilyRecordUnion): record is Termin { return record.recordType === "deadline" || record.recordType === "task"; }
-export function kalenderFelder(record: FamilyRecordUnion): KalenderFelder { return istTermin(record) ? (record.data as KalenderFelder) : {}; }
+/** Kalenderangaben eines Termins. Nummern eines anderen Geräts kommen hier nie heraus: wer ändert, löscht oder vergleicht, sieht nur die eigenen (2.28.157). */
+export function kalenderFelder(record: FamilyRecordUnion): KalenderFelder {
+  if (!istTermin(record)) return {}; const d = record.data as KalenderFelder;
+  if ((!d.kalenderQuelle || eigeneNummer(d.kalenderQuelle)) && (!d.kalenderWahl || eigeneNummer(d.kalenderWahl)) && (!Array.isArray(d.kalender) || d.kalender.every(eigeneNummer))) return d;
+  const o: KalenderFelder = { ...d }; if (o.kalenderQuelle && !eigeneNummer(o.kalenderQuelle)) delete o.kalenderQuelle; if (o.kalenderWahl && !eigeneNummer(o.kalenderWahl)) delete o.kalenderWahl; if (Array.isArray(o.kalender)) o.kalender = o.kalender.filter(eigeneNummer); return o;
+}
 
 /** FNV-1a, 32 Bit, hex – genügt für Fingerabdruck und Kennung (kein Geheimnis). */
 export function kurzHash(text: string) {
@@ -238,10 +248,11 @@ export function erinnerungsZeiten(record: FamilyRecordUnion, vorgabe: Erinnerung
     .sort((a, b) => a.um.localeCompare(b.um));
 }
 
+const nummernAlt = () => !!(globalThis as { __nummernAlt?: boolean }).__nummernAlt;
 const kalenderVorbeiAlt = () => !!(globalThis as { __kalenderVorbeiAlt?: boolean }).__kalenderVorbeiAlt;
 /** 2.28.143 (Fund der Privaten Akte): aus einem Kalender geholter Termin – kein Eintrag, den man „erledigen“ muss. Erkennbar an der Quelle „Kalender: …“ und der Herkunft
  *  beim Anbieter (`kalenderQuelle`); eine eigene Frist, die im Kalender nur wiedererkannt wurde, bleibt eine Frist. */
-export const geholterTermin = (record: FamilyRecordUnion) => !kalenderVorbeiAlt() && record.recordType === "deadline" && /^Kalender: /.test(record.source || "") && !!kalenderFelder(record).kalenderQuelle;
+export const geholterTermin = (record: FamilyRecordUnion) => !kalenderVorbeiAlt() && record.recordType === "deadline" && /^Kalender: /.test(record.source || "") && (record.data as KalenderFelder).kalenderQuelle !== null; // auf dem anderen Gerät geholt: ohne Nummer, aber geholt
 /** Letzter Tag eines Eintrags (mehrtägig: der „bis“-Tag). */
 export const letzterTag = (record: FamilyRecordUnion) => { const tag = String((record.data as { dueAt?: string }).dueAt || "").slice(0, 10), bis = String(kalenderFelder(record).bisTag || "").slice(0, 10); return bis > tag && !kalenderVorbeiAlt() ? bis : tag; };
 /** Geholter Termin, dessen letzter Tag vor heute liegt: „vorbei“, nie „überfällig“. */
@@ -287,6 +298,8 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
       else plan.push({ art: "gleich", recordId: record.id, kalenderId: quelle.kalenderId });
       continue;
     }
+    // Auf einem anderen Gerät aus dessen Kalender geholt: er steht dort schon. Hier nie als neuer Eintrag anlegen; findet ihn das Holen hier, bekommt er seine Nummer.
+    if (!quelle && geholterTermin(record) && !nummernAlt()) { plan.push({ art: "gleich", recordId: record.id, kalenderId: ziel.kalenderId }); continue; }
     const kalenderId = zielKalenderId(record, ziel);
     const beimAnbieter = (kalenderFelder(record).kalender || []).filter((z) => z.anbieter === ziel.anbieter);
     const zuordnung = beimAnbieter.find((z) => z.kalenderId === kalenderId);

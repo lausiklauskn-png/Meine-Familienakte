@@ -6,7 +6,17 @@ import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model
 import { lokaleFelder, lokalStand, zeitStand } from "../lib/kalender-einlesen";
 import { ANBIETER, KalenderFehler } from "./kalender-anbieter";
 import { dateiAusgeben } from "./dateiausgabe";
-import { registerRettung, updateLocalScheduleKalender } from "./local-vault";
+import { kalenderNummernPruefen, readLocalVaultData, registerRettung, updateLocalScheduleKalender } from "./local-vault";
+import { kalenderGeraetSetzen } from "../lib/kalender-geraet";
+import { geraetKennung } from "./laufwerk";
+import { wartetNoch } from "../lib/kalender-nummern";
+
+if (typeof window !== "undefined") kalenderGeraetSetzen(geraetKennung().id);
+/** Vor jedem Lauf: welches Gerät ist dieses, und stimmen die Nummern im Kalender? Schlägt das Nachsehen fehl, läuft gar nichts. Gibt an, ob sich im Verzeichnis etwas geändert hat. */
+export async function nummernPruefen(handle: FileSystemDirectoryHandle, einst: KalenderEinst): Promise<boolean> {
+  kalenderGeraetSetzen(geraetKennung().id); const a = ANBIETER[einst.anbieter]; if (einst.anbieter !== "geraet" || !a.nachsehen) return false;
+  return !!(await kalenderNummernPruefen(handle, async (nummern) => ({ da: await a.nachsehen!(nummern), kalender: await a.kalender() })));
+}
 
 export const KALENDER_EINST_SCHLUESSEL = "familienakte-kalender-v1";
 export type KalenderEinst = {
@@ -33,7 +43,7 @@ export function kalenderEinstSchreiben(e: KalenderEinst | null) {
   window.dispatchEvent(new Event("familienakte-kalender"));
 }
 
-export type AbgleichErgebnis = { angelegt: number; geaendert: number; entfernt: number; gleich: number; fehler: string[] };
+export type AbgleichErgebnis = { angelegt: number; geaendert: number; entfernt: number; gleich: number; fehler: string[]; /** Nummern wurden geprüft, das Verzeichnis ist neu */ geprueft?: true };
 
 /**
  * Führt den Plan aus. Jeder Schritt einzeln: ein Fehler bei einer Frist hält die anderen nicht auf und wird mit Grund
@@ -44,8 +54,9 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
   if (await registerRettung(handle)) return { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [] };
   const anbieter = ANBIETER[einst.anbieter];
   const ziel = { anbieter: einst.anbieter, kalenderId: einst.kalenderId };
+  let geprueft = false; if (await nummernPruefen(handle, einst)) { geprueft = true; const frisch = await readLocalVaultData(handle); records = frisch.records; relations = frisch.relations; }
   const plan = abgleichPlan(records, ziel, { vorgabe: einst.erinnerungen, relations });
-  const ergebnis: AbgleichErgebnis = { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [] };
+  const ergebnis: AbgleichErgebnis = { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [], ...(geprueft ? { geprueft } : {}) };
   const aenderungen: Parameters<typeof updateLocalScheduleKalender>[1] = [];
   const am = new Date().toISOString();
   // 2.28.137: bevor ein geholter Termin zurückgeschrieben wird, nachsehen, ob er dort inzwischen auch geändert wurde – dann bleibt er liegen,
@@ -64,6 +75,10 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
         await anbieter.entfernen(schritt.kalenderId, schritt.zuordnung.eintragId);
         aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: null }); ergebnis.entfernt++; continue;
       }
+      // Beide Geräte hängen oft am selben Konto: hat das andere den Eintrag schon angelegt, gehört er auch hierher und kommt nicht doppelt in den Kalender.
+      const schonDa = schritt.art === "anlegen" ? await anbieter.finden?.(schritt.kalenderId, schritt.eintrag) : null;
+      if (schonDa) { aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId: schonDa, stand: schritt.eintrag.stand, am } }); ergebnis.gleich++; continue; }
+      if (schritt.art === "anlegen" && einst.anbieter === "geraet" && wartetNoch(records.find((r) => r.id === schritt.recordId)!)) { ergebnis.gleich++; continue; }
       const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined);
       aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;

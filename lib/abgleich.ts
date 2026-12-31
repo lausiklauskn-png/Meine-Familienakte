@@ -14,6 +14,7 @@
 
 /** Felder, die je Gerät verschieden sein dürfen, ohne dass der Eintrag als geändert gilt. */
 import { originalMitOrt, originalOhneOrt } from "./original-fassung.ts";
+import { mitNummern, ohneNummern } from "./kalender-nummern.ts";
 import { termineEntdoppeln } from "./kalender-doppelte.ts";
 import { doppelteKennungenTrennen, uidVon, zaehlerNachziehen } from "./kennungen.ts";
 import { aktenBereicheZusammenfuehren, type AktenBereiche } from "./akten-bereiche.ts";
@@ -21,12 +22,12 @@ import { haushaltsbuecherVereinen, istHaushaltsbuch, portemonnaieUmschreiben } f
 
 export const LOKALE_DOKUMENTFELDER = ["storedPath", "relativePath", "storageType", "oneDrivePath", "storageLocations", "proScanOriginals", "scanOriginalsPath", "proBezug", "proUebergabe", "gegengelesen"] as const;
 export function ohneLokaleFelder(bereich: Bereich, x: Item): Item {
-  if (bereich !== "documents") { if (x.ursprung === undefined) return x; const { ursprung: _u, ...rest } = x; void _u; return rest as Item; } // die feste Kennung (lib/kennungen.ts) ist kein Unterschied
+  if (bereich === "records") x = ohneNummern(x); if (bereich !== "documents") { if (x.ursprung === undefined) return x; const { ursprung: _u, ...rest } = x; void _u; return rest as Item; } // die feste Kennung (lib/kennungen.ts) ist kein Unterschied
   const o: Item = { ...x }; delete o.ursprung; for (const f of LOKALE_DOKUMENTFELDER) delete o[f]; if (o.original) o.original = originalOhneOrt(o.original); return o;
 }
 /** Übernimmt `dort`, behält aber die gerätelokalen Felder von `hier`. */
 export function mitLokalenFeldern(bereich: Bereich, dort: Item, hier: Item | undefined): Item {
-  if (!hier) return dort; if (bereich !== "documents") { if (hier.ursprung === undefined && dort.ursprung === undefined) return dort; const o: Item = { ...dort }; if (hier.ursprung !== undefined) o.ursprung = hier.ursprung; else delete o.ursprung; return o; }
+  if (!hier) return dort; if (bereich === "records") dort = mitNummern(dort, hier); if (bereich !== "documents") { if (hier.ursprung === undefined && dort.ursprung === undefined) return dort; const o: Item = { ...dort }; if (hier.ursprung !== undefined) o.ursprung = hier.ursprung; else delete o.ursprung; return o; }
   const o: Item = { ...dort }; if (hier.ursprung !== undefined) o.ursprung = hier.ursprung; else delete o.ursprung; for (const f of LOKALE_DOKUMENTFELDER) { if (hier[f] !== undefined) o[f] = hier[f]; else delete o[f]; } if (o.original) o.original = originalMitOrt(o.original, hier.original); return o;
 }
 
@@ -79,6 +80,8 @@ export function basisAus(akte: Akte): Basis {
   return b;
 }
 const fa = (bereich: Bereich, x: Item) => fingerabdruck(ohneLokaleFelder(bereich, x));
+/** Ist das noch der gemerkte Stand? Vor 2.28.157 zählten die Nummern des Gerätekalenders mit; ein so gemerkter Stand gilt weiter. */
+const istStand = (alt: string | undefined, bereich: Bereich, x: Item) => { if (!alt) return false; if (alt === fa(bereich, x)) return true; if (bereich !== "records" || ohneNummern(x) === x) return false; const { ursprung: _u, ...rest } = x; void _u; return alt === fingerabdruck(rest); };
 
 const NUMMER = /^([A-Z]{2,5})-(\d{6})$/;
 export const zeitVon = (x: Item) => (typeof x.updatedAt === "string" && x.updatedAt) || (typeof x.createdAt === "string" && x.createdAt) || (typeof x.addedAt === "string" && x.addedAt) || null;
@@ -212,7 +215,7 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
   for (const bereich of BEREICHE) {
     const a = new Map((hier[bereich] || []).map((x) => [x.id, x])), b = new Map((dortAngepasst[bereich] || []).map((x) => [x.id, x]));
     for (const [id, y] of a) {
-      if (basis) { const alt = basis[schluessel(bereich, id)]; if (!alt || alt !== fa(bereich, y)) hierGeaendert++; }
+      if (basis) { const alt = basis[schluessel(bereich, id)]; if (!istStand(alt, bereich, y)) hierGeaendert++; }
       else { const x = b.get(id); if (!x || fa(bereich, x) !== fa(bereich, y)) hierGeaendert++; }
     }
     for (const [id, x] of b) {
@@ -221,8 +224,8 @@ export function abgleichPlanen(hier: Akte, dort: Akte, basis: Basis | null = nul
       const fHier = fa(bereich, y), fDort = fa(bereich, x);
       if (fHier === fDort) { gleich++; continue; }
       const alt = basis?.[schluessel(bereich, id)];
-      if (alt && alt === fDort) continue;                                // nur hier geändert → hier bleibt
-      if (alt && alt === fHier) { uebernommen++; liste.push({ art: "übernommen", bereich, titel: titelVon(bereich, x) }); continue; } // nur dort geändert
+      if (istStand(alt, bereich, x)) continue;                                // nur hier geändert → hier bleibt
+      if (istStand(alt, bereich, y)) { uebernommen++; liste.push({ art: "übernommen", bereich, titel: titelVon(bereich, x) }); continue; } // nur dort geändert
       const hz = zeitVon(y), dz = zeitVon(x);
       konflikte.push({ schluessel: schluessel(bereich, id), bereich, id, titel: titelVon(bereich, y), hier: y, dort: x, hierZeit: hz, dortZeit: dz, vorschlag: hz && dz && dz > hz ? "dort" : "hier" });
     }
@@ -246,7 +249,7 @@ export function abgleichAnwenden(plan: AbgleichPlan, wahl: Record<string, Seite>
       const k = schluessel(bereich, y.id), w = konfliktWahl.get(k);
       if (w) { liste.push(w === "dort" ? mitLokalenFeldern(bereich, x, y) : y); continue; }
       const alt = basis?.[k];
-      liste.push(alt && alt === fa(bereich, y) && alt !== fa(bereich, x) ? mitLokalenFeldern(bereich, x, y) : y);
+      liste.push(istStand(alt, bereich, y) && !istStand(alt, bereich, x) ? mitLokalenFeldern(bereich, x, y) : y);
     }
     for (const x of dort.values()) liste.push(x);
     ergebnis[bereich] = liste;

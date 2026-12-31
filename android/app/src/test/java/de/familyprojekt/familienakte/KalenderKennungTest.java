@@ -11,6 +11,11 @@ public class KalenderKennungTest {
     }
     @Test public void einzelnerTerminBleibt() { assertEquals("12", FamilienakteKalenderPlugin.kennung(12, 1766500000000L, "", "", 0, 0)); }
     @Test public void verschobeneFolgeBehaeltIhreKennung() { assertEquals("12#1766500000000", FamilienakteKalenderPlugin.kennung(77, 1766590000000L, "", "", 12, 1766500000000L)); }
+    /** 2.28.157: gelöscht und geändert wird nur, was die Akte selbst eingetragen hat. */
+    @Test public void nurEintraegeDerAkte() {
+        assertTrue(FamilienakteKalenderPlugin.vonDerAkte("Aus der Familienakte (FRIST-000001).", "")); assertTrue(FamilienakteKalenderPlugin.vonDerAkte("", "fa-frist-000001-0a1b2c3d@familienakte"));
+        assertFalse(FamilienakteKalenderPlugin.vonDerAkte("", "")); assertFalse(FamilienakteKalenderPlugin.vonDerAkte("Zahnarzt, Karte mitnehmen", "abc123@google.com"));
+    }
     @Test public void kennungZerlegen() {
         assertArrayEquals(new String[] { "12", "1766500000000" }, FamilienakteKalenderPlugin.folge("12#1766500000000"));
         assertNull(FamilienakteKalenderPlugin.folge("12")); assertNull(FamilienakteKalenderPlugin.folge("12#x")); assertNull(FamilienakteKalenderPlugin.folge(""));

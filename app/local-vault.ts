@@ -27,6 +27,8 @@ import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, tex
 import { endeFehlt, fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
 import { geholterTermin, kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
+import { mitVermerk } from "../lib/kalender-geraet.ts";
+import { nummernKlaeren, offeneNummern, type ImKalender } from "../lib/kalender-nummern.ts";
 import { ergaenzung, lebenderTermin, merkerAus, recordSchluessel, schonDa } from "../lib/kalender-doppelte.ts";
 import { uidVon, doppelteKennungenTrennen } from "../lib/kennungen.ts";
 import { offenerVorgangNamens, uebergabeVorgaenge, vorgangSchluessel, zusammenfuehrenPlan, type AufraeumVorgang } from "../lib/vorgang.ts";
@@ -5489,7 +5491,7 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
       const quelle = quelleAus(s.termin, anbieter, s.felder, kalenderName);
       const record = createFamilyRecord({ id, recordType: "deadline", status: "offen", source: `Kalender: ${kalenderName || kalenderAnbieterNamen[anbieter]}`, notes: null, now,
         data: { title: s.felder.title, dueAt: s.felder.dueAt, ...(s.felder.dueTime ? { dueTime: s.felder.dueTime } : {}), ...(s.felder.bisTag ? { bisTag: s.felder.bisTag } : {}), ...(s.felder.endeZeit ? { endeZeit: s.felder.endeZeit } : {}), ...(istFarbe(s.termin.farbe) ? { farbe: s.termin.farbe } : {}), kalenderEintragen: true, kalenderQuelle: quelle,
-          kalender: [{ anbieter, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId, stand: quelle.stand, am: now }] } as never });
+          kalender: [mitVermerk({ anbieter, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId, stand: quelle.stand, am: now })] } as never });
       index.records.push(record); z.angelegt++;
       // Ein gelöschter Termin mit derselben Herkunft (Papierkorb) verliert die Verbindung zum Eintrag beim Anbieter – sonst entfernte ein
       // späterer Abgleich den Eintrag im Kalender, den der neue Termin gerade übernommen hat (Klaus 04.12.2026).
@@ -5511,9 +5513,10 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
       if (!d.kalenderQuelle) {
         const quelle = quelleAus(s.termin, anbieter, lokaleFelder(da), kalenderName);
         d.kalenderQuelle = quelle;
-        if (!(d.kalender || []).some((k) => k.anbieter === anbieter)) d.kalender = [...(d.kalender || []), { anbieter, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId, stand: quelle.stand, am: now }];
+        if (!(d.kalender || []).some((k) => k.anbieter === anbieter)) d.kalender = [...(d.kalender || []), mitVermerk({ anbieter, kalenderId: s.termin.kalenderId, eintragId: s.termin.eintragId, stand: quelle.stand, am: now })];
         if (!d.farbe && istFarbe(s.termin.farbe)) d.farbe = s.termin.farbe;
-        da.updatedAt = now;
+        if (da.status === "archiviert" && !d.geloeschtAm) { da.status = "offen"; da.updatedAt = now; index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin steht noch im Kalender", recordId: da.id, details: `„${s.felder.title}“ war nach dem Abgleich zweier Geräte versehentlich archiviert und gilt wieder.` }); }
+        if (anbieter !== "geraet") da.updatedAt = now; // die Nummer betrifft nur dieses Gerät: für die anderen hat sich nichts geändert
         index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin beim Einlesen wiedererkannt", recordId: da.id, details: `„${s.felder.title}“ (${s.felder.dueAt}) lag schon in der Akte und wurde nicht doppelt angelegt.` });
       }
       continue;
@@ -5950,8 +5953,23 @@ function kalenderEingabe(input: Pick<CreateScheduleInput, "dueTime" | "erinnerun
   if (Array.isArray(input.erinnerungen)) felder.erinnerungen = erinnerungenOrdnen(input.erinnerungen);
   if (typeof input.kalenderEintragen === "boolean") felder.kalenderEintragen = input.kalenderEintragen;
   const w = input.kalenderWahl;
-  if (w && typeof w.anbieter === "string" && typeof w.kalenderId === "string" && w.kalenderId) felder.kalenderWahl = { anbieter: w.anbieter, kalenderId: w.kalenderId, ...(w.name ? { name: String(w.name).slice(0, 120) } : {}) };
+  if (w && typeof w.anbieter === "string" && typeof w.kalenderId === "string" && w.kalenderId) felder.kalenderWahl = mitVermerk({ anbieter: w.anbieter, kalenderId: w.kalenderId, ...(w.name ? { name: String(w.name).slice(0, 120) } : {}) });
   return felder;
+}
+
+/** 2.28.157: Nummern des Gerätekalenders, die dieses Gerät nicht selbst vergeben hat (ältere Fassung, Abgleich, eingelesene Sicherung), am wirklichen Kalender prüfen: es ist dieser Termin → eigene, sonst weg.
+ *  Muss vor jedem Lesen oder Schreiben im Kalender laufen; der Kalender selbst wird nicht angefasst (lib/kalender-nummern.ts). */
+export async function kalenderNummernPruefen(handle: FileSystemDirectoryHandle, nachsehen: (nummern: string[]) => Promise<{ da: Map<string, ImKalender>; kalender: Array<{ id: string; name: string }> }>) {
+  const offen = offeneNummern((await readIndex(handle)).records); if (!offen.length) return null;
+  const gefunden = await nachsehen(offen.filter(Boolean));
+  return beiKonfliktErneut(async () => {
+    const index = await readIndex(handle); if (offeneNummern(index.records).some((n) => !offen.includes(n))) throw new Error("Der Kalender wird noch geprüft. Bitte gleich noch einmal."); // inzwischen kam etwas dazu
+    const r = nummernKlaeren(index.records, gefunden.da, gefunden.kalender), now = new Date().toISOString();
+    // Der Erledigt-Merker kennt die Termine auch nach ihrer Nummer: eine fremde hielte einen ganz anderen Termin für erledigt.
+    const weg = new Set(r.weg.map((x) => `${x.id}|geraet:${x.eintragId}`)); for (const m of (index.kalenderErledigt as ErledigtMerker[] | undefined) || []) m.k = m.k.filter((k) => !weg.has(`${m.id}|${k}`));
+    for (const id of r.wieder) { const x = index.records.find((y) => y.id === id)!; x.updatedAt = now; index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin steht noch im Kalender", recordId: id, details: `„${(x.data as { title?: string }).title || id}“ war nach dem Abgleich zweier Geräte versehentlich archiviert und gilt wieder.` }); }
+    await writeIndex(handle, index); return r;
+  });
 }
 
 /**
@@ -5977,7 +5995,7 @@ async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHand
         record.updatedAt = now;
         index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Kalender", recordId: record.id, details: `${record.id}: ${aenderung.kalenderEintragen ? "in den Kalender eintragen" : "nicht mehr in den Kalender"}; Änderung durch Benutzerbefehl.` });
       }
-      if (aenderung.ziel && aenderung.zuordnung !== undefined) data.kalender = zuordnungSetzen(data.kalender, aenderung.zuordnung, aenderung.ziel);
+      if (aenderung.ziel && aenderung.zuordnung !== undefined) data.kalender = zuordnungSetzen(data.kalender, aenderung.zuordnung && mitVermerk(aenderung.zuordnung), aenderung.ziel);
       // 2.28.137: die eigene Änderung steht jetzt im Kalender – sonst kam sie beim nächsten Holen als „hier und im Kalender geändert“ zurück
       if (aenderung.standLokal && data.kalenderQuelle && data.kalenderQuelle.eintragId === aenderung.zuordnung?.eintragId && !(globalThis as { __kalenderSerieAlt?: boolean }).__kalenderSerieAlt) data.kalenderQuelle = { ...data.kalenderQuelle, standLokal: aenderung.standLokal, ...(aenderung.geschrieben ? { geschrieben: aenderung.geschrieben } : {}) };
       geaendert.push(record.id);
