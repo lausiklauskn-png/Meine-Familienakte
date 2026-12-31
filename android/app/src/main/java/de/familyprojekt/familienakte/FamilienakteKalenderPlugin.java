@@ -195,9 +195,11 @@ public class FamilienakteKalenderPlugin extends Plugin {
         if (!erlaubt()) { call.reject("FA_KALENDER_KEIN_RECHT"); return; }
         String kalenderId = call.getString("kalenderId", ""), titel = call.getString("titel", ""); Long beginn = call.getLong("beginn");
         if (!kalenderId.matches("\\d{1,18}") || titel.isEmpty() || beginn == null) { call.reject("INVALID_INPUT"); return; }
-        try (Cursor c = getContext().getContentResolver().query(CalendarContract.Events.CONTENT_URI, new String[] { CalendarContract.Events._ID, CalendarContract.Events.DESCRIPTION, CalendarContract.Events.UID_2445 },
-                CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.TITLE + " = ? AND " + CalendarContract.Events.DTSTART + " = ? AND " + CalendarContract.Events.DELETED + " = 0",
-                new String[] { kalenderId, titel, String.valueOf(beginn) }, CalendarContract.Events._ID)) {
+        // Nur dieser Augenblick, und nur Einträge der Akte: Termine des Nutzers verlassen den Kalender hier nie
+        Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon(); ContentUris.appendId(b, beginn); ContentUris.appendId(b, beginn + 1);
+        try (Cursor c = getContext().getContentResolver().query(b.build(), new String[] { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.UID_2445 },
+                CalendarContract.Instances.CALENDAR_ID + " = ? AND " + CalendarContract.Instances.TITLE + " = ? AND " + CalendarContract.Instances.BEGIN + " = ? AND " + CalendarContract.Instances.DESCRIPTION + " LIKE 'Aus der Familienakte%'",
+                new String[] { kalenderId, titel, String.valueOf(beginn) }, CalendarContract.Instances.EVENT_ID)) {
             JSObject r = new JSObject();
             while (c != null && c.moveToNext()) if (vonDerAkte(text(c, 1), text(c, 2))) { r.put("eintragId", String.valueOf(c.getLong(0))); break; }
             call.resolve(r);
