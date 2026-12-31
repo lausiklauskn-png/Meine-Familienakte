@@ -3303,14 +3303,14 @@ export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandl
   const zeigen = (n: number) => { try { fortschritt?.(n, offen.length); } catch { /* Anzeige stört nie */ } };
   const umstellen = async (ende: boolean) => {
     if (!schwung.size && !(ende && !offen.length)) return; const diese = schwung; schwung = new Map();
-    const um = await beiKonfliktErneut(async () => {
+    let um = 0; try { um = await beiKonfliktErneut(async () => {
       const index = await readIndex(handle), now = new Date().toISOString(); let n = 0;
       for (const d of index.documents) { const f = diese.get(d.id); if (!f || d.storedPath !== f.alt) continue; /* inzwischen anders abgelegt: nicht still umstellen */ const am = d.updatedAt; aufTresorUmstellen(d, f.k, now); if (am === undefined) delete d.updatedAt; else d.updatedAt = am; n++; }
       if (index.proTresorId == null) index.proTresorId = vaultId;
       const text = `${kopiert + n} Original${kopiert + n === 1 ? "" : "e"} kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt${fehler.length ? `; ${fehler.length} blieben am alten Ort` : ""}. Die Dateien im bisherigen Aktenordner bleiben liegen.`;
       const da = index.auditLog.find((e) => e.id === protokoll); if (da) { da.details = text; da.at = now; } else index.auditLog.unshift({ id: protokoll, at: now, action: "Originale in den Tresor umgezogen", details: text });
       await writeIndex(handle, index); uebrig = ausserhalbDesTresors(index.documents).length; return n;
-    });
+    }); } catch (e) { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { kopiert, uebrig }); } // die früheren Schwünge gelten
     kopiert += um;
   };
   for (const [n, d] of offen.entries()) {
@@ -3319,7 +3319,7 @@ export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandl
     try { schwung.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId, tresorOrdnerFuer(vorher, d, d.id)) }); reihe = 0; }
     catch (error) {
       fehler.push(`„${d.titel || d.originalName}“: ${proTresorMeldung(proTresorCode(error)) || (error instanceof Error ? error.message : "nicht kopiert")}`);
-      if (++reihe >= UMZUG_FEHLER_REIHE && !(await tresorSteht(vaultId))) { await umstellen(true); throw Object.assign(new Error("Der Tresor ist nicht mehr offen oder nicht erreichbar."), { kopiert, uebrig }); }
+      if (++reihe >= UMZUG_FEHLER_REIHE && !(await tresorSteht(vaultId))) { await umstellen(true); throw Object.assign(new Error("Der Tresor ist nicht mehr offen oder nicht erreichbar."), { kopiert, uebrig, tresorZu: true }); }
     }
     if (schwung.size >= UMZUG_SCHWUNG) await umstellen(false);
   }

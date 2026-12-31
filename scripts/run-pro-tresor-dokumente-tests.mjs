@@ -12,7 +12,7 @@ class Datei {
   constructor(name, dir) { this.kind = "file"; this.name = name; this.dir = dir; this.bytes = new Uint8Array(); }
   async getFile() { return new File([this.bytes], this.name); }
   async createWritable() {
-    if (this.dir.fs.fail.delete(this.name)) throw new DOMException("Probe: Speicher voll", "QuotaExceededError");
+    if (this.dir.fs.fail.delete(this.name) || (this.dir.fs.registerVoll && /Register/.test(this.name))) throw new DOMException("Probe: Speicher voll", "QuotaExceededError");
     const parts = [];
     return { write: async (v) => parts.push(typeof v === "string" ? Buffer.from(v) : v instanceof Blob ? new Uint8Array(await v.arrayBuffer()) : v),
       close: async () => { this.bytes = Buffer.concat(parts.map((p) => Buffer.from(p))); } };
@@ -256,6 +256,11 @@ await probe("Umzug in Schwüngen: endet er mittendrin, bleibt das Umgestellte; d
   let docs = (await readIndex(f.root)).documents; assert.equal(vault.ausserhalbDesTresors(docs).length, 4); const aufrufe = nativ.aufrufe;
   const r = await vault.originaleInTresorUmziehen(f.root, "tresor-a"); assert.equal(r.kopiert, 4); assert.equal(r.uebrig, 0); assert.ok(nativ.aufrufe - aufrufe <= 4 * 3, `${nativ.aufrufe - aufrufe} Aufrufe für vier Briefe`);
   docs = (await readIndex(f.root)).documents; assert.equal(new Set(docs.map((d) => d.storedPath)).size, n); for (const d of docs) { assert.equal(d.updatedAt, vorher.get(d.id)); assert.ok(d.storedPath.startsWith("pro-tresor://")); } assert.equal(await (await vault.readLocalDocumentFile(f.root, docs[0].id)).text(), (await (await vault.readLocalDocumentFile(f.root, docs[0].id)).text()));
+});
+await probe("Speicher voll beim zweiten Schwung: die Meldung nennt, was schon im Tresor ist, und danach fehlt nur der Rest", async () => {
+  const f = fs(), n = vault.UMZUG_SCHWUNG + 7; for (let i = 0; i < n; i++) await vault.saveLocalDocument(f.root, new File([`Erfundener Brief ${i}`], `Brief-${i}.txt`, { type: "text/plain" }), eingabe);
+  await assert.rejects(() => vault.originaleInTresorUmziehen(f.root, "tresor-a", (i) => { if (i === vault.UMZUG_SCHWUNG + 2) f.registerVoll = true; }), (e) => { assert.equal(e.kopiert, vault.UMZUG_SCHWUNG, e.message); assert.equal(e.uebrig, 7); assert.ok(!e.tresorZu); return true; });
+  f.registerVoll = false; assert.equal(vault.ausserhalbDesTresors((await readIndex(f.root)).documents).length, 7); assert.equal((await vault.originaleInTresorUmziehen(f.root, "tresor-a")).kopiert, 7);
 });
 await probe("Geholter Brief: Tresor offen und zugeordnet → gleich dorthin; zu, fremd oder zu groß → Aktenordner wie bisher", async () => {
   const f = fs(), a = await vault.saveLocalDocument(f.root, datei(), eingabe); await vault.setProDocumentVault(f.root, "tresor-a"); const d = { ...a, id: "geholt-1", storedPath: "" };

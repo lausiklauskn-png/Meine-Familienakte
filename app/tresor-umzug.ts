@@ -43,8 +43,8 @@ export function umzugStarten(akte: FileSystemDirectoryHandle, tresorId: string):
       merken(null); setzen({ laeuft: false, fehler: r.fehler.length > 0, text: r.fehler.length ? `${originale(r.kopiert)} im Tresor, ${r.fehler.length} am alten Ort geblieben: ${r.fehler.slice(0, 2).join(" · ")}` : `✓ ${originale(r.kopiert)} im Tresor, geprüft. Der bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen.` });
       if (r.kopiert > 3) await arbeitDienst.fertig("Umzug in den Tresor fertig", `${originale(r.kopiert)} im Tresor.`);
     } catch (e) {
-      const { kopiert = 0, uebrig = 0 } = e as { kopiert?: number; uebrig?: number }, grund = e instanceof Error ? e.message : "Der Umzug hat nicht geklappt.", halt = (e as { name?: string })?.name === "AbortError"; if (halt) merken(null);
-      setzen({ laeuft: false, fehler: true, text: kopiert ? `${grund} ${originale(kopiert)} ${kopiert === 1 ? "ist" : "sind"} schon im Tresor, ${uebrig} noch nicht. ${halt ? "Tippst du noch einmal, geht es dort weiter." : "Sobald der Tresor wieder offen ist, geht es von selbst weiter."}` : `${grund} Es wurde nichts umgestellt.` });
+      const { kopiert = 0, uebrig = 0, tresorZu = false } = e as { kopiert?: number; uebrig?: number; tresorZu?: boolean }, grund = e instanceof Error ? e.message : "Der Umzug hat nicht geklappt.", halt = (e as { name?: string })?.name === "AbortError"; if (halt) merken(null);
+      setzen({ laeuft: false, fehler: true, text: kopiert ? `${grund} ${originale(kopiert)} ${kopiert === 1 ? "ist" : "sind"} schon im Tresor, ${uebrig} noch nicht. ${tresorZu ? "Sobald der Tresor wieder offen ist, geht es von selbst weiter." : "Tippst du noch einmal, geht es dort weiter."}` : `${grund} Es wurde nichts umgestellt.` });
     } finally { laeuft = null; window.dispatchEvent(new Event("familienakte:pro-tresor")); window.dispatchEvent(new Event("familienakte:dateien")); }
   })(); return laeuft;
 }

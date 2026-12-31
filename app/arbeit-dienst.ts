@@ -52,13 +52,17 @@ export async function mitDienst<T>(o: { art: string; titel: string; text?: strin
 }
 /** Dienst für einen Ablauf, der über Ereignisse endet (Übergabe aus dem Organizer). Kommt so lange kein neuer Stand, endet er von selbst – ein verlorenes Ende hält das Gerät nie wach. */
 export const OHNE_STAND_MS = 15 * 60_000;
-export function dienstOffen(o: { art: string; titel: string }) {
-  let a: Promise<Arbeit> | null = null, uhr: ReturnType<typeof setTimeout> | undefined;
+/** `nurFortschritt`: nur `bewegt()` verlängert die Frist, nicht ein neuer Text oder Start. Lief sie ab, beginnt der Dienst erst wieder nach `bewegt()` oder `wecken()` (ein Tipp): Warten allein hält das Gerät nie wach. */
+export function dienstOffen(o: { art: string; titel: string; nurFortschritt?: boolean; fristMs?: () => number; /** die Frist lief ab */ abgelaufen?: () => void }) {
+  let a: Promise<Arbeit> | null = null, uhr: ReturnType<typeof setTimeout> | undefined, muede = false; const alt = () => !!(globalThis as { __dienstOhneFrist?: boolean }).__dienstOhneFrist; // Schalter: Gegenprobe
   const ende = () => { clearTimeout(uhr); const alt = a; a = null; void alt?.then((x) => x.ende()); };
-  const weiter = () => { clearTimeout(uhr); uhr = setTimeout(ende, OHNE_STAND_MS); };
+  const streng = () => !!o.nurFortschritt && !alt(), weiter = () => { clearTimeout(uhr); uhr = setTimeout(() => { muede = streng(); ende(); o.abgelaufen?.(); }, o.fristMs?.() ?? OHNE_STAND_MS); };
   return {
-    start(text = "") { if ((globalThis as { __hintergrundAlt?: boolean }).__hintergrundAlt) return; a ??= beginnen(o.art, o.titel, text); weiter(); },
-    stand(text: string, n?: number, gesamt?: number) { if (!a) return; weiter(); void a.then((x) => x.stand(text, n, gesamt)); },
+    start(text = "") { if ((globalThis as { __hintergrundAlt?: boolean }).__hintergrundAlt) return; if (muede) return; const neu = !a; a ??= beginnen(o.art, o.titel, text); if (neu || !streng()) weiter(); },
+    stand(text: string, n?: number, gesamt?: number) { if (!a) return; if (!streng()) weiter(); void a.then((x) => x.stand(text, n, gesamt)); },
+    /** Es ging wirklich etwas voran. */
+    bewegt() { muede = false; if (a) weiter(); },
+    wecken() { muede = false; },
     ende, angehalten: async () => Boolean((await a)?.signal.aborted), aktiv: () => !!a,
   };
 }
