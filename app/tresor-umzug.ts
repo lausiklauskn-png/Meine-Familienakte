@@ -1,0 +1,32 @@
+"use client";
+/** Der laufende Umzug der Originale in den Tresor (2.28.158). Er gehört keiner Seite: wer sie verlässt und wiederkommt, sieht denselben Stand, und ein zweiter Start ist nicht möglich
+ *  (Gerätetest 31.12.2026: nach dem Seitenwechsel war die Anzeige weg, der Umzug lief weiter und ließ sich noch einmal starten). */
+import { useEffect, useState } from "react";
+import { arbeitDienst, mitDienst } from "./arbeit-dienst";
+import { originaleInTresorUmziehen } from "./local-vault";
+
+export type UmzugStand = { laeuft: boolean; text: string; fehler?: boolean; n?: number; gesamt?: number };
+let stand: UmzugStand | null = null, laeuft: Promise<void> | null = null;
+export const UMZUG_EREIGNIS = "familienakte:tresor-umzug";
+const setzen = (s: UmzugStand | null) => { stand = s; window.dispatchEvent(new Event(UMZUG_EREIGNIS)); };
+export const umzugStand = () => stand;
+/** Ein Ergebnis wegnehmen, sobald es gelesen ist (nicht, solange er läuft). */
+export const umzugGelesen = () => { if (stand && !stand.laeuft) setzen(null); };
+export function useTresorUmzug(): UmzugStand | null {
+  const [s, setS] = useState(stand); useEffect(() => { const h = () => setS(stand); h(); window.addEventListener(UMZUG_EREIGNIS, h); return () => window.removeEventListener(UMZUG_EREIGNIS, h); }, []); return s;
+}
+const originale = (n: number) => `${n} ${n === 1 ? "Original" : "Originale"}`;
+/** Startet den Umzug; läuft schon einer, gilt der. */
+export function umzugStarten(akte: FileSystemDirectoryHandle, tresorId: string): Promise<void> {
+  if (laeuft) return laeuft; setzen({ laeuft: true, text: "Originale kopiert und geprüft" });
+  laeuft = (async () => {
+    try {
+      const r = await mitDienst({ art: "umzug", titel: "Originale kommen in den Tresor" }, (dienst) => originaleInTresorUmziehen(akte, tresorId, (n, gesamt) => { setzen({ laeuft: true, text: "Originale kopiert und geprüft", n, gesamt }); dienst.stand(`${n} von ${gesamt}`, n, gesamt); }, dienst.signal));
+      setzen({ laeuft: false, fehler: r.fehler.length > 0, text: r.fehler.length ? `${originale(r.kopiert)} im Tresor, ${r.fehler.length} am alten Ort geblieben: ${r.fehler.slice(0, 2).join(" · ")}` : `✓ ${originale(r.kopiert)} im Tresor, geprüft. Der bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen.` });
+      if (r.kopiert > 3) await arbeitDienst.fertig("Umzug in den Tresor fertig", `${originale(r.kopiert)} im Tresor.`);
+    } catch (e) {
+      const { kopiert = 0, uebrig = 0 } = e as { kopiert?: number; uebrig?: number }, grund = e instanceof Error ? e.message : "Der Umzug hat nicht geklappt.";
+      setzen({ laeuft: false, fehler: true, text: kopiert ? `${grund} ${originale(kopiert)} ${kopiert === 1 ? "ist" : "sind"} schon im Tresor, ${uebrig} noch nicht. Tippst du noch einmal, geht es dort weiter.` : `${grund} Es wurde nichts umgestellt.` });
+    } finally { laeuft = null; window.dispatchEvent(new Event("familienakte:pro-tresor")); window.dispatchEvent(new Event("familienakte:dateien")); }
+  })(); return laeuft;
+}

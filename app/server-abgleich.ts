@@ -4,7 +4,7 @@
  * bekommen haben, UND einem eigenen Code, den die App vergibt und der nie auf den Server geht (lib/geraete-code.ts): ein leichter Code am Portemonnaie öffnet die Briefe nicht. Der Zweck nennt die App: Private Akte und Familienakte mischen sich nie, auch wenn sie sich ein Portemonnaie teilen.
  * Der Server sieht nur Verschlüsseltes, Größen und Zeiten und behält jeden Teil höchstens sieben Tage. Er ist Brücke, nie Ablage: alles liegt auf den Geräten.
  */
-import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, getVaultSummary, originalDatei, originalNachAbgleich, rettungAbwarten, volltextNachAbgleich, type LocalDocument } from "./local-vault";
+import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, getVaultSummary, offenerTresor, originalDatei, originalNachAbgleich, rettungAbwarten, volltextNachAbgleich, type LocalDocument } from "./local-vault";
 import { geraetKennung } from "./laufwerk";
 import { dienstOffen, mitDienst } from "./arbeit-dienst";
 import { beispielIdsVon } from "./sample-family";
@@ -185,9 +185,9 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
         else for (const [i, s] of dort.entries()) { if (geholt.size >= 10 || bytes > 12_000_000) { rest = true; break; } const alle = Math.max(dort.length, [...fern.e.values()].filter((e) => e.b === "documents").length), text = `Holt Briefe: noch ${dort.length - i} von ${alle} …`; sagen(text, { holen: dort.length - i }); if (dort.length > 3) holDienst.start(text); holDienst.stand(text, alle - dort.length + i, alle); if (await holDienst.angehalten()) { halt = true; break; } const x = nachSumme.get(s), f = await holeDatei(b, s, String(x?.originalName || "Datei"), String(x?.mimeType || "")); if (f) { geholt.set(s, f); bytes += f.size; } }
         if (geholt.size) r = rechne();
         const lokal = async (s: string): Promise<File | null> => { if (geholt.has(s)) return geholt.get(s)!; for (const d of eigene.values()) { if (d.checksum === s) { const f = await dokumentDateiOderNull(handle, d); if (f && await fileChecksum(f) === s) return f; } if (d.original?.checksum === s) { const f = await originalDatei(handle, d.original).catch(() => null); if (f && await fileChecksum(f) === s) return f; } } return null; };
-        const docs = r.akte.documents as unknown as LocalDocument[]; let fehlt = "";
+        const docs = r.akte.documents as unknown as LocalDocument[]; let fehlt = ""; const tresor = r.anders ? await offenerTresor(handle) : null;
         if (r.anders) for (let i = 0; i < docs.length && !fehlt; i++) { const d = docs[i], mein = eigene.get(d.id); if (mein && d.checksum === mein.checksum && d.original?.checksum === mein.original?.checksum) continue;
-          if (d.checksum && d.checksum !== mein?.checksum) { const f = await lokal(d.checksum); if (!f) { fehlt = d.checksum; break; } docs[i] = await dokumentDateiAblegen(handle, { ...d, storedPath: mein?.storedPath || "" } as LocalDocument, f); }
+          if (d.checksum && d.checksum !== mein?.checksum) { const f = await lokal(d.checksum); if (!f) { fehlt = d.checksum; break; } docs[i] = await dokumentDateiAblegen(handle, { ...d, storedPath: mein?.storedPath || "" } as LocalDocument, f, tresor); }
           if (docs[i].original && docs[i].original!.checksum !== mein?.original?.checksum) { const s = docs[i].original!.checksum, o = await originalNachAbgleich(handle, docs[i], mein, () => lokal(s)); if (o.fehlt) { fehlt = s; break; } docs[i] = o.dokument; } }
         if (fehlt) { if (nichtHier.has(fehlt)) throw new Satz("Eine Datei ließ sich nicht ablegen."); nichtHier.add(fehlt); continue; } // steht im Verzeichnis, liegt aber nicht da (z. B. Pro-Tresor zu): diesen Brief zurückstellen, die übrigen gehen weiter
         const texte = await texteNehmen(handle, id, m, g, r.buch, docs, new Set([...r.offen.map((o) => o.uid), ...r.warten]));

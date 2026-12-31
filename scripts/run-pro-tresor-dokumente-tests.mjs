@@ -249,6 +249,20 @@ await probe("Umzug in den Tresor: kopieren, zurücklesen, erst dann umstellen; a
   assert.equal(await vault.readProDocumentVault(f.root), "tresor-a", "neue Originale gehen künftig in den Tresor");
   assert.deepEqual(stand.at(-1), [2, 2], "Fortschritt bis zum Ende");
 });
+await probe("Umzug in Schwüngen: endet er mittendrin, bleibt das Umgestellte; der zweite Versuch holt nur den Rest, nichts doppelt, „geändert“ bleibt", async () => {
+  const f = fs(), n = vault.UMZUG_SCHWUNG + 7; for (let i = 0; i < n; i++) await vault.saveLocalDocument(f.root, new File([`Erfundener Brief Nummer ${i}`], `Brief-${i}.txt`, { type: "text/plain" }), eingabe);
+  const vorher = new Map((await readIndex(f.root)).documents.map((d) => [d.id, d.updatedAt])), halt = new AbortController();
+  await assert.rejects(() => vault.originaleInTresorUmziehen(f.root, "tresor-a", (i) => { if (i === vault.UMZUG_SCHWUNG + 2) halt.abort(); }, halt.signal), (e) => e.name === "AbortError" && e.kopiert === vault.UMZUG_SCHWUNG + 3 && e.uebrig === 4);
+  let docs = (await readIndex(f.root)).documents; assert.equal(vault.ausserhalbDesTresors(docs).length, 4); const aufrufe = nativ.aufrufe;
+  const r = await vault.originaleInTresorUmziehen(f.root, "tresor-a"); assert.equal(r.kopiert, 4); assert.equal(r.uebrig, 0); assert.ok(nativ.aufrufe - aufrufe <= 4 * 3, `${nativ.aufrufe - aufrufe} Aufrufe für vier Briefe`);
+  docs = (await readIndex(f.root)).documents; assert.equal(new Set(docs.map((d) => d.storedPath)).size, n); for (const d of docs) { assert.equal(d.updatedAt, vorher.get(d.id)); assert.ok(d.storedPath.startsWith("pro-tresor://")); } assert.equal(await (await vault.readLocalDocumentFile(f.root, docs[0].id)).text(), (await (await vault.readLocalDocumentFile(f.root, docs[0].id)).text()));
+});
+await probe("Geholter Brief: Tresor offen und zugeordnet → gleich dorthin; zu, fremd oder zu groß → Aktenordner wie bisher", async () => {
+  const f = fs(), a = await vault.saveLocalDocument(f.root, datei(), eingabe); await vault.setProDocumentVault(f.root, "tresor-a"); const d = { ...a, id: "geholt-1", storedPath: "" };
+  const x = await vault.dokumentDateiAblegen(f.root, d, datei()); assert.match(x.storedPath, /^pro-tresor:\/\/tresor-a\//); assert.equal(x.storageType, "external"); assert.equal(x.checksum, a.checksum);
+  nativ.status = "gesperrt"; const y = await vault.dokumentDateiAblegen(f.root, d, datei()); assert.ok(!y.storedPath.startsWith("pro-tresor:"), y.storedPath); assert.ok(f.root.find(y.storedPath)); nativ.status = "offen";
+  nativ.kaputt = true; const z = await vault.dokumentDateiAblegen(f.root, d, datei()); assert.ok(f.root.find(z.storedPath)); nativ.kaputt = false;
+});
 await probe("Umzug in den Tresor: stimmt das Zurückgelesene nicht, wird nichts umgestellt (Gegenprobe)", async () => {
   const f = fs(); const a = await vault.saveLocalDocument(f.root, datei(), eingabe);
   nativ.kaputt = true;

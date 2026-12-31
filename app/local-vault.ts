@@ -3288,39 +3288,42 @@ export async function copyLocalDocumentToPro(handle: FileSystemDirectoryHandle, 
  *  Dokumente ohne Datei zählen nicht. */
 export const ausserhalbDesTresors = (documents: LocalDocument[]) => documents.filter((d) => d.storedPath && !istProOriginal(d.storedPath) && !d.aussortiert);
 export type TresorUmzug = { kopiert: number; fehler: string[]; uebrig: number };
-/** „In den Tresor umziehen“: jedes Original kopieren, zurücklesen und prüfen; erst danach stellt EIN Register-Schreiben die
- *  geprüften Dokumente auf den Tresor um und neue Originale gehen künftig dorthin. Die Dateien im bisherigen Aktenordner bleiben
- *  liegen, bis der Nutzer sie selbst löscht. Was nicht geprüft kopiert werden konnte, bleibt unverändert am alten Ort. */
+/** So viele Originale stellt ein Register-Schreiben um. */
+export const UMZUG_SCHWUNG = 25;
+/** „In den Tresor umziehen“: jedes Original kopieren, zurücklesen und prüfen; erst danach stellt die Akte es auf den Tresor um, in Schwüngen (2.28.158, Gerätetest 31.12.2026 mit 602 Briefen): endet die App
+ *  mittendrin, bleibt das Umgestellte, und der nächste Versuch macht dort weiter. Eine schon kopierte Datei erkennt der Tresor an der Prüfsumme, nichts liegt doppelt. Neue Originale gehen ab dem ersten Schwung
+ *  dorthin. Die Dateien im bisherigen Aktenordner bleiben liegen. Was nicht geprüft kopiert werden konnte, bleibt am alten Ort. Der Zeitpunkt „geändert“ bleibt: am Inhalt änderte sich nichts,
+ *  sonst ginge jede Unterlage noch einmal zu den anderen Geräten. */
 export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandle, vaultId: string, fortschritt?: (n: number, gesamt: number) => void, abbruch?: AbortSignal): Promise<TresorUmzug> {
   if (demoActive()) throw new Error("In der Demo wird nichts in den Tresor verschoben. Bitte zuerst die Demo verlassen.");
   const stand = await proTresor.zustand();
   if (stand.status !== "offen" || stand.id !== vaultId) throw new Error("Bitte zuerst den Pro-Tresor entsperren.");
-  const vorher = await readIndex(handle);
-  const offen = ausserhalbDesTresors(vorher.documents);
-  const fertig = new Map<string, { alt: string; k: Awaited<ReturnType<typeof inTresorKopieren>> }>();
-  const fehler: string[] = [];
-  let n = 0;
-  for (const d of offen) {
-    beiAnhalten(abbruch); // bis hier ist nichts umgestellt
-    try { fortschritt?.(n, offen.length); } catch { /* Anzeige stört nie */ }
-    try { fertig.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId, tresorOrdnerFuer(vorher, d, d.id)) }); }
-    catch (error) { fehler.push(`„${d.titel || d.originalName}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); }
-    n++;
+  const vorher = await readIndex(handle), offen = ausserhalbDesTresors(vorher.documents), fehler: string[] = [], protokoll = crypto.randomUUID(); let kopiert = 0, uebrig = offen.length, reihe = 0;
+  let schwung = new Map<string, { alt: string; k: Awaited<ReturnType<typeof inTresorKopieren>> }>();
+  const zeigen = (n: number) => { try { fortschritt?.(n, offen.length); } catch { /* Anzeige stört nie */ } };
+  const umstellen = async (ende: boolean) => {
+    if (!schwung.size && !(ende && !offen.length)) return; const diese = schwung; schwung = new Map();
+    const um = await beiKonfliktErneut(async () => {
+      const index = await readIndex(handle), now = new Date().toISOString(); let n = 0;
+      for (const d of index.documents) { const f = diese.get(d.id); if (!f || d.storedPath !== f.alt) continue; /* inzwischen anders abgelegt: nicht still umstellen */ const am = d.updatedAt; aufTresorUmstellen(d, f.k, now); if (am === undefined) delete d.updatedAt; else d.updatedAt = am; n++; }
+      if (index.proTresorId == null) index.proTresorId = vaultId;
+      const text = `${kopiert + n} Original${kopiert + n === 1 ? "" : "e"} kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt${fehler.length ? `; ${fehler.length} blieben am alten Ort` : ""}. Die Dateien im bisherigen Aktenordner bleiben liegen.`;
+      const da = index.auditLog.find((e) => e.id === protokoll); if (da) { da.details = text; da.at = now; } else index.auditLog.unshift({ id: protokoll, at: now, action: "Originale in den Tresor umgezogen", details: text });
+      await writeIndex(handle, index); uebrig = ausserhalbDesTresors(index.documents).length; return n;
+    });
+    kopiert += um;
+  };
+  for (const [n, d] of offen.entries()) {
+    if (abbruch?.aborted) { await umstellen(true); throw Object.assign(new DOMException(ANGEHALTEN, "AbortError"), { kopiert, uebrig }); }
+    zeigen(n);
+    try { schwung.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId, tresorOrdnerFuer(vorher, d, d.id)) }); reihe = 0; }
+    catch (error) {
+      fehler.push(`„${d.titel || d.originalName}“: ${proTresorMeldung(proTresorCode(error)) || (error instanceof Error ? error.message : "nicht kopiert")}`);
+      if (++reihe >= UMZUG_FEHLER_REIHE && !(await tresorSteht(vaultId))) { await umstellen(true); throw Object.assign(new Error("Der Tresor ist nicht mehr offen oder nicht erreichbar."), { kopiert, uebrig }); }
+    }
+    if (schwung.size >= UMZUG_SCHWUNG) await umstellen(false);
   }
-  try { fortschritt?.(offen.length, offen.length); } catch { /* Anzeige stört nie */ }
-  const now = new Date().toISOString();
-  let kopiert = 0;
-  const index = await readIndex(handle);
-  for (const d of index.documents) {
-    const f = fertig.get(d.id);
-    if (!f || d.storedPath !== f.alt) continue; // inzwischen anders abgelegt: nicht still umstellen
-    aufTresorUmstellen(d, f.k, now); kopiert++;
-  }
-  if (index.proTresorId == null) index.proTresorId = vaultId;
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Originale in den Tresor umgezogen",
-    details: `${kopiert} Original${kopiert === 1 ? "" : "e"} kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt${fehler.length ? `; ${fehler.length} blieben am alten Ort` : ""}. Die Dateien im bisherigen Aktenordner bleiben liegen.` });
-  await writeIndex(handle, index);
-  return { kopiert, fehler, uebrig: ausserhalbDesTresors(index.documents).length };
+  zeigen(offen.length); await umstellen(true); return { kopiert, fehler, uebrig };
 }
 
 /** Pro-Tresor-Dateien einer Unterlage: Original, Scan-Bilder, voller Text, unverändertes Original einer bearbeiteten PDF. */
@@ -5423,11 +5426,20 @@ export async function dokumentDateiOderNull(handle: FileSystemDirectoryHandle, d
     throw error;
   }
 }
+/** Kennung des Pro-Tresors, wenn die Akte dort ablegt und er offen ist; sonst null. */
+export async function offenerTresor(handle: FileSystemDirectoryHandle): Promise<string | null> { const id = await readProDocumentVault(handle).catch(() => null); if (!id || demoActive()) return null; const s = await proTresor.zustand().catch(() => null); return s?.status === "offen" && s.id === id ? id : null; }
 /** Legt eine vom anderen Gerät geholte Originaldatei im eigenen Aktenordner ab und gibt das Dokument mit eigenem Pfad zurück.
  *  Liegt am Zielpfad schon dieselbe Datei (Prüfsumme), wird sie wiederverwendet; eine andere Datei wird nie überschrieben. */
-export async function dokumentDateiAblegen(handle: FileSystemDirectoryHandle, document: LocalDocument, file: File): Promise<LocalDocument> {
+export async function dokumentDateiAblegen(handle: FileSystemDirectoryHandle, document: LocalDocument, file: File, tresor?: string | null): Promise<LocalDocument> {
   const summe = await fileChecksum(file);
   if (document.checksum && document.checksum !== summe) throw new Error(`Die geholte Datei zu „${document.titel || document.originalName}“ stimmt nicht mit der Prüfsumme im Register überein.`);
+  // 2.28.158: arbeitet die Akte im Pro-Tresor und ist er offen, kommt der Brief gleich dorthin (vorher lag er im Aktenordner und musste danach noch einmal umziehen). Ist er zu, wie bisher.
+  const vaultId = tresor === undefined ? await offenerTresor(handle) : tresor;
+  if (vaultId) try {
+    const pfad = await proOriginalSpeichern(vaultId, new File([file], document.originalName, { type: document.mimeType || "application/octet-stream" }), summe, document.documentDate ? Date.parse(document.documentDate) : 0, undefined, tresorKurzfassung(document), tresorOrdnerFuer({ records: [], relations: [] }, document, document.id)); await proOriginalLesen(pfad);
+    const neu: LocalDocument = { ...document, storedPath: pfad, relativePath: pfad, storageType: "external", oneDrivePath: null, checksum: summe, sizeBytes: file.size, storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType: "external", path: pfad, source: "Gemeinsamer Pro-Tresor", checksum: summe, fileSize: file.size, verifiedAt: new Date().toISOString() }] };
+    delete neu.proScanOriginals; neu.scanOriginalsPath = null; delete neu.proUebergabe; delete neu.proBezug; return neu;
+  } catch (error) { console.warn("Geholter Brief nicht in den Tresor gelegt, er kommt in den Aktenordner", error); } // z. B. zu groß für den Tresor oder gerade gesperrt: der Umzug holt ihn später nach
   const basisName = !document.storedPath || istProOriginal(document.storedPath)
     ? `${(document.documentDate || document.addedAt || "").slice(0, 10) || "ohne-datum"}_${document.id.slice(0, 8)}_${clean(document.originalName)}`
     : document.storedPath.split("/").filter(Boolean).pop()!;

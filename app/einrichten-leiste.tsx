@@ -1,3 +1,4 @@
+import { useTresorUmzug } from "./tresor-umzug";
 import { useEffect, useRef, useState } from "react";
 import { backupNoetig as backupRegel, beimSchliessenFragen, schritte, zeigen, type SchrittId, type TresorStand } from "../lib/einrichten";
 import { schluesselLaden } from "./claude-speicher";
@@ -59,13 +60,13 @@ export function EinrichtenLeiste({ tresor, backupMoeglich, letzteSicherung, geae
   ziele: Record<SchrittId, () => void>;
 }) {
   const z = useZusatz();
-  const tresorStabil = useTresorStabil(tresor);
+  const tresorStabil = useTresorStabil(tresor), umzug = useTresorUmzug();
   const [m, setM] = useState<Merker>(lesen);
   const [, neu] = useState(0);
   const [bereit, setBereit] = useState(false);
   useEffect(() => { const h = () => { setM(lesen()); neu((x) => x + 1); }; window.addEventListener(EINRICHTEN_NEU, h); return () => window.removeEventListener(EINRICHTEN_NEU, h); }, []);
   const druck = useRef<number | null>(null); const lang = useRef(false);
-  const liste = schritte({ tresor: tresorStabil ?? "offen", backupMoeglich, backupNoetig: backupRegel([letzteSicherung, z.gesichert].filter(Boolean).sort().pop() || null, geaendert), backupFehler: z.fehler, sprache: z.sprache, ki: z.ki, auto: z.auto, geraete: z.geraete, weg: m.weg || {} });
+  const liste = schritte({ tresor: tresorStabil ?? "offen", umzug: umzug?.laeuft ? umzug : null, backupMoeglich, backupNoetig: backupRegel([letzteSicherung, z.gesichert].filter(Boolean).sort().pop() || null, geaendert), backupFehler: z.fehler, sprache: z.sprache, ki: z.ki, auto: z.auto, geraete: z.geraete, weg: m.weg || {} });
   const { pillen, alleBereit } = zeigen(liste, !!m.fertig, backupHeuteNicht());
   useEffect(() => { if (!z.n || tresorStabil === null || m.fertig || !alleBereit) return; const n = { ...m, fertig: true }; schreiben(n); setM(n); setBereit(true); const t = window.setTimeout(() => setBereit(false), 1800); return () => window.clearTimeout(t); }, [alleBereit, m, z.n, tresorStabil]);
   if (!z.n || tresorStabil === null) return null;
