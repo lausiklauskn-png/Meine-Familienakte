@@ -3,8 +3,11 @@
  *  (Gerätetest 31.12.2026: nach dem Seitenwechsel war die Anzeige weg, der Umzug lief weiter und ließ sich noch einmal starten). */
 import { useEffect, useState } from "react";
 import { arbeitDienst, mitDienst } from "./arbeit-dienst";
-import { originaleInTresorUmziehen } from "./local-vault";
+import { ausserhalbDesTresors, originaleInTresorUmziehen, type LocalDocument } from "./local-vault";
+import { beispielIdsVon } from "./sample-family";
 
+/** So viele Originale kämen beim Umzug in den Tresor. Liegen nur die mitgelieferten Beispiele außerhalb, ist es keins: eine frische App hat nichts umzuziehen. */
+export const eigeneAusserhalb = (akte: { documents: LocalDocument[] }) => { const bsp = beispielIdsVon({ documents: akte.documents, records: [], relations: [] }), l = ausserhalbDesTresors(akte.documents); return l.some((d) => !bsp.has(d.id)) ? l.length : 0; };
 export type UmzugStand = { laeuft: boolean; text: string; fehler?: boolean; n?: number; gesamt?: number };
 let stand: UmzugStand | null = null, laeuft: Promise<void> | null = null;
 export const UMZUG_EREIGNIS = "familienakte:tresor-umzug";

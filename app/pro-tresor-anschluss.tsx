@@ -9,9 +9,9 @@ import { akteUmziehenStarten, umzugNachholen, umzugSichtbar } from "./akten-umzu
 import { Lock, LockOpen } from "lucide-react";
 import { proTresor, proTresorCode, proTresorEinrichtenVerfuegbar, proTresorMeldung, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 import { ProTresorWoLiegtWas, PRO_TRESOR_FACH } from "./pro-tresor-hilfe";
-import { umzugStarten, useTresorUmzug } from "./tresor-umzug";
+import { eigeneAusserhalb, umzugStarten, useTresorUmzug } from "./tresor-umzug";
 import { TresorBefundZeile } from "./tresor-befund";
-import { ausserhalbDesTresors, readLocalDocumentFile, readLocalVaultData, readProDocumentVault, setProDocumentVault } from "./local-vault";
+import { readLocalDocumentFile, readLocalVaultData, readProDocumentVault, setProDocumentVault } from "./local-vault";
 import { istProOriginal } from "./pro-tresor";
 import { useResolveActivity } from "./ui-activity";
 import { InfoPopover } from "./ui-controls";
@@ -42,7 +42,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
   useEffect(() => {
     if (!aktenHandle) { setZahlen(undefined); return; }
     let lebt = true;
-    const lesen = () => { void readLocalVaultData(aktenHandle).then((d) => { if (lebt) setZahlen({ gesamt: d.documents.length, imTresor: d.documents.filter((x) => istProOriginal(x.storedPath)).length, aussen: ausserhalbDesTresors(d.documents).length }); }).catch(() => { if (lebt) setZahlen(undefined); }); };
+    const lesen = () => { void readLocalVaultData(aktenHandle).then((d) => { if (lebt) setZahlen({ gesamt: d.documents.length, imTresor: d.documents.filter((x) => istProOriginal(x.storedPath)).length, aussen: eigeneAusserhalb(d) }); }).catch(() => { if (lebt) setZahlen(undefined); }); };
     lesen();
     for (const n of ["familienakte:pro-tresor", "familienakte:dateien", "familienakte:pro-eingang"]) window.addEventListener(n, lesen);
     return () => { lebt = false; for (const n of ["familienakte:pro-tresor", "familienakte:dateien", "familienakte:pro-eingang"]) window.removeEventListener(n, lesen); };
@@ -59,7 +59,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     let lebt = true;
     if (aktenHandle) void readProDocumentVault(aktenHandle).then((id) => { if (lebt) { setZuordnung({ handle: aktenHandle, id }); setLesefehler(null); } }).catch((e) => { if (lebt) setLesefehler(speicherFehler(e)); });
     return () => { lebt = false; };
-  }, [aktenHandle, neuLesen]);
+  }, [aktenHandle, neuLesen, umzug?.laeuft]); // ein Umzug, den eine andere Seite begann, setzt die Ablage mit
   const lesefehlerZeile = lesefehler && <p role="alert" className="pro-tresor-meldung" data-pro-tresor-lesefehler data-voll={lesefehler.voll || undefined}>
     Ablage der Akte nicht lesbar: {lesefehler.voll ? "Speicher der App ist voll" : "gerade nicht lesbar"}. <InfoPopover text={`Technischer Grund: ${lesefehler.grund}`} label="Technischer Grund"/>{" "}
     <button className="button secondary" type="button" data-pro-tresor-neu-lesen onClick={() => { window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)); setNeuLesen((n) => n + 1); }}>Neu lesen</button>
