@@ -2,8 +2,8 @@
 // 2.28.144: Namen der Datenträger aus der App-Hülle, für alle Orte in der Akte (Regel in lib/datentraeger.ts). Einmal geladen und gemerkt; die Hülle merkt sich auch Namen
 // gerade nicht eingesteckter Datenträger („Extreme SSD“ bleibt „Extreme SSD“).
 import { useSyncExternalStore } from "react";
-import { HardDrive, MemoryStick, Tablet, Usb } from "lucide-react";
-import { bekannteNamen, namenMerken, ortAnzeige, ortKlar, ortTeile, traegerArt, type TraegerNamen } from "../lib/datentraeger";
+import { Check } from "lucide-react";
+import { bekannteNamen, namenMerken, ortAnzeige, ortKlar, ortTeile, type TraegerNamen } from "../lib/datentraeger";
 import { ordnerPlugin } from "./nativer-ordner";
 
 let geladen = 0, laeuft: Promise<void> | null = null;
@@ -24,9 +24,8 @@ export const ortText = (ort: string | null | undefined, sonst = "", dazu = "") =
 export function useDatentraeger(): TraegerNamen {
   return useSyncExternalStore((h) => { hoerer.add(h); void datentraegerLaden(); return () => { hoerer.delete(h); }; }, bekannteNamen, bekannteNamen);
 }
-const SYMBOL = { haupt: Tablet, sd: MemoryStick, usb: Usb, laufwerk: HardDrive } as const;
-/** Ein Ort mit dem Zeichen seines Datenträgers – überall dasselbe. */
-export function Ort({ ort, sonst = "", dazu = "" }: { ort: string | null | undefined; sonst?: string; dazu?: string }) {
-  const n = useDatentraeger(), t = ortTeile(ort), S = t ? SYMBOL[traegerArt(t.traeger, n)] : null;
-  return <span className="ort-anzeige" data-ort={t?.traeger || ""}>{S && <S size={15} aria-hidden="true"/>}<span>{ortAnzeige(ort, n, sonst, dazu)}</span></span>;
+/** Ein Ort in Worten. `da` = er ist nachgesehen und erreichbar: grüner Haken davor. Sonst steht kein Zeichen da; ein bloßes Geräte-Symbol las sich wie ein leeres Kästchen (Gerätetest 31.12.2026). */
+export function Ort({ ort, sonst = "", dazu = "", da = false }: { ort: string | null | undefined; sonst?: string; dazu?: string; da?: boolean }) {
+  const n = useDatentraeger(), t = ortTeile(ort);
+  return <span className="ort-anzeige" data-ort={t?.traeger || ""}>{t && da && <Check size={15} aria-label="erreichbar" data-ort-da/>}<span>{ortAnzeige(ort, n, sonst, dazu)}</span></span>;
 }

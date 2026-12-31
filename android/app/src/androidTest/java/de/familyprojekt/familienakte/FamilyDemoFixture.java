@@ -38,13 +38,14 @@ final class FamilyDemoFixture {
             InstrumentationRegistry.getInstrumentation().getTargetContext().getPackageName(), Manifest.permission.POST_NOTIFICATIONS);
     }
     /** Plan HS 07.12.2026 (S1): the footer is gone. Open a menu entry like a person does: tap the group in the blue menu bar,
-     *  then the entry by its name once the mega menu has rendered (retries for up to four seconds). Returns JS for eval(). */
+     *  then the entry by its name once the mega menu has rendered (retries for up to thirty seconds). Returns JS for eval(). */
     static String menue(String gruppe, String eintrag) {
         return "(()=>{const g=" + JSONObject.quote(gruppe) + ",e=" + JSONObject.quote(eintrag) + ";"
-            + "const b=[...document.querySelectorAll('.main-navigation .nav-cluster > button')].find(x=>x.textContent.trim()===g);if(!b)return false;"
-            + "if(b.getAttribute('aria-expanded')!=='true')b.click();let n=0;"
+            + "const auf=()=>{const b=[...document.querySelectorAll('.main-navigation .nav-cluster > button')].find(x=>x.textContent.trim()===g);if(!b)return false;if(b.getAttribute('aria-expanded')!=='true')b.click();return true;};"
+            + "if(!auf())return false;let n=0;"
             + "const t=()=>{const i=[...document.querySelectorAll('.mega-menu button')].find(x=>((x.querySelector('strong')||{}).textContent||'').trim()===e);"
-            + "if(i)i.click();else if(n++<40)setTimeout(t,100);};setTimeout(t,50);return true;})()";
+            // A slow emulator can redraw the start page after the tap and close the menu again (CI 2026-12-29 and 2026-12-31, API 35): open it once more, like a person would.
+            + "if(i){i.click();return;}if(n++<300){if(n%20===0)auf();setTimeout(t,100);}};setTimeout(t,50);return true;})()";
     }
     // Since 07.11.2026 the start button reads "Demo starten" and carries data-demo-start (the box also holds a "?" button).
     static void open(ActivityScenario<MainActivity> app) throws Exception {

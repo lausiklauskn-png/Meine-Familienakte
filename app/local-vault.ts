@@ -3288,39 +3288,42 @@ export async function copyLocalDocumentToPro(handle: FileSystemDirectoryHandle, 
  *  Dokumente ohne Datei zählen nicht. */
 export const ausserhalbDesTresors = (documents: LocalDocument[]) => documents.filter((d) => d.storedPath && !istProOriginal(d.storedPath) && !d.aussortiert);
 export type TresorUmzug = { kopiert: number; fehler: string[]; uebrig: number };
-/** „In den Tresor umziehen“: jedes Original kopieren, zurücklesen und prüfen; erst danach stellt EIN Register-Schreiben die
- *  geprüften Dokumente auf den Tresor um und neue Originale gehen künftig dorthin. Die Dateien im bisherigen Aktenordner bleiben
- *  liegen, bis der Nutzer sie selbst löscht. Was nicht geprüft kopiert werden konnte, bleibt unverändert am alten Ort. */
+/** So viele Originale stellt ein Register-Schreiben um. */
+export const UMZUG_SCHWUNG = 25;
+/** „In den Tresor umziehen“: jedes Original kopieren, zurücklesen und prüfen; erst danach stellt die Akte es auf den Tresor um, in Schwüngen (2.28.158, Gerätetest 31.12.2026 mit 602 Briefen): endet die App
+ *  mittendrin, bleibt das Umgestellte, und der nächste Versuch macht dort weiter. Eine schon kopierte Datei erkennt der Tresor an der Prüfsumme, nichts liegt doppelt. Neue Originale gehen ab dem ersten Schwung
+ *  dorthin. Die Dateien im bisherigen Aktenordner bleiben liegen. Was nicht geprüft kopiert werden konnte, bleibt am alten Ort. Der Zeitpunkt „geändert“ bleibt: am Inhalt änderte sich nichts,
+ *  sonst ginge jede Unterlage noch einmal zu den anderen Geräten. */
 export async function originaleInTresorUmziehen(handle: FileSystemDirectoryHandle, vaultId: string, fortschritt?: (n: number, gesamt: number) => void, abbruch?: AbortSignal): Promise<TresorUmzug> {
   if (demoActive()) throw new Error("In der Demo wird nichts in den Tresor verschoben. Bitte zuerst die Demo verlassen.");
   const stand = await proTresor.zustand();
   if (stand.status !== "offen" || stand.id !== vaultId) throw new Error("Bitte zuerst den Pro-Tresor entsperren.");
-  const vorher = await readIndex(handle);
-  const offen = ausserhalbDesTresors(vorher.documents);
-  const fertig = new Map<string, { alt: string; k: Awaited<ReturnType<typeof inTresorKopieren>> }>();
-  const fehler: string[] = [];
-  let n = 0;
-  for (const d of offen) {
-    beiAnhalten(abbruch); // bis hier ist nichts umgestellt
-    try { fortschritt?.(n, offen.length); } catch { /* Anzeige stört nie */ }
-    try { fertig.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId, tresorOrdnerFuer(vorher, d, d.id)) }); }
-    catch (error) { fehler.push(`„${d.titel || d.originalName}“: ${error instanceof Error ? error.message : "nicht kopiert"}`); }
-    n++;
+  const vorher = await readIndex(handle), offen = ausserhalbDesTresors(vorher.documents), fehler: string[] = [], protokoll = crypto.randomUUID(); let kopiert = 0, uebrig = offen.length, reihe = 0;
+  let schwung = new Map<string, { alt: string; k: Awaited<ReturnType<typeof inTresorKopieren>> }>();
+  const zeigen = (n: number) => { try { fortschritt?.(n, offen.length); } catch { /* Anzeige stört nie */ } };
+  const umstellen = async (ende: boolean) => {
+    if (!schwung.size && !(ende && !offen.length)) return; const diese = schwung; schwung = new Map();
+    let um = 0; try { um = await beiKonfliktErneut(async () => {
+      const index = await readIndex(handle), now = new Date().toISOString(); let n = 0;
+      for (const d of index.documents) { const f = diese.get(d.id); if (!f || d.storedPath !== f.alt) continue; /* inzwischen anders abgelegt: nicht still umstellen */ const am = d.updatedAt; aufTresorUmstellen(d, f.k, now); if (am === undefined) delete d.updatedAt; else d.updatedAt = am; n++; }
+      if (index.proTresorId == null) index.proTresorId = vaultId;
+      const text = `${kopiert + n} Original${kopiert + n === 1 ? "" : "e"} kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt${fehler.length ? `; ${fehler.length} blieben am alten Ort` : ""}. Die Dateien im bisherigen Aktenordner bleiben liegen.`;
+      const da = index.auditLog.find((e) => e.id === protokoll); if (da) { da.details = text; da.at = now; } else index.auditLog.unshift({ id: protokoll, at: now, action: "Originale in den Tresor umgezogen", details: text });
+      await writeIndex(handle, index); uebrig = ausserhalbDesTresors(index.documents).length; return n;
+    }); } catch (e) { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { kopiert, uebrig }); } // die früheren Schwünge gelten
+    kopiert += um;
+  };
+  for (const [n, d] of offen.entries()) {
+    if (abbruch?.aborted) { await umstellen(true); throw Object.assign(new DOMException(ANGEHALTEN, "AbortError"), { kopiert, uebrig }); }
+    zeigen(n);
+    try { schwung.set(d.id, { alt: d.storedPath, k: await inTresorKopieren(handle, d, vaultId, tresorOrdnerFuer(vorher, d, d.id)) }); reihe = 0; }
+    catch (error) {
+      fehler.push(`„${d.titel || d.originalName}“: ${proTresorMeldung(proTresorCode(error)) || (error instanceof Error ? error.message : "nicht kopiert")}`);
+      if (++reihe >= UMZUG_FEHLER_REIHE && !(await tresorSteht(vaultId))) { await umstellen(true); throw Object.assign(new Error("Der Tresor ist nicht mehr offen oder nicht erreichbar."), { kopiert, uebrig, tresorZu: true }); }
+    }
+    if (schwung.size >= UMZUG_SCHWUNG) await umstellen(false);
   }
-  try { fortschritt?.(offen.length, offen.length); } catch { /* Anzeige stört nie */ }
-  const now = new Date().toISOString();
-  let kopiert = 0;
-  const index = await readIndex(handle);
-  for (const d of index.documents) {
-    const f = fertig.get(d.id);
-    if (!f || d.storedPath !== f.alt) continue; // inzwischen anders abgelegt: nicht still umstellen
-    aufTresorUmstellen(d, f.k, now); kopiert++;
-  }
-  if (index.proTresorId == null) index.proTresorId = vaultId;
-  index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Originale in den Tresor umgezogen",
-    details: `${kopiert} Original${kopiert === 1 ? "" : "e"} kopiert, zurückgelesen und per Prüfsumme bestätigt, dann umgestellt${fehler.length ? `; ${fehler.length} blieben am alten Ort` : ""}. Die Dateien im bisherigen Aktenordner bleiben liegen.` });
-  await writeIndex(handle, index);
-  return { kopiert, fehler, uebrig: ausserhalbDesTresors(index.documents).length };
+  zeigen(offen.length); await umstellen(true); return { kopiert, fehler, uebrig };
 }
 
 /** Pro-Tresor-Dateien einer Unterlage: Original, Scan-Bilder, voller Text, unverändertes Original einer bearbeiteten PDF. */
@@ -4593,12 +4596,18 @@ type FullBackupResult = {
 
 /** Schreibweg einer Backup: lesbar (Datei unter ihrem Pfad) oder verschlüsselt (Dateien/00001.fav …, Pfad nur im
  *  verschlüsselten Manifest). Jede geschriebene Datei wird zurückgelesen und per Prüfsumme bestätigt. */
-type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: (bytes: number) => void; abbruch?: AbortSignal };
+type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; /** 2.28.159: true = jetzt nicht kopieren, der Aufrufer entscheidet später */ zurueckstellen?: (pfad: string, datei: FileSystemFileHandle) => Promise<boolean>; gemeldet?: (bytes: number, pfad: string) => void; abbruch?: AbortSignal;
+  /** 2.28.160: liegt aus einem unterbrochenen Lauf schon da und ist eben zurückgelesen: Prüfsumme → geheime Namen */ schonDa?: Map<string, Array<{ datei: string; groesse: number }>>; /** Namen angefangener oder beschädigter Dateien, die überschrieben werden dürfen */ frei?: string[];
+  /** 2.28.160: der Datenträger war eben nicht da (Wackelkontakt). true = er ist wieder da, noch einmal */ warten?: () => Promise<boolean> };
+/** Ein Schreibschritt am Ziel. Fällt es kurz weg, wartet er darauf und beginnt nur diesen Schritt noch einmal. */
+async function amZiel<T>(w: Pick<SicherungsSchreiber, "warten" | "abbruch">, tun: () => Promise<T>): Promise<T> {
+  for (let versuch = 1; ; versuch++) try { return await tun(); } catch (e) { if (!w.warten || versuch >= 6 || w.abbruch?.aborted || !(await w.warten())) throw e; }
+}
 /** 2.28.145: „Anhalten“ in der Mitteilung – zwischen zwei Dateien; eine angefangene Sicherung bleibt als unvollständig markiert und zählt nie. */
 export const ANGEHALTEN = "Von dir angehalten.";
 const beiAnhalten = (s?: AbortSignal) => { if (s?.aborted) throw new DOMException(ANGEHALTEN, "AbortError"); };
 /** Fortschritt einer Backup (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
-export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number };
+export type SicherungsFortschritt = { phase: "schluessel" | "nachlesen" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number; /** 2.28.159: Unterlagen, deren Datei schon in der Sicherung liegt */ briefe?: number; briefeGesamt?: number };
 /** Nur die Zahl der Dateien, ohne eine zu öffnen. */
 async function dateienAnzahl(ordner: FileSystemDirectoryHandle): Promise<number> {
   let n = 0; for await (const e of (ordner as DirectoryWithEntries).values()) n += e.kind === "directory" ? await dateienAnzahl(e as FileSystemDirectoryHandle) : 1; return n;
@@ -4613,7 +4622,7 @@ async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<{ n: n
 }
 async function sicherungsDateiSchreiben(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
   beiAnhalten(w.abbruch);
-  try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(sourceFile.size); }
+  try { await amZiel(w, () => sicherungsDateiSchreibenRoh(w, relativePath, sourceFile)); } finally { w.gemeldet?.(sourceFile.size, relativePath); }
 }
 /** 2.28.146: liegt unter diesem Namen schon eine Datei in DIESER Sicherung (Rest eines früheren Einlesens oder Umzugs im Aktenordner)? Dieselbe wird
  *  wiederverwendet, eine andere bekommt einen eigenen Namen – vorher brach die lesbare Sicherung hier ab, die verschlüsselte trug beide unter einem Pfad. */
@@ -4623,7 +4632,7 @@ async function tresorDateiSichern(w: SicherungsSchreiber, relativePath: string, 
   let da = gleicherPfad(relativePath), pfad = relativePath;
   if (da) {
     const summe = await fileChecksum(datei);
-    for (let n = 2; da; n++) { if (da.checksum === summe) { w.gemeldet?.(datei.size); return da.path; } pfad = relativePath.replace(/(\.[^./]+)?$/, `_${n}$1`); da = gleicherPfad(pfad); }
+    for (let n = 2; da; n++) { if (da.checksum === summe) { w.gemeldet?.(datei.size, da.path); return da.path; } pfad = relativePath.replace(/(\.[^./]+)?$/, `_${n}$1`); da = gleicherPfad(pfad); }
   }
   await sicherungsDateiSchreiben(w, pfad, datei); return pfad;
 }
@@ -4641,7 +4650,9 @@ async function sicherungsDateiSchreibenRoh(w: SicherungsSchreiber, relativePath:
     w.files.push({ path: relativePath, sizeBytes: copied.size, checksum: sourceChecksum });
     return;
   }
-  const geheim = geheimerName(++w.nr);
+  const da = w.schonDa?.get(sourceChecksum), i = da ? da.findIndex((x) => x.groesse === sourceFile.size) : -1; // aus dem unterbrochenen Lauf, schon zurückgelesen und geprüft
+  if (i >= 0) { w.files.push({ path: relativePath, sizeBytes: sourceFile.size, checksum: sourceChecksum, datei: da!.splice(i, 1)[0].datei }); return; }
+  const geheim = w.frei?.pop() || geheimerName(++w.nr); try {
   const destination = await w.dataDirectory.getFileHandle(geheim, { create: true });
   const writable = await destination.createWritable();
   try { await dateiVerschluesseln(w.tresor.daten, sourceFile, (teil) => writable.write(teil as unknown as ArrayBuffer)); await writable.close(); }
@@ -4651,7 +4662,21 @@ async function sicherungsDateiSchreibenRoh(w: SicherungsSchreiber, relativePath:
   await dateiEntschluesseln(w.tresor.daten, await destination.getFile(), async (teil) => { teile.push(teil); });
   const klar = new Blob(teile as BlobPart[]);
   if (klar.size !== sourceFile.size || await fileChecksum(klar) !== sourceChecksum) throw new Error(`Die verschlüsselte Kopie von „${relativePath}“ konnte nicht per Prüfsumme bestätigt werden.`);
+  } catch (e) { (w.frei ||= []).push(geheim); throw e; } // der angefangene Name wird überschrieben, nichts bleibt halb daneben liegen
   w.files.push({ path: relativePath, sizeBytes: sourceFile.size, checksum: sourceChecksum, datei: geheim });
+}
+/** 2.28.160 (Klaus 31.12.2026: am Kabel der SSD gewackelt, 1200 Dateien von vorn): was liegt aus einem unterbrochenen Lauf schon verschlüsselt da? Jede Datei wird gelesen, entschlüsselt und bekommt ihre
+ *  Prüfsumme; nur daran erkennt der neue Lauf sie wieder. Was sich nicht entschlüsseln lässt, war angefangen: sein Name wird neu beschrieben. Ist der Datenträger weg, endet das Nachlesen mit dem Fehler. */
+async function schonDaLesen(ordner: FileSystemDirectoryHandle, daten: CryptoKey, w: SicherungsSchreiber, melden: (n: number, gesamt: number) => void): Promise<void> {
+  const liste: FileSystemFileHandle[] = []; await amZiel(w, async () => { liste.length = 0; for await (const e of (ordner as DirectoryWithEntries).values()) if (e.kind === "file" && /^\d{5,}\.fav$/.test(e.name)) liste.push(e as FileSystemFileHandle); });
+  w.schonDa = new Map(); w.frei = []; w.nr = Math.max(0, ...liste.map((x) => Number.parseInt(x.name, 10)));
+  for (const [n, h] of liste.entries()) {
+    beiAnhalten(w.abbruch); melden(n, liste.length); let datei: File | null = null;
+    try { datei = await amZiel(w, () => h.getFile()); } catch (e) { for await (const x of (ordner as DirectoryWithEntries).values()) { void x; break; } console.warn("Angefangene Datei der Sicherung nicht lesbar", h.name, e); } // lässt sich der Ordner nicht mehr auflisten, wirft das hier
+    try { if (!datei) throw new Error("nicht lesbar"); const teile: Uint8Array[] = []; await dateiEntschluesseln(daten, datei, async (t) => { teile.push(t); }); const klar = new Blob(teile as BlobPart[]), summe = await fileChecksum(klar); w.schonDa.set(summe, [...(w.schonDa.get(summe) || []), { datei: h.name, groesse: klar.size }]); }
+    catch { w.frei.push(h.name); }
+  }
+  melden(liste.length, liste.length);
 }
 
 async function copyDirectoryWithChecksums(source: FileSystemDirectoryHandle, w: SicherungsSchreiber, prefix: string) {
@@ -4660,6 +4685,7 @@ async function copyDirectoryWithChecksums(source: FileSystemDirectoryHandle, w: 
     const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.kind === "directory") { await copyDirectoryWithChecksums(entry as FileSystemDirectoryHandle, w, relativePath); continue; }
     if (w.ueberspringen?.has(relativePath) || w.ueberspringen?.has(`#name:${entry.name}`)) continue;
+    if (await w.zurueckstellen?.(relativePath, entry as FileSystemFileHandle)) continue;
     await sicherungsDateiSchreiben(w, relativePath, await (entry as FileSystemFileHandle).getFile());
   }
 }
@@ -4755,6 +4781,8 @@ export async function writeFullFamilyBackup(input: {
   /** Plan 02.12.2026 P1: meldet Schlüssel, jede gesicherte Datei (n von gesamt) und das Register. */
   fortschritt?: (stand: SicherungsFortschritt) => void;
   abbruch?: AbortSignal;
+  /** 2.28.160: Ordner einer unterbrochenen, verschlüsselten Sicherung mit demselben Schlüssel – dort geht es weiter. */
+  fortsetzen?: string | null; warten?: () => Promise<boolean>;
 }): Promise<FullBackupResult & { ausgelassen: number; fehlen: FehlendesOriginal[] }> {
   if (!(await requestVaultPermission(input.source)) || !(await requestVaultPermission(input.destination))) throw new Error("Quell- und Sicherungsordner müssen ausdrücklich freigegeben sein.");
   // Ein nativer Ordner (Android/Windows, P5) ist nie derselbe wie der Browser-Tresor; der Browser lehnt den Vergleich dann ab.
@@ -4781,8 +4809,9 @@ export async function writeFullFamilyBackup(input: {
   if (input.passwort && !input.tresorFest) melde({ phase: "schluessel", n: 0, gesamt: 0, bytes: 0, bytesGesamt: 0 });
   const tresor: Tresor | null = input.tresorFest ? { kopf: input.tresorFest.kopf, daten: input.tresorFest.daten, notfall: "" }
     : input.passwort ? await tresorAnlegen(input.passwort, { appVersion: input.appVersion, createdAt }) : null;
-  const backup = await uniqueDirectory(input.destination, `${BACKUP_NAMEN.sicherung}${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
-  if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.anfang);
+  const weiter = input.fortsetzen && tresor ? await input.destination.getDirectoryHandle(input.fortsetzen) : null;
+  const backup = weiter ? { name: input.fortsetzen!, handle: weiter } : await uniqueDirectory(input.destination, `${BACKUP_NAMEN.sicherung}${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
+  if (input.marke && !weiter) await writeTextFile(backup.handle, input.marke.name, input.marke.anfang); // beim Fortsetzen steht sie schon da und bleibt unberührt
   const dataDirectory = await backup.handle.getDirectoryHandle("Dateien", { create: true });
   const sourceRoot = await root(input.source);
   let gesamt = index.documents.filter((d) => istProOriginal(d.storedPath)).reduce((n, d) => n + 1 + (d.proScanOriginals?.length || 0) + (d.original && istProOriginal(d.original.pfad) ? 1 : 0) + (d.volltext && istProOriginal(d.volltext.pfad) ? 1 : 0), 0), geschrieben = 0;
@@ -4790,9 +4819,17 @@ export async function writeFullFamilyBackup(input: {
   if (input.fortschritt) for (const f of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
     try { const u = await dateienZaehlen(await sourceRoot.getDirectoryHandle(f)); gesamt += u.n; bytesGesamt += u.bytes; } catch (error) { if (!isNotFoundError(error)) throw error; }
   }
-  const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen, abbruch: input.abbruch,
-    gemeldet: (groesse) => { bytes += groesse; melde({ phase: "dateien", n: ++geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) }); } };
-  melde({ phase: "dateien", n: 0, gesamt, bytes: 0, bytesGesamt });
+  // 2.28.159 (Gerätetest 31.12.2026: „98 von 1204 Dateien“ bei 602 Unterlagen): nach dem Umzug in den Tresor liegen die alten Dateien absichtlich noch im Aktenordner und kamen bei jeder Sicherung ein zweites Mal mit.
+  // Zurückgestellt wird, was zu einer Unterlage im Tresor gehört und worauf im Verzeichnis nichts mehr zeigt. Weggelassen wird es erst, wenn derselbe Inhalt aus dem Tresor geprüft in DIESER Sicherung liegt.
+  const imAktenordner = (pfad: string | null | undefined) => pfad?.startsWith(`${ROOT}/`) ? pfad.slice(ROOT.length + 1).normalize("NFC") : "", tresorDocs = index.documents.filter((d) => istProOriginal(d.storedPath)), teileVonIds = [...new Set(tresorDocs.map((d) => clean(d.id).slice(0, 8)))];
+  const gebraucht = new Set(index.documents.flatMap((d) => [imAktenordner(d.storedPath), imAktenordner(d.original?.pfad), imAktenordner(d.volltext?.pfad)]).filter(Boolean)), gebrauchteOrdner = index.documents.map((d) => imAktenordner(d.scanOriginalsPath)).filter(Boolean), alteKopien: Array<{ pfad: string; datei: FileSystemFileHandle }> = [];
+  const briefPfade = new Set(index.documents.map((d) => imAktenordner(d.storedPath)).filter(Boolean)), briefeGesamt = index.documents.filter((d) => d.storedPath).length; let briefe = 0, jetztBrief = false;
+  const stand = (phase: "dateien" | "register"): SicherungsFortschritt => ({ phase, n: geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes), briefe: Math.min(briefe, briefeGesamt), briefeGesamt });
+  const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen, abbruch: input.abbruch, warten: input.warten,
+    gemeldet: (groesse, pfad) => { bytes += groesse; geschrieben++; if (briefPfade.delete(pfad.normalize("NFC")) || jetztBrief) { briefe++; jetztBrief = false; } melde(stand("dateien")); },
+    zurueckstellen: async (roh, datei) => { const pfad = roh.normalize("NFC"); if (!tresorDocs.length || (globalThis as { __doppeltSichernAlt?: boolean }).__doppeltSichernAlt || !pfad.startsWith("01_Dokumente/") || gebraucht.has(pfad) || gebrauchteOrdner.some((o) => pfad.startsWith(`${o}/`)) || !teileVonIds.some((t) => pfad.includes(t))) return false; alteKopien.push({ pfad: roh, datei }); gesamt--; bytesGesamt -= (await datei.getFile()).size; return true; } };
+  if (weiter) await schonDaLesen(dataDirectory, tresor!.daten, w, (n, g) => melde({ phase: "nachlesen", n, gesamt: g, bytes: n, bytesGesamt: g }));
+  melde(stand("dateien"));
   const files = w.files;
   for (const folderName of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
     try {
@@ -4804,19 +4841,31 @@ export async function writeFullFamilyBackup(input: {
   }
   // Portable Backup: Pro-Verweise werden nur in DIESER Sicherung durch geprüfte Dateien
   // ersetzt. Die aktive Akte und ihre kanonischen Originale bleiben unverändert.
+  // 2.28.160: ist EINE Datei im Tresor nicht zu lesen, hält sie die Sicherung nicht auf. Liegt noch eine heile alte Kopie da (gleiche Größe und Prüfsumme), geht die mit; sonst gilt sie als fehlend, und ältere Sicherungen bleiben liegen.
+  // Ist der Tresor selbst zu oder weg, endet der Lauf wie bisher.
+  const fehlendeTeile: FehlendesOriginal[] = [];
+  const ausTresor = async (pfad: string, lesen: () => Promise<File>): Promise<File | null> => {
+    try { return await lesen(); } catch (e) {
+      const m = proOriginalMerkmale(pfad); if ((globalThis as { __eineHaeltAuf?: boolean }).__eineHaeltAuf || !(await tresorSteht(proOriginalVaultId(pfad)))) throw e; console.warn("Datei im Pro-Tresor nicht lesbar", e);
+      for (const k of alteKopien) try { const f = await k.datei.getFile(); if (f.size === m.size && await fileChecksum(f) === m.sha256) return new File([f], proOriginalName(pfad), { type: f.type }); } catch { /* die nächste */ }
+      return null;
+    }
+  };
   for (const document of index.documents) {
     if (!istProOriginal(document.storedPath)) continue;
-    const original = await documentFile(input.source, document);
-    const relative = await tresorDateiSichern(w, `01_Dokumente/Pro-Tresor/${clean(document.id)}_${clean(original.name)}`, original);
+    const original = await ausTresor(document.storedPath, () => documentFile(input.source, document));
+    if (!original) { document.storedPath = document.relativePath = `${ROOT}/01_Dokumente/Pro-Tresor/${clean(document.id)}_${clean(proOriginalName(document.storedPath))}`; document.storageType = "local"; document.oneDrivePath = null; } // nennt `fehlendeOriginale`
+    else {
+    jetztBrief = true; const relative = await tresorDateiSichern(w, `01_Dokumente/Pro-Tresor/${clean(document.id)}_${clean(original.name)}`, original);
     document.storedPath = `${ROOT}/${relative}`; document.relativePath = document.storedPath;
     document.storageType = "local"; document.oneDrivePath = null;
     // 2.28.146: `source` bleibt – sonst gälte beim Einlesen in dieselbe Akte jede Unterlage als „unterscheidet sich“
     document.storageLocations = [{ id: `LOC-${crypto.randomUUID()}`, storageType: "local", path: document.storedPath,
-      source: TRESOR_SICHERUNG, checksum: await fileChecksum(original), fileSize: original.size, verifiedAt: createdAt }];
+      source: TRESOR_SICHERUNG, checksum: await fileChecksum(original), fileSize: original.size, verifiedAt: createdAt }]; }
     if (document.proScanOriginals?.length) {
       const scanPath = `01_Dokumente/Pro-Tresor/Scan-Originale/${clean(document.id)}`;
       for (const [n, pfad] of document.proScanOriginals.entries()) {
-        const bild = await proOriginalLesen(pfad);
+        const bild = await ausTresor(pfad, () => proOriginalLesen(pfad)); if (!bild) { fehlendeTeile.push({ id: document.id, titel: `${document.titel || document.originalName || document.id} (Scan-Bild ${n + 1})`, grund: "anders" }); continue; }
         await tresorDateiSichern(w, `${scanPath}/${n + 1}_${clean(bild.name)}`, bild);
       }
       document.scanOriginalsPath = `${ROOT}/${scanPath}`;
@@ -4826,7 +4875,7 @@ export async function writeFullFamilyBackup(input: {
   // 2.28.136: Originale bearbeiteter Unterlagen aus dem Pro-Tresor (lokale liegen schon in 01_Dokumente und kommen mit dem Ordner mit)
   for (const document of index.documents) {
     if (!document.original || !istProOriginal(document.original.pfad)) continue;
-    const datei = await originalDatei(input.source, document.original);
+    const pfad = document.original.pfad, ganz = document.original, datei = await ausTresor(pfad, () => originalDatei(input.source, ganz)); if (!datei) { document.original = { ...ganz, pfad: `${ROOT}/01_Dokumente/Pro-Tresor/Originale/${clean(document.id)}_${clean(ganz.name)}` }; continue; }
     const relative = await tresorDateiSichern(w, `01_Dokumente/Pro-Tresor/Originale/${clean(document.id)}_${clean(document.original.name)}`, datei);
     document.original = { ...document.original, pfad: `${ROOT}/${relative}` };
   }
@@ -4840,14 +4889,23 @@ export async function writeFullFamilyBackup(input: {
       document.volltext = { ...document.volltext, pfad: `${ROOT}/${relative}` };
     } catch (error) { console.warn("Voller Text nicht gesichert – der Auszug im Register bleibt", error); document.volltext = null; }
   }
+  // Die zurückgestellten alten Dateien: liegt ihr Inhalt schon aus dem Tresor da, entfallen sie; alles andere kommt mit. Ein alter voller Text entfällt, wenn der aus dem Tresor gesichert ist.
+  if (alteKopien.length) {
+    const da = new Map<number, Set<string>>(); for (const f of w.files) if (f.path.startsWith("01_Dokumente/")) da.set(f.sizeBytes, (da.get(f.sizeBytes) || new Set()).add(f.checksum));
+    const texte = new Set(index.documents.filter((d) => tresorDocs.includes(d) && d.volltext).map((d) => `${VOLLTEXT_ORDNER}/${clean(d.id)}.json`));
+    for (const { pfad, datei } of alteKopien) { beiAnhalten(input.abbruch); if (texte.has(pfad)) continue; const f = await datei.getFile(); if (da.get(f.size)?.has(await fileChecksum(f))) continue; gesamt++; bytesGesamt += f.size; await tresorDateiSichern(w, pfad, f); }
+  }
   if (index.proTresorId != null) index.proTresorId = null;
   delete index.aktenUmzug;
-  melde({ phase: "register", n: geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) });
+  melde(stand("register"));
   const registerText = JSON.stringify(index, null, 2);
   const registerChecksum = await fileChecksum(new Blob([registerText], { type: "application/json" }));
   const manifest = createFamilyBackupManifest({ appVersion: input.appVersion, createdAt, registerChecksum, register: index, files });
+  // Was aus dem unterbrochenen Lauf niemand mehr braucht (inzwischen gelöscht oder geändert), wird geleert; das Verzeichnis nennt es ohnehin nicht
+  if (weiter) for (const name of [...(w.frei || []), ...[...(w.schonDa?.values() || [])].flat().map((x) => x.datei)]) try { const leer = await (await dataDirectory.getFileHandle(name)).createWritable(); await leer.close(); } catch { /* stört die Sicherung nicht */ }
+  await amZiel(w, async () => {
   if (tresor) {
-    manifest.safeguards.push("Verschlüsselt (AES-GCM-256, PBKDF2-SHA256), Passwort oder Notfallschlüssel nötig");
+    if (!manifest.safeguards.some((s) => s.startsWith("Verschlüsselt"))) manifest.safeguards.push("Verschlüsselt (AES-GCM-256, PBKDF2-SHA256), Passwort oder Notfallschlüssel nötig");
     await writeBlobFile(backup.handle, `${BACKUP_NAMEN.register}.fav`, await textVerschluesseln(tresor.daten, registerText));
     await writeBlobFile(backup.handle, "Vollsicherung_Manifest.fav", await textVerschluesseln(tresor.daten, JSON.stringify(manifest, null, 2)));
     const kopf: SicherungsKopf = { ...tresor.kopf, dateien: files.length };
@@ -4856,8 +4914,9 @@ export async function writeFullFamilyBackup(input: {
     await writeTextFile(backup.handle, `${BACKUP_NAMEN.register}.json`, registerText);
     await writeTextFile(backup.handle, "Vollsicherung_Manifest.json", JSON.stringify(manifest, null, 2));
   }
-  const fehlen = (globalThis as { __fehlendeOriginaleAlt?: boolean }).__fehlendeOriginaleAlt ? [] : fehlendeOriginale(index, files); // Schalter nur für die Gegenprobe
-  if (input.marke) await writeTextFile(backup.handle, input.marke.name, typeof input.marke.fertig === "string" ? input.marke.fertig : await input.marke.fertig(fehlen));
+  });
+  const fehlen = (globalThis as { __fehlendeOriginaleAlt?: boolean }).__fehlendeOriginaleAlt ? [] : [...fehlendeTeile, ...fehlendeOriginale(index, files)]; // Schalter nur für die Gegenprobe
+  if (input.marke) { const text = typeof input.marke.fertig === "string" ? input.marke.fertig : await input.marke.fertig(fehlen); await amZiel(w, () => writeTextFile(backup.handle, input.marke!.name, text)); }
   // Stufe B (Entscheidung 7): Zeitpunkt dem letzten Backup im Register merken, für die Erinnerung nach 7 Tagen.
   // Fehlen Originale, ist es keine ganze Sicherung – dann bleibt der Merker (und die Erinnerung) beim letzten vollständigen Backup.
   if (!fehlen.length) try { const aktuell = await readIndex(input.source); aktuell.letzteVollsicherung = createdAt; aktuell.letzteVollsicherungVerschluesselt = Boolean(tresor); await writeIndex(input.source, aktuell, { preserveTimestamp: true }); }
@@ -5423,11 +5482,20 @@ export async function dokumentDateiOderNull(handle: FileSystemDirectoryHandle, d
     throw error;
   }
 }
+/** Kennung des Pro-Tresors, wenn die Akte dort ablegt und er offen ist; sonst null. */
+export async function offenerTresor(handle: FileSystemDirectoryHandle): Promise<string | null> { const id = await readProDocumentVault(handle).catch(() => null); if (!id || demoActive()) return null; const s = await proTresor.zustand().catch(() => null); return s?.status === "offen" && s.id === id ? id : null; }
 /** Legt eine vom anderen Gerät geholte Originaldatei im eigenen Aktenordner ab und gibt das Dokument mit eigenem Pfad zurück.
  *  Liegt am Zielpfad schon dieselbe Datei (Prüfsumme), wird sie wiederverwendet; eine andere Datei wird nie überschrieben. */
-export async function dokumentDateiAblegen(handle: FileSystemDirectoryHandle, document: LocalDocument, file: File): Promise<LocalDocument> {
+export async function dokumentDateiAblegen(handle: FileSystemDirectoryHandle, document: LocalDocument, file: File, tresor?: string | null): Promise<LocalDocument> {
   const summe = await fileChecksum(file);
   if (document.checksum && document.checksum !== summe) throw new Error(`Die geholte Datei zu „${document.titel || document.originalName}“ stimmt nicht mit der Prüfsumme im Register überein.`);
+  // 2.28.158: arbeitet die Akte im Pro-Tresor und ist er offen, kommt der Brief gleich dorthin (vorher lag er im Aktenordner und musste danach noch einmal umziehen). Ist er zu, wie bisher.
+  const vaultId = tresor === undefined ? await offenerTresor(handle) : tresor;
+  if (vaultId) try {
+    const pfad = await proOriginalSpeichern(vaultId, new File([file], document.originalName, { type: document.mimeType || "application/octet-stream" }), summe, document.documentDate ? Date.parse(document.documentDate) : 0, undefined, tresorKurzfassung(document), tresorOrdnerFuer({ records: [], relations: [] }, document, document.id)); await proOriginalLesen(pfad);
+    const neu: LocalDocument = { ...document, storedPath: pfad, relativePath: pfad, storageType: "external", oneDrivePath: null, checksum: summe, sizeBytes: file.size, storageLocations: [{ id: `LOC-${crypto.randomUUID()}`, storageType: "external", path: pfad, source: "Gemeinsamer Pro-Tresor", checksum: summe, fileSize: file.size, verifiedAt: new Date().toISOString() }] };
+    delete neu.proScanOriginals; neu.scanOriginalsPath = null; delete neu.proUebergabe; delete neu.proBezug; return neu;
+  } catch (error) { console.warn("Geholter Brief nicht in den Tresor gelegt, er kommt in den Aktenordner", error); } // z. B. zu groß für den Tresor oder gerade gesperrt: der Umzug holt ihn später nach
   const basisName = !document.storedPath || istProOriginal(document.storedPath)
     ? `${(document.documentDate || document.addedAt || "").slice(0, 10) || "ohne-datum"}_${document.id.slice(0, 8)}_${clean(document.originalName)}`
     : document.storedPath.split("/").filter(Boolean).pop()!;

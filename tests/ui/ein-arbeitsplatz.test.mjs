@@ -29,7 +29,7 @@ try {
   const page = await context.newPage(); page.setDefaultTimeout(15000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page); await vaultFixture(page);
-  await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); });
+  await page.evaluate(async () => { const f = window.__vaultFixture; await f.seedSampleFamily(await f.browserVault(), { force: true }); await f.saveLocalDocument(await f.browserVault(), new File(["Erfundener eigener Brief"], "Eigener-Brief.txt", { type: "text/plain" }), { category: "Archiv", documentDate: "2026-11-01", notes: null }); }); // nur Beispiele: nichts umzuziehen (2.28.158)
   await page.reload({ waitUntil: "networkidle" }); await ready(page);
   await footer(page, "Tresor & Backup");
 

@@ -1,3 +1,4 @@
+import { useTresorUmzug } from "./tresor-umzug";
 import { useEffect, useRef, useState } from "react";
 import { backupNoetig as backupRegel, beimSchliessenFragen, schritte, zeigen, type SchrittId, type TresorStand } from "../lib/einrichten";
 import { schluesselLaden } from "./claude-speicher";
@@ -5,6 +6,8 @@ import { abgleichEingerichtet } from "./laufwerk-karte";
 import { geraetAktiv } from "./spracherkennung";
 import { zurueckgelegtLesen, zweiterOrtLesen } from "./zweiter-ort";
 import { sicherungsAmpel } from "../lib/zweiter-ort";
+import { ampelMitGeraeten } from "../lib/sicherung-geraete";
+import { dortJetzt, useDort } from "./sicherung-geraete";
 
 /**
  * Einrichten-Leiste (Plan 02.12.2026 Punkt 9, Vorbild Private Akte): flache Pillen oben auf der Startseite statt des Kastens
@@ -46,7 +49,7 @@ function useZusatz() {
     const bald = <T,>(p: Promise<T>, sonst: T) => Promise.race([p.catch(() => sonst), new Promise<T>((r) => window.setTimeout(() => r(sonst), 1500))]);
     const holen = () => void Promise.all([bald(schluesselLaden().then((s) => !!s.schluessel), false), bald(zweiterOrtLesen(), null), bald(abgleichEingerichtet(), false)])
       .then(([ki, o, geraete]) => { if (!lebt) return;
-        const fehler = !!o && sicherungsAmpel({ eingerichtet: true, name: o.name, letzte: o.letzte, letzteGelungen: o.letzteGelungen, angelegt: o.angelegt, zurueckgelegt: zurueckgelegtLesen(), jetzt: Date.now() }).stufe === "rot";
+        const fehler = !!o && ampelMitGeraeten(sicherungsAmpel({ eingerichtet: true, name: o.name, letzte: o.letzte, letzteGelungen: o.letzteGelungen, angelegt: o.angelegt, zurueckgelegt: zurueckgelegtLesen(), jetzt: Date.now() }), dortJetzt()).stufe === "rot";
         setZ((v) => { zusatzZuletzt = { ki, auto: !!o, geraete, sprache: spracheDa(), fehler, gesichert: o?.letzteGelungen?.zeit || null, n: v.n + 1 }; return zusatzZuletzt; }); });
     holen(); const t = window.setInterval(holen, 5000); const neu = () => holen();
     window.addEventListener(EINRICHTEN_NEU, neu); window.addEventListener("focus", neu);
@@ -59,13 +62,13 @@ export function EinrichtenLeiste({ tresor, backupMoeglich, letzteSicherung, geae
   ziele: Record<SchrittId, () => void>;
 }) {
   const z = useZusatz();
-  const tresorStabil = useTresorStabil(tresor);
+  const tresorStabil = useTresorStabil(tresor), umzug = useTresorUmzug(), dort = useDort();
   const [m, setM] = useState<Merker>(lesen);
   const [, neu] = useState(0);
   const [bereit, setBereit] = useState(false);
   useEffect(() => { const h = () => { setM(lesen()); neu((x) => x + 1); }; window.addEventListener(EINRICHTEN_NEU, h); return () => window.removeEventListener(EINRICHTEN_NEU, h); }, []);
   const druck = useRef<number | null>(null); const lang = useRef(false);
-  const liste = schritte({ tresor: tresorStabil ?? "offen", backupMoeglich, backupNoetig: backupRegel([letzteSicherung, z.gesichert].filter(Boolean).sort().pop() || null, geaendert), backupFehler: z.fehler, sprache: z.sprache, ki: z.ki, auto: z.auto, geraete: z.geraete, weg: m.weg || {} });
+  const liste = schritte({ tresor: tresorStabil ?? "offen", umzug: umzug?.laeuft ? umzug : null, backupMoeglich, gesichertDort: !!dort, backupNoetig: !dort && backupRegel([letzteSicherung, z.gesichert].filter(Boolean).sort().pop() || null, geaendert), backupFehler: z.fehler, sprache: z.sprache, ki: z.ki, auto: z.auto, geraete: z.geraete, weg: m.weg || {} });
   const { pillen, alleBereit } = zeigen(liste, !!m.fertig, backupHeuteNicht());
   useEffect(() => { if (!z.n || tresorStabil === null || m.fertig || !alleBereit) return; const n = { ...m, fertig: true }; schreiben(n); setM(n); setBereit(true); const t = window.setTimeout(() => setBereit(false), 1800); return () => window.clearTimeout(t); }, [alleBereit, m, z.n, tresorStabil]);
   if (!z.n || tresorStabil === null) return null;
@@ -84,6 +87,7 @@ export function EinrichtenLeiste({ tresor, backupMoeglich, letzteSicherung, geae
 /** Beim Schließen nach dem Backup fragen (Android: Zurück am Anfang; Windows: Fenster schließen) – nur bei Änderung und ohne Auto-Backup. */
 export function useSchliessenFrage(noetig: boolean, onFrage: () => void) {
   const auto = useRef(false); const stand = useRef({ noetig, onFrage }); stand.current = { noetig, onFrage };
+  const dort = useDort(); stand.current.noetig = noetig && !dort; // ein anderes Gerät hat frisch gesichert: beim Schließen nicht fragen
   useEffect(() => { void zweiterOrtLesen().then((o) => { auto.current = !!o; }).catch(() => undefined); }, [noetig]);
   useEffect(() => {
     const fragen = () => beimSchliessenFragen({ backupNoetig: stand.current.noetig, auto: auto.current, heuteNicht: backupHeuteNicht() });

@@ -9,9 +9,10 @@ import { akteUmziehenStarten, umzugNachholen, umzugSichtbar } from "./akten-umzu
 import { Lock, LockOpen } from "lucide-react";
 import { proTresor, proTresorCode, proTresorEinrichtenVerfuegbar, proTresorMeldung, proTresorVerfuegbar, type ProTresorZustand } from "./pro-tresor";
 import { ProTresorWoLiegtWas, PRO_TRESOR_FACH } from "./pro-tresor-hilfe";
-import { mitDienst } from "./arbeit-dienst";
+import { eigeneAusserhalb, umzugStarten, useTresorUmzug } from "./tresor-umzug";
 import { TresorBefundZeile } from "./tresor-befund";
-import { ausserhalbDesTresors, originaleInTresorUmziehen, readLocalDocumentFile, readLocalVaultData, readProDocumentVault, setProDocumentVault } from "./local-vault";
+import { Weglegen } from "./weglegen";
+import { readLocalDocumentFile, readLocalVaultData, readProDocumentVault, setProDocumentVault } from "./local-vault";
 import { istProOriginal } from "./pro-tresor";
 import { useResolveActivity } from "./ui-activity";
 import { InfoPopover } from "./ui-controls";
@@ -37,11 +38,12 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
   const ziel = zuordnung.handle === aktenHandle ? zuordnung.id : null;
   // Zahlen für „Wo liegt was?“: Unterlagen der geöffneten Akte und davon im Pro-Tresor; neu gelesen bei jeder Änderung.
   const [zahlen, setZahlen] = useState<{ gesamt: number; imTresor: number; aussen: number } | undefined>(undefined);
-  const [umzug, setUmzug] = useState<{ laeuft: boolean; text: string; fehler?: boolean; n?: number; gesamt?: number } | null>(null);
+  const umzug = useTresorUmzug();
+  const [zurueckVon, setZurueckVon] = useState<string | null>(null);
   useEffect(() => {
     if (!aktenHandle) { setZahlen(undefined); return; }
     let lebt = true;
-    const lesen = () => { void readLocalVaultData(aktenHandle).then((d) => { if (lebt) setZahlen({ gesamt: d.documents.length, imTresor: d.documents.filter((x) => istProOriginal(x.storedPath)).length, aussen: ausserhalbDesTresors(d.documents).length }); }).catch(() => { if (lebt) setZahlen(undefined); }); };
+    const lesen = () => { void readLocalVaultData(aktenHandle).then((d) => { if (lebt) setZahlen({ gesamt: d.documents.length, imTresor: d.documents.filter((x) => istProOriginal(x.storedPath)).length, aussen: eigeneAusserhalb(d) }); }).catch(() => { if (lebt) setZahlen(undefined); }); };
     lesen();
     for (const n of ["familienakte:pro-tresor", "familienakte:dateien", "familienakte:pro-eingang"]) window.addEventListener(n, lesen);
     return () => { lebt = false; for (const n of ["familienakte:pro-tresor", "familienakte:dateien", "familienakte:pro-eingang"]) window.removeEventListener(n, lesen); };
@@ -58,7 +60,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     let lebt = true;
     if (aktenHandle) void readProDocumentVault(aktenHandle).then((id) => { if (lebt) { setZuordnung({ handle: aktenHandle, id }); setLesefehler(null); } }).catch((e) => { if (lebt) setLesefehler(speicherFehler(e)); });
     return () => { lebt = false; };
-  }, [aktenHandle, neuLesen]);
+  }, [aktenHandle, neuLesen, umzug?.laeuft]); // ein Umzug, den eine andere Seite begann, setzt die Ablage mit
   const lesefehlerZeile = lesefehler && <p role="alert" className="pro-tresor-meldung" data-pro-tresor-lesefehler data-voll={lesefehler.voll || undefined}>
     Ablage der Akte nicht lesbar: {lesefehler.voll ? "Speicher der App ist voll" : "gerade nicht lesbar"}. <InfoPopover text={`Technischer Grund: ${lesefehler.grund}`} label="Technischer Grund"/>{" "}
     <button className="button secondary" type="button" data-pro-tresor-neu-lesen onClick={() => { window.dispatchEvent(new Event(AKTE_NEU_OEFFNEN)); setNeuLesen((n) => n + 1); }}>Neu lesen</button>
@@ -122,29 +124,30 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     }
     finally { setBusy(false); onChange?.(); window.dispatchEvent(new Event("familienakte:pro-tresor")); }
   }
-  /** Ein Arbeitsplatz (Klaus 03.12.2026): Originale außerhalb des Tresors umziehen – kopieren, prüfen, erst dann umstellen. */
+  /** Ein Arbeitsplatz (Klaus 03.12.2026): Originale außerhalb des Tresors umziehen – kopieren, prüfen, erst dann umstellen. Ist er gesperrt, erst entsperren, dann fragen. */
   async function umziehen() {
-    if (!aktenHandle || !stand.id) return;
-    setBusy(true); setUmzug({ laeuft: true, text: "jedes Original wird kopiert und geprüft" });
-    try {
-      const akte = aktenHandle, tresorId = stand.id;
-      const r = await mitDienst({ art: "umzug", titel: "Originale kommen in den Tresor" }, (dienst) => originaleInTresorUmziehen(akte, tresorId, (n, gesamt) => { setUmzug({ laeuft: true, text: "Originale kopiert und geprüft", n, gesamt }); dienst.stand(`${n} von ${gesamt}`, n, gesamt); }, dienst.signal));
-      setZuordnung({ handle: aktenHandle, id: await readProDocumentVault(aktenHandle) });
-      setUmzug({ laeuft: false, fehler: r.fehler.length > 0, text: r.fehler.length
-        ? `${r.kopiert} Original${r.kopiert === 1 ? "" : "e"} im Tresor, ${r.fehler.length} am alten Ort geblieben: ${r.fehler.slice(0, 2).join(" · ")}`
-        : `✓ ${r.kopiert} Original${r.kopiert === 1 ? "" : "e"} im Tresor, geprüft. Der bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen.` });
-    } catch (e) { setUmzug({ laeuft: false, fehler: true, text: e instanceof Error ? e.name === "AbortError" ? `${e.message} Es wurde nichts umgestellt.` : e.message : "Der Umzug hat nicht geklappt. Es wurde nichts umgestellt." }); }
-    finally { setBusy(false); onChange?.(); window.dispatchEvent(new Event("familienakte:dateien")); }
+    if (!aktenHandle || !stand.id || umzug?.laeuft) return; const akte = aktenHandle, tresorId = stand.id;
+    if (stand.status === "gesperrt") { await ausfuehren("entsperren"); const s = await proTresor.zustand().catch(() => null); if (s?.status !== "offen" || s.id !== tresorId || !await askConfirm(`Jetzt umziehen?\n${aussenText} Das läuft im Hintergrund weiter, du kannst das Gerät weglegen.`)) return; }
+    await umzugStarten(akte, tresorId); setZuordnung({ handle: akte, id: await readProDocumentVault(akte).catch(() => ziel) }); onChange?.();
   }
-  const umzugMoeglich = Boolean(aktenHandle && verfuegbar && stand.status === "offen" && stand.id && zahlen && zahlen.aussen > 0);
+  const aussenText = zahlen?.aussen ? `${zahlen.aussen} ${zahlen.aussen === 1 ? "Original liegt" : "Originale liegen"} noch außerhalb des Tresors.` : "";
+  /** Neue Originale wieder im Aktenordner: vorher fragen, was das heißt, danach „Rückgängig“ (Gerätetest 31.12.2026: angetippt in der Annahme, es gehöre zur Einrichtung). */
+  async function zumAktenordner() {
+    if (!await askConfirm("Zurück zum Aktenordner?\nNeue Originale liegen dann wieder unverschlüsselt im bisherigen Aktenordner, nicht im Tresor. Was schon im Tresor liegt, bleibt dort.")) return;
+    const vorher = ziel; await zielAendern(null); setZurueckVon(vorher);
+  }
+  const zurueckKnopf = aktenHandle && <>{ziel && <span className="ui-heading-help"><button className="button secondary" type="button" disabled={busy} onClick={() => void zumAktenordner()} data-zum-aktenordner>Zurück zum Aktenordner</button><InfoPopover label="Zurück zum Aktenordner erklären" text="Nur nötig, wenn du ohne Tresor arbeiten willst. Neue Originale werden dann wieder unverschlüsselt im bisherigen Aktenordner abgelegt. Was schon im Tresor liegt, bleibt dort."/></span>}
+    {!ziel && zurueckVon && <p role="status" data-aktenordner-zurueck>Neue Originale gehen in den Aktenordner. <button type="button" className="text-button" disabled={busy} onClick={() => { const v = zurueckVon; setZurueckVon(null); void zielAendern(v); }}>Rückgängig</button></p>}</>;
+  const umzugMoeglich = Boolean(aktenHandle && verfuegbar && (stand.status === "offen" || stand.status === "gesperrt") && stand.id && zahlen && zahlen.aussen > 0);
   const text = { getrennt: "Noch nicht verbunden", offen: "Entsperrt", gesperrt: "Gesperrt", nicht_erreichbar: "Nicht erreichbar – gewählten Speicher und Ordnerfreigabe prüfen" };
   const statusText = stand.status === "nicht_erreichbar" && stand.code === "FA_TRESOR_FREMDE_KENNUNG" ? proTresorMeldung(stand.code)
     : stand.status === "nicht_erreichbar" && stand.code === "FA_TRESOR_UMGEZOGEN" ? proTresorMeldung(stand.code) : text[stand.status];
-  const empfehlen = Boolean(aktenHandle && stand.status === "offen" && stand.id && ziel !== stand.id);
+  // Liegen Originale außerhalb, gibt es nur EINEN Knopf: der Umzug setzt die Ablage mit (Gerätetest 31.12.2026)
+  const empfehlen = Boolean(aktenHandle && stand.status === "offen" && stand.id && ziel !== stand.id && zahlen && !zahlen.aussen && !umzug?.laeuft);
   const dateiLesen = aktenHandle ? (id: string) => readLocalDocumentFile(aktenHandle, id) : undefined;
   if (teil === "proapps") return <section className="card" data-pro-tresor-proapps><h3>Zusammenarbeit mit Pro-Apps</h3><ProVerbundAnschluss stand={stand} dateiLesen={dateiLesen}/></section>;
   if (teil === "mehr") {
-    if (!stand.id && !(aktenHandle && ziel)) return null;
+    if (!stand.id && !(aktenHandle && (ziel || zurueckVon))) return null;
     return <section className="card" data-pro-tresor-arbeitsplatz>
       <span className="ui-heading-help"><h3>Arbeitsplatz (Pro-Tresor)</h3><InfoPopover label="Arbeitsplatz erklären" text={ERKLAERUNG}/></span>
       {meldung && <p role={abgebrochen ? "status" : "alert"} className={abgebrochen ? "pro-tresor-hinweis" : "pro-tresor-meldung"} data-pro-tresor-meldung>{meldung}</p>}
@@ -157,14 +160,14 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
         <div className="button-row">{einrichtenMoeglich
           ? <button className="button secondary" type="button" data-pro-tresor-einrichten disabled={busy} onClick={() => void ausfuehren("einrichten")}>Anderen Speicher wählen …</button>
           : <button className="button secondary" type="button" data-pro-tresor-verbinden disabled={busy} onClick={() => void ausfuehren("verbinden")}>Anderen Pro-Tresor wählen …</button>}</div></>}
-      {aktenHandle && ziel && <button className="button secondary" type="button" disabled={busy} onClick={() => void zielAendern(null)}>Neue Originale wieder im bisherigen Aktenordner ablegen</button>}
+      {zurueckKnopf}
     </section>;
   }
   const kurz = teil === "kurz", eigenerTresor = verfuegbar && nichtGemeinsam(stand.ort) && stand.status !== "getrennt";
   // 2.28.152: ist der Tresor offen und nichts zu tun, stehen nur Ort und Zustand da, der Rest unter „Mehr“
   const ruhig = kurz && stand.status === "offen" && !empfehlen && !umzugMoeglich && !umzug && !aktenUmzug && !meldung && !bestaetigung && !lesefehler;
   const titel = eigenerTresor ? "Tresor der Familienakte" : "Gemeinsamer Pro-Tresor", info = <InfoPopover label="Gemeinsamer Pro-Tresor erklären" text={ERKLAERUNG} mehr={<ProTresorWoLiegtWas open stand={verfuegbar ? stand : undefined} zahlen={zahlen} onDokumente={onDokumente}/>}/>;
-  const lage = <><span data-pro-tresor-zustand>{statusText}</span>{stand.ort && stand.status !== "getrennt" && <span className="pro-tresor-ort" style={{ overflowWrap: "anywhere" }}> · <Ort ort={stand.ort}/></span>}</>;
+  const lage = <><span data-pro-tresor-zustand>{statusText}</span>{stand.ort && stand.status !== "getrennt" && <span className="pro-tresor-ort" style={{ overflowWrap: "anywhere" }}> · <Ort ort={stand.ort} da={stand.status === "offen" || stand.status === "gesperrt"}/></span>}</>;
   const rest = <>
     {eigenerTresor && stand.status === "offen" && <p className="fine-print ui-heading-help" data-tresor-eigener><span>Eigener Ordner, alles in Ordnung.</span>
       <InfoPopover label="Gemeinsamen Tresor der Pro-Apps erklären" text={`Deine Akte bleibt in diesem Tresor. Du musst nichts tun.\n• Deine anderen Pro-Apps benutzen „${GEMEINSAMER_NAME}“.\n• Gibst du eine Unterlage an eine andere Pro-App, fragt die App vorher, ob sie in den gemeinsamen Tresor soll – dort findet die andere App sie.\n• Den Ordner deiner Akte bitte nicht löschen: Darin liegen deine Unterlagen.`}/></p>}
@@ -176,7 +179,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     {stand.status === "nicht_erreichbar" && stand.ort && <p>Der gemerkte Ort bleibt gespeichert. Es wird kein anderer Speicher verwendet, bis du selbst einen anderen Tresor wählst.</p>}
     {bestaetigung && <p role="status" data-pro-tresor-bestaetigung>{bestaetigung}</p>}
     {stand.code === "FA_TRESOR_ZUSTAND_BESCHAEDIGT" && <p>Die gemerkte Verbindung ist beschädigt. Bitte den vorhandenen Pro-Tresor neu wählen. Die Tresordateien wurden nicht verändert.</p>}
-    <p data-pro-ablage data-tresor-id={ziel || undefined} className={appSpeicher && !ziel ? "ui-heading-help" : undefined}>{ziel ? (ziel === stand.id ? "Neue Originale: verschlüsselt im Tresor." : "Neue Originale: verschlüsselt in einem anderen Pro-Tresor (siehe „Mehr“).") : appSpeicher ? <><span>Neue Originale: im bisherigen Aktenordner.</span><InfoPopover label="Bisherigen Aktenordner erklären" text="Der bisherige Aktenordner liegt im Speicher der App (App-interner Speicher). Neue Originale landen noch dort, bis du „Ablage im Pro-Tresor?“ wählst – dann gehen sie verschlüsselt in den Tresor."/></> : "Neue Originale: im bisherigen Aktenordner."}</p>
+    <p data-pro-ablage data-tresor-id={ziel || undefined} className={appSpeicher && !ziel ? "ui-heading-help" : undefined}>{ziel ? (ziel === stand.id ? "Neue Originale: verschlüsselt im Tresor." : "Neue Originale: verschlüsselt in einem anderen Pro-Tresor (siehe „Mehr“).") : appSpeicher ? <><span>Neue Originale: im bisherigen Aktenordner.</span><InfoPopover label="Bisherigen Aktenordner erklären" text="Der bisherige Aktenordner liegt im Speicher der App (App-interner Speicher). Neue Originale landen noch dort, bis du „In den Tresor umziehen“ oder „Ablage im Pro-Tresor?“ wählst – dann gehen sie verschlüsselt in den Tresor."/></> : "Neue Originale: im bisherigen Aktenordner."}</p>
     {/* 2.28.121 A6 (Klaus 15.12.2026): bei aktivem Pro-Tresor nur eine Zeile; seit HS3 15.12. in der Karte statt lose darunter. „Browserspeicher“ nie in der App. */}
     {appSpeicher && ziel && <p className="fine-print app-speicher-zeile ui-heading-help" data-app-speicher-zeile><span>App-interner Speicher: nicht benutzt</span><InfoPopover label="App-internen Speicher erklären" text="Neue Originale gehen verschlüsselt in den Pro-Tresor. Im Speicher der App liegt nur das Verzeichnis der Akte (Register und kleine Arbeitsstände)."/></p>}
     {ziel && (!verfuegbar || stand.id !== ziel || stand.status !== "offen") && <p>Für neue Originale und vorhandene Pro-Dateien bitte den zugeordneten Pro-Tresor in der Android- oder Windows-App verbinden und entsperren. Ohne ihn wird kein Ersatzbestand angelegt.</p>}
@@ -191,11 +194,11 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     </div>}
     {empfehlen && <p className="ui-heading-help" data-pro-ablage-empfehlung><span><strong>Empfohlen:</strong> Neue Originale im Ordner „{PRO_TRESOR_FACH}“ des Tresors.</span><InfoPopover label="Ablage im Tresor erklären" text={`Neue Originale gehen verschlüsselt in den Ordner „${PRO_TRESOR_FACH}“ dieses Pro-Tresors – das ist der eigene Unterordner der Familienakte; nur sie schreibt dort. Vorhandene Akten bleiben, wo sie sind („In den Tresor umziehen“ holt sie nach). Du kannst jederzeit zurückwechseln.`}/></p>}
     {/* Ein Arbeitsplatz (Klaus 03.12.2026): ruhiger Hinweis statt Kasten, Erklärung hinter ⓘ. */}
-    {(umzugMoeglich || umzug) && <p className="fine-print ui-heading-help" data-tresor-umzug data-umzug-stand={umzug ? (umzug.laeuft ? "laeuft" : umzug.fehler ? "fehler" : "fertig") : "offen"} role="status">
-      {umzug?.laeuft ? <Fortschritt name="Umzug in den Tresor" n={umzug.n} gesamt={umzug.gesamt} text={umzug.text}/> : umzug ? umzug.text : <>{zahlen!.aussen} Original{zahlen!.aussen === 1 ? "" : "e"} {zahlen!.aussen === 1 ? "liegt" : "liegen"} noch außerhalb des Tresors.</>}
-      {umzugMoeglich && !umzug?.laeuft && <button type="button" className="text-button" data-tresor-umziehen disabled={busy} onClick={() => void umziehen()}>In den Tresor umziehen</button>}
-      <InfoPopover label="Umzug in den Tresor erklären" text={"Ein Gerät, ein Arbeitsplatz: die Akte arbeitet im Tresor (Ordner „Familienakte“).\n• Jedes Original wird kopiert, zurückgelesen und per Prüfsumme bestätigt.\n• Erst danach stellt die Akte um; was nicht geprüft kopiert werden konnte, bleibt am alten Ort.\n• Der bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen: dort stehen auch das Verzeichnis der Akte und die Fotos aus dem Tagebuch.\n• Schutz vor Verlust gibt das Backup auf einem anderen Datenträger."}/>
-    </p>}
+    {(umzugMoeglich || umzug) && <div className="tresor-umzug" data-tresor-umzug data-umzug-stand={umzug ? (umzug.laeuft ? "laeuft" : umzug.fehler ? "fehler" : "fertig") : "offen"} role="status">
+      {umzug?.laeuft ? <><Fortschritt name="Umzug in den Tresor" n={umzug.n} gesamt={umzug.gesamt} text={umzug.text}/><Weglegen/></> : <span>{umzug ? umzug.text : aussenText}</span>}
+      {umzugMoeglich && !umzug?.laeuft && <button type="button" className="button primary" data-tresor-umziehen disabled={busy} onClick={() => void umziehen()}>{stand.status === "gesperrt" ? "Entsperren und umziehen" : "In den Tresor umziehen"}</button>}
+      <InfoPopover label="Umzug in den Tresor erklären" text={"Ein Gerät, ein Arbeitsplatz: die Akte arbeitet im Tresor (Ordner „Familienakte“).\n• Jedes Original wird kopiert, zurückgelesen und per Prüfsumme bestätigt.\n• Erst danach stellt die Akte um, immer 25 auf einmal. Endet die App mittendrin, macht der nächste Versuch dort weiter.\n• Was nicht geprüft kopiert werden konnte, bleibt am alten Ort.\n• Der bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen: dort stehen auch das Verzeichnis der Akte und die Fotos aus dem Tagebuch.\n• Schutz vor Verlust gibt das Backup auf einem anderen Datenträger."}/>
+    </div>}
     {(aktenUmzug || (umzugSichtbar() && aktenHandle && stand.status === "offen" && nichtGemeinsam(stand.ort) && ziel === stand.id)) && <p className="fine-print ui-heading-help" data-akten-umzug={aktenUmzug ? aktenUmzug.laeuft ? "laeuft" : aktenUmzug.fehler ? "fehler" : "ergebnis" : "offen"} role="status">
       {aktenUmzug?.laeuft ? <Fortschritt name="Akte zieht um" n={aktenUmzug.n} gesamt={aktenUmzug.gesamt} text={aktenUmzug.text}/> : <span>{aktenUmzug ? aktenUmzug.text : `Deine anderen Pro-Apps benutzen „${GEMEINSAMER_NAME}“.`}</span>}
       {!aktenUmzug?.laeuft && (aktenUmzug?.abschliessen ? <button type="button" className="text-button" {...sperrKnopf(busy ? { grund: "Es läuft noch etwas – einen Moment." } : null, () => void aktenUmzugLos(true))} data-akten-umzug-abschliessen>Umzug abschließen</button>
@@ -207,7 +210,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
       {stand.id && <p data-tresor-kennung>Tresorkennung: {stand.id}</p>}
       {ziel && ziel !== stand.id && <p>Neue Originale gehen in den Pro-Tresor {ziel}.</p>}
       {stand.id && <p>Die App merkt sich diesen Ort; nach einem Neustart wird höchstens das Passwort gefragt. Im Hauptordner liegt LIES-MICH.txt.</p>}
-      {aktenHandle && ziel && <button className="button secondary" type="button" disabled={busy} onClick={() => void zielAendern(null)}>Neue Originale wieder im bisherigen Aktenordner ablegen</button>}
+      {zurueckKnopf}
     </details>}
     {!kurz && <ProVerbundAnschluss stand={stand} dateiLesen={dateiLesen}/>}
     {einrichtenMoeglich && !stand.id && <p className="fine-print ui-heading-help" data-pro-tresor-einrichten-hinweis>Nur den Speicher wählen – die App findet „Family_Projekt_de“ oder legt ihn an.<InfoPopover label="Wo arbeitest du erklären" text={"Wo arbeitest du auf diesem Gerät? Gerät oder SD-Karte.\n• Die App findet den gemeinsamen Tresor am Inhalt (tresorordner.json) oder legt ihn an.\n• Darin hat jede Pro-App ihren eigenen Unterordner; die Familienakte schreibt nur in „Familienakte“.\n• Alle Pro-Apps nutzen denselben Tresor."}/></p>}

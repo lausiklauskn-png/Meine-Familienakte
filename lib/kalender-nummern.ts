@@ -7,7 +7,7 @@
  * Google, Microsoft und Kalenderdatei haben Kennungen, die überall gelten; für sie ändert sich nichts. Reine Rechnung ohne Netz und Speicher.
  */
 import { lokalStand } from "./kalender-einlesen.ts";
-import { fristKennungen, istTermin, kalenderEintrag, kalenderFelder, kennungAus, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
+import { fristKennungen, istTermin, kalenderEintrag, kalenderFelder, kennungAus, soll, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
 import { eigeneNummer, geraetFuerNummern, mitVermerk } from "./kalender-geraet.ts";
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 
@@ -81,4 +81,18 @@ export function nummernKlaeren(records: FamilyRecordUnion[], da: Map<string, ImK
     if (geholt && r.status === "archiviert" && !d.geloeschtAm) { r.status = "offen"; aus.wieder.push(r.id); }
   }
   return aus;
+}
+
+export type Ueberzaehlig = { eintragId: string; kalenderId: string; titel: string; beginn: string; kennungen: string[]; /** ohne Kennung (Altbestand): kann auch von der anderen Akten-App am selben Kalender stammen */ unsicher: boolean };
+/** 2.28.158: Einträge der Akte, die im Kalender zu viel sind (Altbestand von zwei Geräten am selben Konto): dieselbe Frist steht dort schon mit einem anderen Eintrag, oder sie ist hier nicht mehr offen.
+ *  Erkannt an der Kennung; ohne Kennung nur, wenn Titel und Beginn mit einem zugeordneten Eintrag der Akte gleich sind. Termine des Nutzers und Einträge anderer Fristen oder Apps mit eigener Kennung kommen nie vor. */
+export function ueberzaehlige(records: FamilyRecordUnion[], termine: Array<{ eintragId: string; kalenderId: string; titel: string; beginn: string; beschreibung?: string | null }>): Ueberzaehlig[] {
+  const zugeordnet = new Set<string>(), nach = new Map<string, FamilyRecordUnion>();
+  for (const r of records) { if (!istTermin(r)) continue; const f = kalenderFelder(r); for (const z of [f.kalenderQuelle, ...(f.kalender || [])]) if (vomGeraet(z)) zugeordnet.add(z!.eintragId); for (const k of fristKennungen(r)) nach.set(k, r); }
+  const eigene = termine.filter((t) => AUS_DER_AKTE.test(t.beschreibung || "") && !t.eintragId.includes("#")), da = eigene.filter((t) => zugeordnet.has(t.eintragId)), daheim = new Set(da.map((t) => t.eintragId));
+  return eigene.filter((t) => !zugeordnet.has(t.eintragId)).flatMap((t) => {
+    const k = kennungAus(t.beschreibung || ""), r = k ? nach.get(k) : undefined;
+    const zuViel = k ? !!r && (!soll(r) || (kalenderFelder(r).kalender || []).some((z) => daheim.has(z.eintragId))) : da.some((x) => x.kalenderId === t.kalenderId && kern(x.titel) === kern(t.titel) && Date.parse(x.beginn) === Date.parse(t.beginn));
+    return zuViel ? [{ eintragId: t.eintragId, kalenderId: t.kalenderId, titel: t.titel, beginn: t.beginn, kennungen: r ? fristKennungen(r) : [], unsicher: !k }] : [];
+  });
 }

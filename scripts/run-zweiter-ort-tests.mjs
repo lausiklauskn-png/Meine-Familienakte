@@ -229,4 +229,13 @@ gruen("Zustand in einer Zeile");
   assert.ok(!z.ruhigGenug(J - 9 * 6e4, J) && z.ruhigGenug(J - 10 * 6e4, J));
   gruen("Tresor zu oder weg: eigener Satz, ruhig, nie „Anderen Speicher wählen“; von selbst erst nach zehn Minuten Ruhe");
 }
+{ // 2.28.160: unterbrochene Sicherung fortsetzen
+  const h = (t, x = {}) => ({ name: name(t), marke: { ...m(t), geraet: "G1", fertig: false, ...x } }), wahl = (l, v = true) => z.fortsetzbar(l, { kennung: K, geraet: "G1", verschluesselt: v }).map((x) => x.name);
+  assert.deepEqual(wahl([h(a), h(b)]), [name(b), name(a)], "die jüngste zuerst"); assert.deepEqual(wahl([h(a)], false), [], "lesbare beginnen neu");
+  for (const x of [{ fertig: true }, { geraet: "G2" }, { geraet: undefined }, { verschluesselt: false }, { ziel: "geraet" }, { kennung: "99999999-2222-3333-4444-555555555555" }]) assert.deepEqual(wahl([h(a, x)]), [], JSON.stringify(x)); assert.deepEqual(wahl([{ name: name(a), marke: null }, { name: "Fremder Ordner", marke: h(a).marke }]), []);
+  const J = Date.parse("2026-12-31T13:00:00Z"), l = (min, x = {}) => ({ zeit: new Date(J - min * 6e4).toISOString(), ordner: "", ok: false, fingerabdruck: "x", nichtErreichbar: true, ausgefallen: true, ...x });
+  assert.equal(z.vonSelbstErlaubt(null, l(20), J), false, "von vorn: eine Stunde Pause"); assert.equal(z.vonSelbstErlaubt(null, l(20, { weiter: true }), J), true); assert.equal(z.vonSelbstErlaubt(null, l(1, { weiter: true }), J), false); assert.equal(z.abstandNach(l(1, { weiter: true }), true), z.NACH_AUSFALL_WEITER_MS); assert.equal(z.abstandNach(l(1), true), z.NACH_AUSFALL_MS);
+  assert.match(z.ausgefallenSatz("SSD", true), /dort weiter, wo sie stehen blieb\.$/); assert.doesNotMatch(z.ausgefallenSatz("SSD"), /weiter/);
+  gruen("Unterbrochene Sicherung: fortgesetzt wird nur die eigene, verschlüsselte, angefangene; von selbst nach zwei Minuten statt einer Stunde");
+}
 console.log(`\n${n} Gruppen grün.`);

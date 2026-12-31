@@ -26,7 +26,7 @@ export type Eintrag = { b: Bereich; x: Item; v: Geschichte };
 export type Fachinhalt = { e?: Record<string, Eintrag>; tot?: Record<string, Geschichte>; auditLog?: Item[]; aktenBereiche?: Akte["aktenBereiche"]; bereicheV?: Geschichte; /** gelöste Verknüpfungen, deren beide Enden noch stehen */ los?: string[] };
 export type Fern = { geraet: string; name: string; e: Map<string, Eintrag>; tot: Map<string, Geschichte>; auditLog: Item[]; aktenBereiche?: Akte["aktenBereiche"]; bereicheV?: Geschichte; los: Set<string>; will: Set<string> };
 /** Zettel eines Geräts. `marke` wechselt mit jedem Hinlegen: steht auf dem Server eine fremde, benutzt ein zweites Gerät dieselbe Kennung. */
-export type Zettel = { v: 2; geraet: string; name: string; marke: string; faecher: Record<string, string>; will: string[] };
+export type Zettel = { v: 2; geraet: string; name: string; marke: string; faecher: Record<string, string>; will: string[]; /** 2.28.159: wann dieses Gerät zuletzt vollständig gesichert hat */ gesichert?: string };
 export type Antwort = { hier: string; dort: string; wahl: Seite };
 export type Unterschied = { uid: string; geraet: string; name: string; titel: string; hier: string; dort: string; hierZeit: string | null; dortZeit: string | null; /** worin sie sich unterscheiden */ worin?: Array<{ feld: string; hier: unknown; dort: unknown }> };
 

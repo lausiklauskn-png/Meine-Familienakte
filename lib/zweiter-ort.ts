@@ -77,7 +77,7 @@ export const halbfertigDarfWeg = (v: Vorhanden, geraet: string, jetzt = Date.now
 export const bleibtWegenFehlender = (v: Vorhanden, fehlt: string) => !!fehlt && v.marke?.fertig !== false && v.marke?.fehlt !== fehlt;
 /** Dieselbe Einrichtung (gleicher Ort, gleicher Beginn)? Wechselt der Speicher während eines Laufs, darf dessen Ergebnis nicht am neuen stehen. */
 export const gleicheEinrichtung = (a: { kennung: string; ort: string | null; name: string; angelegt: string }, b: typeof a | null | undefined) => Boolean(b && a.kennung === b.kennung && a.ort === b.ort && a.name === b.name && a.angelegt === b.angelegt);
-export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean; /** 2.28.144: der Datenträger fiel während der Sicherung weg */ ausgefallen?: boolean; /** 2.28.152: nicht der gewählte Speicher, sondern der Pro-Tresor mit den Unterlagen war das Hindernis */ quelle?: Quelle; /** 2.28.144: so viele Dateien wurden zurückgelesen und geprüft */ dateien?: number; /** 2.28.144: so viele Unterlagen des Registers haben keine Datei mehr (und liegen darum nicht in dieser Sicherung) */ fehlen?: number; /** die ersten davon beim Namen */ fehlenNamen?: string[] } | null;
+export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean; /** 2.28.144: der Datenträger fiel während der Sicherung weg */ ausgefallen?: boolean; /** 2.28.160: was schon dort liegt, bleibt – der nächste Lauf macht weiter */ weiter?: boolean; /** 2.28.152: nicht der gewählte Speicher, sondern der Pro-Tresor mit den Unterlagen war das Hindernis */ quelle?: Quelle; /** 2.28.144: so viele Dateien wurden zurückgelesen und geprüft */ dateien?: number; /** 2.28.144: so viele Unterlagen des Registers haben keine Datei mehr (und liegen darum nicht in dieser Sicherung) */ fehlen?: number; /** die ersten davon beim Namen */ fehlenNamen?: string[] } | null;
 
 /** Soll jetzt von selbst gesichert werden? Nur mit Daten, nur bei Änderung seit der letzten gelungenen Sicherung,
  *  höchstens einmal je Abstand. Nach einem Fehler wird beim nächsten Anlass erneut versucht (wieder höchstens einmal am Tag). */
@@ -93,7 +93,11 @@ export function jetztFaellig(a: { letzte: Letzte; letzteGelungen: Letzte; finger
 /** 29.12.2026: Abstand nach einem Fehlschlag. Fehlte der Speicher nur, geht es sofort los, sobald er da ist. Brach er aber mitten im Schreiben weg (oder war das Gerät zu langsam),
  *  hieß das bisher auch „sofort“ – unter Last begann die volle Sicherung alle paar Minuten von vorn. Dann erst nach einer Stunde. */
 export const NACH_AUSFALL_MS = 60 * 60 * 1000;
-export const abstandNach = (letzte: Letzte, wiederDa: boolean): number | undefined => letzte && !letzte.ok && letzte.quelle ? NACH_AUSFALL_MS : wiederDa ? letzte?.ausgefallen ? NACH_AUSFALL_MS : 0 : undefined;
+/** 2.28.160: liegt eine angefangene, verschlüsselte Sicherung da, macht der nächste Lauf dort weiter und beginnt nicht von vorn. Dann genügt eine kurze Pause. */
+export const NACH_AUSFALL_WEITER_MS = 2 * 60 * 1000; const pauseNachAusfall = (l: Letzte) => l?.weiter ? NACH_AUSFALL_WEITER_MS : NACH_AUSFALL_MS;
+/** Welche angefangene Sicherung wird fortgesetzt? Nur die dieses Geräts und dieser Einrichtung, verschlüsselt (nur dort beweist das Entschlüsseln, dass eine Datei heil ist); die mit den meisten Dateien. */
+export const fortsetzbar = (vorhanden: Vorhanden[], a: { kennung: string; geraet: string; verschluesselt: boolean }): Vorhanden[] => a.verschluesselt ? vorhanden.filter(({ name, marke: m }) => istSicherungsName(name) && !!m && m.fertig === false && m.ziel === "zweit" && m.verschluesselt && m.kennung === a.kennung && m.geraet === a.geraet).sort((x, y) => y.marke!.erstellt.localeCompare(x.marke!.erstellt)) : [];
+export const abstandNach = (letzte: Letzte, wiederDa: boolean): number | undefined => letzte && !letzte.ok && letzte.quelle ? NACH_AUSFALL_MS : wiederDa ? letzte?.ausgefallen ? pauseNachAusfall(letzte) : 0 : undefined;
 /** 29.12.2026 (Tablet: die App wurde während der Sicherung immer wieder beendet und begann bei jedem Öffnen von vorn): ein begonnener Lauf wird VOR dem ersten Schreiben
  *  gemerkt. Steht er beim nächsten Öffnen noch da, wurde er unterbrochen – von selbst beginnt dann erst nach vier Stunden wieder etwas; „Jetzt sichern“ geht immer. */
 export type Versuch = { beginn: string; /** zweit = der gewählte Speicher (zählt), geraet = nur noch die Kopie auf dem Gerät */ schritt: Ziel; auto: boolean };
@@ -102,7 +106,7 @@ export function versuchLesen(text: string | null): Versuch | null { try { const 
 /** Darf jetzt etwas von selbst beginnen? (`offen`: nicht beendeter Lauf, `letzte`: letztes Ergebnis) */
 export function vonSelbstErlaubt(offen: Versuch | null, letzte: Letzte, jetzt: number): boolean {
   if (offen) { const seit = jetzt - Date.parse(offen.beginn); if (seit >= 0 && seit < NACH_ABBRUCH_MS) return false; }
-  if (letzte && !letzte.ok && letzte.ausgefallen) { const seit = jetzt - Date.parse(letzte.zeit); if (seit >= 0 && seit < NACH_AUSFALL_MS) return false; }
+  if (letzte && !letzte.ok && letzte.ausgefallen) { const seit = jetzt - Date.parse(letzte.zeit); if (seit >= 0 && seit < pauseNachAusfall(letzte)) return false; }
   return true;
 }
 /** 2.28.152 (Gerätebefund 30.12.2026: „Sicherung auf „USB-Speicher“ nicht gelungen: Der gewählte Pro-Tresor ist nicht verfügbar“ – die SSD war in Ordnung, der Tresor auf der SD-Karte
@@ -172,8 +176,8 @@ export const angehalten = (grund?: string) => /^Von dir angehalten/.test(grund |
 export const ANGEHALTEN_SATZ = "Sicherung von dir angehalten – sie ist unvollständig und zählt nicht · Jetzt sichern";
 export const ZURUECK_SATZ = "Dateien, die in der letzten Sicherung fehlten, sind wieder in der Akte · Jetzt sichern";
 export const nichtGeprueftSatz = (wann: string) => `Zuletzt gesichert ${wann}. Ob seitdem etwas neu ist, konnte nicht geprüft werden.`;
-export const ausgefallenSatz = (name?: string) => `„${(name || "Der Speicher").split(" › ")[0]}“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern.`;
-export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" | "fehlen" | "tresor" };
+export const ausgefallenSatz = (name?: string, weiter?: boolean) => `„${(name || "Der Speicher").split(" › ")[0]}“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern.${weiter ? " Es geht dort weiter, wo sie stehen blieb." : ""}`;
+export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" | "fehlen" | "tresor"; /** 2.28.160: im Pro-Tresor ist etwas nicht lesbar – kein altes Datum, sondern ein Schaden */ schaden?: true };
 const wannText = (iso: string, jetzt: number) => {
   const d = new Date(iso); const tage = Math.floor((new Date(jetzt).setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5);
   const uhr = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -205,8 +209,8 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
   const alt = !Number.isFinite(seit) || a.jetzt - seit > ROT_TAGE * 864e5;
   if (a.letzte && !a.letzte.ok) {
     const tage = Number.isFinite(seit) ? Math.max(1, Math.floor((a.jetzt - seit) / 864e5)) : ROT_TAGE;
-    if (a.letzte.quelle) return { stufe: alt || a.letzte.quelle === "sonst" ? "rot" : "hinweis", ziel: a.letzte.quelle === "gesperrt" ? "tresor" : "jetzt", satz: `${alt ? `Seit ${tage} Tagen nicht gesichert. ` : ""}${a.letzte.grund || quelleSatz(a.letzte.quelle)}` };
-    if (a.letzte.ausgefallen) return { stufe: "rot", ziel: "jetzt", satz: `${ausgefallenSatz(a.name)}${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
+    if (a.letzte.quelle) return { stufe: alt || a.letzte.quelle === "sonst" ? "rot" : "hinweis", ziel: a.letzte.quelle === "gesperrt" ? "tresor" : "jetzt", ...(a.letzte.quelle === "sonst" ? { schaden: true as const } : {}), satz: `${alt ? `Seit ${tage} Tagen nicht gesichert. ` : ""}${a.letzte.grund || quelleSatz(a.letzte.quelle)}` };
+    if (a.letzte.ausgefallen) return { stufe: "rot", ziel: "jetzt", satz: `${ausgefallenSatz(a.name, a.letzte.weiter)}${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
     if (a.letzte.nichtErreichbar) {
       if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${(a.name || "").split(" › ")[0]}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
       return { stufe: "rot", ziel: "jetzt", satz: `Sicherung auf „${a.name}“ ist seit ${tage} Tagen nicht gelungen.` };

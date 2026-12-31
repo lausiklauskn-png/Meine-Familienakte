@@ -239,6 +239,7 @@ const GESUNDHEIT_LEER: typeof healthData = { ...healthData, meta: { ...healthDat
 import { assessmentGroups, categories, coreDocuments, portalAreas } from "./portal-data";
 import { androidApp, appendLocalFamilyRecordNote, deleteLocalScheduleRecord, archiveInventoryItems, buildAutomatedTestFailureReport, changeLocalContextLink, checkVaultHoldings, chooseDevelopmentBaseFolder, chooseExportDestination, chooseInboxFolder, chooseInventoryArchiveFolder, chooseInventorySourceFolder, chooseOneDriveVault, chooseVault, compareVaults, confirmInventoryAssignment, confirmLocalContextLink, copyMissingDocuments, createLocalFamilyRecord, createLocalFamilyRelation, createLocalMemoryBundle, createLocalScheduleBundle, createOrUpdateLocalMemoryDraft, deleteLocalMemoryDraft, deleteLocalMemoryRecord, forgetOneDriveVault, forgetVault, getLocalMemoryDeleteImpact, getVaultSummary, inspectTestWorkspace, inventorySourcePermission, type AutomatedStorageDiagnosticReport, type AutomatedTestFailureReport, type AutomatedTestEnvironmentReport, type IncomingFolderFile, type InventoryArchiveResult, type InventoryReferenceChoice, type InventoryScanProgress, type InventoryScanResult, linkLocalDocuments, LocalDocument, LocalScheduleStatus, prepareTestRegisterPreview, type PreparedTestRegister, readInventorySourcePreview, readLocalDocumentFile, readLocalOriginal, originalWiederherstellen, dokumentGenauSetzen, readLocalMemoryDraftFiles, readLocalMemoryMediaFile, readLocalSystemSnapshot, readLocalVaultData, erinnerungenInAufgabenUmziehen, rejectLocalContextLink, releaseInventoryItemsForAssistant, rememberedDevelopmentBaseFolder, rememberedInboxFolder, rememberedInventoryArchiveFolder, rememberedInventorySourceFolder, rememberedOneDriveVault, rememberedVault, removeLocalContextLink, requestVaultPermission, resetAutomatedTestEnvironment, resetInventoryItemsForRetest, runAutomatedStorageDiagnostic, runAutomatedTestEnvironmentSelfTests, runInventoryTextDecodingSelfTests, runPreparedTestRegisterSelfTests, runTestWorkspaceSelfTests, saveLocalDocument, savePreparedTestRegister, dokumenteAussortieren, dokumenteZurueckholen, dokumenteBereichSetzen, dokumenteZuordnen, type AussortierErgebnis, TEXTAUSZUG_MAX, scanInventoryFolder, scanLocalInbox, scanOneDriveInbox, setupAutomatedTestEnvironment, type TestWorkspaceReport, updateLocalMemoryDraftStatus, updateLocalMemoryOpenPointStatus, setLocalDocumentAusfuellen, updateLocalPersonContact, readAusfuellAblage, writeAusfuellAblage, VaultSummary, VaultSyncPreview, VaultSyncResult, vaultSupported, writeFamilyArchiveExport, writeFullFamilyBackup, type SicherungsFortschritt, istProTresorOrdner, backupLaeuftMerken, backupAbgebrochen, sicherungEinlesen, sicherungProben, sicherungArt, dokumenteEndgueltigLoeschen, type SicherungsZugang, type LoeschErgebnis, type EinleseProbe, demoKopieAnlegen, demoNochPassend, demoUebernahmePlan, demoUebernehmen } from "./local-vault";
 import { sicherungsOrdnerWaehlbar } from "./local-vault";
+import { eigeneAusserhalb, umzugFortsetzen, umzugStand } from "./tresor-umzug";
 import type { Verknuepfung } from "./local-vault";
 import { SammelZeile } from "./sammel-zeile";
 import { nachtragGruppen, nachtragSatz } from "../lib/verknuepfung-nachtrag";
@@ -1013,6 +1014,7 @@ function HealthPortalContent() {
   const vaultReachable = oneDriveReachable || localVaultReachable;
   const browserStorage = isBrowserVault(localVaultHandle);
   const { destination: proDestination, proOffen, refresh: refreshProDestination } = useProDestination((oneDriveHandle ? oneDriveReachable : localVaultReachable) ? vaultHandle : null);
+  const proBereit = Boolean(proDestination?.ready); useEffect(() => { if (vaultHandle && proBereit) void umzugFortsetzen(vaultHandle); }, [vaultHandle, proBereit]);
   const vaultRemembered = !!oneDriveHandle || (!!localVaultHandle && !browserStorage) || !!proDestination;
   const setActionState = (action: ActionKey, state: ActionState) => {
     setActionStates((current) => ({ ...current, [action]: state }));
@@ -2441,7 +2443,7 @@ function HealthPortalContent() {
   const zumTresor = () => go("security", undefined, { ziel: androidApp() || proDestination ? "[data-pro-tresor]" : '[data-hilfe-ziel="datentresor"]' });
   // Einrichten-Leiste (Plan 02.12.2026 P9): jede Pille springt direkt an ihre Stelle.
   // 2.28.121 A4: „Akte nicht lesbar“ (voller Speicher) vor allem anderen; Akte im App-Speicher mit offenem, aber nicht gewähltem Pro-Tresor = „ablage“.
-  const tresorStand: TresorStand = demoActive() ? "offen" : akteFehler ? "nicht_lesbar" : proDestination ? (proDestination.ready ? "offen" : "gesperrt") : (oneDriveReachable || (localVaultReachable && !browserStorage)) ? "offen" : proOffen ? "ablage" : "fehlt";
+  const tresorStand: TresorStand = demoActive() ? "offen" : akteFehler ? "nicht_lesbar" : proDestination ? (proDestination.ready ? "offen" : "gesperrt") : (oneDriveReachable || (localVaultReachable && !browserStorage)) ? "offen" : proOffen ? (eigeneAusserhalb({ documents: localDocuments }) ? "umziehen" : "ablage") : "fehlt";
   const geaendertZuletzt = useMemo(() => zuletztGeaendert([familyRecords as Array<{ updatedAt?: string; createdAt?: string }>, localDocuments as unknown as Array<{ updatedAt?: string; addedAt?: string }>]), [familyRecords, localDocuments]);
   // „Beheben“ an der Sicherungs-Meldung und an der roten Pille (Klaus 04.12.2026): zur Karte springen, dort leuchtet der nächste Knopf.
   const goOrtRef = useRef(go); goOrtRef.current = go;
@@ -2451,6 +2453,7 @@ function HealthPortalContent() {
       if (tresorStand === "gesperrt") { void proTresor.entsperren().then(() => refreshProDestination()).catch(() => zumTresor()); return; }
       // 2.28.121 A4: „Akte nicht lesbar“ öffnet still neu; klappt es nicht, Meldung mit Grund (bei vollem Speicher „Organizer leeren“).
       if (tresorStand === "nicht_lesbar") { void akteSichern().then((h) => { if (!h) { const f = akteFehlerRef.current; setNotice(speicherMeldungAus(f || { voll: false, text: "", grund: "unbekannt" }, "Akte öffnen", AKTE_NEU_VERSUCHEN, "akte-lesen")); } }); return; }
+      if (tresorStand === "umziehen" || umzugStand()?.laeuft) { go("security", undefined, { ziel: "[data-tresor-umzug]" }); return; }
       if (tresorStand === "ablage") { go("security", undefined, { ziel: "[data-pro-ablage-waehlen]" }); return; }
       zumTresor();
     },
