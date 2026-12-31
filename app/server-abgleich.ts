@@ -18,22 +18,22 @@ import type { DortStand } from "../lib/sicherung-geraete";
 
 const SERVER = "https://dateien.family-projekt.de", FORMAT = "familienakte-dokumente-1", TEIL = 3_500_000, TAG = 864e5, enc = new TextEncoder(), dec = new TextDecoder();
 /** Namen je App. Beide Web-Apps liegen unter derselben Adresse und teilen sich Datenbanken und Sperren; der Zweck trennt die Schlüssel. Ohne Aufruf gelten die der Familienakte. */
-export type AbgleichNamen = { /** geht in den Schlüssel ein */ zweck: string; /** Datenbank dieses Abgleichs */ merk: string; /** Datenbank der Portemonnaie-Verbindung */ verbindung: string; /** Eintrag darin; ohne Angabe die Kennung der Akte */ eintrag?: string; sperre: string };
+export type AbgleichNamen = { /** geht in den Schlüssel ein */ zweck: string; /** Datenbank dieses Abgleichs */ merk: string; /** Datenbank der Portemonnaie-Verbindung */ verbindung: string; /** Eintrag darin; ohne Angabe die Kennung der Akte */ eintrag?: string; sperre: string; /** Anfang der Merker im Browser-Speicher; ohne Angabe „familienakte“ */ merker?: string };
 let NAMEN: AbgleichNamen = { zweck: "akte-dokumente|familienakte", merk: "FamilienakteServer1", verbindung: "FamilienakteAbgleich1", sperre: "fa-server-abgleich" };
 /** Nur eine App, die diesen Baustein mitnimmt, ruft es, einmal beim Start und vor dem ersten Abgleich. */
 export function abgleichFuer(namen: AbgleichNamen): void { for (const k of ["zweck", "merk", "verbindung", "sperre"] as const) if (!namen[k]) throw new Error(`Name „${k}“ fehlt.`); NAMEN = { ...namen }; }
 /** Wann hat dieses Gerät zuletzt vollständig gesichert? Die App sagt es hier an (Familienakte: app/sicherung-geraete.ts). */
 let gesichertVon: (handle: FileSystemDirectoryHandle) => Promise<string | null> = async () => null; export const sicherungszeitAus = (f: typeof gesichertVon) => { gesichertVon = f; };
 /** Was die anderen Geräte über ihre Sicherung sagten, für Anzeigen ohne Datenbank. Nur Name und Datum. */
-const DORT_MERKER = "familienakte-gesichert-dort-v1"; export const DORT_NEU = "familienakte:gesichert-dort";
-export const dortStandLesen = (): DortStand | null => { try { const s = JSON.parse(workspaceStorage.getItem(DORT_MERKER) || "null") as DortStand | null; return s && Array.isArray(s.liste) && Number.isFinite(s.abgeglichen) ? s : null; } catch { return null; } };
-function dortMerken(s: DortStand | null) { try { const alt = workspaceStorage.getItem(DORT_MERKER), neu = s && JSON.stringify(s); if (neu) workspaceStorage.setItem(DORT_MERKER, neu); else workspaceStorage.removeItem(DORT_MERKER); if ((alt && JSON.stringify(JSON.parse(alt).liste)) !== (s && JSON.stringify(s.liste))) window.dispatchEvent(new Event(DORT_NEU)); } catch { /* dann mahnt es wie bisher */ } }
+const merkerName = (x: string) => `${NAMEN.merker || "familienakte"}-${x}`, DORT_MERKER = () => merkerName("gesichert-dort-v1"); export const DORT_NEU = "familienakte:gesichert-dort";
+export const dortStandLesen = (): DortStand | null => { try { const s = JSON.parse(workspaceStorage.getItem(DORT_MERKER()) || "null") as DortStand | null; return s && Array.isArray(s.liste) && Number.isFinite(s.abgeglichen) ? s : null; } catch { return null; } };
+function dortMerken(s: DortStand | null) { try { const alt = workspaceStorage.getItem(DORT_MERKER()), neu = s && JSON.stringify(s); if (neu) workspaceStorage.setItem(DORT_MERKER(), neu); else workspaceStorage.removeItem(DORT_MERKER()); if ((alt && JSON.stringify(JSON.parse(alt).liste)) !== (s && JSON.stringify(s.liste))) window.dispatchEvent(new Event(DORT_NEU)); } catch { /* dann mahnt es wie bisher */ } }
 /** Mehr als das geht über mobile Daten nur auf ausdrücklichen Tipp. */
 export const MOBIL_FREI = 2_000_000;
 /** Je Gerät gemerkt: Briefe auch über mobile Daten. Ab Werk aus; mit WLAN geht es immer über WLAN. */
-const MOBIL_MERKER = "familienakte-server-mobil-v1";
-export const mobilGemerkt = () => { try { return localStorage.getItem(MOBIL_MERKER) === "an"; } catch { return false; } };
-export function mobilMerken(an: boolean) { try { if (an) localStorage.setItem(MOBIL_MERKER, "an"); else localStorage.removeItem(MOBIL_MERKER); } catch { /* dann gilt es nur für diese Runde */ } melden(); }
+const MOBIL_MERKER = () => merkerName("server-mobil-v1");
+export const mobilGemerkt = () => { try { return localStorage.getItem(MOBIL_MERKER()) === "an"; } catch { return false; } };
+export function mobilMerken(an: boolean) { try { if (an) localStorage.setItem(MOBIL_MERKER(), "an"); else localStorage.removeItem(MOBIL_MERKER()); } catch { /* dann gilt es nur für diese Runde */ } melden(); }
 /** So viel liegt höchstens gleichzeitig auf dem Server (Grenze dort: 600 MB je Fach); der Rest folgt, sobald das andere Gerät geholt hat. */
 const FENSTER = 450_000_000, TEXTFAECHER = 48;
 export const INTERNET_AUS = "Das Internet für die App ist aus.", GEAENDERT = "familienakte:server-abgleich";
