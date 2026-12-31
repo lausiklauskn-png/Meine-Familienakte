@@ -2,6 +2,10 @@
 // Eine Seite = Zeilen { text, y (% von oben), x (% von links), gr (Schriftgröße in % der Seitenbreite) }; leer = Rückseite ohne Inhalt.
 // Ein Stapel = Folge von Briefen und Trennblättern; `wahr` = Schnitte vor Seite i (0-basiert) und die wegzulassenden Seiten.
 
+/** Frist im Fließtext: immer der 28. in zwei Monaten. Fest auf den 30.12.2026 gesetzt, war sie ab dem 31.12.2026 abgelaufen, und die Akte legt für
+ *  Abgelaufenes zu Recht keinen offenen Termin an (lib/fristen-sicher.ts). */
+export const FRIST = (() => { const d = new Date(); const z = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 2, 28)).toISOString().slice(0, 10); return { iso: z, text: z.split("-").reverse().join(".") }; })();
+
 const EMPF = [["Familie Erika Muster", "Beispielweg 3", "12345 Probestadt"], ["Herrn Ole Beispiel", "Lindenallee 17", "23456 Musterdorf"], ["Frau Mia Probe", "Am Teich 8a", "34567 Erfundenhausen"]];
 const ABS = [
   { name: "Stadtwerke Musterhausen", zeile: "Stadtwerke Musterhausen · Werkstraße 1 · 54321 Musterhausen", betreff: "Jahresabrechnung Strom 2026", kn: "Kundennummer 4711-0815" },
@@ -16,7 +20,7 @@ const TEXT = [
   "Bitte prüfen Sie die beigefügten Angaben sorgfältig.",
   "Der Betrag wird zum angegebenen Termin von Ihrem Konto eingezogen.",
   "Sollten Sie Fragen haben, erreichen Sie uns werktags von 8 bis 16 Uhr.",
-  "Die Unterlagen reichen Sie bitte bis zum 30.12.2026 ein.",
+  `Die Unterlagen reichen Sie bitte bis zum ${FRIST.text} ein.`,
   "Gegen diesen Bescheid kann innerhalb eines Monats Einspruch eingelegt werden.",
   "Wir bitten um Beachtung der nachstehenden Hinweise zur Zahlung.",
   "Die Berechnung entnehmen Sie bitte der folgenden Übersicht.",

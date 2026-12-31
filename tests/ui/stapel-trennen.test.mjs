@@ -3,7 +3,7 @@
 // (Trefferquote mit und ohne Trennblatt, Gegenproben), dann der ganze Ablauf: Trennen → Einordnen (Termin mit Textstelle) → Ablegen,
 // „Zurückholen“ eines aufgeteilten Eingangs, Rahmen am Handy (390) und Tablet (2000×1125). STAPEL_BERICHT=1 listet jeden Stapel.
 import { startApp, launchBrowser, DESKTOP, HANDY, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
-import { stapel, STAPEL } from "./_stapel-briefe.mjs";
+import { FRIST, stapel, STAPEL } from "./_stapel-briefe.mjs";
 
 // Volle Messung (alle Probe-Stapel, ~15 min Texterkennung) mit STAPEL_VOLL=1 oder außerhalb der CI; in der CI drei Stapel je Art
 // (die CI-Prüfung ist schon bei ~60 von 75 min).
@@ -102,7 +102,7 @@ try {
   });
 
   // ---------- ganzer Ablauf ----------
-  await step("Ablauf: Stapel mit Trennblatt → 3 Briefe; Einordnen zeigt je Brief Vorschlag und den Termin 30.12.2026 mit Textstelle", async () => {
+  await step(`Ablauf: Stapel mit Trennblatt → 3 Briefe; Einordnen zeigt je Brief Vorschlag und den Termin ${FRIST.text} mit Textstelle`, async () => {
     const st = stapel([2, 0, 1], { mitTrennblatt: true });
     await page.setInputFiles("[data-stapel-datei]", [datei("Scan Ablauf.pdf", await scanPdf(page, st.seiten))]);
     await page.click('[data-stapel-schritt="waehlen"] [data-stapel-weiter]');
@@ -111,7 +111,7 @@ try {
     await page.waitForSelector('[data-stapel-pruefen="Einordnen"]', { timeout: 120000 });
     await page.waitForFunction(() => document.querySelectorAll("[data-stapel-karte] [data-feld=titel]").length === 3 && ![...document.querySelectorAll("[data-stapel-termine]")].some((e) => e.dataset.stapelTermine === "liest"), null, { timeout: 600000, polling: 1000 });
     const karten = await page.$$eval("[data-stapel-karte]", (k) => k.map((e) => ({ titel: e.querySelector("[data-feld=titel]").value, bereich: e.querySelector("[data-feld=bereich]").value, datum: e.querySelector("[data-feld=datum]").value, termine: [...e.querySelectorAll("[data-stapel-termin]")].map((t) => t.dataset.stapelTermin + " " + (t.querySelector("q")?.textContent || "")) })));
-    return soll(karten.length === 3 && karten.some((k) => k.termine.some((t) => /2026-12-30 .*30\.12\.2026/.test(t))) && karten.every((k) => /^2026-\d\d-\d\d$/.test(k.datum)), karten) && karten.map((k) => `${k.titel.slice(0, 30)} · ${k.bereich} · ${k.datum} · ${k.termine.length} Termin(e)`).join(" | ");
+    return soll(karten.length === 3 && karten.some((k) => k.termine.some((t) => t.startsWith(`${FRIST.iso} `) && t.includes(FRIST.text))) && karten.every((k) => /^2026-\d\d-\d\d$/.test(k.datum)), karten) && karten.map((k) => `${k.titel.slice(0, 30)} · ${k.bereich} · ${k.datum} · ${k.termine.length} Termin(e)`).join(" | ");
   });
   await step("Titel ändern, „Alle bestätigen“, Ablegen → „3 Briefe abgelegt, n Termine eingetragen“ mit Sprung zum Dokument", async () => {
     await page.fill('[data-stapel-karte="1"] [data-feld="titel"]', "Probe Stapel Brief eins");
@@ -127,7 +127,7 @@ try {
     await page.locator("[data-stapel-zum-dokument]").first().click();
     await page.waitForSelector("[data-bibliothek-treffer]", { timeout: 30000 });
     const t = await page.locator("[data-bibliothek-treffer]").first().innerText();
-    const frist = await page.evaluate(async () => { const f = window.__vaultFixture; const idx = await f.readLocalVaultData(await f.browserVault()); const r = idx.records.find((x) => x.recordType === "deadline" && String(x.data?.dueAt || "").startsWith("2026-12-30") && x.status !== "archiviert"); return r ? r.data.fristPruefung?.stand : null; }).catch(() => "unbekannt");
+    const frist = await page.evaluate(async (iso) => { const f = window.__vaultFixture; const idx = await f.readLocalVaultData(await f.browserVault()); const r = idx.records.find((x) => x.recordType === "deadline" && String(x.data?.dueAt || "").startsWith(iso) && x.status !== "archiviert"); return r ? r.data.fristPruefung?.stand : null; }, FRIST.iso).catch(() => "unbekannt");
     return soll(/Probe Stapel Brief eins/.test(t) && (frist === "bestaetigt" || frist === "unbekannt"), { t: t.slice(0, 120), frist }) && `Treffer „${t.split("\n")[0].slice(0, 60)}“ · Frist ${frist}`;
   });
   await step("Aus dem Eingang: Stapel aufteilen → Original „in 2 Briefe aufgeteilt“, „Zurückholen“ stellt ihn wieder her", async () => {
