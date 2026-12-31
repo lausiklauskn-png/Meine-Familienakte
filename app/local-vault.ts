@@ -4596,12 +4596,12 @@ type FullBackupResult = {
 
 /** Schreibweg einer Backup: lesbar (Datei unter ihrem Pfad) oder verschlüsselt (Dateien/00001.fav …, Pfad nur im
  *  verschlüsselten Manifest). Jede geschriebene Datei wird zurückgelesen und per Prüfsumme bestätigt. */
-type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; gemeldet?: (bytes: number) => void; abbruch?: AbortSignal };
+type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; /** 2.28.159: true = jetzt nicht kopieren, der Aufrufer entscheidet später */ zurueckstellen?: (pfad: string, datei: FileSystemFileHandle) => Promise<boolean>; gemeldet?: (bytes: number, pfad: string) => void; abbruch?: AbortSignal };
 /** 2.28.145: „Anhalten“ in der Mitteilung – zwischen zwei Dateien; eine angefangene Sicherung bleibt als unvollständig markiert und zählt nie. */
 export const ANGEHALTEN = "Von dir angehalten.";
 const beiAnhalten = (s?: AbortSignal) => { if (s?.aborted) throw new DOMException(ANGEHALTEN, "AbortError"); };
 /** Fortschritt einer Backup (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
-export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number };
+export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number; /** 2.28.159: Unterlagen, deren Datei schon in der Sicherung liegt */ briefe?: number; briefeGesamt?: number };
 /** Nur die Zahl der Dateien, ohne eine zu öffnen. */
 async function dateienAnzahl(ordner: FileSystemDirectoryHandle): Promise<number> {
   let n = 0; for await (const e of (ordner as DirectoryWithEntries).values()) n += e.kind === "directory" ? await dateienAnzahl(e as FileSystemDirectoryHandle) : 1; return n;
@@ -4616,7 +4616,7 @@ async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<{ n: n
 }
 async function sicherungsDateiSchreiben(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
   beiAnhalten(w.abbruch);
-  try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(sourceFile.size); }
+  try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(sourceFile.size, relativePath); }
 }
 /** 2.28.146: liegt unter diesem Namen schon eine Datei in DIESER Sicherung (Rest eines früheren Einlesens oder Umzugs im Aktenordner)? Dieselbe wird
  *  wiederverwendet, eine andere bekommt einen eigenen Namen – vorher brach die lesbare Sicherung hier ab, die verschlüsselte trug beide unter einem Pfad. */
@@ -4626,7 +4626,7 @@ async function tresorDateiSichern(w: SicherungsSchreiber, relativePath: string, 
   let da = gleicherPfad(relativePath), pfad = relativePath;
   if (da) {
     const summe = await fileChecksum(datei);
-    for (let n = 2; da; n++) { if (da.checksum === summe) { w.gemeldet?.(datei.size); return da.path; } pfad = relativePath.replace(/(\.[^./]+)?$/, `_${n}$1`); da = gleicherPfad(pfad); }
+    for (let n = 2; da; n++) { if (da.checksum === summe) { w.gemeldet?.(datei.size, da.path); return da.path; } pfad = relativePath.replace(/(\.[^./]+)?$/, `_${n}$1`); da = gleicherPfad(pfad); }
   }
   await sicherungsDateiSchreiben(w, pfad, datei); return pfad;
 }
@@ -4663,6 +4663,7 @@ async function copyDirectoryWithChecksums(source: FileSystemDirectoryHandle, w: 
     const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
     if (entry.kind === "directory") { await copyDirectoryWithChecksums(entry as FileSystemDirectoryHandle, w, relativePath); continue; }
     if (w.ueberspringen?.has(relativePath) || w.ueberspringen?.has(`#name:${entry.name}`)) continue;
+    if (await w.zurueckstellen?.(relativePath, entry as FileSystemFileHandle)) continue;
     await sicherungsDateiSchreiben(w, relativePath, await (entry as FileSystemFileHandle).getFile());
   }
 }
@@ -4793,9 +4794,16 @@ export async function writeFullFamilyBackup(input: {
   if (input.fortschritt) for (const f of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
     try { const u = await dateienZaehlen(await sourceRoot.getDirectoryHandle(f)); gesamt += u.n; bytesGesamt += u.bytes; } catch (error) { if (!isNotFoundError(error)) throw error; }
   }
+  // 2.28.159 (Gerätetest 31.12.2026: „98 von 1204 Dateien“ bei 602 Unterlagen): nach dem Umzug in den Tresor liegen die alten Dateien absichtlich noch im Aktenordner und kamen bei jeder Sicherung ein zweites Mal mit.
+  // Zurückgestellt wird, was zu einer Unterlage im Tresor gehört und worauf im Verzeichnis nichts mehr zeigt. Weggelassen wird es erst, wenn derselbe Inhalt aus dem Tresor geprüft in DIESER Sicherung liegt.
+  const imAktenordner = (pfad: string | null | undefined) => pfad?.startsWith(`${ROOT}/`) ? pfad.slice(ROOT.length + 1).normalize("NFC") : "", tresorDocs = index.documents.filter((d) => istProOriginal(d.storedPath)), teileVonIds = [...new Set(tresorDocs.map((d) => clean(d.id).slice(0, 8)))];
+  const gebraucht = new Set(index.documents.flatMap((d) => [imAktenordner(d.storedPath), imAktenordner(d.original?.pfad), imAktenordner(d.volltext?.pfad)]).filter(Boolean)), gebrauchteOrdner = index.documents.map((d) => imAktenordner(d.scanOriginalsPath)).filter(Boolean), alteKopien: Array<{ pfad: string; datei: FileSystemFileHandle }> = [];
+  const briefPfade = new Set(index.documents.map((d) => imAktenordner(d.storedPath)).filter(Boolean)), briefeGesamt = index.documents.filter((d) => d.storedPath).length; let briefe = 0, jetztBrief = false;
+  const stand = (phase: "dateien" | "register"): SicherungsFortschritt => ({ phase, n: geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes), briefe: Math.min(briefe, briefeGesamt), briefeGesamt });
   const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen, abbruch: input.abbruch,
-    gemeldet: (groesse) => { bytes += groesse; melde({ phase: "dateien", n: ++geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) }); } };
-  melde({ phase: "dateien", n: 0, gesamt, bytes: 0, bytesGesamt });
+    gemeldet: (groesse, pfad) => { bytes += groesse; geschrieben++; if (briefPfade.delete(pfad.normalize("NFC")) || jetztBrief) { briefe++; jetztBrief = false; } melde(stand("dateien")); },
+    zurueckstellen: async (roh, datei) => { const pfad = roh.normalize("NFC"); if (!tresorDocs.length || (globalThis as { __doppeltSichernAlt?: boolean }).__doppeltSichernAlt || !pfad.startsWith("01_Dokumente/") || gebraucht.has(pfad) || gebrauchteOrdner.some((o) => pfad.startsWith(`${o}/`)) || !teileVonIds.some((t) => pfad.includes(t))) return false; alteKopien.push({ pfad: roh, datei }); gesamt--; bytesGesamt -= (await datei.getFile()).size; return true; } };
+  melde(stand("dateien"));
   const files = w.files;
   for (const folderName of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
     try {
@@ -4810,7 +4818,7 @@ export async function writeFullFamilyBackup(input: {
   for (const document of index.documents) {
     if (!istProOriginal(document.storedPath)) continue;
     const original = await documentFile(input.source, document);
-    const relative = await tresorDateiSichern(w, `01_Dokumente/Pro-Tresor/${clean(document.id)}_${clean(original.name)}`, original);
+    jetztBrief = true; const relative = await tresorDateiSichern(w, `01_Dokumente/Pro-Tresor/${clean(document.id)}_${clean(original.name)}`, original);
     document.storedPath = `${ROOT}/${relative}`; document.relativePath = document.storedPath;
     document.storageType = "local"; document.oneDrivePath = null;
     // 2.28.146: `source` bleibt – sonst gälte beim Einlesen in dieselbe Akte jede Unterlage als „unterscheidet sich“
@@ -4843,9 +4851,15 @@ export async function writeFullFamilyBackup(input: {
       document.volltext = { ...document.volltext, pfad: `${ROOT}/${relative}` };
     } catch (error) { console.warn("Voller Text nicht gesichert – der Auszug im Register bleibt", error); document.volltext = null; }
   }
+  // Die zurückgestellten alten Dateien: liegt ihr Inhalt schon aus dem Tresor da, entfallen sie; alles andere kommt mit. Ein alter voller Text entfällt, wenn der aus dem Tresor gesichert ist.
+  if (alteKopien.length) {
+    const da = new Map<number, Set<string>>(); for (const f of w.files) if (f.path.startsWith("01_Dokumente/")) da.set(f.sizeBytes, (da.get(f.sizeBytes) || new Set()).add(f.checksum));
+    const texte = new Set(index.documents.filter((d) => tresorDocs.includes(d) && d.volltext).map((d) => `${VOLLTEXT_ORDNER}/${clean(d.id)}.json`));
+    for (const { pfad, datei } of alteKopien) { beiAnhalten(input.abbruch); if (texte.has(pfad)) continue; const f = await datei.getFile(); if (da.get(f.size)?.has(await fileChecksum(f))) continue; gesamt++; bytesGesamt += f.size; await tresorDateiSichern(w, pfad, f); }
+  }
   if (index.proTresorId != null) index.proTresorId = null;
   delete index.aktenUmzug;
-  melde({ phase: "register", n: geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes) });
+  melde(stand("register"));
   const registerText = JSON.stringify(index, null, 2);
   const registerChecksum = await fileChecksum(new Blob([registerText], { type: "application/json" }));
   const manifest = createFamilyBackupManifest({ appVersion: input.appVersion, createdAt, registerChecksum, register: index, files });
