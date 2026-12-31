@@ -16,6 +16,12 @@ public class KalenderKennungTest {
         assertTrue(FamilienakteKalenderPlugin.vonDerAkte("Aus der Familienakte (FRIST-000001).", "")); assertTrue(FamilienakteKalenderPlugin.vonDerAkte("", "fa-frist-000001-0a1b2c3d@familienakte"));
         assertFalse(FamilienakteKalenderPlugin.vonDerAkte("", "")); assertFalse(FamilienakteKalenderPlugin.vonDerAkte("Zahnarzt, Karte mitnehmen", "abc123@google.com"));
     }
+    /** Zwei gleiche Fristen oder zwei Akten-Apps im selben Kalender: jede rührt nur ihren eigenen Eintrag an. */
+    @Test public void nurDieEigeneFrist() {
+        java.util.List<String> k = java.util.Arrays.asList("0123456789abcdef");
+        assertTrue(FamilienakteKalenderPlugin.passt("Aus der Familienakte (FRIST-000001). Kennung 0123456789abcdef", k)); assertFalse(FamilienakteKalenderPlugin.passt("Aus der Familienakte (FRIST-000001). Kennung fedcba9876543210", k));
+        assertTrue("ältere Einträge ohne Kennung", FamilienakteKalenderPlugin.passt("Aus der Familienakte (FRIST-000001).", k)); assertFalse(FamilienakteKalenderPlugin.passt("Aus der Familienakte. Kennung fedcba9876543210", java.util.Collections.emptyList()));
+    }
     @Test public void kennungZerlegen() {
         assertArrayEquals(new String[] { "12", "1766500000000" }, FamilienakteKalenderPlugin.folge("12#1766500000000"));
         assertNull(FamilienakteKalenderPlugin.folge("12")); assertNull(FamilienakteKalenderPlugin.folge("12#x")); assertNull(FamilienakteKalenderPlugin.folge(""));

@@ -59,12 +59,13 @@ export interface Anbieter {
   verbinden(): Promise<{ konto?: string }>;
   kalender(): Promise<KalenderInfo[]>;
   schreiben(kalenderId: string, eintrag: KalenderEintrag, eintragId?: string): Promise<string>;
-  entfernen(kalenderId: string, eintragId: string): Promise<void>;
+  /** `kennungen` (Gerätekalender): trägt der Eintrag die Kennung einer anderen Frist oder App, bleibt er stehen. */
+  entfernen(kalenderId: string, eintragId: string, kennungen?: string[]): Promise<void>;
   trennen(): Promise<void>;
   /** Gerätekalender: was steht dort unter diesen Nummern? Ändert nichts. Fehlende Nummern fehlen in der Antwort. */
   nachsehen?(nummern: string[]): Promise<Map<string, ImKalender>>;
-  /** Gerätekalender: hat ein anderes Gerät am selben Konto genau diesen Eintrag der Akte schon angelegt? Gibt seine Nummer hier zurück. */
-  finden?(kalenderId: string, eintrag: KalenderEintrag): Promise<string | null>;
+  /** Gerätekalender: hat ein anderes Gerät am selben Konto genau DIESE Frist schon eingetragen? Erkannt nur an ihrer Kennung, nie an Titel und Zeit. `gleich` = Titel und Beginn stimmen. */
+  finden?(kalenderId: string, eintrag: KalenderEintrag): Promise<Array<{ eintragId: string; gleich: boolean }>>;
   /** Nach dem Neustart: ohne Rückfrage feststellen, ob der Zugang noch gilt (Gerät: Recht noch erteilt). */
   wiederaufnehmen?(): Promise<boolean>;
   /** Stufe D: Termine eines Kalenders lesen. `stand` ist der Merker des letzten Lesens (Google syncToken, Microsoft deltaLink);
@@ -104,7 +105,7 @@ const geraet: Anbieter = {
     if (!r?.eintragId) throw new KalenderFehler("FA_KALENDER_SCHREIBEN", fehlerText.FA_KALENDER_SCHREIBEN);
     return r.eintragId;
   },
-  async entfernen(_kalenderId, eintragId) { await geraetPlugin()?.entfernen({ eintragId }).catch((g) => { throw alsFehler(g); }); },
+  async entfernen(_kalenderId, eintragId, kennungen) { await geraetPlugin()?.entfernen({ eintragId, ...(kennungen ? { kennungen } : {}) }).catch((g) => { throw alsFehler(g); }); },
   async trennen() { geraetErlaubt = false; },
   async nachsehen(nummern) {
     const p = geraetPlugin(); if (!p?.nachsehen) throw new KalenderFehler("plattform", "Diese Android-App kann den Gerätekalender noch nicht prüfen (Fassung aktualisieren).");
@@ -118,9 +119,9 @@ const geraet: Anbieter = {
     return aus;
   },
   async finden(kalenderId, eintrag) {
-    const p = geraetPlugin(); if (!p?.finden) return null;
-    const r = await p.finden({ kalenderId, titel: eintrag.titel, beginn: Date.parse(eintrag.beginn) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { eintragId?: string } | null;
-    return r?.eintragId || null;
+    const p = geraetPlugin(); if (!p?.finden || !eintrag.kennungen?.length) return [];
+    const r = await p.finden({ kalenderId, kennungen: eintrag.kennungen, beginn: Date.parse(eintrag.beginn) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ eintragId: string; titel?: string; beginn?: number }> } | null;
+    return (r?.termine || []).map((t) => ({ eintragId: String(t.eintragId), gleich: t.titel === eintrag.titel && t.beginn === Date.parse(eintrag.beginn) }));
   },
   async wiederaufnehmen() {
     const r = await geraetPlugin()?.zustand().catch(() => null) as { erlaubt?: boolean } | null;

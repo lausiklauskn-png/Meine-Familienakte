@@ -7,7 +7,7 @@
  * Google, Microsoft und Kalenderdatei haben Kennungen, die überall gelten; für sie ändert sich nichts. Reine Rechnung ohne Netz und Speicher.
  */
 import { lokalStand } from "./kalender-einlesen.ts";
-import { istTermin, kalenderFelder, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
+import { fristKennungen, istTermin, kalenderEintrag, kalenderFelder, kennungAus, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
 import { eigeneNummer, geraetFuerNummern, mitVermerk } from "./kalender-geraet.ts";
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 
@@ -63,14 +63,19 @@ function geholtIstDieser(r: FamilyRecordUnion, q: KalenderQuelle, e: ImKalender 
   if (q.eintragId.includes("#")) { const b = new Date(Number(q.eintragId.split("#")[1])), s = (e.ganztags ? b.toISOString() : ortsTag(b)).slice(0, 10); return s === String(d.dueAt || "").slice(0, 10); }
   const t = new Date(e.beginn), hhmm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`; return (e.ganztags ? e.beginn.slice(0, 10) : ortsTag(t)) === String(d.dueAt || "").slice(0, 10) && (e.ganztags ? "" : hhmm) === String(d.dueTime || "").slice(0, 5);
 }
-const eigenerIstDieser = (r: FamilyRecordUnion, z: KalenderZuordnung, e: ImKalender | undefined) => !!e && e.kalenderId === z.kalenderId && AUS_DER_AKTE.test(e.beschreibung) && kern(e.titel) === kern((r.data as { title?: string }).title);
+/** Trägt der Eintrag eine Kennung, entscheidet sie. Ältere tragen keine: dann müssen Titel UND Beginn stimmen (die „Miete“ vom Januar ist nicht die vom Februar). */
+function eigenerIstDieser(r: FamilyRecordUnion, z: KalenderZuordnung, e: ImKalender | undefined): boolean {
+  if (!e || e.kalenderId !== z.kalenderId || !AUS_DER_AKTE.test(e.beschreibung)) return false; const k = kennungAus(e.beschreibung); if (k) return fristKennungen(r).includes(k);
+  const soll = kalenderEintrag(r); return !!soll && kern(e.titel) === kern(soll.titel) && Date.parse(e.beginn) === Date.parse(soll.beginn);
+}
 /** Prüft ungeklärte Nummern gegen den Kalender dieses Geräts und trägt sie als eigene ein oder nimmt sie weg. Ändert `records`; gibt an, was geschah. `kalender` = Kalender dieses Geräts (id, name). */
 export function nummernKlaeren(records: FamilyRecordUnion[], da: Map<string, ImKalender>, kalender: Array<{ id: string; name: string }>): { eigen: number; weg: Array<{ id: string; eintragId: string }>; wieder: string[] } {
   const aus = { eigen: 0, weg: [] as Array<{ id: string; eintragId: string }>, wieder: [] as string[] };
+  const vergeben = new Set(records.flatMap((r) => (istTermin(r) ? [(r.data as KalenderFelder).kalenderQuelle, ...((r.data as KalenderFelder).kalender || [])] : []).filter((z) => vomGeraet(z) && !ungeklaert(z)).map((z) => z!.eintragId))); // ein Eintrag gehört nie zwei Fristen
   for (const r of records) {
     if (!istTermin(r)) continue; const d = r.data as unknown as Daten, q = d.kalenderQuelle; let geholt = false;
-    if (q && ungeklaert(q)) { if (geholtIstDieser(r, q, da.get(q.eintragId))) { d.kalenderQuelle = mitVermerk(q); geholt = true; aus.eigen++; } else { delete d.kalenderQuelle; aus.weg.push({ id: r.id, eintragId: q.eintragId }); } }
-    if ((d.kalender || []).some(ungeklaert)) d.kalender = d.kalender!.flatMap((z) => { if (!ungeklaert(z)) return [z]; if (geholt && z.eintragId === q!.eintragId) return [mitVermerk(z)]; if (eigenerIstDieser(r, z, da.get(z.eintragId))) { aus.eigen++; return [mitVermerk(z)]; } aus.weg.push({ id: r.id, eintragId: z.eintragId }); return []; });
+    if (q && ungeklaert(q)) { if (!vergeben.has(q.eintragId) && geholtIstDieser(r, q, da.get(q.eintragId))) { vergeben.add(q.eintragId); d.kalenderQuelle = mitVermerk(q); geholt = true; aus.eigen++; } else { delete d.kalenderQuelle; aus.weg.push({ id: r.id, eintragId: q.eintragId }); } }
+    if ((d.kalender || []).some(ungeklaert)) d.kalender = d.kalender!.flatMap((z) => { if (!ungeklaert(z)) return [z]; if (geholt && z.eintragId === q!.eintragId) return [mitVermerk(z)]; if (!vergeben.has(z.eintragId) && eigenerIstDieser(r, z, da.get(z.eintragId))) { vergeben.add(z.eintragId); aus.eigen++; return [mitVermerk(z)]; } aus.weg.push({ id: r.id, eintragId: z.eintragId }); return []; });
     const w = d.kalenderWahl; if (w && ungeklaert(w)) { const k = kalender.find((x) => x.id === w.kalenderId && x.name === w.name) || kalender.filter((x) => x.name === w.name)[0]; if (k) d.kalenderWahl = mitVermerk({ ...w, kalenderId: k.id }); else delete d.kalenderWahl; }
     // Archiviert wird ein Termin nur, wenn er im Kalender fehlt (im Papierkorb trägt er `geloeschtAm`). Fand ihn das andere Gerät unter der fremden Nummer nicht, hier steht er aber noch, gilt er wieder.
     if (geholt && r.status === "archiviert" && !d.geloeschtAm) { r.status = "offen"; aus.wieder.push(r.id); }

@@ -70,6 +70,19 @@ await probe("Vom anderen Gerät versehentlich archiviert: steht der Termin hier 
 await probe("Eine Frist vom anderen Gerät wartet zwei Stunden, bevor dieses Gerät sie selbst einträgt; die Wartezeit reist nicht weiter", () => {
   const T = geraet("T", akte([eigene("FRIST-000001", "Steuer Probe", "2027-02-10", "42", "T")])), H = geraet("H", akte([])); bis(T, H); const r = H.akte.records[0], am = Date.parse(r.data.kalenderAnkunft); assert.ok(N.wartetNoch(r, am + 60_000)); assert.ok(!N.wartetNoch(r, am + N.WARTEN_MS + 1)); assert.ok(!JSON.stringify(H.stand()).includes("kalenderAnkunft")); assert.equal(T.akte.records[0].data.kalenderAnkunft, undefined); assert.equal(T.offen.length + H.offen.length, 0);
 });
+await probe("Kennung im Eintrag: auf beiden Geräten gleich, je Frist und je App verschieden; ein Eintrag gehört nie zwei Fristen", () => {
+  const a = eigene("FRIST-000001", "Miete Probe", "2027-02-01", undefined, undefined), b = eigene("FRIST-000002", "Miete Probe", "2027-02-01"), T = geraet("T", akte([a, b])), H = geraet("H", akte([eigene("FRIST-000001", "Anderes", "2027-05-05")])); bis(T, H);
+  const k = (g) => g.akte.records.filter((r) => r.data.title === "Miete Probe").map((r) => K.fristKennungen(r)[0]).sort(); assert.equal(new Set(k(T)).size, 2); assert.deepEqual(k(H), k(T)); const ab = k(T); D.kalenderAppSetzen("private-akte"); const pa = k(T); D.kalenderAppSetzen("familienakte"); assert.ok(!pa.some((x) => ab.includes(x)));
+  const e = K.abgleichPlan([a], { anbieter: "geraet", kalenderId: "3" })[0].eintrag; assert.equal(K.kennungAus(e.beschreibung), K.fristKennungen(a)[0]); assert.equal(K.kennungAus(K.abgleichPlan([a], { anbieter: "google", kalenderId: "3" })[0].eintrag.beschreibung), null);
+  // zwei Fristen zeigen auf denselben Eintrag, oder er trägt die Kennung einer anderen: nur die richtige bekommt ihn
+  D.kalenderGeraetSetzen("H"); const nr = (r, n) => { r.data.kalender = [{ anbieter: "geraet", kalenderId: "3", eintragId: n, stand: "x", am: "" }]; return r; }, da = (text) => new Map([["5", imKal(fremd("5", "Miete Probe", "2027-02-01", "09:00"), text)]]);
+  let l = [nr(kopie(a), "5"), nr(kopie(b), "5")]; assert.equal(N.nummernKlaeren(l, da("Aus der Familienakte (FRIST-000001)."), []).eigen, 1); l = [nr(kopie(a), "5"), nr(kopie(b), "5")]; N.nummernKlaeren(l, da(`Aus der Familienakte (FRIST-000001). Kennung ${K.fristKennungen(b)[0]}`), []); assert.deepEqual(l.map((r) => r.data.kalender.length), [0, 1]);
+  l = [nr(kopie(a), "5")]; l[0].data.dueAt = "2027-03-01"; assert.equal(N.nummernKlaeren(l, da("Aus der Familienakte (FRIST-000001)."), []).eigen, 0, "die Miete vom März ist nicht die vom Februar");
+});
+await probe("„In den Kalender eintragen“ am anderen Gerät erst später gesetzt: auch dann wartet dieses Gerät; hier selbst gesetzt nicht", () => {
+  const a = eigene("FRIST-000001", "Steuer Probe", "2027-02-10"); a.data.kalenderEintragen = false; const T = geraet("T", akte([a])), H = geraet("H", akte([])); bis(T, H); assert.ok(!N.wartetNoch(H.akte.records[0])); const h = kopie(H.akte.records[0]); h.data.kalenderEintragen = true; assert.ok(!N.wartetNoch(h));
+  T.akte.records[0].data.kalenderEintragen = true; T.akte.records[0].updatedAt = zeit(); bis(T, H); assert.ok(N.wartetNoch(H.akte.records[0])); assert.equal(T.offen.length + H.offen.length, 0);
+});
 await probe("Am Tablet abgehakt, am Handy noch offen, beim ersten Verbinden: erledigt gilt, ohne Frage", () => {
   const T = geraet("T", akte([geholt("FRIST-000001", fremd("7", "Zahnarzt", "2027-01-05"), "T", { status: "erledigt" })])), H = geraet("H", akte([geholt("FRIST-000003", fremd("9", "Zahnarzt", "2027-01-05"), "H")])); bis(T, H); for (const g of [T, H]) { assert.equal(g.offen.length, 0); assert.ok(g.akte.records.every((r) => r.status === "erledigt"), JSON.stringify(g.akte.records.map((r) => r.status))); }
 });

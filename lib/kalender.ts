@@ -6,7 +6,8 @@
 // ein neutraler Titel („Frist“) bleibt als ausdrückliche Wahl (opt.geschuetzt) möglich, wird aber nicht mehr selbst gesetzt.
 import { datumText } from "./datum-format.ts";
 import { erkanntStand } from "./fristen-sicher.ts";
-import { eigeneNummer } from "./kalender-geraet.ts";
+import { eigeneNummer, kalenderApp } from "./kalender-geraet.ts";
+import { eigeneKennung, uidVon } from "./kennungen.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
 import { isSensitiveHealthText } from "./family-privacy.ts";
 
@@ -134,6 +135,8 @@ export type KalenderFelder = {
 export type KalenderEintrag = {
   recordId: string;
   uid: string;
+  /** Nur Gerätekalender: `fristKennungen` */
+  kennungen?: string[];
   titel: string;
   beschreibung: string;
   /** Beginn und Ende als UTC-Zeitpunkt (ISO). */
@@ -172,6 +175,13 @@ export function kalenderUid(record: Pick<FamilyRecordUnion, "id" | "createdAt">)
   return `fa-${record.id.toLowerCase()}-${kurzHash(record.createdAt)}@familienakte`;
 }
 
+/** Kennungen einer Frist im Gerätekalender: auf allen Geräten gleich, je App verschieden (2.28.157). Sie stehen in der Beschreibung des Eintrags. Die erste gilt; die zweite trug der Eintrag, bevor zwei
+ *  gleiche Fristen zweier Geräte zu einer wurden. */
+export function fristKennungen(record: Pick<FamilyRecordUnion, "id" | "createdAt"> & { ursprung?: unknown }): string[] {
+  const k = (uid: string) => kurzHash(`${kalenderApp()}|${uid}`) + kurzHash(`${uid}|${kalenderApp()}|2`); return [...new Set([k(uidVon("records", record)), k(eigeneKennung("records", record))])];
+}
+export const kennungAus = (beschreibung: string): string | null => /\bKennung ([0-9a-f]{16})\b/.exec(beschreibung)?.[1] ?? null;
+
 export function gueltigeUhrzeit(wert: string | undefined | null) {
   return typeof wert === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(wert) ? wert : null;
 }
@@ -203,6 +213,8 @@ export type EintragOptionen = {
   geschuetzt?: boolean;
   relations?: FamilyRelation[];
   records?: FamilyRecordUnion[];
+  /** Gerätekalender: die Kennung der Frist steht mit in der Beschreibung */
+  mitKennung?: boolean;
 };
 
 /** Zusätzliche Erinnerung aus einer verknüpften „Erinnerung“ (Erinnerungsdatum im Formular): an diesem Tag um 9 Uhr. */
@@ -228,12 +240,13 @@ export function kalenderEintrag(record: FamilyRecordUnion, opt: EintragOptionen 
   const geschuetzt = opt.geschuetzt === true;
   const art = record.recordType === "deadline" ? "Frist" : "Aufgabe";
   const titel = geschuetzt ? art : (record.data.title || art).trim().slice(0, 200);
-  const beschreibung = geschuetzt ? "Aus der Familienakte. Einzelheiten nur in der App." : `Aus der Familienakte (${record.id}).`;
+  const kennungen = opt.mitKennung ? fristKennungen(record) : undefined;
+  const beschreibung = `${geschuetzt ? "Aus der Familienakte. Einzelheiten nur in der App." : `Aus der Familienakte (${record.id}).`}${kennungen ? ` Kennung ${kennungen[0]}` : ""}`;
   const wahl = Array.isArray(felder.erinnerungen) ? erinnerungenOrdnen(felder.erinnerungen) : (opt.vorgabe || ERINNERUNG_VORGABE);
   const erinnerungen = erinnerungsMinuten(wahl, uhrzeit, verknuepfteErinnerungen(record, beginn, opt.records, opt.relations), beginn);
   const inhalt = { titel, beschreibung, beginn: beginn.toISOString(), ende: ende.toISOString(), erinnerungen };
   const updated = Date.parse(record.updatedAt);
-  return { recordId: record.id, uid: kalenderUid(record), ...inhalt, geschuetzt, sequenz: Number.isFinite(updated) ? Math.floor(updated / 1000) % 2147483647 : 0, stand: kurzHash(JSON.stringify(inhalt)) };
+  return { recordId: record.id, uid: kalenderUid(record), ...(kennungen ? { kennungen } : {}), ...inhalt, geschuetzt, sequenz: Number.isFinite(updated) ? Math.floor(updated / 1000) % 2147483647 : 0, stand: kurzHash(JSON.stringify(inhalt)) };
 }
 
 /** Alle Erinnerungen einer Aufgabe/Frist mit Zeitpunkt (Detailansicht, Vorschau A): eigene, sonst die Vorgabe; früheste zuerst. */
@@ -303,7 +316,7 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
     const kalenderId = zielKalenderId(record, ziel);
     const beimAnbieter = (kalenderFelder(record).kalender || []).filter((z) => z.anbieter === ziel.anbieter);
     const zuordnung = beimAnbieter.find((z) => z.kalenderId === kalenderId);
-    const eintrag = soll(record) ? kalenderEintrag(record, { vorgabe: opt.vorgabe, relations: opt.relations, records, geschuetzt: opt.geschuetzt?.(record) }) : null;
+    const eintrag = soll(record) ? kalenderEintrag(record, { vorgabe: opt.vorgabe, relations: opt.relations, records, geschuetzt: opt.geschuetzt?.(record), mitKennung: ziel.anbieter === "geraet" && !nummernAlt() }) : null;
     // Gewechselter Kalender beim selben Anbieter: im alten entfernen, im neuen anlegen (nicht doppelt stehen lassen).
     for (const alt of beimAnbieter) if (alt.kalenderId !== kalenderId) plan.push({ art: "entfernen", recordId: record.id, kalenderId: alt.kalenderId, zuordnung: alt });
     if (eintrag && !zuordnung) plan.push({ art: "anlegen", recordId: record.id, kalenderId, eintrag });
@@ -387,5 +400,5 @@ export function graphEreignis(e: KalenderEintrag) {
 export function geraetEreignis(e: KalenderEintrag, zeitzone: string) {
   if (e.quelle && e.ganztags) return { titel: e.titel, ganztags: true, beginn: Date.parse(`${e.ganztags.von}T00:00:00Z`), ende: Date.parse(`${e.ganztags.bis}T00:00:00Z`), zeitzone: "UTC" };
   if (e.quelle) return { titel: e.titel, ganztags: false, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone };
-  return { titel: e.titel, beschreibung: e.beschreibung, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone, erinnerungen: e.erinnerungen, uid: e.uid };
+  return { titel: e.titel, beschreibung: e.beschreibung, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone, erinnerungen: e.erinnerungen, uid: e.uid, ...(e.kennungen ? { kennungen: e.kennungen } : {}) };
 }

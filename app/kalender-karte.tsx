@@ -3,7 +3,7 @@
 // übernehmen → fertig) und der automatische Abgleich, solange ein Kalender verbunden ist.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarCheck, CalendarClock, CalendarCog, CalendarPlus, Download, Link2Off, LogIn, RefreshCw } from "lucide-react";
-import { abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERINNERUNG_VORGABE, erinnerungenOrdnen, erinnerungsName, MAX_ERINNERUNGEN, MAX_TAGE_VORHER, istTermin, kalenderAnbieterNamen, kalenderFelder, type ErinnerungsWahl, type KalenderAnbieter } from "../lib/kalender";
+import { fristKennungen, abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERINNERUNG_VORGABE, erinnerungenOrdnen, erinnerungsName, MAX_ERINNERUNGEN, MAX_TAGE_VORHER, istTermin, kalenderAnbieterNamen, kalenderFelder, type ErinnerungsWahl, type KalenderAnbieter } from "../lib/kalender";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { istSpeicherDruck, speicherMeldung } from "../lib/speicher-fehler";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
@@ -412,7 +412,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     const frisch = vaultHandle && einst.anbieter === "geraet" && a.verbunden() && await nummernPruefen(vaultHandle, einst) ? (await readLocalVaultData(vaultHandle)).records : records;
     const mit = frisch.filter((r) => !kalenderFelder(r).kalenderQuelle && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === ziel.anbieter && z.kalenderId === ziel.kalenderId));
     if (einst.anbieter !== "ics" && mit.length && a.verbunden() && await askConfirm(`Auch die ${mit.length} von der Akte eingetragenen Termine aus dem Kalender löschen? Deine eigenen bleiben immer stehen. „Abbrechen“ lässt alle stehen.`)) {
-      for (const r of mit) { const z = kalenderFelder(r).kalender!.find((x) => x.anbieter === ziel.anbieter && x.kalenderId === ziel.kalenderId)!; await a.entfernen(einst.kalenderId, z.eintragId).catch(() => undefined); }
+      for (const r of mit) { const z = kalenderFelder(r).kalender!.find((x) => x.anbieter === ziel.anbieter && x.kalenderId === ziel.kalenderId)!; await a.entfernen(einst.kalenderId, z.eintragId, einst.anbieter === "geraet" ? fristKennungen(r) : undefined).catch(() => undefined); }
       if (vaultHandle) { await updateLocalScheduleKalender(vaultHandle, mit.map((r) => ({ id: r.id, ziel, zuordnung: null }))); await onRefresh(); }
     }
     await a.trennen();
