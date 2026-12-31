@@ -4596,12 +4596,18 @@ type FullBackupResult = {
 
 /** Schreibweg einer Backup: lesbar (Datei unter ihrem Pfad) oder verschlüsselt (Dateien/00001.fav …, Pfad nur im
  *  verschlüsselten Manifest). Jede geschriebene Datei wird zurückgelesen und per Prüfsumme bestätigt. */
-type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; /** 2.28.159: true = jetzt nicht kopieren, der Aufrufer entscheidet später */ zurueckstellen?: (pfad: string, datei: FileSystemFileHandle) => Promise<boolean>; gemeldet?: (bytes: number, pfad: string) => void; abbruch?: AbortSignal };
+type SicherungsSchreiber = { dataDirectory: FileSystemDirectoryHandle; files: FamilyBackupFile[]; tresor: Tresor | null; nr: number; ueberspringen?: ReadonlySet<string>; /** 2.28.159: true = jetzt nicht kopieren, der Aufrufer entscheidet später */ zurueckstellen?: (pfad: string, datei: FileSystemFileHandle) => Promise<boolean>; gemeldet?: (bytes: number, pfad: string) => void; abbruch?: AbortSignal;
+  /** 2.28.160: liegt aus einem unterbrochenen Lauf schon da und ist eben zurückgelesen: Prüfsumme → geheime Namen */ schonDa?: Map<string, Array<{ datei: string; groesse: number }>>; /** Namen angefangener oder beschädigter Dateien, die überschrieben werden dürfen */ frei?: string[];
+  /** 2.28.160: der Datenträger war eben nicht da (Wackelkontakt). true = er ist wieder da, noch einmal */ warten?: () => Promise<boolean> };
+/** Ein Schreibschritt am Ziel. Fällt es kurz weg, wartet er darauf und beginnt nur diesen Schritt noch einmal. */
+async function amZiel<T>(w: Pick<SicherungsSchreiber, "warten" | "abbruch">, tun: () => Promise<T>): Promise<T> {
+  for (let versuch = 1; ; versuch++) try { return await tun(); } catch (e) { if (!w.warten || versuch >= 6 || w.abbruch?.aborted || !(await w.warten())) throw e; }
+}
 /** 2.28.145: „Anhalten“ in der Mitteilung – zwischen zwei Dateien; eine angefangene Sicherung bleibt als unvollständig markiert und zählt nie. */
 export const ANGEHALTEN = "Von dir angehalten.";
 const beiAnhalten = (s?: AbortSignal) => { if (s?.aborted) throw new DOMException(ANGEHALTEN, "AbortError"); };
 /** Fortschritt einer Backup (Plan 02.12.2026 P1, Klaus: „der Knopf war eingefroren, kein drehendes Rad“). */
-export type SicherungsFortschritt = { phase: "schluessel" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number; /** 2.28.159: Unterlagen, deren Datei schon in der Sicherung liegt */ briefe?: number; briefeGesamt?: number };
+export type SicherungsFortschritt = { phase: "schluessel" | "nachlesen" | "dateien" | "register"; n: number; gesamt: number; /** 2.28.144: geschafft und insgesamt, für „1,2 von 2,4 GB“ */ bytes: number; bytesGesamt: number; /** 2.28.159: Unterlagen, deren Datei schon in der Sicherung liegt */ briefe?: number; briefeGesamt?: number };
 /** Nur die Zahl der Dateien, ohne eine zu öffnen. */
 async function dateienAnzahl(ordner: FileSystemDirectoryHandle): Promise<number> {
   let n = 0; for await (const e of (ordner as DirectoryWithEntries).values()) n += e.kind === "directory" ? await dateienAnzahl(e as FileSystemDirectoryHandle) : 1; return n;
@@ -4616,7 +4622,7 @@ async function dateienZaehlen(ordner: FileSystemDirectoryHandle): Promise<{ n: n
 }
 async function sicherungsDateiSchreiben(w: SicherungsSchreiber, relativePath: string, sourceFile: File) {
   beiAnhalten(w.abbruch);
-  try { await sicherungsDateiSchreibenRoh(w, relativePath, sourceFile); } finally { w.gemeldet?.(sourceFile.size, relativePath); }
+  try { await amZiel(w, () => sicherungsDateiSchreibenRoh(w, relativePath, sourceFile)); } finally { w.gemeldet?.(sourceFile.size, relativePath); }
 }
 /** 2.28.146: liegt unter diesem Namen schon eine Datei in DIESER Sicherung (Rest eines früheren Einlesens oder Umzugs im Aktenordner)? Dieselbe wird
  *  wiederverwendet, eine andere bekommt einen eigenen Namen – vorher brach die lesbare Sicherung hier ab, die verschlüsselte trug beide unter einem Pfad. */
@@ -4644,7 +4650,9 @@ async function sicherungsDateiSchreibenRoh(w: SicherungsSchreiber, relativePath:
     w.files.push({ path: relativePath, sizeBytes: copied.size, checksum: sourceChecksum });
     return;
   }
-  const geheim = geheimerName(++w.nr);
+  const da = w.schonDa?.get(sourceChecksum), i = da ? da.findIndex((x) => x.groesse === sourceFile.size) : -1; // aus dem unterbrochenen Lauf, schon zurückgelesen und geprüft
+  if (i >= 0) { w.files.push({ path: relativePath, sizeBytes: sourceFile.size, checksum: sourceChecksum, datei: da!.splice(i, 1)[0].datei }); return; }
+  const geheim = w.frei?.pop() || geheimerName(++w.nr); try {
   const destination = await w.dataDirectory.getFileHandle(geheim, { create: true });
   const writable = await destination.createWritable();
   try { await dateiVerschluesseln(w.tresor.daten, sourceFile, (teil) => writable.write(teil as unknown as ArrayBuffer)); await writable.close(); }
@@ -4654,7 +4662,21 @@ async function sicherungsDateiSchreibenRoh(w: SicherungsSchreiber, relativePath:
   await dateiEntschluesseln(w.tresor.daten, await destination.getFile(), async (teil) => { teile.push(teil); });
   const klar = new Blob(teile as BlobPart[]);
   if (klar.size !== sourceFile.size || await fileChecksum(klar) !== sourceChecksum) throw new Error(`Die verschlüsselte Kopie von „${relativePath}“ konnte nicht per Prüfsumme bestätigt werden.`);
+  } catch (e) { (w.frei ||= []).push(geheim); throw e; } // der angefangene Name wird überschrieben, nichts bleibt halb daneben liegen
   w.files.push({ path: relativePath, sizeBytes: sourceFile.size, checksum: sourceChecksum, datei: geheim });
+}
+/** 2.28.160 (Klaus 31.12.2026: am Kabel der SSD gewackelt, 1200 Dateien von vorn): was liegt aus einem unterbrochenen Lauf schon verschlüsselt da? Jede Datei wird gelesen, entschlüsselt und bekommt ihre
+ *  Prüfsumme; nur daran erkennt der neue Lauf sie wieder. Was sich nicht entschlüsseln lässt, war angefangen: sein Name wird neu beschrieben. Ist der Datenträger weg, endet das Nachlesen mit dem Fehler. */
+async function schonDaLesen(ordner: FileSystemDirectoryHandle, daten: CryptoKey, w: SicherungsSchreiber, melden: (n: number, gesamt: number) => void): Promise<void> {
+  const liste: FileSystemFileHandle[] = []; await amZiel(w, async () => { liste.length = 0; for await (const e of (ordner as DirectoryWithEntries).values()) if (e.kind === "file" && /^\d{5,}\.fav$/.test(e.name)) liste.push(e as FileSystemFileHandle); });
+  w.schonDa = new Map(); w.frei = []; w.nr = Math.max(0, ...liste.map((x) => Number.parseInt(x.name, 10)));
+  for (const [n, h] of liste.entries()) {
+    beiAnhalten(w.abbruch); melden(n, liste.length); let datei: File | null = null;
+    try { datei = await amZiel(w, () => h.getFile()); } catch (e) { for await (const x of (ordner as DirectoryWithEntries).values()) { void x; break; } console.warn("Angefangene Datei der Sicherung nicht lesbar", h.name, e); } // lässt sich der Ordner nicht mehr auflisten, wirft das hier
+    try { if (!datei) throw new Error("nicht lesbar"); const teile: Uint8Array[] = []; await dateiEntschluesseln(daten, datei, async (t) => { teile.push(t); }); const klar = new Blob(teile as BlobPart[]), summe = await fileChecksum(klar); w.schonDa.set(summe, [...(w.schonDa.get(summe) || []), { datei: h.name, groesse: klar.size }]); }
+    catch { w.frei.push(h.name); }
+  }
+  melden(liste.length, liste.length);
 }
 
 async function copyDirectoryWithChecksums(source: FileSystemDirectoryHandle, w: SicherungsSchreiber, prefix: string) {
@@ -4759,6 +4781,8 @@ export async function writeFullFamilyBackup(input: {
   /** Plan 02.12.2026 P1: meldet Schlüssel, jede gesicherte Datei (n von gesamt) und das Register. */
   fortschritt?: (stand: SicherungsFortschritt) => void;
   abbruch?: AbortSignal;
+  /** 2.28.160: Ordner einer unterbrochenen, verschlüsselten Sicherung mit demselben Schlüssel – dort geht es weiter. */
+  fortsetzen?: string | null; warten?: () => Promise<boolean>;
 }): Promise<FullBackupResult & { ausgelassen: number; fehlen: FehlendesOriginal[] }> {
   if (!(await requestVaultPermission(input.source)) || !(await requestVaultPermission(input.destination))) throw new Error("Quell- und Sicherungsordner müssen ausdrücklich freigegeben sein.");
   // Ein nativer Ordner (Android/Windows, P5) ist nie derselbe wie der Browser-Tresor; der Browser lehnt den Vergleich dann ab.
@@ -4785,8 +4809,9 @@ export async function writeFullFamilyBackup(input: {
   if (input.passwort && !input.tresorFest) melde({ phase: "schluessel", n: 0, gesamt: 0, bytes: 0, bytesGesamt: 0 });
   const tresor: Tresor | null = input.tresorFest ? { kopf: input.tresorFest.kopf, daten: input.tresorFest.daten, notfall: "" }
     : input.passwort ? await tresorAnlegen(input.passwort, { appVersion: input.appVersion, createdAt }) : null;
-  const backup = await uniqueDirectory(input.destination, `${BACKUP_NAMEN.sicherung}${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
-  if (input.marke) await writeTextFile(backup.handle, input.marke.name, input.marke.anfang);
+  const weiter = input.fortsetzen && tresor ? await input.destination.getDirectoryHandle(input.fortsetzen) : null;
+  const backup = weiter ? { name: input.fortsetzen!, handle: weiter } : await uniqueDirectory(input.destination, `${BACKUP_NAMEN.sicherung}${ortszeitFuerName(createdAt)}${tresor ? "_verschluesselt" : ""}`);
+  if (input.marke && !weiter) await writeTextFile(backup.handle, input.marke.name, input.marke.anfang); // beim Fortsetzen steht sie schon da und bleibt unberührt
   const dataDirectory = await backup.handle.getDirectoryHandle("Dateien", { create: true });
   const sourceRoot = await root(input.source);
   let gesamt = index.documents.filter((d) => istProOriginal(d.storedPath)).reduce((n, d) => n + 1 + (d.proScanOriginals?.length || 0) + (d.original && istProOriginal(d.original.pfad) ? 1 : 0) + (d.volltext && istProOriginal(d.volltext.pfad) ? 1 : 0), 0), geschrieben = 0;
@@ -4800,9 +4825,10 @@ export async function writeFullFamilyBackup(input: {
   const gebraucht = new Set(index.documents.flatMap((d) => [imAktenordner(d.storedPath), imAktenordner(d.original?.pfad), imAktenordner(d.volltext?.pfad)]).filter(Boolean)), gebrauchteOrdner = index.documents.map((d) => imAktenordner(d.scanOriginalsPath)).filter(Boolean), alteKopien: Array<{ pfad: string; datei: FileSystemFileHandle }> = [];
   const briefPfade = new Set(index.documents.map((d) => imAktenordner(d.storedPath)).filter(Boolean)), briefeGesamt = index.documents.filter((d) => d.storedPath).length; let briefe = 0, jetztBrief = false;
   const stand = (phase: "dateien" | "register"): SicherungsFortschritt => ({ phase, n: geschrieben, gesamt: Math.max(gesamt, geschrieben), bytes, bytesGesamt: Math.max(bytesGesamt, bytes), briefe: Math.min(briefe, briefeGesamt), briefeGesamt });
-  const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen, abbruch: input.abbruch,
+  const w: SicherungsSchreiber = { dataDirectory, files: [], tresor, nr: 0, ueberspringen, abbruch: input.abbruch, warten: input.warten,
     gemeldet: (groesse, pfad) => { bytes += groesse; geschrieben++; if (briefPfade.delete(pfad.normalize("NFC")) || jetztBrief) { briefe++; jetztBrief = false; } melde(stand("dateien")); },
     zurueckstellen: async (roh, datei) => { const pfad = roh.normalize("NFC"); if (!tresorDocs.length || (globalThis as { __doppeltSichernAlt?: boolean }).__doppeltSichernAlt || !pfad.startsWith("01_Dokumente/") || gebraucht.has(pfad) || gebrauchteOrdner.some((o) => pfad.startsWith(`${o}/`)) || !teileVonIds.some((t) => pfad.includes(t))) return false; alteKopien.push({ pfad: roh, datei }); gesamt--; bytesGesamt -= (await datei.getFile()).size; return true; } };
+  if (weiter) await schonDaLesen(dataDirectory, tresor!.daten, w, (n, g) => melde({ phase: "nachlesen", n, gesamt: g, bytes: n, bytesGesamt: g }));
   melde(stand("dateien"));
   const files = w.files;
   for (const folderName of ["01_Dokumente", "02_Online-Bestand_gesichert", "03_Erinnerungsmedien"]) {
@@ -4863,8 +4889,11 @@ export async function writeFullFamilyBackup(input: {
   const registerText = JSON.stringify(index, null, 2);
   const registerChecksum = await fileChecksum(new Blob([registerText], { type: "application/json" }));
   const manifest = createFamilyBackupManifest({ appVersion: input.appVersion, createdAt, registerChecksum, register: index, files });
+  // Was aus dem unterbrochenen Lauf niemand mehr braucht (inzwischen gelöscht oder geändert), wird geleert; das Verzeichnis nennt es ohnehin nicht
+  if (weiter) for (const name of [...(w.frei || []), ...[...(w.schonDa?.values() || [])].flat().map((x) => x.datei)]) try { const leer = await (await dataDirectory.getFileHandle(name)).createWritable(); await leer.close(); } catch { /* stört die Sicherung nicht */ }
+  await amZiel(w, async () => {
   if (tresor) {
-    manifest.safeguards.push("Verschlüsselt (AES-GCM-256, PBKDF2-SHA256), Passwort oder Notfallschlüssel nötig");
+    if (!manifest.safeguards.some((s) => s.startsWith("Verschlüsselt"))) manifest.safeguards.push("Verschlüsselt (AES-GCM-256, PBKDF2-SHA256), Passwort oder Notfallschlüssel nötig");
     await writeBlobFile(backup.handle, `${BACKUP_NAMEN.register}.fav`, await textVerschluesseln(tresor.daten, registerText));
     await writeBlobFile(backup.handle, "Vollsicherung_Manifest.fav", await textVerschluesseln(tresor.daten, JSON.stringify(manifest, null, 2)));
     const kopf: SicherungsKopf = { ...tresor.kopf, dateien: files.length };
@@ -4873,8 +4902,9 @@ export async function writeFullFamilyBackup(input: {
     await writeTextFile(backup.handle, `${BACKUP_NAMEN.register}.json`, registerText);
     await writeTextFile(backup.handle, "Vollsicherung_Manifest.json", JSON.stringify(manifest, null, 2));
   }
+  });
   const fehlen = (globalThis as { __fehlendeOriginaleAlt?: boolean }).__fehlendeOriginaleAlt ? [] : fehlendeOriginale(index, files); // Schalter nur für die Gegenprobe
-  if (input.marke) await writeTextFile(backup.handle, input.marke.name, typeof input.marke.fertig === "string" ? input.marke.fertig : await input.marke.fertig(fehlen));
+  if (input.marke) { const text = typeof input.marke.fertig === "string" ? input.marke.fertig : await input.marke.fertig(fehlen); await amZiel(w, () => writeTextFile(backup.handle, input.marke!.name, text)); }
   // Stufe B (Entscheidung 7): Zeitpunkt dem letzten Backup im Register merken, für die Erinnerung nach 7 Tagen.
   // Fehlen Originale, ist es keine ganze Sicherung – dann bleibt der Merker (und die Erinnerung) beim letzten vollständigen Backup.
   if (!fehlen.length) try { const aktuell = await readIndex(input.source); aktuell.letzteVollsicherung = createdAt; aktuell.letzteVollsicherungVerschluesselt = Boolean(tresor); await writeIndex(input.source, aktuell, { preserveTimestamp: true }); }

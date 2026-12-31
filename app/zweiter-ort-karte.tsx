@@ -52,7 +52,7 @@ const BEHEBEN_SATZ: Record<Ampel["ziel"], string> = {
 export function fehlerMeldung(r: LaufErgebnis, name: string): Notice {
   if (r.zweit.ok && r.zweit.fehlen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: `Gesichert, aber ${fehlenSatz(r.zweit.fehlenNamen || [], r.zweit.fehlen)} Ältere Sicherungen bleiben darum liegen.` };
   // Brief 2026-12-08 Punkt 10: die Meldung nennt den Grund (nicht erreichbar, Freigabe, gleicher Datenträger, Schreibfehler …).
-  if (r.zweit.ausgefallen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: ausgefallenSatz(name) };
+  if (r.zweit.ausgefallen) return { kind: "error", issue: MELDUNG, knopf: { text: "Beheben", ereignis: SICHERUNG_BEHEBEN }, text: ausgefallenSatz(name, r.zweit.weiter) };
   if (angehalten(r.zweit.grund)) return { kind: "info", issue: MELDUNG, text: ANGEHALTEN_SATZ };
   if (r.zweit.quelle) return { kind: r.zweit.quelle === "sonst" ? "error" : "info", issue: MELDUNG, text: r.zweit.grund! }; // liegt am Tresor, nicht am Speicher: kein „Beheben“, das zu einem anderen Speicher führt
   const was = fehlschlagText(r.zweit);
@@ -215,7 +215,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     if (!akte) { onNotice({ kind: "error", text: "Bitte zuerst den Tresor verbinden." }); return; }
     // B7: der Balken steht an der Karte (Ort des Vorgangs), keine zweite Laufmeldung oben
     onBusy(true); setLaeuft(true); setBeheben(null); setFehlt("");
-    try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.(), stand: setLauf, zielFehlt: (e, wohin) => { setFehlt(e.ausgefallen ? ausgefallenSatz(wohin) : `„${wohin}“: ${e.grund || "nicht gelungen"}`); /* sofort – sonst stünde oben noch das grüne „gesichert“ vom letzten Mal */ onNotice(fehlerMeldung({ zweit: e, geraet: { ok: false, entfernt: 0, grund: "Die Kopie auf diesem Gerät läuft noch." } }, wohin)); } }); if (r) onNotice(r.zweit.ok && !r.zweit.fehlen ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zielName(zz)) } : fehlerMeldung(r, zielName(zz))); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
+    try { const r = await zweiterOrtSichern(akte, appVersion, { auto: false, ohne: await ohne?.(), stand: setLauf, zielFehlt: (e, wohin) => { setFehlt(e.ausgefallen ? ausgefallenSatz(wohin, e.weiter) : `„${wohin}“: ${e.grund || "nicht gelungen"}`); /* sofort – sonst stünde oben noch das grüne „gesichert“ vom letzten Mal */ onNotice(fehlerMeldung({ zweit: e, geraet: { ok: false, entfernt: 0, grund: "Die Kopie auf diesem Gerät läuft noch." } }, wohin)); } }); if (r) onNotice(r.zweit.ok && !r.zweit.fehlen ? { kind: "success", issue: MELDUNG, text: ergebnisText(r, zielName(zz)) } : fehlerMeldung(r, zielName(zz))); else onNotice({ kind: "info", text: "Es läuft schon eine Sicherung." }); }
     catch (e) { fehler(e, "Die Sicherung ist nicht gelungen."); }
     finally { await laden(); setLaeuft(false); setLauf(null); onBusy(false); }
   };
