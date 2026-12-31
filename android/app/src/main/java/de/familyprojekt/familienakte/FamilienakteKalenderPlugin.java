@@ -97,7 +97,7 @@ public class FamilienakteKalenderPlugin extends Plugin {
                 call.resolve(new JSObject().put("eintragId", alt)); return;
             }
             // 2.28.157: ein Eintrag der Akte ändert nur einen Eintrag der Akte; steht unter der Nummer etwas anderes, bleibt es unberührt und der Termin wird neu angelegt
-            if (alt.matches("\\d{1,18}") && vorhanden(cr, Long.parseLong(alt)) && (!eigener || vonDerAkte(cr, Long.parseLong(alt)))) {
+            if (alt.matches("\\d{1,18}") && vorhanden(cr, Long.parseLong(alt)) && (!eigener || vonDerAkte(cr, Long.parseLong(alt), call.getArray("kennungen", new JSArray())))) {
                 id = Long.parseLong(alt);
                 cr.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), werte, null, null);
                 if (eigener) cr.delete(CalendarContract.Reminders.CONTENT_URI, CalendarContract.Reminders.EVENT_ID + " = ?", new String[] { String.valueOf(id) });
@@ -153,7 +153,7 @@ public class FamilienakteKalenderPlugin extends Plugin {
         try {
             ContentResolver cr = getContext().getContentResolver(); long nr = Long.parseLong(id);
             // 2.28.157: gelöscht wird nur, was die Akte selbst eingetragen hat – nie ein Termin des Nutzers, auch wenn die Nummer es sagt
-            if (!vonDerAkte(cr, nr)) { call.resolve(new JSObject().put("entfernt", false)); return; }
+            if (!vonDerAkte(cr, nr, call.getArray("kennungen", new JSArray()))) { call.resolve(new JSObject().put("entfernt", false)); return; }
             cr.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, nr), null, null);
             call.resolve(new JSObject().put("entfernt", true));
         } catch (Exception fehler) { call.reject("FA_KALENDER_SCHREIBEN"); }
@@ -161,9 +161,13 @@ public class FamilienakteKalenderPlugin extends Plugin {
 
     /** Hat die Akte diesen Eintrag angelegt? Erkennbar an ihrer Beschreibung oder Kennung (lib/kalender.ts kalenderEintrag). */
     static boolean vonDerAkte(String beschreibung, String uid) { return beschreibung.contains("Aus der Familienakte") || uid.matches("fa-.*@familienakte"); }
-    private static boolean vonDerAkte(ContentResolver cr, long id) {
+    private static final java.util.regex.Pattern KENNUNG = java.util.regex.Pattern.compile("\\bKennung ([0-9a-f]{16})\\b");
+    /** Trägt der Eintrag eine Kennung, muss sie zu dieser Frist gehören (sonst ist er von einer anderen Frist oder der anderen Akten-App). Ältere Einträge tragen keine. */
+    static boolean passt(String beschreibung, java.util.Collection<String> kennungen) { java.util.regex.Matcher m = KENNUNG.matcher(beschreibung); return !m.find() || kennungen.contains(m.group(1)); }
+    private static java.util.List<String> liste(JSONArray a) { java.util.List<String> l = new java.util.ArrayList<>(); for (int i = 0; i < Math.min(a.length(), 4); i++) if (a.optString(i, "").matches("[0-9a-f]{16}")) l.add(a.optString(i)); return l; }
+    private static boolean vonDerAkte(ContentResolver cr, long id, JSONArray kennungen) {
         try (Cursor c = cr.query(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id), new String[] { CalendarContract.Events.DESCRIPTION, CalendarContract.Events.UID_2445 }, null, null, null)) {
-            return c != null && c.moveToFirst() && vonDerAkte(text(c, 0), text(c, 1));
+            return c != null && c.moveToFirst() && vonDerAkte(text(c, 0), text(c, 1)) && passt(text(c, 0), liste(kennungen));
         }
     }
 
@@ -190,19 +194,18 @@ public class FamilienakteKalenderPlugin extends Plugin {
         } catch (Exception fehler) { call.reject("FA_KALENDER_LESEN"); }
     }
 
-    /** 2.28.157: Hängen zwei Geräte am selben Konto, legt nur eines den Eintrag an. Sucht genau diesen Eintrag der Akte (Kalender, Titel, Beginn); liest nur. */
+    /** 2.28.157: Hängen zwei Geräte am selben Konto, legt nur eines den Eintrag an. Sucht genau diese Frist an ihrer Kennung (31 Tage um den Beginn); liest nur und sieht nur Einträge der Akte. */
     @PluginMethod public void finden(PluginCall call) {
         if (!erlaubt()) { call.reject("FA_KALENDER_KEIN_RECHT"); return; }
-        String kalenderId = call.getString("kalenderId", ""), titel = call.getString("titel", ""); Long beginn = call.getLong("beginn");
-        if (!kalenderId.matches("\\d{1,18}") || titel.isEmpty() || beginn == null) { call.reject("INVALID_INPUT"); return; }
-        // Nur dieser Augenblick, und nur Einträge der Akte: Termine des Nutzers verlassen den Kalender hier nie
-        Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon(); ContentUris.appendId(b, beginn); ContentUris.appendId(b, beginn + 1);
-        try (Cursor c = getContext().getContentResolver().query(b.build(), new String[] { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.UID_2445 },
-                CalendarContract.Instances.CALENDAR_ID + " = ? AND " + CalendarContract.Instances.TITLE + " = ? AND " + CalendarContract.Instances.BEGIN + " = ? AND " + CalendarContract.Instances.DESCRIPTION + " LIKE 'Aus der Familienakte%'",
-                new String[] { kalenderId, titel, String.valueOf(beginn) }, CalendarContract.Instances.EVENT_ID)) {
-            JSObject r = new JSObject();
-            while (c != null && c.moveToNext()) if (vonDerAkte(text(c, 1), text(c, 2))) { r.put("eintragId", String.valueOf(c.getLong(0))); break; }
-            call.resolve(r);
+        String kalenderId = call.getString("kalenderId", ""); Long beginn = call.getLong("beginn"); java.util.List<String> kennungen = liste(call.getArray("kennungen", new JSArray()));
+        if (!kalenderId.matches("\\d{1,18}") || kennungen.isEmpty() || beginn == null) { call.reject("INVALID_INPUT"); return; }
+        Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon(); ContentUris.appendId(b, beginn - 31 * 86400000L); ContentUris.appendId(b, beginn + 31 * 86400000L);
+        try (Cursor c = getContext().getContentResolver().query(b.build(), new String[] { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN },
+                CalendarContract.Instances.CALENDAR_ID + " = ? AND " + CalendarContract.Instances.DESCRIPTION + " LIKE 'Aus der Familienakte%Kennung %'", new String[] { kalenderId }, CalendarContract.Instances.EVENT_ID)) {
+            JSArray termine = new JSArray();
+            while (c != null && c.moveToNext()) if (KENNUNG.matcher(text(c, 1)).find() && passt(text(c, 1), kennungen))
+                termine.put(new JSObject().put("eintragId", String.valueOf(c.getLong(0))).put("titel", text(c, 2)).put("beginn", c.getLong(3)));
+            call.resolve(new JSObject().put("termine", termine));
         } catch (Exception fehler) { call.reject("FA_KALENDER_LESEN"); }
     }
 
