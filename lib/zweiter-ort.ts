@@ -177,7 +177,7 @@ export const ANGEHALTEN_SATZ = "Sicherung von dir angehalten – sie ist unvolls
 export const ZURUECK_SATZ = "Dateien, die in der letzten Sicherung fehlten, sind wieder in der Akte · Jetzt sichern";
 export const nichtGeprueftSatz = (wann: string) => `Zuletzt gesichert ${wann}. Ob seitdem etwas neu ist, konnte nicht geprüft werden.`;
 export const ausgefallenSatz = (name?: string, weiter?: boolean) => `„${(name || "Der Speicher").split(" › ")[0]}“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern.${weiter ? " Es geht dort weiter, wo sie stehen blieb." : ""}`;
-export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" | "fehlen" | "tresor" };
+export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" | "fehlen" | "tresor"; /** 2.28.160: im Pro-Tresor ist etwas nicht lesbar – kein altes Datum, sondern ein Schaden */ schaden?: true };
 const wannText = (iso: string, jetzt: number) => {
   const d = new Date(iso); const tage = Math.floor((new Date(jetzt).setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 864e5);
   const uhr = d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -209,7 +209,7 @@ export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzt
   const alt = !Number.isFinite(seit) || a.jetzt - seit > ROT_TAGE * 864e5;
   if (a.letzte && !a.letzte.ok) {
     const tage = Number.isFinite(seit) ? Math.max(1, Math.floor((a.jetzt - seit) / 864e5)) : ROT_TAGE;
-    if (a.letzte.quelle) return { stufe: alt || a.letzte.quelle === "sonst" ? "rot" : "hinweis", ziel: a.letzte.quelle === "gesperrt" ? "tresor" : "jetzt", satz: `${alt ? `Seit ${tage} Tagen nicht gesichert. ` : ""}${a.letzte.grund || quelleSatz(a.letzte.quelle)}` };
+    if (a.letzte.quelle) return { stufe: alt || a.letzte.quelle === "sonst" ? "rot" : "hinweis", ziel: a.letzte.quelle === "gesperrt" ? "tresor" : "jetzt", ...(a.letzte.quelle === "sonst" ? { schaden: true as const } : {}), satz: `${alt ? `Seit ${tage} Tagen nicht gesichert. ` : ""}${a.letzte.grund || quelleSatz(a.letzte.quelle)}` };
     if (a.letzte.ausgefallen) return { stufe: "rot", ziel: "jetzt", satz: `${ausgefallenSatz(a.name, a.letzte.weiter)}${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
     if (a.letzte.nichtErreichbar) {
       if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${(a.name || "").split(" › ")[0]}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };

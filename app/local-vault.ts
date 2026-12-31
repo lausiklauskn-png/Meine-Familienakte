@@ -4841,19 +4841,31 @@ export async function writeFullFamilyBackup(input: {
   }
   // Portable Backup: Pro-Verweise werden nur in DIESER Sicherung durch geprüfte Dateien
   // ersetzt. Die aktive Akte und ihre kanonischen Originale bleiben unverändert.
+  // 2.28.160: ist EINE Datei im Tresor nicht zu lesen, hält sie die Sicherung nicht auf. Liegt noch eine heile alte Kopie da (gleiche Größe und Prüfsumme), geht die mit; sonst gilt sie als fehlend, und ältere Sicherungen bleiben liegen.
+  // Ist der Tresor selbst zu oder weg, endet der Lauf wie bisher.
+  const fehlendeTeile: FehlendesOriginal[] = [];
+  const ausTresor = async (pfad: string, lesen: () => Promise<File>): Promise<File | null> => {
+    try { return await lesen(); } catch (e) {
+      const m = proOriginalMerkmale(pfad); if ((globalThis as { __eineHaeltAuf?: boolean }).__eineHaeltAuf || !(await tresorSteht(proOriginalVaultId(pfad)))) throw e; console.warn("Datei im Pro-Tresor nicht lesbar", e);
+      for (const k of alteKopien) try { const f = await k.datei.getFile(); if (f.size === m.size && await fileChecksum(f) === m.sha256) return new File([f], proOriginalName(pfad), { type: f.type }); } catch { /* die nächste */ }
+      return null;
+    }
+  };
   for (const document of index.documents) {
     if (!istProOriginal(document.storedPath)) continue;
-    const original = await documentFile(input.source, document);
+    const original = await ausTresor(document.storedPath, () => documentFile(input.source, document));
+    if (!original) { document.storedPath = document.relativePath = `${ROOT}/01_Dokumente/Pro-Tresor/${clean(document.id)}_${clean(proOriginalName(document.storedPath))}`; document.storageType = "local"; document.oneDrivePath = null; } // nennt `fehlendeOriginale`
+    else {
     jetztBrief = true; const relative = await tresorDateiSichern(w, `01_Dokumente/Pro-Tresor/${clean(document.id)}_${clean(original.name)}`, original);
     document.storedPath = `${ROOT}/${relative}`; document.relativePath = document.storedPath;
     document.storageType = "local"; document.oneDrivePath = null;
     // 2.28.146: `source` bleibt – sonst gälte beim Einlesen in dieselbe Akte jede Unterlage als „unterscheidet sich“
     document.storageLocations = [{ id: `LOC-${crypto.randomUUID()}`, storageType: "local", path: document.storedPath,
-      source: TRESOR_SICHERUNG, checksum: await fileChecksum(original), fileSize: original.size, verifiedAt: createdAt }];
+      source: TRESOR_SICHERUNG, checksum: await fileChecksum(original), fileSize: original.size, verifiedAt: createdAt }]; }
     if (document.proScanOriginals?.length) {
       const scanPath = `01_Dokumente/Pro-Tresor/Scan-Originale/${clean(document.id)}`;
       for (const [n, pfad] of document.proScanOriginals.entries()) {
-        const bild = await proOriginalLesen(pfad);
+        const bild = await ausTresor(pfad, () => proOriginalLesen(pfad)); if (!bild) { fehlendeTeile.push({ id: document.id, titel: `${document.titel || document.originalName || document.id} (Scan-Bild ${n + 1})`, grund: "anders" }); continue; }
         await tresorDateiSichern(w, `${scanPath}/${n + 1}_${clean(bild.name)}`, bild);
       }
       document.scanOriginalsPath = `${ROOT}/${scanPath}`;
@@ -4863,7 +4875,7 @@ export async function writeFullFamilyBackup(input: {
   // 2.28.136: Originale bearbeiteter Unterlagen aus dem Pro-Tresor (lokale liegen schon in 01_Dokumente und kommen mit dem Ordner mit)
   for (const document of index.documents) {
     if (!document.original || !istProOriginal(document.original.pfad)) continue;
-    const datei = await originalDatei(input.source, document.original);
+    const pfad = document.original.pfad, ganz = document.original, datei = await ausTresor(pfad, () => originalDatei(input.source, ganz)); if (!datei) { document.original = { ...ganz, pfad: `${ROOT}/01_Dokumente/Pro-Tresor/Originale/${clean(document.id)}_${clean(ganz.name)}` }; continue; }
     const relative = await tresorDateiSichern(w, `01_Dokumente/Pro-Tresor/Originale/${clean(document.id)}_${clean(document.original.name)}`, datei);
     document.original = { ...document.original, pfad: `${ROOT}/${relative}` };
   }
@@ -4903,7 +4915,7 @@ export async function writeFullFamilyBackup(input: {
     await writeTextFile(backup.handle, "Vollsicherung_Manifest.json", JSON.stringify(manifest, null, 2));
   }
   });
-  const fehlen = (globalThis as { __fehlendeOriginaleAlt?: boolean }).__fehlendeOriginaleAlt ? [] : fehlendeOriginale(index, files); // Schalter nur für die Gegenprobe
+  const fehlen = (globalThis as { __fehlendeOriginaleAlt?: boolean }).__fehlendeOriginaleAlt ? [] : [...fehlendeTeile, ...fehlendeOriginale(index, files)]; // Schalter nur für die Gegenprobe
   if (input.marke) { const text = typeof input.marke.fertig === "string" ? input.marke.fertig : await input.marke.fertig(fehlen); await amZiel(w, () => writeTextFile(backup.handle, input.marke!.name, text)); }
   // Stufe B (Entscheidung 7): Zeitpunkt dem letzten Backup im Register merken, für die Erinnerung nach 7 Tagen.
   // Fehlen Originale, ist es keine ganze Sicherung – dann bleibt der Merker (und die Erinnerung) beim letzten vollständigen Backup.

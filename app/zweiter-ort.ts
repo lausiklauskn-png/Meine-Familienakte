@@ -372,7 +372,7 @@ async function sicherungAn(ziel: Ziel, ordner: FileSystemDirectoryHandle, z: Zwe
   // 2.28.160 (Klaus 31.12.2026: am Kabel gewackelt): fällt der Speicher weg, wartet der Lauf bis zu drei Minuten auf ihn und macht mit derselben Datei weiter
   const warten = ziel !== "zweit" || (globalThis as { __ohneFortsetzenAlt?: boolean }).__ohneFortsetzenAlt ? undefined : async () => {
     seitWeg = Date.now(); const bis = seitWeg + ((globalThis as { __warteAufSpeicherMs?: number }).__warteAufSpeicherMs ?? 3 * 60_000); melden?.("warten");
-    for (;;) { if (abbruch?.aborted) return false; if (await nochDa(ordner).catch(() => false)) { await new Promise((r) => setTimeout(r, 1000)); return !abbruch?.aborted; } if (Date.now() > bis) return false; await new Promise((r) => setTimeout(r, 2000)); }
+    for (;;) { if (abbruch?.aborted) return false; if (await nochDa(ordner).catch(() => false)) { await new Promise((r) => setTimeout(r, 1000)); return !abbruch?.aborted; } if (Date.now() >= bis) return false; await new Promise((r) => setTimeout(r, 2000)); }
   };
   const fortsetzen = ziel === "zweit" && daten && !(globalThis as { __ohneFortsetzenAlt?: boolean }).__ohneFortsetzenAlt ? await angefangeneFinden(ordner, z) : null;
   const marke = markeBauen({ kennung: z.kennung, ziel, erstellt, appVersion, verschluesselt: Boolean(daten), geraet: geraetKennung(), unterlagen, stand });
