@@ -9,13 +9,20 @@ import { dateiAusgeben } from "./dateiausgabe";
 import { kalenderNummernPruefen, readLocalVaultData, registerRettung, updateLocalScheduleKalender } from "./local-vault";
 import { kalenderGeraetSetzen } from "../lib/kalender-geraet";
 import { geraetKennung } from "./laufwerk";
-import { wartetNoch } from "../lib/kalender-nummern";
+import { ueberzaehlige, wartetNoch, type Ueberzaehlig } from "../lib/kalender-nummern";
 
 if (typeof window !== "undefined") kalenderGeraetSetzen(geraetKennung().id);
 /** Vor jedem Lauf: welches Gerät ist dieses, und stimmen die Nummern im Kalender? Schlägt das Nachsehen fehl, läuft gar nichts. Gibt an, ob sich im Verzeichnis etwas geändert hat. */
 export async function nummernPruefen(handle: FileSystemDirectoryHandle, einst: KalenderEinst): Promise<boolean> {
   kalenderGeraetSetzen(geraetKennung().id); const a = ANBIETER[einst.anbieter]; if (einst.anbieter !== "geraet" || !a.nachsehen) return false;
   return !!(await kalenderNummernPruefen(handle, async (nummern) => ({ da: await a.nachsehen!(nummern), kalender: await a.kalender() })));
+}
+
+/** Überzählige Einträge der Akte in den benutzten Kalendern dieses Geräts (30 Tage zurück, ein Jahr voraus). Liest nur. */
+export async function ueberzaehligeSuchen(handle: FileSystemDirectoryHandle, einst: KalenderEinst): Promise<Ueberzaehlig[]> {
+  const a = ANBIETER[einst.anbieter]; if (einst.anbieter !== "geraet" || !a.lesen) return []; await nummernPruefen(handle, einst);
+  const { records } = await readLocalVaultData(handle), ids = new Set([einst.kalenderId, ...records.flatMap((r) => (kalenderFelder(r).kalender || []).filter((z) => z.anbieter === "geraet").map((z) => z.kalenderId))]);
+  const termine = []; for (const id of ids) termine.push(...(await a.lesen(id)).termine); return ueberzaehlige(records, termine);
 }
 
 export const KALENDER_EINST_SCHLUESSEL = "familienakte-kalender-v1";
@@ -80,7 +87,10 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
       const schonDa = schritt.art === "anlegen" ? (await anbieter.finden?.(schritt.kalenderId, schritt.eintrag) || []).find((t) => !vergeben.has(t.eintragId)) : null;
       if (schonDa) { vergeben.add(schonDa.eintragId); aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId: schonDa.eintragId, stand: schonDa.gleich ? schritt.eintrag.stand : "", am } }); ergebnis.gleich++; continue; }
       if (schritt.art === "anlegen" && einst.anbieter === "geraet" && wartetNoch(records.find((r) => r.id === schritt.recordId)!)) { ergebnis.gleich++; continue; }
-      const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined);
+      // Steht der eigene Eintrag nicht mehr da (ein anderes Gerät hat ihn ersetzt), zuerst den dieser Frist suchen, sonst entstünde ein zweiter
+      let nummer = schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined;
+      if (nummer && !schritt.eintrag.quelle && einst.anbieter === "geraet" && anbieter.nachsehen && !(globalThis as { __toteNummerAlt?: boolean }).__toteNummerAlt && !(await anbieter.nachsehen([nummer])).has(nummer)) { nummer = (await anbieter.finden?.(schritt.kalenderId, schritt.eintrag) || []).find((t) => !vergeben.has(t.eintragId))?.eintragId; if (nummer) vergeben.add(nummer); }
+      const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, nummer);
       aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;
     } catch (grund) {

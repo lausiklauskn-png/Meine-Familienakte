@@ -7,7 +7,7 @@ import { fristKennungen, abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERI
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { istSpeicherDruck, speicherMeldung } from "../lib/speicher-fehler";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
-import { kalenderAbgleichen, nummernPruefen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
+import { kalenderAbgleichen, nummernPruefen, ueberzaehligeSuchen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 import { doppelteTermine } from "../lib/kalender-doppelte";
 import { erkanntStand } from "../lib/fristen-sicher";
@@ -404,6 +404,16 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}` });
   })); };
 
+  /** Altbestand von zwei Geräten am selben Konto: Einträge der Akte, die doppelt im Kalender stehen, zeigen und erst auf Tipp entfernen. */
+  const doppelteSuchen = () => tun("doppelte", () => exklusiv(async () => {
+    if (!einst || !vaultHandle) return; const l = await ueberzaehligeSuchen(vaultHandle, einst); await onRefresh();
+    if (!l.length) { onNotice({ kind: "info", text: "Keine doppelten Einträge der Akte im Kalender gefunden." }); return; }
+    const wann = (b: string) => new Date(b).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), eins = l.length === 1;
+    if (!await askConfirm(`${eins ? "Diesen doppelten Eintrag" : `Diese ${l.length} doppelten Einträge`} aus dem Kalender entfernen?\n${l.slice(0, 8).map((t) => `${t.titel} (${wann(t.beginn)})`).join(" · ")}${l.length > 8 ? ` · und ${l.length - 8} weitere` : ""}. Nur überzählige der Akte; deine eigenen Termine und die Fristen in der Akte bleiben.`)) return;
+    let n = 0; for (const [i, t] of l.entries()) { setLauf({ text: "Doppelte werden entfernt", n: i, gesamt: l.length }); await ANBIETER.geraet.entfernen(t.kalenderId, t.eintragId, t.kennungen); n++; }
+    onNotice({ kind: "success", text: `${n} ${n === 1 ? "doppelter Eintrag" : "doppelte Einträge"} aus dem Kalender entfernt.` });
+  }));
+
   const trennen = () => tun("trennen", async () => {
     if (!einst) return;
     const ziel = { anbieter: einst.anbieter, kalenderId: einst.kalenderId };
@@ -455,7 +465,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     </div>
 
     {verbunden && einst!.anbieter !== "ics" && <div id="kalender-schritt-holen" className="kalender-schritt" tabIndex={-1} data-kalender-holen={einst!.einlesen?.an ? "an" : "aus"}>
-      <h3>5 · Termine aus dem Kalender holen</h3>
+      <h3>4 · Termine aus dem Kalender holen</h3>
       <label className="checkbox-row"><input type="checkbox" checked={Boolean(einst!.einlesen?.an)} disabled={Boolean(busy)} onChange={(e) => void holenAn(e.target.checked)} data-kalender-holen-schalter/> Termine aus dem Kalender als Fristen in die Akte holen</label>
       {einst!.einlesen?.an && <>
         <p className="fine-print">Welche Kalender? Neue Termine werden angelegt, Änderungen übernommen, im Kalender Gelöschtes wird in der Akte archiviert. Wurde ein Termin hier und im Kalender geändert, fragt die App. Eigene Einträge der Akte werden nicht noch einmal geholt.</p>
@@ -468,7 +478,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     {holVorschau && <HolKonflikte vorschau={holVorschau} busy={Boolean(busy)} onEntscheiden={(w) => void holenEntscheiden(w)} onClose={() => setHolVorschau(null)}/>}
 
     <div className="kalender-schritt">
-      <h3>4 · Stand</h3>
+      <h3>5 · Stand</h3>
       {!verbunden && <p className="fine-print">Noch kein Kalender verbunden.</p>}
       {verbunden && <p data-kalender-stand>{einst!.anbieter === "ics" ? "Kalenderdatei gewählt." : zugangDa ? "Verbunden." : einst!.anbieter === "geraet" ? "Recht „Kalender“ fehlt – „Jetzt abgleichen“ fragt erneut." : "Anmeldung nötig (wird nicht gespeichert)."}{einst!.letzterAbgleich ? ` Letzter Abgleich: ${new Date(einst!.letzterAbgleich).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" })}.` : ""}{warten ? ` ${warten} Änderung${warten === 1 ? "" : "en"} warten auf den Kalender.` : ""}</p>}
       {verbunden && einst!.letzterFehler && <p className="form-error" data-kalender-fehler>Letzter Fehler: {einst!.letzterFehler}</p>}
@@ -476,6 +486,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
       {verbunden && <div className="button-row">
         <button type="button" className="button primary" disabled={Boolean(busy) || !vaultHandle} onClick={() => void jetztAbgleichen()} data-kalender-abgleichen>{einst!.anbieter === "ics" ? <><Download size={16}/> Kalenderdatei ausgeben</> : !zugangDa && einst!.anbieter !== "geraet" ? <><LogIn size={16}/> Neu anmelden und abgleichen</> : <><RefreshCw size={16}/> Jetzt abgleichen</>}</button>
         <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => void trennen()} data-kalender-trennen><Link2Off size={16}/> Trennen</button>
+        {einst!.anbieter === "geraet" && <button type="button" className="button secondary" disabled={Boolean(busy) || !vaultHandle} onClick={() => void doppelteSuchen()} data-kalender-doppelte-suchen>Doppelte im Kalender suchen</button>}
       </div>}
       {busy && <LaufAnzeige lauf={lauf || { text: busy === "abgleich" ? "Kalender wird abgeglichen" : "Bitte warten" }}/>}
     </div>
