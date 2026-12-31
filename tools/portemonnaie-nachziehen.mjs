@@ -39,7 +39,7 @@ const ERSETZEN = {
   "src/bon-bild.ts": [['const WP = "klone/workflow-pdf/"', 'const WP = "apps/workflow-pdf/"'], ['"klone/familienakte/public/lesekern/seite-putzen.js"', '"lesekern/seite-putzen.js"']],
   "src/monat-geben.ts": [['quelle: "private-akte"', 'quelle: "familienakte"']],
   "src/pdf-ersatz.ts": [['"klone/familienakte/public/vendor/pdfjs"', '"vendor/pdfjs"']],
-  "haushalt.js": [["'pa_pm_fach'", "'fa_pm_fach'"], ["'hb_zu'", "'fa_hb_zu'", 2], ["'pa_family_server'", "'fa_family_server'", 3], ["'pa_bank_meldung_konto'", "'fa_bank_meldung_konto'", 2], ["die Private Akte einschalten", "die Familienakte einschalten"], ["die Private Akte ausschalten", "die Familienakte ausschalten"], ["das Symbol der Privaten Akte drücken", "das Symbol der Familienakte drücken"], ["'pa_pm_gegeben'", "'fa_pm_gegeben'", 2],
+  "haushalt.js": [["'pa_pm_fach'", "'fa_pm_fach'"], ["'hb_zu'", "'fa_hb_zu'", 2], ["'pa_bank_meldung_konto'", "'fa_bank_meldung_konto'", 2], ["die Private Akte einschalten", "die Familienakte einschalten"], ["die Private Akte ausschalten", "die Familienakte ausschalten"], ["das Symbol der Privaten Akte drücken", "das Symbol der Familienakte drücken"], ["'pa_pm_gegeben'", "'fa_pm_gegeben'", 2],
     // Monat übergeben: von hier nur an BookLedgerPro und als Datei; „An die Familienakte“ gibt es hier nicht (sie ist es selbst)
     ['<button class="knopf pm-knopf" style="flex:1" data-a="an-familienakte" ${zu}>An die Familienakte</button>', ""], ["nur wenn du tippst. In der App über den Pro-Tresor, sonst als Datei.", "nur wenn du tippst, als Datei."], ["Noch einmal übergeben schadet nicht: was schon drüben ist, kommt nicht doppelt.", "Die Datei öffnest du in BookLedgerPro. Noch einmal schadet nicht: was schon drüben ist, kommt nicht doppelt."], [">An BookLedgerPro</button>", ">Für BookLedgerPro</button>"]],
 };
@@ -62,7 +62,7 @@ for (const [art, n] of [["main", "ListeAnnehmen"], ["main", "PaListePlugin"], ["
 }
 legen("tests/bank-mitteilungen.tsv", lies("tests/bank-mitteilungen.tsv"));
 // Nur für die Probe: der echte Briefkasten des Servers (Repo Datei-Post), wie ihn die Private Akte benutzt
-for (const d of ["briefkasten.mjs", "server.mjs", "HERKUNFT.json"]) legen(`tests/briefkasten/${d}`, lies(`tests/briefkasten/${d}`));
+for (const d of ["briefkasten.mjs", "freischalten.mjs", "server.mjs", "HERKUNFT.json"]) legen(`tests/briefkasten/${d}`, lies(`tests/briefkasten/${d}`));
 
 // Konten und Kontoauszug: in der Quelle ein Stück von src/tresor.ts
 { const t = text("src/tresor.ts"), imp = (n) => zeile(t, `import { ${n}`, "tresor.ts Importe");

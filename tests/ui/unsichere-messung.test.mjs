@@ -4,13 +4,14 @@
 // **Treffer** = falsch gelesene Wörter, die markiert sind – dürfen nicht weniger werden; jede falsch gelesene Angabe mit Ziffern ist markiert.
 // Gegenprobe: Filter aus → Fehlalarme über 20 %. Stufe der Verschlechterung über UNSICHER_STUFE (Standard 1,5 ≈ schlechter Bürokopierer).
 import { startApp, launchBrowser, DESKTOP, ready, footer, step, summary, collectErrors, fail, soll } from "./_harness.mjs";
-import { stapel } from "./_stapel-briefe.mjs";
+import { FRIST, stapel } from "./_stapel-briefe.mjs";
 
 const app = await startApp();
 const browser = await launchBrowser();
 const STUFE = Number(process.env.UNSICHER_STUFE || 1.5);
 const kern = (w) => w.toLocaleLowerCase("de").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-const SEITEN = stapel([0, 2, 5], {}).seiten;
+// Gemessen wird immer am selben Text, sonst ist der Vergleich mit den Messwerten keiner: die mitwandernde Frist der Testbriefe steht hier fest.
+const SEITEN = stapel([0, 2, 5], {}).seiten.map((s) => s.zeilen ? { ...s, zeilen: s.zeilen.map((z) => ({ ...z, text: z.text.replace(FRIST.text, process.env.UNSICHER_FRIST || "30.12.2026") })) } : s);
 const WAHR = new Set(SEITEN.flatMap((s) => (s.zeilen || []).flatMap((z) => z.text.split(/\s+/).map(kern))));
 
 async function schlechterScan(page, seiten, stufe) {

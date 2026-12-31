@@ -4,7 +4,7 @@ const assert = (await import("node:assert/strict")).default;
 const vm = (await import("node:vm")).default;
 const { readFileSync } = await import("node:fs");
 const k = await import("../stapel-werkzeug/kern/erkennung.ts");
-const { briefe, stapel, STAPEL } = await import("../tests/ui/_stapel-briefe.mjs");
+const { briefe, stapel, STAPEL, FRIST } = await import("../tests/ui/_stapel-briefe.mjs");
 let n = 0;
 const gruen = (text) => { n++; console.log(`🟢 ${text}`); };
 
@@ -111,11 +111,11 @@ function messen(mitTrennblatt, stufe = 0, leereRueckseiten = false) {
   const text = briefe()[2].seiten.flat().map((z) => z.text).join("\n");
   const v = await (await import("../lib/stapel-vorschlag.ts")).teilVorschlag(text, { name: "Stapel – Brief 1 von 2.pdf", heute: "2026-12-09" });
   assert.ok(v.datum && /^\d{4}-\d{2}-\d{2}$/.test(v.datum), JSON.stringify(v));
-  assert.ok(v.termine.some((t) => t.datum === "2026-12-30" && /30\.12\.2026/.test(t.zitat)), JSON.stringify(v.termine));
+  assert.ok(v.termine.some((t) => t.datum === FRIST.iso && t.zitat.includes(FRIST.text)), JSON.stringify(v.termine));
   assert.ok(v.bereich && v.titel);
   const schnitte = kern.schnittListe(k.schnitteVorschlagen(stapel([0, 1]).seiten.map(zuSeite)));
   assert.deepEqual(schnitte.map((x) => [x.vorSeite, x.nachSeite, x.sicher]), [[1, 0, false]]); assert.ok(schnitte[0].grund.length);
-  gruen(`Kern-API: teilVorschlag → Datum ${v.datum}, Bereich „${v.bereich}“, Termin 30.12.2026 mit Textstelle; schnittListe mit Grund (${schnitte[0].grund.join(", ")})`);
+  gruen(`Kern-API: teilVorschlag → Datum ${v.datum}, Bereich „${v.bereich}“, Termin ${FRIST.text} mit Textstelle; schnittListe mit Grund (${schnitte[0].grund.join(", ")})`);
 }
 {
   // Seiten weglassen (Klaus 09.12.: „überflüssige Seiten gleich dort löschen“): leer, fast leer, doppelt eingezogen, Trennblatt; Beilage nur Hinweis.

@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "f4136120b92e8c7be4d417aa948f2e81ad24dcdd",
+ "commit": "0b5cc202a936f69a04e39ea87fc115e394865d68",
  "stand": "2026-12-30",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -24,7 +24,7 @@
   "src/rettung.ts": "84def9bcae56c9e586b69462c57425128ec6e1b15114a0e714ab42b1ed8696cd",
   "src/bon-bild.ts": "1c41d05a1f8627e94ed3dd1bf13f4a4850cc1f05bc2260d7d71b5d9a04811946",
   "src/monat-geben.ts": "93bf6b6d2d32aa4cb1fcfff5b7343c27ca77f5c4d79477561c029384200430dc",
-  "src/abgleich.ts": "8e7a1a6ce3996ed61729bc336575e66bb4d534cc76ddbb823c129773ac4ab3bb",
+  "src/abgleich.ts": "f17b02e405dc1dfb0c8b90d19f8a005fed91e90fe3aa4cae2feeeb8186922106",
   "src/einkaufsliste.ts": "fb5c1e0817c8f3a4c252ba7119da7535f943fe59862ac9e6cf78e7cc3a9dd989",
   "src/text-lesen.ts": "dfa568c3c4077d852c9bc3ce4ed14924478b3c6b4387ffc045dbce14cd332375",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
@@ -74,10 +74,11 @@
   "android/app/src/main/java/de/familyprojekt/familienakte/PaBankPlugin.java": "2e598215ed3424539164c5c7e5693ef54596419f6ef6f3fec3e588a8d2b071e6",
   "android/app/src/test/java/de/familyprojekt/familienakte/BankMeldungenTest.java": "2c63a47f240566f324b2fcf3c753aa942cccb5cac2f5c04df2d046f01453a150",
   "tests/bank-mitteilungen.tsv": "0fac8a1a8a4a784e1716ff3c072cd8b2ed9445ea9c8c27fcb79c183fadb17626",
-  "tests/briefkasten/briefkasten.mjs": "69103ccdccb119b01deab30a1a29d8a5b2348cd34afd652ecb92208520cd4f68",
-  "tests/briefkasten/server.mjs": "dcf414b8ddbbfd15449a803fe1f00f8e515f158f9a112a689661cdec5bcee93c",
-  "tests/briefkasten/HERKUNFT.json": "18a79198952892beff908ed2aa6c10e11df9c13826f78287413ccb485fbde666",
+  "tests/briefkasten/briefkasten.mjs": "991a64d75e3a64745299e356d86b2cb50b50ed9bee5fa12a1fb1eafdddb99ad4",
+  "tests/briefkasten/freischalten.mjs": "f995e20d856b80f179c4a34b33c52219b4509a2124470166048a28121126ce23",
+  "tests/briefkasten/server.mjs": "64e2621912281d4eb853d97d1fe01d6a0df29e946d20bfcf45299aab43dab397",
+  "tests/briefkasten/HERKUNFT.json": "01f65a5ad692103c71c9d6883a29c06e30c2a62f8ec6b5b391799cff519b9528",
   "src/bank.ts": "53b29383bb81338300f3c7cf3b833f66e952f8867cff8d824260270689bf0aa7",
-  "oberflaeche.js": "f27d6616a0f17a5ba81792571bd72148b3e6dd3a35af0da75d727b4e14fa759a"
+  "oberflaeche.js": "f7099a4adbb5eece747e00dd8b2d2eaf716615935bbd4c9132c97d8c449ab8b8"
  }
 }

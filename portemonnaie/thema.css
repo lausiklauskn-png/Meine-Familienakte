@@ -36,7 +36,7 @@ button:active,.knopf:active{translate:0 1px;filter:brightness(.92)}
 /* Maße der Quelle (40–48 px) auf die Maße dieser App */
 .hb-zeile,.hb-buchung,.hb-griff{min-height:var(--zeile-hoehe)}.hb-zeile{padding:.125rem 0;font-size:.875rem}.hb-posten,.hb-apps .zeile{min-height:var(--zeile-hoehe)}.hb-staende button{min-height:var(--knopf-hoehe)}.hb-balken,.hb-balken i{height:5px}.hb-balken u{height:9px;top:-2px}
 .hb-zahlen{grid-template-columns:repeat(auto-fit,minmax(6rem,1fr));font-size:.75rem}.hb-zahlen b{font-size:1.0625rem;color:var(--navy)}
-.hb-meldung{border-left-color:var(--teal)}.hb-wort,.hb-x{min-height:var(--knopf-hoehe)}.hb-worte{display:flex;flex-wrap:wrap;gap:0 .5rem}.hb-ziffern{color:var(--navy)}
+.hb-meldung{border-left-color:var(--teal)}.hb-wort,.hb-x{min-height:var(--knopf-hoehe)}.hb-worte{display:flex;flex-wrap:wrap;gap:0 .5rem}.hb-ziffern{color:var(--navy)}.br-code{display:block;font:700 1.05rem/1.4 ui-monospace,monospace;letter-spacing:.04em;user-select:all}
 .hb-frage{background:var(--amber-soft)}.hb-datei{padding:.25rem}
 .fkopf:has([data-ort=geld])~#astinhalt{padding-bottom:0}
 #toast{position:fixed;left:50%;bottom:calc(1rem + var(--unten-frei,0px));translate:-50% 0;z-index:3;max-width:min(92vw,34rem);padding:.5rem .875rem;border-radius:10px;background:var(--navy);color:#fff;font-size:.8125rem;box-shadow:var(--shadow)}#toast:empty{display:none}

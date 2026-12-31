@@ -55,9 +55,15 @@ public final class TresorBefundProductTest {
     private void passwort(String wort) throws Exception {
         // CI-Fund #491 (29.12.2026): zwischen Finden des Fensters und des Feldes baut Android das Fenster beim zweiten Versuch neu auf – darum Feld samt Fenster suchen und bei „veraltet“ noch einmal.
         BySelector feld = By.clazz(EditText.class).hasAncestor(By.res("android:id/custom")); // nicht die Suchfelder der Web-Ansicht
-        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); boolean drin = false;
-        while (!drin && System.nanoTime() < ende) try { UiObject2 f = geraet.wait(Until.findObject(feld), 2000); if (f != null) { f.setText(wort); drin = true; } } catch (StaleObjectException neu) { Thread.sleep(200); }
-        assertTrue("Passwort-Fenster", drin); UiObject2 knopf = geraet.findObject(By.res("android:id/button1")); assertNotNull(knopf); knopf.click();
+        long ende = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); UiObject2 mein = null;
+        while (mein == null && System.nanoTime() < ende) try { UiObject2 f = geraet.wait(Until.findObject(feld), 2000); if (f != null) { f.setText(wort); mein = f; } } catch (StaleObjectException neu) { Thread.sleep(200); }
+        assertNotNull("Passwort-Fenster", mein);
+        // CI-Fund #498 (30.12.2026, API 31): nach dem Tipp kam 30 s lang kein neues Fenster. Verdacht: die aufgehende Tastatur schiebt den Knopf unter dem Tipp weg. Steht DIESES Feld noch da, wurde er verfehlt – noch einmal.
+        for (int mal = 0; mal < 3; mal++) {
+            UiObject2 knopf = geraet.findObject(By.res("android:id/button1")); if (knopf == null) return;
+            try { knopf.click(); for (int i = 0; i < 20; i++) { Thread.sleep(200); mein.isEnabled(); } } catch (StaleObjectException weg) { return; }
+        }
+        java.io.ByteArrayOutputStream sicht = new java.io.ByteArrayOutputStream(); geraet.dumpWindowHierarchy(sicht); fail("„Öffnen“ im Passwort-Fenster wirkt nicht: " + sicht.toString("UTF-8"));
     }
 
     @Test public void halbesVerzeichnisGehtAufWirdGezeigtUndNichtsKommtDoppelt() throws Exception {
