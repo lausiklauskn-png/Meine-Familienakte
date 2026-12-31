@@ -197,12 +197,16 @@ export function letzteLesen(l: Letzte): Letzte {
 export const BACKUP_NAME = /^((familienakte|private-akte)_vollsicherung_.+|privatakte_backup_.+)$/i;
 export const istBackupName = (name: string) => BACKUP_NAME.test(name);
 export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein Backup. Bitte den Speicher wählen, auf dem es liegt (z. B. den USB-Stick oder die Festplatte selbst) – kein Backup im Backup.`;
-/** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). */
-export function sicherungsAmpel(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.145: wann fehlende oder beschädigte Dateien zuletzt aus einer Sicherung zurückkamen */ zurueckgelegt?: string | null; /** ein Lauf auf den gewählten Speicher wurde nicht zu Ende gebracht */ unterbrochen?: boolean; /** von selbst wird nicht gesichert: viel weniger Unterlagen als in der letzten Sicherung */ pausiert?: boolean; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
+/** Ein Satz oben auf der Karte „Deine Akte ist sicher“: grün, ruhiger Hinweis oder rot (nur dann „Beheben“). 2.28.161: fehlten in der letzten gelungenen Sicherung Dateien und kamen sie nicht zurück, ist Rot kein altes
+ *  Datum, auch wenn der Speicher gerade nicht steckt – `schaden` hält es rot, wenn ein anderes Gerät gesichert hat (Fund HS-WPP 31.12.2026). */
+export function sicherungsAmpel(a: Parameters<typeof ampelRechnen>[0]): Ampel {
+  const r = ampelRechnen(a), g = a.letzteGelungen; return r.stufe === "rot" && r.ziel !== "fehlen" && g?.fehlen && !(a.zurueckgelegt && a.zurueckgelegt > g.zeit) ? { ...r, schaden: true } : r;
+}
+function ampelRechnen(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.145: wann fehlende oder beschädigte Dateien zuletzt aus einer Sicherung zurückkamen */ zurueckgelegt?: string | null; /** ein Lauf auf den gewählten Speicher wurde nicht zu Ende gebracht */ unterbrochen?: boolean; /** von selbst wird nicht gesichert: viel weniger Unterlagen als in der letzten Sicherung */ pausiert?: boolean; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
   if (!a.eingerichtet) return { stufe: "leer", satz: "Noch kein Speicher für die Sicherung gewählt.", ziel: "waehlen" };
   a = { ...a, letzte: letzteLesen(a.letzte) };
   if (a.unterbrochen || a.pausiert) { // ruhig, solange die letzte Sicherung frisch ist; Rot überdeckt es nie
-    const { unterbrochen: _u, pausiert: _p, ...sonst } = a; void _u; void _p; const ohne = sicherungsAmpel(sonst), beginn = Date.parse(a.letzteGelungen?.zeit || a.angelegt || ""), tage = Math.floor((a.jetzt - beginn) / 864e5), satz = a.unterbrochen ? UNTERBROCHEN_SATZ : PAUSIERT_SATZ;
+    const { unterbrochen: _u, pausiert: _p, ...sonst } = a; void _u; void _p; const ohne = ampelRechnen(sonst), beginn = Date.parse(a.letzteGelungen?.zeit || a.angelegt || ""), tage = Math.floor((a.jetzt - beginn) / 864e5), satz = a.unterbrochen ? UNTERBROCHEN_SATZ : PAUSIERT_SATZ;
     if (ohne.stufe === "rot") return ohne; return Number.isFinite(beginn) && tage >= ROT_TAGE ? { stufe: "rot", ziel: "jetzt", satz: `Seit ${tage} Tagen nicht gesichert. ${satz}` } : { stufe: "hinweis", ziel: "jetzt", satz };
   }
   const seit = Date.parse(a.letzteGelungen?.zeit || a.angelegt || "");

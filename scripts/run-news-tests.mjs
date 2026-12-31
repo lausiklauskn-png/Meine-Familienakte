@@ -33,3 +33,6 @@ console.log("🟢 Zeitraumfilter: 60 Tage, Vormonat und eigener Zeitraum praktis
 console.log("🟢 Sortierung: neueste Tage zuerst und Benutzerereignisse vor Softwareänderungen");
 console.log("🟢 Datenschutz: sensible Gesundheitsvorschau wurde durch ein neutrales Symbol ersetzt");
 console.log("🟢 Integrität: keine zweite Datenbank und keine Veränderung der Eingangsdaten");
+{ // 2.28.161: die erste Zeile von „Neu in der App“ gehört zur Fassung im Paket – fiel sonst erst nach einer Stunde in der Oberflächen-Probe auf
+  const { readFileSync } = await import("node:fs"), { FASSUNGEN: f } = await import("../lib/fassungen.ts"), paket = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  assert.equal(f[0].fassung, paket, `„Neu in der App“ beginnt mit ${f[0].fassung}, das Paket ist ${paket}`); console.log("🟢 „Neu in der App“ beginnt mit der Fassung im Paket"); }

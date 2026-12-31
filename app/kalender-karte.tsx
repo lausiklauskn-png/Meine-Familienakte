@@ -10,6 +10,7 @@ import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./k
 import { kalenderAbgleichen, nummernPruefen, ueberzaehligeSuchen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 import { doppelteTermine } from "../lib/kalender-doppelte";
+import { andereKalenderApp } from "../lib/kalender-geraet";
 import { erkanntStand } from "../lib/fristen-sicher";
 import { einlesenAusfuehren, fragenAbtrennen, einlesenVorbereiten, einleseText, exklusiv, type EinleseVorschau } from "./kalender-einlesen";
 import { einleseGeaendert } from "../lib/kalender-einlesen";
@@ -411,8 +412,8 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     const wann = (b: string) => new Date(b).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), liste = (x: typeof l) => `${x.slice(0, 8).map((t) => `${t.titel} (${wann(t.beginn)})`).join(" · ")}${x.length > 8 ? ` · und ${x.length - 8} weitere` : ""}`;
     const sicher = l.filter((t) => !t.unsicher), alt = l.filter((t) => t.unsicher), weg: typeof l = [];
     if (sicher.length && await askConfirm(`${sicher.length === 1 ? "Diesen doppelten Eintrag" : `Diese ${sicher.length} doppelten Einträge`} aus dem Kalender entfernen?\n${liste(sicher)}. Deine eigenen Termine und die Fristen in der Akte bleiben. Bitte nur auf einem Gerät machen.`)) weg.push(...sicher);
-    // Altbestand ohne Kennung: die Private Akte schrieb dieselben Einträge. Eigene Frage, nie mit den sicheren vermischt.
-    if (alt.length && await askConfirm(`${alt.length === 1 ? "Auch diesen älteren Eintrag" : `Auch diese ${alt.length} älteren Einträge`} entfernen?\n${liste(alt)}. ${alt.length === 1 ? "Er steht" : "Sie stehen"} mit gleichem Titel und gleicher Zeit schon einmal da. Nutzt du auch die Private Akte mit diesem Kalender, ${alt.length === 1 ? "kann er" : "können sie"} von dort sein; dann bitte „Abbrechen“. Bitte nur auf einem Gerät machen.`)) weg.push(...alt);
+    // Altbestand ohne Kennung: die Schwester-App schrieb dieselben Einträge. Eigene Frage, nie mit den sicheren vermischt.
+    if (alt.length && await askConfirm(`${alt.length === 1 ? "Auch diesen älteren Eintrag" : `Auch diese ${alt.length} älteren Einträge`} entfernen?\n${liste(alt)}. ${alt.length === 1 ? "Er steht" : "Sie stehen"} mit gleichem Titel und gleicher Zeit schon einmal da. Nutzt du auch ${andereKalenderApp()} mit diesem Kalender, ${alt.length === 1 ? "kann er" : "können sie"} von dort sein; dann bitte „Abbrechen“. Bitte nur auf einem Gerät machen.`)) weg.push(...alt);
     if (!weg.length) return;
     for (const [i, t] of weg.entries()) { setLauf({ text: "Doppelte werden entfernt", n: i, gesamt: weg.length }); await ANBIETER.geraet.entfernen(t.kalenderId, t.eintragId, t.kennungen); }
     onNotice({ kind: "success", text: `${weg.length} ${weg.length === 1 ? "doppelter Eintrag" : "doppelte Einträge"} aus dem Kalender entfernt.` });
