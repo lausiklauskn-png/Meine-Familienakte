@@ -14,4 +14,16 @@ public class FamilienakteArbeitPlugin extends Plugin {
         FertigMeldung.zeigen(getContext(), call.getString("titel", "Familienakte"), call.getString("text", ""));
         call.resolve(new JSObject().put("ok", true));
     }
+    /** Hat Android (oder der Nutzer, bei Samsung auch von selbst) die App für den Hintergrund eingeschränkt? Dann endet auch ein Dienst mit Mitteilung vorzeitig. */
+    @PluginMethod public void akku(PluginCall call) {
+        android.app.ActivityManager am = getContext().getSystemService(android.app.ActivityManager.class);
+        call.resolve(new JSObject().put("eingeschraenkt", android.os.Build.VERSION.SDK_INT >= 28 && am != null && am.isBackgroundRestricted()));
+    }
+    /** Öffnet die Android-Seite dieser App; dort steht „Akku“. Geändert wird nur, was der Nutzer selbst tippt. */
+    @PluginMethod public void akkuOeffnen(PluginCall call) {
+        try {
+            getContext().startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", getContext().getPackageName(), null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            call.resolve(new JSObject().put("ok", true));
+        } catch (android.content.ActivityNotFoundException e) { call.reject("FA_AKKU_SEITE"); }
+    }
 }

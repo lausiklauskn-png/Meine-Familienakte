@@ -5,7 +5,7 @@
  *  Jede Aufgabe endet sicher: `mitDienst` meldet sich auch nach einem Fehler ab, und ein Dienst, der nicht antwortet, hält die Arbeit nie auf. */
 type Aufgabe = { signal: AbortSignal; grund: string; geschuetzt?: boolean; stand(text?: string, i?: number, n?: number): void; titel(t: string): void; ende(): void };
 type ProHintergrund = { verfuegbar(): boolean; beginnen(a: { art: string; titel: string; text?: string }): Promise<Aufgabe> };
-type FertigPlugin = { fertig?(a: { titel: string; text: string }): Promise<unknown> };
+type FertigPlugin = { fertig?(a: { titel: string; text: string }): Promise<unknown>; akku?(): Promise<{ eingeschraenkt?: boolean }>; akkuOeffnen?(): Promise<unknown> };
 type Invoke = (c: string, a?: unknown) => Promise<unknown>;
 type Fenster = { ProHintergrund?: ProHintergrund; Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: { FamilienakteArbeit?: FertigPlugin } }; __TAURI__?: { core?: { invoke?: Invoke } } };
 const fenster = (): Fenster => typeof window === "undefined" ? {} : window as unknown as Fenster;
@@ -13,6 +13,8 @@ const hintergrund = (): ProHintergrund | null => { const h = fenster().ProHinter
 /** Windows-App (Tauri): Befehl `fa_wach`; Gegenprobe `__wachOhneWindows` = alter Stand (Windows tut nichts). */
 const windowsWach = (): Invoke | null => (globalThis as { __wachOhneWindows?: boolean }).__wachOhneWindows ? null : fenster().__TAURI__?.core?.invoke || null;
 let windowsNutzer = 0;
+
+const arbeitPlugin = () => { const cap = fenster().Capacitor; return cap?.isNativePlatform?.() && cap.getPlatform?.() === "android" ? cap.Plugins?.FamilienakteArbeit : null; };
 
 export type Arbeit = {
   /** Stand in der Mitteilung; der Titel wechselt nur, wenn er mitkommt. */
@@ -57,7 +59,7 @@ export function dienstOffen(o: { art: string; titel: string }) {
   return {
     start(text = "") { if ((globalThis as { __hintergrundAlt?: boolean }).__hintergrundAlt) return; a ??= beginnen(o.art, o.titel, text); weiter(); },
     stand(text: string, n?: number, gesamt?: number) { if (!a) return; weiter(); void a.then((x) => x.stand(text, n, gesamt)); },
-    ende, angehalten: async () => Boolean((await a)?.signal.aborted),
+    ende, angehalten: async () => Boolean((await a)?.signal.aborted), aktiv: () => !!a,
   };
 }
 
@@ -77,6 +79,9 @@ export const arbeitDienst = {
   },
   async update(text: string, fortschritt?: number, gesamt?: number, titel?: string) { if (gemeinsam) (await gemeinsam).stand(text, fortschritt, gesamt, titel); },
   async stop() { if (!nutzer || --nutzer) return; const a = gemeinsam; gemeinsam = null; anhalten.clear(); await (await a)?.ende(); },
+  /** Schränkt Android die App im Hintergrund ein? Nur in der Android-App; ältere Hüllen: nein. */
+  async eingeschraenkt(): Promise<boolean> { return !!(await arbeitPlugin()?.akku?.().catch(() => null))?.eingeschraenkt; },
+  async akkuOeffnen() { await arbeitPlugin()?.akkuOeffnen?.().catch(() => undefined); },
   /** Eine Mitteilung „fertig“ in der Leiste (nicht dauerhaft, Antippen öffnet die App); ältere Hüllen ohne die Methode: nichts. */
-  async fertig(titel: string, text: string) { const cap = fenster().Capacitor, p = cap?.isNativePlatform?.() && cap.getPlatform?.() === "android" ? cap.Plugins?.FamilienakteArbeit : null; await p?.fertig?.({ titel, text }).catch(() => undefined); },
+  async fertig(titel: string, text: string) { await arbeitPlugin()?.fertig?.({ titel, text }).catch(() => undefined); },
 };

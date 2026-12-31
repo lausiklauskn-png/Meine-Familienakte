@@ -6,7 +6,7 @@
  */
 import { akteFuerAbgleich, akteNachAbgleichSchreiben, dokumentDateiAblegen, dokumentDateiOderNull, dokumentVolltext, fileChecksum, getVaultSummary, offenerTresor, originalDatei, originalNachAbgleich, rettungAbwarten, volltextNachAbgleich, type LocalDocument } from "./local-vault";
 import { geraetKennung } from "./laufwerk";
-import { dienstOffen, mitDienst } from "./arbeit-dienst";
+import { arbeitDienst, dienstOffen } from "./arbeit-dienst";
 import { beispielIdsVon } from "./sample-family";
 import type { Akte, Seite } from "../lib/abgleich";
 import { buchNeu, faecher, fernAus, geloeschtesVermerken, gesehen, hinaus, lageVon, nachtragen, neueKennung, spurVon, summenVon, textPasst, zurueckgeholt, zusammenfuehren, type Antwort, type Buch, type Fachinhalt, type Fern, type Unterschied, type Zettel } from "../lib/server-abgleich";
@@ -32,7 +32,7 @@ export const INTERNET_AUS = "Das Internet für die App ist aus.", GEAENDERT = "f
 // ---------- Ablage auf diesem Gerät ----------
 type Merk = { /** was dieses Gerät über jeden Eintrag weiß (lib/server-abgleich.ts) */ buch: Buch | null; /** Zählerstand beim letzten Hinlegen: höher kann ihn niemand kennen */ gelegtBis: number; /** Teil → Prüfsumme und Stand dessen, was von hier dort liegt */ gelegt: Record<string, { summe: string; stand: number; am: number; aus?: string }>; /** Kennzeichen der eigenen Zettel: der gültige und der nächste */ marken: string[];
   /** Datei → wie viele Teile, wann hingelegt */ dateien: Record<string, { teile: number; bytes: number; am: number }>; fern: Record<string, { stand: number; zettel: Zettel }>; /** gerät|fach → übernommene Texte */ texte: Record<string, string>; /** Fach auf dem Server; ein anderes nach neuem Verbinden */ fach: string; zuletzt: number; fehler: string; offen: Unterschied[] };
-export type Stand = { /** Portemonnaie-Abgleich ist eingerichtet */ verbunden: boolean; an: boolean; /** Code, der hier gilt oder beim Einschalten gelten wird, wie er angezeigt wird: der, mit dem die Geräte verbunden sind (2.28.156). Leer = noch keiner */ code: string; /** Ein anderes Gerät benutzt für die Briefe einen anderen Code: sein Name */ andererCode: string; laeuft: boolean; text: string; geraete: string[]; zuletzt: number; fehler: string; offen: Unterschied[]; /** noch nicht angekommen bzw. noch hinzulegen */ holen: number; geben: number; /** wartet auf WLAN: so viele Bytes */ wartetWlan: number; /** Gerät, dessen Stand noch nicht ganz da ist */ unvollstaendig: string };
+export type Stand = { /** Portemonnaie-Abgleich ist eingerichtet */ verbunden: boolean; an: boolean; /** Code, der hier gilt oder beim Einschalten gelten wird, wie er angezeigt wird: der, mit dem die Geräte verbunden sind (2.28.156). Leer = noch keiner */ code: string; /** Ein anderes Gerät benutzt für die Briefe einen anderen Code: sein Name */ andererCode: string; laeuft: boolean; text: string; geraete: string[]; zuletzt: number; fehler: string; /** in der Mitteilung angehalten */ angehalten: boolean; /** läuft weiter, auch wenn der Bildschirm ausgeht */ dranbleiben: boolean; offen: Unterschied[]; /** noch nicht angekommen bzw. noch hinzulegen */ holen: number; geben: number; /** wartet auf WLAN: so viele Bytes */ wartetWlan: number; /** Gerät, dessen Stand noch nicht ganz da ist */ unvollstaendig: string };
 const db = (name: string, version: number | undefined, faecherNamen: string[]) => new Promise<IDBDatabase | null>((ja, nein) => { const r = indexedDB.open(name, version); let neu = false; r.onupgradeneeded = () => { if (!faecherNamen.length) { neu = true; r.transaction!.abort(); return; } for (const f of faecherNamen) if (!r.result.objectStoreNames.contains(f)) r.result.createObjectStore(f); }; r.onsuccess = () => ja(r.result); r.onerror = (e) => { if (neu) { e.preventDefault(); ja(null); } else nein(r.error); }; });
 async function tx<T>(store: "merk" | "fern", art: IDBTransactionMode, tun: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> { const d = (await db(NAMEN.merk, 1, ["merk", "fern"]))!; try { return await new Promise<T>((ja, nein) => { const t = d.transaction(store, art), r = tun(t.objectStore(store)); t.oncomplete = () => ja(r.result); t.onerror = t.onabort = () => nein(t.error); }); } finally { d.close(); } }
 const leer = (): Merk => ({ buch: null, gelegtBis: 0, gelegt: {}, marken: [], dateien: {}, fern: {}, texte: {}, fach: "", zuletzt: 0, fehler: "", offen: [] });
@@ -127,7 +127,7 @@ const beantwortet = (a: Antworten, o: Unterschied) => { const w = a[schluesselVo
 async function antwortenRaeumen(id: string, geraet: string, gelesen: Antworten, behalten: ReadonlySet<string>) { const a = await antwortenLesen(id); let n = 0; for (const [k, w] of Object.entries(gelesen)) if (k.endsWith(`|${geraet}`) && !behalten.has(k.slice(0, -geraet.length - 1)) && JSON.stringify(a[k]) === JSON.stringify(w)) { delete a[k]; n++; } if (n) await tippen(antwortKey(id), a); }
 /** Nur solange hier niemand ankommt: ein anderes Gerät, dessen Kennzeichen nicht zu unserem Code passt. */
 async function andererCode(k: Kopplung | null, c: Eigen | null, allein: boolean): Promise<string> { const l = k?.codes || []; if (!allein || !c || !l.length) return ""; const mein = await codeKennzeichen(geltend(k, c)); return l.some((x) => x.kennzeichen === mein) ? "" : l[0].name; }
-export async function stand(handle: FileSystemDirectoryHandle): Promise<Stand> { const id = await kennungVon(handle), [k, m, antworten] = await Promise.all([kopplung(id).catch(() => undefined), merkLesen(id), antwortenLesen(id)]), an = k !== undefined && await istAn(id, k), c = await codeVon(id).catch(() => null); return { verbunden: !!k, an: !!k && !!c && an, code: codeZeigen(geltend(k || null, c)), andererCode: await andererCode(k || null, c, an && !Object.keys(m.fern).length).catch(() => ""), laeuft: !!laeuft, geraete: [...new Set(Object.values(m.fern).map((x) => x.zettel.name))], zuletzt: m.zuletzt, fehler: m.fehler, offen: m.offen.filter((o) => !beantwortet(antworten, o)), ...fortschritt }; }
+export async function stand(handle: FileSystemDirectoryHandle): Promise<Stand> { const id = await kennungVon(handle), [k, m, antworten] = await Promise.all([kopplung(id).catch(() => undefined), merkLesen(id), antwortenLesen(id)]), an = k !== undefined && await istAn(id, k), c = await codeVon(id).catch(() => null); return { verbunden: !!k, an: !!k && !!c && an, code: codeZeigen(geltend(k || null, c)), andererCode: await andererCode(k || null, c, an && !Object.keys(m.fern).length).catch(() => ""), laeuft: !!laeuft, geraete: [...new Set(Object.values(m.fern).map((x) => x.zettel.name))], zuletzt: m.zuletzt, fehler: m.fehler, angehalten, dranbleiben: dienst.aktiv() && arbeitDienst.moeglich(), offen: m.offen.filter((o) => !beantwortet(antworten, o)), ...fortschritt }; }
 /** Einschalten nur nach der Frage, dass alle Geräte mit diesem Code alle Briefe bekommen (Karte). Gilt für die Verbindung von jetzt; ohne Code oder Verbindung bleibt es aus. */
 export async function einschalten(handle: FileSystemDirectoryHandle, an: boolean): Promise<void> { const id = await kennungVon(handle); if (an) { const k = await kopplung(id), c = await codeVon(id), code = geltend(k, c); if (!k || !code) return; if (c?.code !== code || c.bindung !== k.bindung) await codeMerken(id, code, k.bindung, c); await tippen(anKey(id), k.bindung); } else await tippen(anKey(id), false); melden(); if (an) void abgleichen(handle); }
 export async function entscheiden(handle: FileSystemDirectoryHandle, liste: Array<{ o: Unterschied; wahl: Seite }>): Promise<void> { const k = await kennungVon(handle); await tippen(antwortKey(k), { ...(await antwortenLesen(k)), ...Object.fromEntries(liste.map(({ o, wahl }) => [schluesselVon(o), { hier: o.hier, dort: o.dort, wahl }])) }); melden(); await abgleichen(handle); }
@@ -138,10 +138,23 @@ export const neuereNehmen = (handle: FileSystemDirectoryHandle, offen: Unterschi
 
 // ---------- Ablauf ----------
 const allein = <T>(tun: () => Promise<T>): Promise<T> => { const l = (navigator as Navigator | undefined)?.locks; return l ? l.request(NAMEN.sperre, tun) as Promise<T> : tun(); };
-/** Eine Runde; läuft schon eine, folgt danach noch eine. `mobil` = der Mensch hat „trotzdem“ getippt. */
-export function abgleichen(handle: FileSystemDirectoryHandle, o: { mobil?: boolean } = {}): Promise<void> {
+/** EIN Dienst für den ganzen Umzug der Briefe, auf beiden Geräten (2.28.158, Gerätetest 31.12.2026: „dass nicht jeder dann an seinem Handy Stunden sitzt“). Er beginnt, sobald mehr als ein paar Briefe
+ *  offen sind, und bleibt über die Runden stehen, auch wenn gerade auf das andere Gerät gewartet wird; so lange sieht die App alle 15 Sekunden nach. Er endet von selbst, wenn nichts mehr offen ist oder
+ *  sich eine Viertelstunde nichts bewegt (`dienstOffen`). „Anhalten“ in der Mitteilung gilt, bis der Mensch weitermacht oder die App neu öffnet. */
+const dienst = dienstOffen({ art: "abgleich", titel: "Briefe zwischen deinen Geräten" }), NACHSEHEN_MS = 15_000; let angehalten = false, naechste: ReturnType<typeof setTimeout> | undefined, letzterRest = 0;
+const offenZahl = () => fortschritt.holen + fortschritt.geben;
+async function nachDerRunde(handle: FileSystemDirectoryHandle): Promise<void> {
+  clearTimeout(naechste); if (!dienst.aktiv()) return; if (await dienst.angehalten()) { angehalten = true; dienst.ende(); melden(); return; }
+  const rest = offenZahl(); if (fortschritt.wartetWlan) { dienst.ende(); return; } // wartet auf WLAN: nichts wachhalten
+  if (!rest) { dienst.ende(); letzterRest = 0; await arbeitDienst.fertig("Briefe sind abgeglichen", "Auf diesem Gerät ist nichts mehr offen."); return; }
+  if (rest !== letzterRest) { letzterRest = rest; dienst.stand(`${rest === 1 ? "Noch 1 Brief" : `Noch ${rest} Briefe`} · wartet auf das andere Gerät`); }
+  naechste = setTimeout(() => void abgleichen(handle), NACHSEHEN_MS);
+}
+/** Eine Runde; läuft schon eine, folgt danach noch eine. `hand` = der Mensch hat getippt. `mobil` = der Mensch hat „trotzdem“ getippt. */
+export function abgleichen(handle: FileSystemDirectoryHandle, o: { mobil?: boolean; hand?: boolean } = {}): Promise<void> {
+  if (o.hand || o.mobil) angehalten = false; if (angehalten) return laeuft || Promise.resolve();
   if (laeuft) { nochmal = true; return laeuft; }
-  laeuft = allein(() => runde(handle, !!o.mobil)).catch(() => undefined).finally(() => { laeuft = null; fortschritt = { ...fortschritt, text: "" }; melden(); if (nochmal) { nochmal = false; void abgleichen(handle, o); } }); melden(); return laeuft;
+  laeuft = allein(() => runde(handle, !!o.mobil)).catch(() => undefined).finally(() => { laeuft = null; fortschritt = { ...fortschritt, text: "" }; melden(); if (nochmal) { nochmal = false; void abgleichen(handle, o); } else void nachDerRunde(handle); }); melden(); return laeuft;
 }
 const lesen = async (handle: FileSystemDirectoryHandle) => { const r = await akteFuerAbgleich(handle), akte = r.akte as unknown as Akte; return { akte, revision: r.revision, linie: r.linie, ohne: beispielIdsVon(akte as never), register: { linie: r.linie, revision: r.revision, auditLog: akte.auditLog } }; };
 /** Trägt nach, was sich hier geändert hat. Braucht kein Netz: so fällt auch ohne Internet auf, wenn eine ältere Sicherung zurückgeholt wurde. */
@@ -149,7 +162,7 @@ async function buchFuehren(handle: FileSystemDirectoryHandle, m: Merk) { const r
 
 async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): Promise<void> {
   const id = await kennungVon(handle), m = await merkLesen(id), k = await kopplung(id); if (!(await istAn(id, k)) || !k) return; const c = await codeVon(id); if (!c || c.bindung !== k.bindung) return; // ohne Code der App geht kein Brief hinaus
-  const holDienst = dienstOffen({ art: "abgleich", titel: "Briefe kommen vom anderen Gerät" }); let halt = false;
+  let halt = false;
   try {
     await rettungAbwarten(handle); await buchFuehren(handle, m); await merken(id, m); if (internetAus()) throw new Satz(INTERNET_AUS, "aus");
     const b = await bund(k, c.schluessel), sparen = mobileDaten() && !mobilErlaubt && !mobilGemerkt(), da = await liste(b, k); if (m.fach !== b.fach) Object.assign(m, { fach: b.fach, fern: {}, gelegt: {}, dateien: {}, texte: {}, marken: [] });
@@ -182,7 +195,7 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
         const rechne = () => zusammenfuehren(akte, buch, fern, { ohne, antworten, dateiDa: (s) => geholt.has(s) || summenHier.has(s) }); let r = rechne();
         const dort: string[] = []; for (const s of r.will) if (da.has(await teilName(b, `d|${s}|0`))) dort.push(s); const nachSumme = new Map([...fern.e.values()].filter((e) => e.b === "documents").flatMap((e) => summenVon(e.x).map((s) => [s, e.x] as const))), menge = dort.reduce((n, s) => n + Number(nachSumme.get(s)?.sizeBytes || 0), 0);
         if (dort.length && sparen && menge > MOBIL_FREI) fortschritt.wartetWlan += menge;
-        else for (const [i, s] of dort.entries()) { if (geholt.size >= 10 || bytes > 12_000_000) { rest = true; break; } const alle = Math.max(dort.length, [...fern.e.values()].filter((e) => e.b === "documents").length), text = `Holt Briefe: noch ${dort.length - i} von ${alle} …`; sagen(text, { holen: dort.length - i }); if (dort.length > 3) holDienst.start(text); holDienst.stand(text, alle - dort.length + i, alle); if (await holDienst.angehalten()) { halt = true; break; } const x = nachSumme.get(s), f = await holeDatei(b, s, String(x?.originalName || "Datei"), String(x?.mimeType || "")); if (f) { geholt.set(s, f); bytes += f.size; } }
+        else for (const [i, s] of dort.entries()) { if (geholt.size >= 10 || bytes > 12_000_000) { rest = true; break; } const alle = Math.max(dort.length, [...fern.e.values()].filter((e) => e.b === "documents").length), text = `Holt Briefe: noch ${dort.length - i} von ${alle} …`; sagen(text, { holen: dort.length - i }); if (dort.length > 3) dienst.start(text); dienst.stand(text, alle - dort.length + i, alle); if (await dienst.angehalten()) { halt = true; break; } const x = nachSumme.get(s), f = await holeDatei(b, s, String(x?.originalName || "Datei"), String(x?.mimeType || "")); if (f) { geholt.set(s, f); bytes += f.size; } }
         if (geholt.size) r = rechne();
         const lokal = async (s: string): Promise<File | null> => { if (geholt.has(s)) return geholt.get(s)!; for (const d of eigene.values()) { if (d.checksum === s) { const f = await dokumentDateiOderNull(handle, d); if (f && await fileChecksum(f) === s) return f; } if (d.original?.checksum === s) { const f = await originalDatei(handle, d.original).catch(() => null); if (f && await fileChecksum(f) === s) return f; } } return null; };
         const docs = r.akte.documents as unknown as LocalDocument[]; let fehlt = ""; const tresor = r.anders ? await offenerTresor(handle) : null;
@@ -203,7 +216,7 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
       }
       fortschritt.holen = kommt.size; andere.push(fern); if (halt) break;
     }
-    holDienst.ende(); if (halt) { m.zuletzt = Date.now(); m.fehler = ""; await merken(id, m); return; } // in der Mitteilung angehalten: Geholtes ist gespeichert, der Rest kommt beim nächsten Mal
+    if (halt) { m.zuletzt = Date.now(); m.fehler = ""; await merken(id, m); return; } // in der Mitteilung angehalten: Geholtes ist gespeichert, der Rest kommt beim nächsten Mal
     // 5. Eigenen Stand hinlegen: nur geänderte Fächer; nach vier Tagen alles neu, damit es nicht verfällt
     sagen("Legt den eigenen Stand hin …"); const jetzt = await buchFuehren(handle, m), l = lageVon(jetzt.akte, jetzt.ohne), summen: Record<string, string> = {}; let neu = false; await merken(id, m);
     /** `aus` = woran man ohne Lesen erkennt, dass nichts neu ist. Angesagt wird immer die Prüfsumme dessen, was wirklich dort liegt. */
@@ -220,14 +233,14 @@ async function runde(handle: FileSystemDirectoryHandle, mobilErlaubt: boolean): 
     if (!halb.size) for (const [s, e] of Object.entries(m.dateien)) if (!soll.includes(s)) { for (let i = 0; i < e.teile; i++) { const n = await teilName(b, `d|${s}|${i}`), st = da.get(n); if (st !== undefined) await ruf(b, pfad(b, n), { method: "DELETE", token: b.token, stand: st }); } delete m.dateien[s]; } // alle haben sie: Platz machen
     const menge = offen.reduce((n, s) => n + groesse(s), 0);
     if (offen.length && sparen && menge > MOBIL_FREI) sagen("", { geben: offen.length, wartetWlan: fortschritt.wartetWlan + menge });
-    else if (offen.length) await (offen.length > 3 || menge > 5_000_000 ? mitDienst : async (_o: unknown, f: (a: { stand: (t: string, n?: number, g?: number) => void; signal: AbortSignal }) => Promise<void>) => f({ stand: () => undefined, signal: new AbortController().signal }))({ art: "abgleich", titel: "Briefe gehen zum anderen Gerät" }, async (a) => {
+    else if (offen.length) { if (offen.length > 3 || menge > 5_000_000) dienst.start(`Schickt ${offen.length} Briefe`);
       // Höchstens die Hälfte des Platzes: das andere Gerät braucht ihn auch, sonst stünde der Abgleich
       const fenster = Math.min(FENSTER, (b.platz || Infinity) / 2); let blieb = 0, liegt = Object.values(m.dateien).reduce((n, e) => n + e.bytes, 0);
-      for (const [i, s] of offen.entries()) { if (a.signal.aborted || (liegt && liegt + groesse(s) > fenster) || !(await nochAn(id, k))) { blieb += offen.length - i; break; } const text = `Schickt Brief ${i + 1} von ${offen.length} …`; sagen(text, { geben: offen.length - i }); a.stand(text, i, offen.length);
+      for (const [i, s] of offen.entries()) { if (await dienst.angehalten() || (liegt && liegt + groesse(s) > fenster) || !(await nochAn(id, k))) { blieb += offen.length - i; break; } const text = `Schickt Brief ${i + 1} von ${offen.length} …`; sagen(text, { geben: offen.length - i }); dienst.stand(text, i, offen.length);
         const d = docVon.get(s)!, f = d.checksum === s ? await dokumentDateiOderNull(handle, d) : await originalDatei(handle, d.original!).catch(() => null); if (!f || await fileChecksum(f) !== s) { blieb++; continue; /* z. B. Pro-Tresor zu: beim nächsten Mal */ } const teile = await legeDatei(b, s, f, da); m.dateien[s] = { teile, bytes: f.size, am: Date.now() }; liegt += f.size; await merken(id, m); /* sonst räumte sie nach einem Abbruch niemand weg */ }
-      sagen("", { geben: blieb }); });
+      sagen("", { geben: blieb }); }
     m.zuletzt = Date.now(); m.fehler = ""; await merken(id, m);
-  } catch (e) { const s = e instanceof Satz ? e : new Satz(e instanceof Error && e.message.length < 200 ? e.message : "Der Abgleich ist gestört.", "unbekannt"); await merken(id, { ...m, fehler: s.message }); throw s; } finally { holDienst.ende(); }
+  } catch (e) { const s = e instanceof Satz ? e : new Satz(e instanceof Error && e.message.length < 200 ? e.message : "Der Abgleich ist gestört.", "unbekannt"); await merken(id, { ...m, fehler: s.message }); throw s; }
 }
 /** Übernimmt gelesene Texte, die dort neuer sind als hier. Fehlt einer (Pro-Tresor dort zu), bleibt der eigene. Ändert `docs` an Ort und Stelle. */
 async function texteNehmen(handle: FileSystemDirectoryHandle, id: string, m: Merk, g: string, buch: Buch, docs: LocalDocument[], unklar: ReadonlySet<string>): Promise<{ n: number; fertig: Record<string, string> }> {

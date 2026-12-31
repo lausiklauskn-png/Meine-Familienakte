@@ -11,6 +11,7 @@ import { proTresor, proTresorCode, proTresorEinrichtenVerfuegbar, proTresorMeldu
 import { ProTresorWoLiegtWas, PRO_TRESOR_FACH } from "./pro-tresor-hilfe";
 import { eigeneAusserhalb, umzugStarten, useTresorUmzug } from "./tresor-umzug";
 import { TresorBefundZeile } from "./tresor-befund";
+import { Weglegen } from "./weglegen";
 import { readLocalDocumentFile, readLocalVaultData, readProDocumentVault, setProDocumentVault } from "./local-vault";
 import { istProOriginal } from "./pro-tresor";
 import { useResolveActivity } from "./ui-activity";
@@ -194,7 +195,7 @@ export function ProTresorAnschluss({ aktenHandle = null, onChange, onDokumente, 
     {empfehlen && <p className="ui-heading-help" data-pro-ablage-empfehlung><span><strong>Empfohlen:</strong> Neue Originale im Ordner „{PRO_TRESOR_FACH}“ des Tresors.</span><InfoPopover label="Ablage im Tresor erklären" text={`Neue Originale gehen verschlüsselt in den Ordner „${PRO_TRESOR_FACH}“ dieses Pro-Tresors – das ist der eigene Unterordner der Familienakte; nur sie schreibt dort. Vorhandene Akten bleiben, wo sie sind („In den Tresor umziehen“ holt sie nach). Du kannst jederzeit zurückwechseln.`}/></p>}
     {/* Ein Arbeitsplatz (Klaus 03.12.2026): ruhiger Hinweis statt Kasten, Erklärung hinter ⓘ. */}
     {(umzugMoeglich || umzug) && <div className="tresor-umzug" data-tresor-umzug data-umzug-stand={umzug ? (umzug.laeuft ? "laeuft" : umzug.fehler ? "fehler" : "fertig") : "offen"} role="status">
-      {umzug?.laeuft ? <><Fortschritt name="Umzug in den Tresor" n={umzug.n} gesamt={umzug.gesamt} text={umzug.text}/><span>Du kannst das Gerät weglegen.</span></> : <span>{umzug ? umzug.text : aussenText}</span>}
+      {umzug?.laeuft ? <><Fortschritt name="Umzug in den Tresor" n={umzug.n} gesamt={umzug.gesamt} text={umzug.text}/><Weglegen/></> : <span>{umzug ? umzug.text : aussenText}</span>}
       {umzugMoeglich && !umzug?.laeuft && <button type="button" className="button primary" data-tresor-umziehen disabled={busy} onClick={() => void umziehen()}>{stand.status === "gesperrt" ? "Entsperren und umziehen" : "In den Tresor umziehen"}</button>}
       <InfoPopover label="Umzug in den Tresor erklären" text={"Ein Gerät, ein Arbeitsplatz: die Akte arbeitet im Tresor (Ordner „Familienakte“).\n• Jedes Original wird kopiert, zurückgelesen und per Prüfsumme bestätigt.\n• Erst danach stellt die Akte um, immer 25 auf einmal. Endet die App mittendrin, macht der nächste Versuch dort weiter.\n• Was nicht geprüft kopiert werden konnte, bleibt am alten Ort.\n• Der bisherige Aktenordner bleibt, wie er ist – bitte so liegen lassen: dort stehen auch das Verzeichnis der Akte und die Fotos aus dem Tagebuch.\n• Schutz vor Verlust gibt das Backup auf einem anderen Datenträger."}/>
     </div>}

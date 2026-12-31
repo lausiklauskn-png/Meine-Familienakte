@@ -2,6 +2,8 @@
  *  Gestaltung nach Klaus: je Entscheidung ein Block mit Überschrift, Zustand in einer Zeile und nur seinen Knöpfen,
  *  Wahlen als getrennte Felder, höchstens ein Hauptknopf je Block, Seltenes hinter „Mehr“, Erklärungen hinter dem „?“.
  *  Am Handy untereinander, am PC nebeneinander (CSS .entscheid-bloecke). */
+import { Weglegen } from "./weglegen";
+import { arbeitDienst } from "./arbeit-dienst";
 import { sperrKnopf } from "./gesperrt";
 import { AKTE_NEU_OEFFNEN, speicherFehler } from "../lib/speicher-fehler";
 import { Fortschritt } from "./fortschritt";
@@ -284,7 +286,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     <div className="security-card-heading sicherung-kopf"><h2 className={laeuft ? undefined : "sr-only"} data-sicherung-titel>{laeuft ? "Sicherung läuft …" : stufe === "gut" ? "Deine Akte ist sicher" : "Sicherung"}</h2>{!laeuft && satzZeile}<InfoPopover label="Sicherung erklären" text={ZWEITER_ORT_HILFE.wo}/></div>
     {laeuft && <div className="sicherung-ampel entscheid-zustand" role="status" data-zweiter-ort-zustand data-sicherung-laeuft><Fortschritt name="Sicherung" {...(lauf && lauf.prozent !== null ? { n: lauf.prozent, gesamt: 100, kurz: `${lauf.prozent} %` } : { text: lauf?.text || "wird vorbereitet" })}/>
         {lauf && <small className="sicherung-stand" data-sicherung-stand>{lauf.prozent !== null && <span>{lauf.text}</span>}<span>{lauf.teil} von {lauf.teile} · {lauf.wohin}</span></small>}
-        {lauf && <small className="sicherung-stand" data-sicherung-anlassen>Bitte die App offen und den Bildschirm anlassen, bis beides fertig ist.</small>}
+        {lauf && <small className="sicherung-stand" data-sicherung-anlassen>{arbeitDienst.moeglich() ? <Weglegen/> : "Bitte die App offen lassen, bis beides fertig ist."}</small>}
         {fehlt && <p className="sicherung-beheben" role="alert" data-ziel-ausgefallen>{fehlt}</p>}</div>}
     {tresorZu && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-tresor-zu>Pro-Tresor gesperrt – zuerst entsperren.</p>}
     {!kann.ordner ? <p className="sync-message warning" data-zweiter-ort-nicht-hier>{kann.satz}</p> : <>
