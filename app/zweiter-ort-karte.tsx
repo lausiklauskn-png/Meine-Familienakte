@@ -150,7 +150,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   const [modus, setModus] = useState<Modus>("sichern");
   const [pw, setPw] = useState<{ zweck: "einrichten" | "synchron" | "notfall"; handle?: FileSystemDirectoryHandle; vorhanden?: VorhandeneEinrichtung } | null>(null);
   const [notfall, setNotfall] = useState<{ notfall: string; ordner: string; erstellt: string; neu?: ZweiterOrt } | null>(null);
-  const [arbeitsort, setArbeitsort] = useState("");
+  const [arbeitsort, setArbeitsort] = useState(""), [arbeitsortDa, setArbeitsortDa] = useState(false);
   const [mehrereGeraete, setMehrereGeraete] = useState(false);
   const [beheben, setBeheben] = useState<string | null>(null);
   // 2.28.115 Block H (Klaus 10.12.): während der Sicherung zeigte die Karte zugleich „sicher“, „noch keine Sicherung“ und „nicht gelungen“ –
@@ -181,9 +181,10 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
   useEffect(() => { void laden(); const f = () => void laden(); window.addEventListener("familienakte:zweiter-ort", f); return () => window.removeEventListener("familienakte:zweiter-ort", f); }, [laden, akte]); // wird die Akte erst später lesbar, gilt die Ampel neu
   useEffect(() => {
     let lebt = true;
-    if (proTresorVerfuegbar()) void proTresor.zustand().then((s) => { if (lebt && s.ort) setArbeitsort(s.ort); }).catch(() => undefined);
+    const ort = () => { if (proTresorVerfuegbar()) void proTresor.zustand().then((s) => { if (!lebt) return; if (s.ort) setArbeitsort(s.ort); setArbeitsortDa(s.status === "offen" || s.status === "gesperrt"); }).catch(() => { if (lebt) setArbeitsortDa(false); }); };
+    ort(); window.addEventListener("familienakte:pro-tresor", ort);
     void Promise.all([paketPartnerAlle().catch(() => []), gemerkteLaufwerke().catch(() => [])]).then(([p, l]) => { if (lebt) setMehrereGeraete(abgleichZeigenErzwungen() || p.length + l.length > 0); });
-    return () => { lebt = false; };
+    return () => { lebt = false; window.removeEventListener("familienakte:pro-tresor", ort); };
   }, []);
   // „Beheben“ aus der Meldung oder der Einrichten-Leiste: nach dem Sprung hierher den nächsten Knopf hervorheben und daneben sagen, was zu tun ist.
   useEffect(() => {
@@ -291,7 +292,7 @@ export function ZweiterOrtKarte({ akte, appVersion, busy, onBusy, onNotice, onDr
     {tresorZu && !laeuft && <p className="sicherung-beheben" role="status" data-sicherung-tresor-zu>Pro-Tresor gesperrt – zuerst entsperren.</p>}
     {!kann.ordner ? <p className="sync-message warning" data-zweiter-ort-nicht-hier>{kann.satz}</p> : <>
       <dl className="sicherung-orte">
-        <div data-sicherung-hier><dt>Hier arbeitest du</dt><dd>{arbeitsort ? <Ort ort={arbeitsort}/> : hier || "noch kein Tresor gewählt"}</dd></div>
+        <div data-sicherung-hier><dt>Hier arbeitest du</dt><dd>{arbeitsort ? <Ort ort={arbeitsort} da={arbeitsortDa}/> : hier || "noch kein Tresor gewählt"}</dd></div>
         <div data-sicherung-wohin><dt>Hierhin wird gesichert</dt><dd>{z ? <><Ort ort={z.ort} sonst={z.name} dazu={z.fest ? BACKUP_ORDNER : ""}/> · {z.verschluesselt ? "verschlüsselt" : "lesbar"}{z.modus === "synchron" ? " · synchron" : ""}</> : "noch nicht gewählt"}</dd></div>
       </dl>
       {gleicherTraeger && <p className="sicherung-beheben" role="status" data-gleicher-traeger>Achtung: Akte und Sicherung liegen auf demselben Datenträger. Geht er kaputt oder verloren, ist beides weg. Bitte einen anderen Speicher wählen.</p>}
