@@ -490,7 +490,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
       {verbunden && <div className="button-row">
         <button type="button" className="button primary" disabled={Boolean(busy) || !vaultHandle} onClick={() => void jetztAbgleichen()} data-kalender-abgleichen>{einst!.anbieter === "ics" ? <><Download size={16}/> Kalenderdatei ausgeben</> : !zugangDa && einst!.anbieter !== "geraet" ? <><LogIn size={16}/> Neu anmelden und abgleichen</> : <><RefreshCw size={16}/> Jetzt abgleichen</>}</button>
         <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => void trennen()} data-kalender-trennen><Link2Off size={16}/> Trennen</button>
-        {einst!.anbieter === "geraet" && <button type="button" className="button secondary" disabled={Boolean(busy) || !vaultHandle} onClick={() => void doppelteSuchen()} data-kalender-doppelte-suchen>Doppelte im Kalender suchen</button>}
+        {einst!.anbieter === "geraet" && <button type="button" className="button secondary" aria-busy={busy === "doppelte" || undefined} onClick={() => { if (!busy) void doppelteSuchen(); }} data-kalender-doppelte-suchen>Doppelte im Kalender suchen</button>}
       </div>}
       {busy && <LaufAnzeige lauf={lauf || { text: busy === "abgleich" ? "Kalender wird abgeglichen" : "Bitte warten" }}/>}
     </div>
