@@ -8,8 +8,9 @@
  *    beim Einlesen übersprungen – sie kommen ja aus der Akte.
  *  Reine Rechnung ohne Netz und ohne Dateizugriff. */
 import type { FamilyRecordUnion } from "./family-data-model.ts";
-import { kalenderFelder, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
-import { schonDa, terminSchluessel } from "./kalender-doppelte.ts";
+import { geholterTermin, kalenderFelder, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
+import { mitVermerk } from "./kalender-geraet.ts";
+import { lebenderTermin, schonDa, terminSchluessel } from "./kalender-doppelte.ts";
 import { erledigtTreffer, type ErledigtMerker } from "./kalender-erledigt.ts";
 
 export type FremdTermin = {
@@ -159,6 +160,9 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
       if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) plan.push({ art: "eigener", eintragId: t.eintragId }); continue; }
       const felder = felderAus(t), s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
       // 2.28.122: schon erledigt/archiviert/gelöscht (auch über einen anderen Anbieter, mit neuer Kennung oder geändertem Titel) → nie neu
+      // 2.28.157: archiviert heißt „im Kalender gelöscht“. Steht er hier noch im Kalender und fehlt nur seine Nummer, hat ihn ein anderes Gerät unter einer fremden Nummer nicht gefunden: er gilt wieder.
+      const lebt = s && !(globalThis as { __nummernAlt?: boolean }).__nummernAlt ? ohneVersetzte.find((r) => r.status === "archiviert" && !geloescht(r) && geholterTermin(r) && !kalenderFelder(r).kalenderQuelle && terminSchluessel(lokaleFelder(r).title, lokaleFelder(r).dueAt, lokaleFelder(r).dueTime) === s) : undefined;
+      if (lebt && !ohneVersetzte.some((r) => lebenderTermin(r) && terminSchluessel(lokaleFelder(r).title, lokaleFelder(r).dueAt, lokaleFelder(r).dueTime) === s)) { plan.push({ art: "doppelt", recordId: lebt.id, termin: t, felder }); continue; }
       const fertig = erledigtTreffer(ohneVersetzte, optionen.erledigt?.filter((m) => !versetzt.has(m.id)), anbieter, t, felder, optionen);
       if (fertig) { plan.push({ art: "erledigt", recordId: fertig.recordId, termin: t, felder }); continue; }
       const vorhanden = schonDa(ohneVersetzte, felder.title, felder.dueAt, felder.dueTime);
@@ -183,7 +187,7 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
 }
 
 export function quelleAus(t: FremdTermin, anbieter: KalenderAnbieter, felder: TerminFelder, kalenderName?: string): KalenderQuelle {
-  return { anbieter, kalenderId: t.kalenderId, eintragId: t.eintragId, stand: fremdStand(t), standLokal: lokalStand(felder), am: new Date().toISOString(), kalenderName: kalenderName || null };
+  return mitVermerk({ anbieter, kalenderId: t.kalenderId, eintragId: t.eintragId, stand: fremdStand(t), standLokal: lokalStand(felder), am: new Date().toISOString(), kalenderName: kalenderName || null });
 }
 export function einleseZaehlung(plan: EinleseSchritt[]) {
   const z: Record<"anlegen" | "aendern" | "archivieren" | "konflikte" | "gleich" | "eigene" | "doppelt" | "ergaenzen" | "erledigt", number> & { still?: number } = { anlegen: 0, aendern: 0, archivieren: 0, konflikte: 0, gleich: 0, eigene: 0, doppelt: 0, ergaenzen: 0, erledigt: 0 };

@@ -4,6 +4,7 @@
 import { KALENDER_KONTEN } from "../lib/kalender-konten";
 import { geraetEreignis, googleEreignis, graphEreignis, type KalenderAnbieter, type KalenderEintrag } from "../lib/kalender";
 import type { FremdTermin } from "../lib/kalender-einlesen";
+import type { ImKalender } from "../lib/kalender-nummern";
 import { FARBEN } from "../lib/kalender-ansicht";
 
 export type KalenderInfo = { id: string; name: string; konto?: string; haupt?: boolean };
@@ -58,8 +59,13 @@ export interface Anbieter {
   verbinden(): Promise<{ konto?: string }>;
   kalender(): Promise<KalenderInfo[]>;
   schreiben(kalenderId: string, eintrag: KalenderEintrag, eintragId?: string): Promise<string>;
-  entfernen(kalenderId: string, eintragId: string): Promise<void>;
+  /** `kennungen` (Gerätekalender): trägt der Eintrag die Kennung einer anderen Frist oder App, bleibt er stehen. */
+  entfernen(kalenderId: string, eintragId: string, kennungen?: string[]): Promise<void>;
   trennen(): Promise<void>;
+  /** Gerätekalender: was steht dort unter diesen Nummern? Ändert nichts. Fehlende Nummern fehlen in der Antwort. */
+  nachsehen?(nummern: string[]): Promise<Map<string, ImKalender>>;
+  /** Gerätekalender: hat ein anderes Gerät am selben Konto genau DIESE Frist schon eingetragen? Erkannt nur an ihrer Kennung, nie an Titel und Zeit. `gleich` = Titel und Beginn stimmen. */
+  finden?(kalenderId: string, eintrag: KalenderEintrag): Promise<Array<{ eintragId: string; gleich: boolean }>>;
   /** Nach dem Neustart: ohne Rückfrage feststellen, ob der Zugang noch gilt (Gerät: Recht noch erteilt). */
   wiederaufnehmen?(): Promise<boolean>;
   /** Stufe D: Termine eines Kalenders lesen. `stand` ist der Merker des letzten Lesens (Google syncToken, Microsoft deltaLink);
@@ -99,8 +105,24 @@ const geraet: Anbieter = {
     if (!r?.eintragId) throw new KalenderFehler("FA_KALENDER_SCHREIBEN", fehlerText.FA_KALENDER_SCHREIBEN);
     return r.eintragId;
   },
-  async entfernen(_kalenderId, eintragId) { await geraetPlugin()?.entfernen({ eintragId }).catch((g) => { throw alsFehler(g); }); },
+  async entfernen(_kalenderId, eintragId, kennungen) { await geraetPlugin()?.entfernen({ eintragId, ...(kennungen ? { kennungen } : {}) }).catch((g) => { throw alsFehler(g); }); },
   async trennen() { geraetErlaubt = false; },
+  async nachsehen(nummern) {
+    const p = geraetPlugin(); if (!p?.nachsehen) throw new KalenderFehler("plattform", "Diese Android-App kann den Gerätekalender noch nicht prüfen (Fassung aktualisieren).");
+    const aus = new Map<string, ImKalender>();
+    for (let i = 0; i < nummern.length; i += 200) {
+      const r = await p.nachsehen({ nummern: nummern.slice(i, i + 200) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ nummer: string; kalenderId: string; titel?: string; beginn: number; ende?: number; ganztags?: boolean; beschreibung?: string; uid?: string }> };
+      if (!Array.isArray(r?.termine)) throw new KalenderFehler("FA_KALENDER_LESEN", fehlerText.FA_KALENDER_LESEN);
+      const wann = (ms: number, ganz?: boolean) => { const s = new Date(ms).toISOString(); return ganz ? s.slice(0, 10) : s; };
+      for (const t of r.termine) aus.set(String(t.nummer), { kalenderId: String(t.kalenderId), titel: t.titel || "", beginn: wann(t.beginn, t.ganztags), ende: t.ende ? wann(t.ende, t.ganztags) : null, ganztags: !!t.ganztags, beschreibung: t.beschreibung || "", uid: t.uid || "" });
+    }
+    return aus;
+  },
+  async finden(kalenderId, eintrag) {
+    const p = geraetPlugin(); if (!p?.finden || !eintrag.kennungen?.length) return [];
+    const r = await p.finden({ kalenderId, kennungen: eintrag.kennungen, beginn: Date.parse(eintrag.beginn) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ eintragId: string; titel?: string; beginn?: number }> } | null;
+    return (r?.termine || []).map((t) => ({ eintragId: String(t.eintragId), gleich: t.titel === eintrag.titel && t.beginn === Date.parse(eintrag.beginn) }));
+  },
   async wiederaufnehmen() {
     const r = await geraetPlugin()?.zustand().catch(() => null) as { erlaubt?: boolean } | null;
     geraetErlaubt = Boolean(r?.erlaubt);
