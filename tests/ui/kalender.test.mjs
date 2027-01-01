@@ -43,14 +43,14 @@ try {
   // ---------- Browser mit Google ----------
   const context = await browser.newContext({ ...DESKTOP, timezoneId: "Europe/Berlin", acceptDownloads: true });
   await context.addInitScript(anmeldung);
-  const google = { neu: [], geaendert: [], geloescht: [], fehler: false, n: 0 };
+  const google = { neu: [], geaendert: [], geloescht: [], fehler: false, n: 0, da: {}, fremd: "" };
   await context.route("https://www.googleapis.com/calendar/v3/**", async (route) => {
     const r = route.request(), url = new URL(r.url());
     if (r.headers().authorization !== "Bearer probe-zugang") return route.fulfill({ status: 401, body: "{}" });
     if (url.pathname.endsWith("/calendarList")) return route.fulfill({ json: { items: [{ id: "primary", summary: "Familie", primary: true }, { id: "arbeit@group", summary: "Arbeit" }] } });
-    if (r.method() === "POST") { if (google.fehler) return route.fulfill({ status: 500, body: "{}" }); const body = r.postDataJSON(); google.neu.push({ kalender: url.pathname.split("/")[4], body }); return route.fulfill({ json: { id: `ev${++google.n}` } }); }
+    if (r.method() === "POST") { if (google.fehler) return route.fulfill({ status: 500, body: "{}" }); const body = r.postDataJSON(); google.neu.push({ kalender: url.pathname.split("/")[4], body }); const id = `ev${++google.n}`; google.da[id] = body; return route.fulfill({ json: { id } }); }
     if (r.method() === "PATCH") { google.geaendert.push(url.pathname.split("/").pop()); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
-    if (r.method() === "GET" && url.pathname.includes("/events/")) return route.fulfill(google.geloescht.includes(url.pathname.split("/").pop()) ? { status: 410, body: "{}" } : { json: { id: url.pathname.split("/").pop(), status: "confirmed" } });
+    if (r.method() === "GET" && url.pathname.includes("/events/")) return route.fulfill(google.geloescht.includes(url.pathname.split("/").pop()) ? { status: 410, body: "{}" } : { json: { ...(google.fremd === url.pathname.split("/").pop() ? { summary: "Mein eigener Termin", description: "Meine eigene Notiz" } : google.da[url.pathname.split("/").pop()]), id: url.pathname.split("/").pop(), status: "confirmed" } });
     if (r.method() === "DELETE") { google.geloescht.push(url.pathname.split("/").pop()); return route.fulfill({ status: 204 }); }
     return route.fulfill({ status: 404, body: "{}" });
   });
@@ -160,6 +160,16 @@ try {
     if (!(google.geloescht[0] === "ev1" && !(r.data.kalender || []).length)) console.log("   ↳", await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes("kalender")).map(([, v]) => v).join(" ")));
     if (!(google.geloescht[0] === "ev1" && !(r.data.kalender || []).length)) throw new Error(`gelöscht ${JSON.stringify(google.geloescht)} · Status ${r.status} · ${JSON.stringify(r.data.kalender)} · Einst ${await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes("kalender")).map(([, v]) => v).join(" "))}`);
     return true;
+  });
+  await step("Steht unter der gemerkten Nummer ein Eintrag, der nicht von der App ist, löscht sie ihn nie (2.28.164); GEGEN=loeschen → rot", async () => {
+    const vor = google.neu.length; await neueFrist(page, "Gartentor streichen (erfunden)", "2026-11-25"); for (let i = 0; i < 40 && google.neu.length === vor; i++) await page.waitForTimeout(150); const nr = `ev${google.n}`; for (let i = 0; i < 40 && !(await register(page)).some((x) => (x.data?.kalender || []).some((z) => z.eintragId === nr)); i++) await page.waitForTimeout(150);
+    google.fremd = nr; await page.evaluate((g) => { globalThis.__loeschtAlles = g; }, process.env.GEGEN === "loeschen");
+    const eintrag = page.locator("article", { hasText: "Gartentor streichen (erfunden)" }).first();
+    for (const filter of ["Offen", "Bald fällig", "Überfällig"]) { await page.locator("button.schedule-filter", { hasText: filter }).click(); if (await eintrag.waitFor({ timeout: 1500 }).then(() => true, () => false)) break; }
+    await eintrag.locator("[data-termin-erledigt]").click();
+    if (await page.locator(".page-dialog").waitFor({ timeout: 3000 }).then(() => true, () => false)) await page.locator(".page-dialog button", { hasText: "Ja, fortfahren" }).click();
+    let r; for (let i = 0; i < 60; i++) { r = (await register(page)).find((x) => x.data?.title === "Gartentor streichen (erfunden)"); if (!(r.data.kalender || []).length) break; await page.waitForTimeout(150); }
+    const ok = !(r.data.kalender || []).length && !google.geloescht.includes(nr); google.fremd = ""; return ok ? true : (console.log("   ↳", JSON.stringify(r.data.kalender), google.geloescht), false);
   });
   await step("Fehler beim Anbieter: Grund sichtbar, Frist bleibt gespeichert", async () => {
     google.fehler = true;

@@ -6,7 +6,7 @@ import { geraetEreignis, googleEreignis, graphEreignis, type KalenderAnbieter, t
 import type { FremdTermin } from "../lib/kalender-einlesen";
 import type { ImKalender } from "../lib/kalender-nummern";
 import { FARBEN } from "../lib/kalender-ansicht";
-import { kalenderApp } from "../lib/kalender-geraet";
+import { kalenderApp, unserEintrag } from "../lib/kalender-geraet";
 
 export type KalenderInfo = { id: string; name: string; konto?: string; haupt?: boolean };
 export type AnbieterZustand = { bereit: true } | { bereit: false; grund: string; art: "einrichtung" | "plattform" | "internet" };
@@ -259,6 +259,7 @@ async function apiJson<T>(art: "google" | "microsoft", url: string, init: Reques
   return antwort.status === 204 ? ({} as T) : antwort.json() as Promise<T>;
 }
 
+const loeschtAlles = () => !!(globalThis as { __loeschtAlles?: boolean }).__loeschtAlles; // nur Gegenprobe
 /**
  * Löschen antwortet mit 204 ohne Inhalt. Der Internetschalter (native-network.js, byte-gleich aus Private Brain Pro) baut
  * jede Antwort neu und scheitert an 204; der Aufruf meldet dann „nicht erreichbar“, obwohl gelöscht wurde. Darum wird nach
@@ -318,6 +319,11 @@ const google: Anbieter = {
   },
   async entfernen(kalenderId, eintragId) {
     const url = `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events/${encodeURIComponent(eintragId)}`;
+    // Erst nachsehen: gelöscht wird nur, was diese App selbst eingetragen hat (wie beim Gerätekalender). Ein Eintrag des Nutzers bleibt stehen, nur die Verbindung fällt weg.
+    const da = await api("google", url); if (da.status === 404 || da.status === 410) return;
+    if (!da.ok) throw new KalenderFehler(`http-${da.status}`, `Der Kalender hat abgelehnt (${da.status}).`);
+    const e = (await da.json()) as { status?: string; description?: string; extendedProperties?: { private?: Record<string, string> } };
+    if (e.status === "cancelled" || !(unserEintrag(e.description, e.extendedProperties?.private?.familienakte) || loeschtAlles())) return;
     const r = await loeschen("google", url, async () => { const g = await api("google", url); return g.status === 404 || g.status === 410 || (g.ok && ((await g.json()) as { status?: string }).status === "cancelled"); });
     if (r && !r.ok && r.status !== 404 && r.status !== 410) throw new KalenderFehler(`http-${r.status}`, `Der Kalender hat abgelehnt (${r.status}).`);
   },
@@ -381,6 +387,10 @@ const microsoft: Anbieter = {
   },
   async entfernen(_kalenderId, eintragId) {
     const url = `${GRAPH}/me/events/${encodeURIComponent(eintragId)}`;
+    const da = await api("microsoft", `${url}?$select=id,body,transactionId`); if (da.status === 404) return;
+    if (!da.ok) throw new KalenderFehler(`http-${da.status}`, `Der Kalender hat abgelehnt (${da.status}).`);
+    const e = (await da.json()) as { body?: { content?: string }; transactionId?: string | null };
+    if (!(unserEintrag(e.body?.content, e.transactionId) || loeschtAlles())) return;
     const r = await loeschen("microsoft", url, async () => (await api("microsoft", `${url}?$select=id`)).status === 404);
     if (r && !r.ok && r.status !== 404) throw new KalenderFehler(`http-${r.status}`, `Der Kalender hat abgelehnt (${r.status}).`);
   },

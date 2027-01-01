@@ -22,4 +22,6 @@ export function herkunft(beschreibung: string | null | undefined): "eigen" | "an
 }
 /** Ein Eintrag dieser App oder einer vor 2.28.163 */
 export const eigenOderAlt = (beschreibung: string | null | undefined) => { const h = herkunft(beschreibung); return h === "eigen" || h === "alt"; };
+/** Darf diese App den Eintrag bei Google oder Outlook löschen? Nur, wenn er von ihr kommt: ihr Satz in der Beschreibung oder ihr Merkmal am Eintrag (bleibt, auch wenn jemand die Beschreibung ändert). Trägt er den Satz einer anderen App, nie. */
+export const unserEintrag = (beschreibung: string | null | undefined, merkmal?: string | null) => { const h = herkunft(beschreibung); return h !== "andere" && (h !== null || /familienakte$/i.test(merkmal || "")); };
 export const mitVermerk = <T extends { anbieter: string; geraet?: string }>(z: T): T => (z.anbieter === "geraet" && dieses ? { ...z, geraet: dieses } : z);

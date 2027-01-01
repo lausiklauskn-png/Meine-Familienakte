@@ -240,4 +240,14 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   gruen("Geholtes heißt „Termin“: vorbei statt überfällig, mehrtägig bis zum letzten Tag, nicht unter „Als Nächstes“; die eigene Frist bleibt eine – Gegenprobe alter Stand");
 }
 
+// Löschen bei Google und Outlook: nur, was die App selbst eingetragen hat (2.28.164, Fund HS-WPP; „privat“ ist ein neuer Anlass zum Löschen)
+{
+  const g = await import("../lib/kalender-geraet.ts"), e = k.kalenderEintrag(frist("FRIST-1", { title: "Erfunden", dueAt: "2027-03-04", dueTime: "10:00" }), { vorgabe: [] }), go = k.googleEreignis(e), ms = k.graphEreignis(e);
+  assert.equal(g.unserEintrag(go.description, null), true); assert.equal(g.unserEintrag(`<html><body>${ms.body.content}</body></html>`, null), true);
+  assert.equal(g.unserEintrag("vom Nutzer umgeschrieben", go.extendedProperties.private.familienakte), true); assert.equal(g.unserEintrag("", ms.transactionId), true);
+  for (const [b, m] of [["Meine eigene Notiz", null], ["", ""], [null, undefined], ["Notiz", "4f1c-outlook-9a"]]) assert.equal(g.unserEintrag(b, m), false);
+  assert.equal(g.unserEintrag("Aus der Familienakte (FRIST-9). Aus Private Brain", go.extendedProperties.private.familienakte), false);
+  gruen("Löschen bei Google und Outlook: eigener Satz oder eigenes Merkmal, sonst bleibt der Eintrag; der einer anderen App immer");
+}
+
 console.log(`\nKalender einlesen: ${n} Proben grün.`);

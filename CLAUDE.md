@@ -77,6 +77,7 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - Nicht am Gerät, nicht der echte Server.
 
 ## Geräte verbinden mit QR-Code (2.28.164, Klaus 01.01.2027)
+- **Löschen bei Google und Outlook (2.28.164):** vorher nachsehen; gelöscht wird nur, was die App selbst eingetragen hat (`unserEintrag`: eigener Satz oder Merkmal am Eintrag). Sonst bleibt der Eintrag, nur die Verbindung fällt weg. Gegenprobe `GEGEN=loeschen` in `tests/ui/kalender.test.mjs`. Outlook ist nur gerechnet, nicht gegen einen Dienst geprüft (noch nicht eingerichtet).
 
 - Ablauf und Schlüssel in `lib/verbinden-qr.ts` (rein, für alle Apps gleich; Arten `akten`, `kueche`, `buecher`, `notizblock` treffen sich nie), Fenster `app/verbinden-qr.tsx`, QR-Erzeuger `lib/qr/` (uqr, MIT, unverändert, `HERKUNFT.json`), Leser jsQR. Serverteil: Datei-Post `treffen.mjs` (nur Arbeitsspeicher, ungescannt drei, sonst zehn Minuten).
 - **⛔ Im Bild steht nur ein gewürfelter Schlüssel.** Der Zugang wird erst nach der Wahl am gebenden Gerät überhaupt gelesen: dort die vier Ziffern vom anderen Gerät abtippen (ein Versuch), dann „Mein Gerät: alles“ oder „Nur Portemonnaie“. Nichts ist vorgewählt, denn zwei Menschen können sich ein Portemonnaie teilen. **Auch das nehmende Gerät bestätigt die Zahl** („Hast du eben am … diese Zahl eingetippt?“): wer das Bild fotografiert und schneller ist, bekäme sonst dessen Briefe. Das gebende Gerät schaltet seine Briefe erst nach dem Ja des anderen ein.
