@@ -8,7 +8,7 @@
  *    beim Einlesen übersprungen – sie kommen ja aus der Akte.
  *  Reine Rechnung ohne Netz und ohne Dateizugriff. */
 import type { FamilyRecordUnion } from "./family-data-model.ts";
-import { geholterTermin, kalenderFelder, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
+import { fristKennungen, geholterTermin, istTermin, kalenderFelder, kennungAus, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
 import { mitVermerk } from "./kalender-geraet.ts";
 import { lebenderTermin, schonDa, terminSchluessel } from "./kalender-doppelte.ts";
 import { erledigtTreffer, type ErledigtMerker } from "./kalender-erledigt.ts";
@@ -35,7 +35,7 @@ export type EinleseSchritt =
   | { art: "gleich"; recordId: string }
   /** Brief 2026-12-08 Punkt 18: schon geholter Termin ohne „bis“/Ende-Uhrzeit, der Kalender hat eins – nur diese Felder nachtragen. */
   | { art: "ergaenzen"; recordId: string; termin: FremdTermin; felder: TerminFelder }
-  | { art: "eigener"; eintragId: string }
+  | { art: "eigener"; eintragId: string; /** steht hier in keiner Frist: ein anderes Gerät (oder die Schwester-App) hat ihn eingetragen */ woanders?: true }
   /** Klaus 03.12.2026: gleicher Termin (Titel, Tag, Uhrzeit) liegt schon in der Akte oder kam im selben Lauf schon – nicht noch einmal anlegen.
    *  recordId = der vorhandene Termin (bekommt die Herkunft, wenn er noch keine hat); null = im selben Lauf schon dabei. */
   | { art: "doppelt"; recordId: string | null; termin: FremdTermin; felder: TerminFelder }
@@ -143,6 +143,7 @@ function umhaengen(records: FamilyRecordUnion[], termine: FremdTermin[], anbiete
 export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean; erledigt?: ErledigtMerker[]; heute?: string; /** 2.28.143: ein Lauf über mehrere Kalender teilt sich, was er schon anlegt */ geplant?: Set<string> } = {}): EinleseSchritt[] {
   const plan: EinleseSchritt[] = [];
   const geplant = optionen.geplant || new Set<string>();
+  let kennungen: Set<string> | null = null; const bekannt = () => (kennungen ??= new Set(records.filter((r) => istTermin(r) && !geloescht(r)).flatMap((r) => fristKennungen(r))));
   const quelle = new Map<string, FamilyRecordUnion>();
   for (const r of records) {
     const q = kalenderFelder(r).kalenderQuelle; if (!q || q.anbieter !== anbieter) continue;
@@ -157,7 +158,7 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
     if (u) { plan.push({ art: "umhaengen", termin: t, ...u }); continue; }
     if (da && t.geloescht && umgehaengt.has(da.id)) continue; // dieselbe Frist steht unter neuer Kennung im Kalender
     if (!da) {
-      if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) plan.push({ art: "eigener", eintragId: t.eintragId }); continue; }
+      if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) { const k = kennungAus(t.beschreibung || ""); plan.push({ art: "eigener", eintragId: t.eintragId, ...(k && !bekannt().has(k) ? { woanders: true as const } : {}) }); } continue; }
       const felder = felderAus(t), s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
       // 2.28.122: schon erledigt/archiviert/gelöscht (auch über einen anderen Anbieter, mit neuer Kennung oder geändertem Titel) → nie neu
       // 2.28.157: archiviert heißt „im Kalender gelöscht“. Steht er hier noch im Kalender und fehlt nur seine Nummer, hat ihn ein anderes Gerät unter einer fremden Nummer nicht gefunden: er gilt wieder.

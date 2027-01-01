@@ -31,6 +31,9 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   ], "google", { heute: "2026-11-15" });
   assert.deepEqual(plan.map((s) => s.art), ["eigener", "anlegen", "eigener", "eigener", "eigener"]);
   assert.equal(plan[1].felder.title, "Elternabend");
+  // 2.28.162: was ein anderes Gerät eingetragen hat, wird nicht geholt, aber gezählt
+  const dort = { ...eigen, id: "FRI-000077", createdAt: "2026-11-01T00:00:00Z" }, mit = (r) => termin("g7", "x", "2026-11-28T18:00:00Z", { beschreibung: `Aus der Familienakte (FRI). Kennung ${k.fristKennungen(r)[0]}` });
+  assert.equal(e.einlesePlan([eigen], [mit(dort)], "google")[0].woanders, true); assert.equal(e.einlesePlan([eigen], [mit(eigen)], "google")[0].woanders, undefined);
   gruen("Neuer fremder Termin wird angelegt; eigene Einträge (Zuordnung, UID, Beschreibung, Vermerk) und gelöschte Unbekannte übersprungen");
 }
 

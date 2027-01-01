@@ -265,6 +265,16 @@ try {
     const g = (await pa.evaluate(() => window.__geraet.geschrieben))[0];
     return Boolean(g) && g.kalenderId === "7" && g.titel === "Elternabend Schule (erfunden)" && g.beginn === Date.parse("2026-11-26T13:30:00Z") && g.zeitzone === "Europe/Berlin" && JSON.stringify(g.erinnerungen) === "[10080,7200,2880,1440,330]";
   });
+  await step("Android nimmt das Recht weg (2.28.162): oben steht, dass der Termin wartet; „Erlauben“ trägt ihn nach, ⟳ meldet nie „abgeglichen“", async () => {
+    await pa.reload({ waitUntil: "networkidle" }); await ready(pa); await footer(pa, "Fristen und Aufgaben"); // die gestellte Hülle hat nach dem Neuladen kein Recht mehr
+    await neueFrist(pa, "Zahnarzt ohne Recht (erfunden)", "2027-03-04");
+    const h = pa.locator("[data-kalender-anmelde-hinweis]"); await h.waitFor({ timeout: 8000 }); const text = (await h.innerText()).replace(/\s+/g, " "), vorher = await pa.evaluate(() => window.__geraet.geschrieben.length);
+    await h.locator("[data-kalender-neu-anmelden]").click();
+    for (let i = 0; i < 40 && !(await pa.evaluate(() => window.__geraet.geschrieben.some((x) => /ohne Recht/.test(x.titel)))); i++) await pa.waitForTimeout(150);
+    await h.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+    const da = await pa.evaluate(() => window.__geraet.geschrieben.filter((x) => /ohne Recht/.test(x.titel)).length), weg = await h.count() === 0;
+    const ok = /1 Termin wartet auf den Kalender „familie@beispiel\.de“/.test(text) && /Android erlaubt es der App gerade nicht/.test(text) && vorher === 0 && da === 1 && weg; if (!ok) console.log("   ↳", text, vorher, da, weg); return ok;
+  });
   check(errA.filter((e) => !/Failed to load resource/.test(e)).length === 0, "Android: keine Seitenfehler", errA.join(" | "));
   await ctxA.close();
 } finally { await browser.close(); await app.stop(); }

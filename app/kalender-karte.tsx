@@ -44,14 +44,18 @@ export function kalenderFragenOeffnen(v?: EinleseVorschau) { if (v) offeneFragen
 
 /** ⟳ (Startseite, Kalender): Akte → Kalender abgleichen und Termine holen, sofort. Bei Unterschieden öffnen die Fragen direkt.
  *  null = kein Kalender verbunden oder angemeldet (dann nichts zu tun). */
+/** Offene Termine ohne Haken (vor dem Verbinden angelegt) gehen nie hinaus; „abgeglichen“ allein täuschte darüber hinweg (Klaus 01.01.2027, 2.28.162). */
+const fehltHinweis = (records: FamilyRecordUnion[]) => { const n = records.filter((r) => istTermin(r) && !["erledigt", "zurückgestellt", "archiviert"].includes(r.status) && r.data.dueAt && kalenderFelder(r).kalenderEintragen === undefined && !erkanntStand(r.data)).length; return n ? ` ${n} ${n === 1 ? "offener Termin steht" : "offene Termine stehen"} noch nicht im Kalender: unter „Kalender verbinden“ auf „Einmal alle offenen eintragen“ tippen.` : ""; };
+const RUHT = "Der Kalender wartet: In der Akte fehlen noch Einträge. Erst „Zurückholen“, dann geht es weiter.";
 export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Promise<{ text: string; fehler?: boolean } | null> {
   const roh = kalenderEinstLesen(); if (!roh || roh.anbieter === "ics") return null;
   const einst = mitHolenVorgabe(roh); if (einst !== roh) kalenderEinstSchreiben(einst);
   const a = ANBIETER[einst.anbieter];
-  if (!a.zustand().bereit || !a.verbunden()) return null;
+  if (!a.zustand().bereit) return null;
+  if (!a.verbunden() && !(await a.wiederaufnehmen?.())) { if (!offeneSchritte((await readLocalVaultData(vaultHandle)).records, [], einst)) return null; return { text: einst.anbieter === "geraet" ? "Kalender nicht abgeglichen: Android erlaubt es der App gerade nicht. Oben im Kalender auf „Erlauben“ tippen." : "Kalender nicht abgeglichen: Die Anmeldung ist abgelaufen. Oben im Kalender auf „Neu anmelden“ tippen.", fehler: true }; }
   return exklusiv(async () => {
     const frisch = await readLocalVaultData(vaultHandle);
-    const r = await kalenderAbgleichen(vaultHandle, frisch.records, frisch.relations, einst);
+    const r = await kalenderAbgleichen(vaultHandle, frisch.records, frisch.relations, einst); if (r.ruht) return { text: RUHT, fehler: true };
     let geholt = "";
     if (einst.einlesen?.an && einst.einlesen.kalender.length) {
       const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
@@ -60,7 +64,7 @@ export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Pro
       else if (v.fehler.length) return { text: `Kalender holen: ${v.fehler[0]}`, fehler: true };
     }
     if (r.fehler.length) return { text: `Kalender: ${r.fehler[0]}`, fehler: true };
-    return { text: `Kalender abgeglichen${r.angelegt + r.geaendert + r.entfernt ? ` (${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt)` : ""}.${geholt}` };
+    return { text: `Kalender abgeglichen${r.angelegt + r.geaendert + r.entfernt ? ` (${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt)` : ""}.${geholt}${fehltHinweis(frisch.records)}` };
   });
 }
 
@@ -257,14 +261,17 @@ export function KalenderAnmeldeHinweis({ vaultHandle, records, relations, onRefr
   const [busy, setBusy] = useState(false);
   const [, setTakt] = useState(0);
   useEffect(() => { const neu = () => setTakt((x) => x + 1); window.addEventListener("pb:network", neu); return () => window.removeEventListener("pb:network", neu); }, []);
-  if (!einst || !vaultHandle || (einst.anbieter !== "google" && einst.anbieter !== "microsoft")) return null;
+  // Gerätekalender (2.28.162): hat Android das Recht genommen (neu installiert, lange nicht benutzt), ging nichts mehr hinaus und niemand sagte es
+  const [gefragt, setGefragt] = useState(false), geraet = einst?.anbieter === "geraet";
+  useEffect(() => { if (!geraet) return; const nach = () => { if (document.visibilityState === "visible") void ANBIETER.geraet.wiederaufnehmen?.().then(() => { setGefragt(true); setTakt((x) => x + 1); }); }; nach(); document.addEventListener("visibilitychange", nach); return () => document.removeEventListener("visibilitychange", nach); }, [geraet]);
+  if (!einst || !vaultHandle || einst.anbieter === "ics" || (geraet && !gefragt)) return null;
   const a = ANBIETER[einst.anbieter];
   const warten = offeneSchritte(records, relations, einst);
   if (!warten || a.verbunden() || !a.zustand().bereit) return null;
   const los = async () => {
     setBusy(true);
     try {
-      await kalenderNeuAnmelden(einst.anbieter as "google" | "microsoft");
+      if (geraet) await a.verbinden(); else await kalenderNeuAnmelden(einst.anbieter as "google" | "microsoft");
       const r = await kalenderAbgleichen(vaultHandle, records, relations, einst);
       await onRefresh();
       onNotice(r.fehler.length ? { kind: "error", text: `Kalender: ${r.fehler[0]}` } : { kind: "success", text: `Kalender: ${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt.` });
@@ -272,8 +279,8 @@ export function KalenderAnmeldeHinweis({ vaultHandle, records, relations, onRefr
     finally { setBusy(false); setTakt((x) => x + 1); }
   };
   return <div className="kalender-anmelde-hinweis" role="status" data-kalender-anmelde-hinweis>
-    <CalendarClock size={18}/><span><strong>{warten} Termin{warten === 1 ? "" : "e"} warte{warten === 1 ? "t" : "n"} auf den {kalenderAnbieterNamen[einst.anbieter]}</strong><small>Die Anmeldung ist abgelaufen.</small></span>
-    <button type="button" className="button primary" onClick={() => void los()} disabled={busy} data-kalender-neu-anmelden>{busy ? "…" : "Neu anmelden"}</button>
+    <CalendarClock size={18}/><span><strong>{warten} Termin{warten === 1 ? "" : "e"} warte{warten === 1 ? "t" : "n"} auf {geraet ? `den Kalender „${einst.kalenderName}“` : `den ${kalenderAnbieterNamen[einst.anbieter]}`}</strong><small>{geraet ? "Android erlaubt es der App gerade nicht." : "Die Anmeldung ist abgelaufen."}</small></span>
+    <button type="button" className="button primary" onClick={() => void los()} disabled={busy} data-kalender-neu-anmelden>{busy ? "…" : geraet ? "Erlauben" : "Neu anmelden"}</button>
   </div>;
 }
 
@@ -357,7 +364,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     const a = ANBIETER[einst.anbieter];
     if (!a.verbunden()) await a.verbinden();
     // Frisch aus dem Register lesen: ein Knopfdruck soll den tatsächlichen Stand hinausschreiben, nicht den zuletzt gezeigten.
-    const { r, geholt } = await exklusiv(async () => {
+    const { r, geholt, fehlt } = await exklusiv(async () => {
       const frisch = await readLocalVaultData(vaultHandle);
       const r = await kalenderAbgleichen(vaultHandle, frisch.records, frisch.relations, einst);
       let geholt = "";
@@ -366,11 +373,11 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
         if (v.zaehlung.konflikte) setHolVorschau(v);
         else if (v.schritte.length) { const z = await einlesenAusfuehren(vaultHandle, einst, v, {}, setLauf); geholt = ` Geholt: ${einleseText(z)}`; }
       }
-      return { r, geholt };
+      return { r, geholt, fehlt: fehltHinweis(frisch.records) };
     });
-    await onRefresh();
+    await onRefresh(); if (r.ruht) throw new Error(RUHT);
     if (r.fehler.length) throw new Error(r.fehler[0]);
-    onNotice({ kind: "success", text: `Kalender abgeglichen: ${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt.${geholt}` });
+    onNotice({ kind: "success", text: `Kalender abgeglichen: ${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt.${geholt}${fehlt}` });
   });
 
   const holenAn = (an: boolean) => tun("holen", async () => {
@@ -396,8 +403,8 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     if (v.fehler.length && !v.schritte.length) throw new Error(v.fehler[0]);
     if (v.zaehlung.konflikte) { setHolVorschau(v); return; }
     const z = await einlesenAusfuehren(vaultHandle, einst, v, {}, setLauf); await onRefresh();
-    const dopp = doppelteTermine((await readLocalVaultData(vaultHandle)).records).length;
-    onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}${dopp ? ` ${dopp} Termine sind doppelt – oben im Kalender „Doppelte (${dopp})“ zum Zusammenführen.` : ""}${v.fehler.length ? ` ${v.fehler[0]}` : ""}` });
+    const danach = (await readLocalVaultData(vaultHandle)).records, dopp = doppelteTermine(danach).length, woanders = v.schritte.filter((s) => s.art === "eigener" && s.woanders).length; // sonst sucht man den Termin vom anderen Gerät hier vergeblich (Klaus 01.01.2027, 2.28.162)
+    onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}${dopp ? ` ${dopp} Termine sind doppelt – oben im Kalender „Doppelte (${dopp})“ zum Zusammenführen.` : ""}${woanders ? ` ${woanders} ${woanders === 1 ? "Eintrag stammt" : "Einträge stammen"} von deiner Akte auf einem anderen Gerät oder aus ${andereKalenderApp().replace("die ", "der ").replace("Private ", "Privaten ")}. Solche holt der Kalender nicht; sie kommen über „Auch Briefe und Dokumente“.` : ""}${v.fehler.length ? ` ${v.fehler[0]}` : ""}` });
   })); };
   const holenEntscheiden = (wahl: Record<string, "hier" | "dort">) => { setLauf({ text: "Termine werden übernommen" }); return tun("holen", () => exklusiv(async () => {
     if (!einst || !vaultHandle || !holVorschau) return;

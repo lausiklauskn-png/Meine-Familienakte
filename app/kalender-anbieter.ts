@@ -6,6 +6,7 @@ import { geraetEreignis, googleEreignis, graphEreignis, type KalenderAnbieter, t
 import type { FremdTermin } from "../lib/kalender-einlesen";
 import type { ImKalender } from "../lib/kalender-nummern";
 import { FARBEN } from "../lib/kalender-ansicht";
+import { kalenderApp } from "../lib/kalender-geraet";
 
 export type KalenderInfo = { id: string; name: string; konto?: string; haupt?: boolean };
 export type AnbieterZustand = { bereit: true } | { bereit: false; grund: string; art: "einrichtung" | "plattform" | "internet" };
@@ -34,7 +35,7 @@ export class KalenderFehler extends Error {
   constructor(public code: string, text: string) { super(text); }
 }
 const fehlerText: Record<string, string> = {
-  FA_KALENDER_KEIN_RECHT: "Die Familienakte darf den Kalender nicht benutzen. In den Android-Einstellungen bei der App „Kalender“ erlauben.",
+  get FA_KALENDER_KEIN_RECHT() { return `${kalenderApp() === "private-akte" ? "Die Private Akte" : "Die Familienakte"} darf den Kalender nicht benutzen. In den Android-Einstellungen bei der App „Kalender“ erlauben.`; },
   FA_KALENDER_LESEN: "Die Kalender auf dem Gerät konnten nicht gelesen werden.",
   FA_KALENDER_SERIE: "Dieser Termin gehört zu einer Serie. Bitte die einzelne Folge in der Kalender-App ändern.",
   FA_KALENDER_SCHREIBEN: "Der Termin konnte nicht in den Kalender geschrieben werden.",

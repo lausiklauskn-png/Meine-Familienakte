@@ -3,7 +3,7 @@
 import { einlesePlan, einleseZaehlung, fehlendeTermine, type EinleseSchritt, type FremdTermin } from "../lib/kalender-einlesen";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { ANBIETER, KalenderFehler, leseFenster } from "./kalender-anbieter";
-import { kalenderEinstSchreiben, type KalenderEinst } from "./kalender-abgleich";
+import { kalenderStandMerken, type KalenderEinst } from "./kalender-abgleich";
 import { kalenderTermineEinlesen, registerRettung } from "./local-vault";
 import type { Lauf } from "./lauf-anzeige";
 
@@ -60,7 +60,7 @@ export async function einlesenAusfuehren(handle: FileSystemDirectoryHandle, eins
     const z = await kalenderTermineEinlesen(handle, liste, einst.anbieter, name, wahl);
     for (const k of Object.keys(summe) as Array<keyof typeof summe>) summe[k] += z[k];
   }
-  kalenderEinstSchreiben({ ...einst, einlesen: { ...einst.einlesen!, staende: vorschau.staende, zuletzt: new Date().toISOString(), fehler: vorschau.fehler[0] || null } });
+  kalenderStandMerken(einst, (e) => ({ ...e, einlesen: { ...(e.einlesen || einst.einlesen!), staende: vorschau.staende, zuletzt: new Date().toISOString(), fehler: vorschau.fehler[0] || null } }));
   return summe;
 }
 export const einleseText = (z: { angelegt: number; geaendert: number; archiviert: number; konflikteDort: number; konflikteHier: number; doppelt?: number; ergaenzt?: number; erledigt?: number }) =>

@@ -62,6 +62,8 @@ async function laden(stage: ModelStage, d: Datei, l: { stop: boolean; done: numb
     if (l.stop) throw Error("CANCELLED");
     try {
       const r = await fetch(quelle, { headers: have ? { Range: `bytes=${have}-` } : {}, cache: "no-store" });
+      // 416 = hinter dem letzten Byte gefragt: die Datei liegt schon ganz da (2.28.162). Bis dahin galt das als Fehler, und ein einmal unterbrochenes Laden gelang nie wieder. Ob sie stimmt, sagt danach der Fingerabdruck.
+      if (r.status === 416 && have) { l.done = bisher + have; return; }
       if (!r.ok && r.status !== 206) { letzter = Error(`http-${r.status}`); continue; }
       const anFang = r.status === 206 ? have : 0;
       if (anFang === 0 && have) { await (await handle.createWritable()).close(); have = 0; }
