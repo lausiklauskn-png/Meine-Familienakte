@@ -8,6 +8,7 @@ import { encode } from "../lib/qr/uqr.mjs";
 import { Abbruch, bildLesen, bildNeu, bildText, gibtBriefe, treffen, type Bild, type Gespraech, type Hallo } from "../lib/verbinden-qr";
 import { codeKennzeichen, codeLesen } from "../lib/geraete-code";
 import { kalenderApp } from "../lib/kalender-geraet";
+import { sperrKnopf } from "./gesperrt";
 import { ebenVerbunden, zugangHolen, type Zugang } from "./portemonnaie-ziel";
 import { codeVorschlagen, mitCodeEinschalten, stand } from "./server-abgleich";
 
@@ -26,8 +27,8 @@ const jsQr = () => leser ||= new Promise<Leser>((ja, nein) => { const f = window
 async function leseBild(q: CanvasImageSource, b: number, h: number): Promise<string> { const k = Math.min(1, 1200 / Math.max(b, h)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(b * k)); c.height = Math.max(1, Math.round(h * k)); const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(q, 0, 0, c.width, c.height); const r = (await jsQr())(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: "dontInvert" }); c.width = c.height = 0; return r?.data || ""; }
 
 /** Am gebenden Gerät: die Zahl vom anderen abtippen, ein Versuch. */
-function ZahlFeld({ name, fertig, nein }: { name: string; fertig: (zahl: string) => void; nein: () => void }) { const [z, setZ] = useState("");
-  return <form className="qr-scan" onSubmit={(e) => { e.preventDefault(); if (z.length === 4) fertig(z); }}><label className="server-abgleich-stand">{name} möchte sich verbinden. Welche Zahl steht dort?<input className="qr-zahl-feld" value={z} onChange={(e) => setZ(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" autoComplete="off" autoFocus data-qr-zahl-feld/></label><div className="button-row"><button type="submit" className="button primary" disabled={z.length !== 4} data-qr-zahl-weiter>Weiter</button><button type="button" className="button secondary" onClick={nein} data-qr-nein>Dort steht keine</button></div></form>; }
+function ZahlFeld({ name, fertig, nein }: { name: string; fertig: (zahl: string) => void; nein: () => void }) { const [z, setZ] = useState(""), feld = useRef<HTMLInputElement>(null);
+  return <form className="qr-scan" onSubmit={(e) => { e.preventDefault(); if (z.length === 4) fertig(z); }}><label className="server-abgleich-stand">{name} möchte sich verbinden. Welche Zahl steht dort?<input ref={feld} className="qr-zahl-feld" value={z} onChange={(e) => setZ(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" autoComplete="off" autoFocus data-qr-zahl-feld/></label><div className="button-row"><button type="submit" className="button primary" {...sperrKnopf(z.length !== 4 && { grund: "Die Zahl hat vier Stellen.", ziel: () => feld.current?.focus() }, () => undefined)} data-qr-zahl-weiter>Weiter</button><button type="button" className="button secondary" onClick={nein} data-qr-nein>Dort steht keine</button></div></form>; }
 
 /** Kamera im Fenster. Geht sie nicht (kein Recht, kein Gerät), bleibt „Foto machen“. */
 function Scanner({ satz, gelesen }: { satz?: string; gelesen: (text: string) => void }) {
