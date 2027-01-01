@@ -1,22 +1,24 @@
 // Setzt die Aufnahme zum Film zusammen: Einzelbilder mit ihren echten Zeitstempeln → gleichmäßige 30 Bilder/s,
-// darunter die eigene Musik (musik.mjs) und an jedem Tipp ein kurzes „Tock“. Drei Fassungen, jede direkt aus
-// den Bildern gerechnet: 1080p, 720p, 480p — H.264 High, yuv420p, +faststart, AAC. Dazu die Kapitelliste.
+// darunter die Musik (stuecke.mjs, Plan in film.mjs) und an jedem Tipp ein kurzes „Tock“. Drei Fassungen, jede
+// direkt aus den Bildern gerechnet: 1080p, 720p, 480p — H.264 High, yuv420p, +faststart, AAC. Dazu die Kapitelliste.
 //
-//   node docs/erklaervideo/schnitt.mjs [quer] [--nur=720,480] [--musik-alt] [--ohne-musik]
+//   MUSIK_ORDNER=/pfad node docs/erklaervideo/schnitt.mjs [quer] [--nur=720,480] [--musik-alt] [--ohne-musik] [--nur-ton]
 //
-//   --musik-alt    nimmt _roh/<name>/musik.wav, wie sie daliegt (sonst wird sie neu gerechnet)
+//   MUSIK_ORDNER   Ordner mit den Musikstücken (sie liegen nicht im Depot, siehe README: Musik)
+//   --musik-alt    nimmt _roh/<name>/musik.wav, wie sie daliegt (sonst wird sie neu gemischt)
 //   --ohne-musik   nur die Tipp-Geräusche (zum schnellen Ansehen)
 //   --nur-ton      Bild der vorhandenen Fassungen behalten, nur den Ton neu hineinlegen
 //
-// Ergebnis in _roh/<name>/: <Kennung aus film.mjs>-1080p.mp4, …-720p.mp4, …-480p.mp4, kapitel.json, film.json.
+// Ergebnis in _roh/<name>/: <Kennung aus film.mjs>-1080p.mp4, …-720p.mp4, …-480p.mp4, kapitel.json, film.json,
+// dazu die Spuren einzeln: musik.wav (nur Musik), klicks.wav (nur Tipp-Geräusche), ton.wav (beides, wie im Film).
 // ffmpeg: das des Systems (libx264 + aac); FFMPEG=… für ein anderes.
 // Ton: AAC ohne Rauschersatz (-aac_pns 0). Mit ihm schwang der Encoder bei 80 kbit/s an den Tipps bis +1,2 dBFS über (gemessen).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { lade } from './zeiten.mjs';
-import { SR, tock, wavSchreiben, wavLesen } from './ton.mjs';
-import { baueMusik, begrenzen, lautheit } from './musik.mjs';
+import { SR, tock, wavSchreiben, wavLesen, begrenzen, lautheit } from './ton.mjs';
+import { baueStuecke } from './stuecke.mjs';
 import { KAPITEL } from './drehbuch.mjs';
 import * as FILM from './film.mjs';
 const KENNUNG = FILM.KENNUNG, CRF_PLUS = FILM.CRF_PLUS || 0;   // CRF_PLUS: Zuschlag je Film, wenn der Platz auf der Videoseite es verlangt
@@ -81,15 +83,19 @@ const N = Math.ceil(dauer * SR);
 let l = new Float32Array(N), r = new Float32Array(N), musikMess = null;
 if (!schalter('ohne-musik')) {
   const alt = path.join(ROH, 'musik.wav');
-  const m = schalter('musik-alt') && fs.existsSync(alt) ? wavLesen(alt) : baueMusik(NAME);
+  const m = schalter('musik-alt') && fs.existsSync(alt) ? wavLesen(alt) : baueStuecke(NAME);
   l.set(m.l.subarray(0, N)); r.set(m.r.subarray(0, N)); musikMess = m.mess || null;
 }
-const T = tock(), TOCK_LAUT = 0.5;
-for (const k of F.klicks) { const a = Math.round(k * SR); for (let i = 0; i < T.length && a + i < N; i++) { l[a + i] += T[i] * TOCK_LAUT; r[a + i] += T[i] * TOCK_LAUT; } }
-begrenzen(l, r, 10 ** (-4 / 20));   // AAC schwingt an den Tipps bis 2 dB über: so bleibt die Spitze im Film unter −1 dBFS
+// Tipp-Geräusche: als eigene Spur (klicks.wav) und in den Filmton. Lautstärke wie beim Erklärvideo von Workflow PDF Pro
+// (0,9 über der Musik); der Begrenzer nimmt Musik und Tipp an diesen Stellen kurz zurück, so bleibt der Tipp deutlich.
+const T = tock(), TOCK_LAUT = 0.9, kl = new Float32Array(N);
+for (const k of F.klicks) { const a = Math.round(k * SR); for (let i = 0; i < T.length && a + i < N; i++) kl[a + i] += T[i] * TOCK_LAUT; }
+wavSchreiben(path.join(ROH, 'klicks.wav'), kl, kl);
+for (let i = 0; i < N; i++) { l[i] += kl[i]; r[i] += kl[i]; }
+const begrenzt = begrenzen(l, r, 10 ** (-4 / 20));   // AAC schwingt an den Tipps bis 3 dB über: so bleibt die Spitze im Film unter −1 dBFS
 const TON = path.join(ROH, 'ton.wav'); wavSchreiben(TON, l, r);
 const laut = lautheit(TON);
-console.log(`Ton: ${F.klicks.length} Tipps, Lautheit ${laut.lufs} LUFS, Spitze ${laut.spitze} dBFS`);
+console.log(`Ton: ${F.klicks.length} Tipps, Lautheit ${laut.lufs} LUFS, Spitze ${laut.spitze} dBFS, Begrenzer greift in ${(begrenzt * 100).toFixed(2)} % der Zeit`);
 
 // 4 · Die Fassungen. Farben: die Bilder sind JPEG (voller Bereich, BT.601) → Film BT.709, begrenzter Bereich, so beschriftet.
 const sonde = datei => JSON.parse(execFileSync(FP, ['-v', 'error', '-show_entries', 'format=duration,size,bit_rate:stream=codec_name,profile,level,pix_fmt,width,height,r_frame_rate,avg_frame_rate,bit_rate,refs,has_b_frames,sample_rate,channels,color_space,color_range,nb_frames', '-of', 'json', datei], { encoding: 'utf8' }));

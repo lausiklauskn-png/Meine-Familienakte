@@ -1,6 +1,7 @@
-// Kleine Ton-Werkzeuge ohne fremde Pakete: WAV lesen und schreiben (24 Bit, Stereo),
-// das Tipp-Geräusch und ein paar Filter. Benutzt von musik.mjs und schnitt.mjs.
+// Kleine Ton-Werkzeuge ohne fremde Pakete: WAV lesen und schreiben (24 Bit, Stereo), das Tipp-Geräusch,
+// ein Begrenzer und die Lautheitsmessung (über ffmpeg). Benutzt von stuecke.mjs und schnitt.mjs.
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 
 export const SR = 48000;
 
@@ -55,17 +56,26 @@ export function tock() {
   return aus;
 }
 
-// Biquad nach dem „Audio EQ Cookbook“ (tief, hoch, band), an Ort und Stelle
-export function biquad(x, art, f0, Q) {
-  const w = 2 * Math.PI * f0 / SR, c = Math.cos(w), al = Math.sin(w) / (2 * Q);
-  let b0, b1, b2; const a0 = 1 + al, a1 = -2 * c, a2 = 1 - al;
-  if (art === 'tief') { b0 = (1 - c) / 2; b1 = 1 - c; b2 = (1 - c) / 2; }
-  else if (art === 'hoch') { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = (1 + c) / 2; }
-  else { b0 = al; b1 = 0; b2 = -al; }
-  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-  for (let i = 0; i < x.length; i++) {
-    const xi = x[i], y = (b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0;
-    x2 = x1; x1 = xi; y2 = y1; y1 = y; x[i] = y;
+// Begrenzer: hält die Spitzen unter `decke` (0…1). Er sieht 6 ms voraus, nimmt sofort zurück und lässt langsam
+// wieder los. Gibt den Anteil der Zeit zurück, in dem er greift.
+export function begrenzen(l, r, decke) {
+  const B = 48, nb = Math.ceil(l.length / B), sp = new Float32Array(nb);
+  for (let k = 0; k < nb; k++) { let p = 0; for (let i = k * B, e = Math.min(l.length, i + B); i < e; i++) p = Math.max(p, Math.abs(l[i]), Math.abs(r[i])); sp[k] = p; }
+  const g = new Float32Array(nb + 1); let vor = 1, gedrueckt = 0;
+  for (let k = 0; k < nb; k++) {
+    let p = 0; for (let j = k; j < Math.min(nb, k + 6); j++) p = Math.max(p, sp[j]);
+    const soll = p > decke ? decke / p : 1; vor = soll < vor ? soll : vor + (soll - vor) * 0.012; g[k] = vor; if (soll < 1) gedrueckt++;
   }
-  return x;
+  g[nb] = g[nb - 1];
+  for (let k = 0; k < nb; k++) for (let i = k * B, e = Math.min(l.length, i + B), j = 0; i < e; i++, j++) { const x = g[k] + (g[k + 1] - g[k]) * j / B; l[i] *= x; r[i] *= x; }
+  return gedrueckt / nb;
+}
+
+// Lautheit nach EBU R 128 (ffmpeg): ganze Datei oder ein Stück daraus (von, dauer in Sekunden)
+export function lautheit(datei, von, dauer) {
+  const stueck = von != null ? ['-ss', String(von), '-t', String(dauer)] : [];
+  const p = spawnSync(process.env.FFMPEG || 'ffmpeg', ['-hide_banner', '-nostats', ...stueck, '-i', datei, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const t = p.stderr.slice(p.stderr.lastIndexOf('Summary:'));
+  const zahl = re => { const m = t.match(re); return m ? Number(m[1]) : null; };
+  return { lufs: zahl(/I:\s*(-?[\d.]+) LUFS/), lra: zahl(/LRA:\s*(-?[\d.]+) LU/), spitze: zahl(/Peak:\s*(-?[\d.]+) dBFS/) };
 }

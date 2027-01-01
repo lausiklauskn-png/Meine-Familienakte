@@ -24,11 +24,11 @@ Aufbau und Werkzeuge wie beim Erklärvideo der Privaten Akte (`Private-Akte/docs
 
 | Fassung | Datei | Größe | Bild | Ton |
 | --- | --- | --- | --- | --- |
-| 1080p | `familienakte-erklaervideo-1080p.mp4` | 20,5 MB | 1920×1080, Level 4.0, 408 kbit/s | AAC 117 kbit/s |
+| 1080p | `familienakte-erklaervideo-1080p.mp4` | 20,3 MB | 1920×1080, Level 4.0, 408 kbit/s | AAC 113 kbit/s |
 | 720p | `familienakte-erklaervideo-720p.mp4` | 13,8 MB | 1280×720, Level 3.1, 253 kbit/s | AAC 97 kbit/s |
 | 480p | `familienakte-erklaervideo-480p.mp4` | 9,2 MB | 854×480, Level 3.1, 150 kbit/s | AAC 81 kbit/s |
 
-Zusammen 43,4 MB. Auf der Videoseite (Depot `family-projekt.de-video`) liegen sie als `familienakte-erklaervideo-entwurf`
+Zusammen 43,3 MB. Auf der Videoseite (Depot `family-projekt.de-video`) liegen sie als `familienakte-erklaervideo-entwurf`
 (720p), `…-entwurf-1080p` und `…-entwurf-480p`.
 
 Alle: H.264 High, yuv420p, `+faststart`, AAC 48 kHz Stereo, Farben BT.709.
@@ -45,20 +45,23 @@ Sprungadressen weiter stimmen.
 npm ci                                            # im Depot
 node docs/erklaervideo/beispiel-bauen.mjs         # ein erfundener Brief → _roh/beispiel/
 node docs/erklaervideo/aufnahme.mjs               # baut dist/, wenn es fehlt (--bau baut neu), und dreht → _roh/quer/
-node docs/erklaervideo/schnitt.mjs quer           # Musik, Tipp-Geräusche, drei Fassungen, kapitel.json
+MUSIK_ORDNER=/pfad node docs/erklaervideo/schnitt.mjs quer   # Musik, Tipp-Geräusche, drei Fassungen, kapitel.json
 node docs/erklaervideo/pruefen.mjs quer --fassung=720   # Standbilder alle 3 s, Kapitelbilder, Messwerte
 ```
 
 `aufnahme.mjs --dev` fährt das Drehbuch schnell durch und legt nur Standbilder ab (`_roh/dev/`), `--nur=kalender,sicher` dreht
-einzelne Szenen. Gebraucht werden Node, Playwright mit Chromium und ffmpeg (libx264, aac); `_roh/` liegt nicht im Depot.
+einzelne Szenen. `schnitt.mjs --nur-ton` lässt das Bild der vorhandenen Fassungen, wie es ist, und legt nur den Ton neu hinein
+(so kam die neue Musik in den Film). Gebraucht werden Node, Playwright mit Chromium und ffmpeg (libx264, aac); `_roh/` und die
+Musikstücke liegen nicht im Depot. In `_roh/quer/` bleiben die Spuren einzeln liegen: die Bilder mit ihren Zeiten, `klicks.wav`
+(nur die Tipp-Geräusche), `musik.wav` (nur die Musik), `ton.wav` (beides, wie im Film).
 
 | Datei | Aufgabe |
 | --- | --- |
 | `drehbuch.mjs` | die Punkte der Tafel, die Vorbereitung und alle Szenen |
 | `aufnahme.mjs` | startet App und Bühne, stellt das Nötige, nimmt Bild für Bild mit Zeitstempel auf |
 | `beispiel-bauen.mjs` | ein erfundener Brief (PDF), der im Film abgelegt wird |
-| `film.mjs` | Kennung der Dateien und Tonart der Musik |
-| `buehne.html`, `zeiten.mjs`, `ton.mjs`, `musik.mjs`, `schnitt.mjs`, `pruefen.mjs` | dieselben Dateien wie beim Erklärvideo der Privaten Akte, Byte für Byte |
+| `film.mjs` | Kennung der Dateien und der Plan der Musik (welches Stück wann) |
+| `buehne.html`, `zeiten.mjs`, `ton.mjs`, `stuecke.mjs`, `schnitt.mjs`, `pruefen.mjs` | dieselben Dateien wie beim Erklärvideo der Privaten Akte, Byte für Byte |
 | `server.mjs`, `hand-*.png` | aus `Workflow-PDF-Pro/docs/erklaervideo` (Server leicht angepasst, Hand unverändert) |
 
 Der Ordner besteht den Lint des Depots (`npx eslint docs/erklaervideo`). Nach dem Dreh sind dafür im Drehbuch nur ungenutzte
@@ -94,12 +97,31 @@ Server, Kalender verbinden (Google, Microsoft), Post, Geld, Organizer, Workflow 
 
 ## Musik
 
-Eigene Musik aus Code (`musik.mjs`), dieselbe Machart wie bei der Privaten Akte, hier in D-Dur (zwei Halbtöne höher, damit
-jede App etwas anders klingt): gezupfte Saiten, Holz- und Glockenstäbe, Fläche, Bass, leise Trommel und Rassel. Auf den Film
-geschnitten: zu jedem Punkt der Tafel ein Glockenton, jedes Kapitel beginnt auf einem Taktanfang, zum Schluss klingt ein Akkord
-aus. Keine fremden Aufnahmen, keine fremden Rechte. Lautheit −18,6 LUFS, Spitze höchstens −1,1 dBFS.
+Zwei fertige Stücke: **A** (ruhig, 104 Schläge/min) und **W** (schneller, 128 Schläge/min). Sie sind mit Higgsfield erzeugt und
+von Klaus bezahlt; er hat beide gehört und für gut befunden (2027-01-01). **Die Musikdateien liegen in keinem Depot.** Wer neu
+schneidet, legt `A.mp3` und `W.mp3` in einen Ordner und nennt ihn mit `MUSIK_ORDNER=…`.
 
-⚠ **Die Musik ist nur gemessen, nicht angehört.** Ob sie gefällt, muss Klaus hören.
+Aufbau wie beim Erklärvideo von Workflow PDF Pro (`stuecke.mjs`, der Plan steht in `film.mjs`):
+
+| Teil | Stück | im Film | Wechsel |
+| --- | --- | --- | --- |
+| 1 | A ab 0 | 0:00 bis 1:17 | blendet über den letzten Takt aus |
+| 2 | W ab 20,885 s (dem ersten vollen Schlag) | 1:17,4 bis 4:03 | setzt ein, wenn das Schild „Ablegen“ ganz da ist; endet von selbst |
+| 3 | A ab Takt 72 bis zum Schluss | 4:03,3 bis Ende | kehrt zurück, während das Schild „Sicher“ geht; der Schlussakkord fällt auf die Schlusskarte (5:01,0) |
+
+Nie liegen zwei Stücke übereinander, und es gibt kein Loch: A ist beim Einsatz von W ausgeblendet, und A setzt genau zwei
+Schläge von W nach dessen letztem Schlag ein (0,94 s, in denen W ausklingt). Aus A ist ein Takt Pause herausgenommen
+(190,47 bis 192,74 s, Rezept von Workflow PDF Pro). Was von der Pause bleibt (4,6 s Ausklang), liegt bei 4:24 bis 4:28,7:
+dort schließt im Bild das Backup-Fenster, und mit dem Wiedereinsatz beginnt der Teil „KI“.
+
+Gemessen: Musik allein −17,5 / −17,3 / −17,4 LUFS in den drei Teilen (Ziel −17,5, wie bei Workflow PDF Pro). Im Film mit den
+Tipp-Geräuschen −17,2 bis −17,4 LUFS, Spitze höchstens −0,9 dBFS. Die Tipp-Geräusche stehen 13 bis 15 dB über dem Mittel der
+Musik (an allen 37 Tipps gemessen).
+
+Die erste Fassung des Entwurfs hatte eine selbst erzeugte Musik (gezupfte Saiten, Glockenstäbe). Sie ist auf Klaus' Wunsch
+ganz heraus; beim Tausch wurde nur der Ton neu hineingelegt, die Bildspur ist Bit für Bit die alte.
+
+⚠ **Die Mischung ist nur gemessen, nicht angehört.**
 
 ## Größen
 
@@ -111,12 +133,12 @@ jedes Bild ganz neu) nur die halbe Datenrate (`FAHRT_SPAREN`, x264-Zonen aus den
 ## Geprüft und nicht geprüft
 
 Geprüft am fertigen Film (`pruefen.mjs`, Standbilder alle 3 s angesehen): Länge und Format jeder Fassung (H.264 High, Level, yuv420p,
-30 Bilder/s) · keine schwarzen Bilder · kein stiller Ton, Ton bis zum Ende · Lautheit −18,6 LUFS, Spitze höchstens −1,1 dBFS ·
+30 Bilder/s) · keine schwarzen Bilder · kein stiller Ton, Ton bis zum Ende · Lautheit −17,2 bis −17,4 LUFS, Spitze höchstens −0,9 dBFS ·
 die Tafel steht 9,4 s still · jede der zehn Kapitelsekunden landet auf dem fertigen Schild und auf einem Schlüsselbild ·
 die Hand trifft die Knöpfe · die Oberfläche ist 2.28.161 · in 480p sind Tafel, Karten, Erklärband und die herangezoomten
 Stellen gut lesbar; die kleinste Schrift der App in der Gesamtansicht ist in 480p nicht mehr lesbar (dafür die Zoom-Stellen).
 
-Nicht geprüft: auf einem echten Tablet oder Handy angesehen · die Musik angehört · die installierte Android- oder Windows-App
+Nicht geprüft: auf einem echten Tablet oder Handy angesehen · den Ton angehört · die installierte Android- oder Windows-App
 (gedreht ist die Web-Fassung im Browser).
 
 ## Beim Drehen gefunden
