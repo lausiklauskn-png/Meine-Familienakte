@@ -33,6 +33,16 @@ Jedes Gerät schreibt **nur seinen eigenen Zettel** `g:<Gerät>`, so überschrei
 
 Was gilt, rechnet allein `lib/familientermine.ts`; die Regeln stehen dort oben. `uid`: in den Akten `uidVon`, im Notizblock `<id>@notizblock`.
 
+## Regeln für Speicher und Netz
+- **Marke am Termin:** jede App speichert am eigenen Termin ein Feld `familie` = `{ frei, marke }`. Es reist mit dem eigenen Abgleich. An der Marke erkennt ein Gerät mit altem Stand, dass es nichts Neues weiß. Die Marken aus `eigeneSetzen` gehören in dasselbe Schreiben wie die Änderung.
+- **Haken hier, auf dem anderen eigenen Gerät zurückgenommen** (`haengt`): die App zeigt „Auf einem anderen Gerät zurückgenommen · Wieder zeigen“, sie zeigt ihn nie von selbst wieder.
+- `frisch` nur setzen, wenn der eigene Abgleich eben ohne Fehler ganz durchlief.
+- **Zettel auffrischen:** jedes Gerät legt seinen Zettel spätestens alle zwei Tage neu hin, auch ohne Änderung. Sonst sieht jemand, der später dazukommt, nichts.
+- **`pid`** reist im eigenen Abgleich und in `x:familie` mit (Namen und Kennungen der Gruppe), damit „Wer bist du?“ auch dann alle nennt, wenn gerade kein Zettel da liegt.
+- **Falsch getippt:** „Ich bin jemand anderes“ → `personWechseln`, danach `eigeneSetzen` mit allen angehakten als `getippt`.
+- **Geräte-Kennung und Buch nie in die Sicherung:** nach dem Zurückholen würfelt das Gerät eine neue.
+- Führen zwei Menschen dieselbe Akte, blendet die Anzeige fremde Termine aus, deren `uid` es hier schon gibt (`hier`).
+
 ## Grenzen der ersten Fassung (benannt, auch hinter ⓘ)
 - **Fremde Familientermine stehen nur in den Apps, nie im Kalender des Geräts.** Sonst stünde derselbe Termin in einem gemeinsamen Google-Kalender zweimal, und ältere Fassungen holten ihn als neuen Termin zurück. Der eigene Termin geht wie bisher in den eigenen Kalender. Kommt das später, steht vorher fest: die Kennung nur aus der `uid`, auch am Eintrag dessen, der ihn angelegt hat, und der Satz, an dem alle Apps ihn erkennen.
 - Fremde Termine erinnern nicht. „Passt nicht“ nach „Passt“ ändert nur die Antwort.

@@ -15,12 +15,15 @@ export type Termin = Inhalt & { n: number; /** pid */ von: string; weg?: 1 };
 export type Antwort = { zu: number; m: number; wort: "passt" | "passt-nicht"; satz?: string };
 /** `z` zählt jedes Schreiben dieses Geräts: daran ist der neuere Zettel zu erkennen. */
 export type Zettel = { v: 1; geraet: string; /** Kennung der Person */ pid: string; /** nur Anzeige */ name: string; app: string; z: number; termine: Record<string, Termin>; antworten: Record<string, Antwort> };
-/** Bleibt auf dem Gerät: der eigene Zettel, der letzte bekannte von jedem anderen, und wie die eigenen Termine hier zuletzt aussahen. */
-export type Buch = { ich: Zettel; andere: Record<string, Zettel>; lokal: Record<string, string> };
+/** Bleibt auf dem Gerät (nie in die Sicherung: zwei Geräte mit derselben Kennung schrieben denselben Zettel): der eigene Zettel und der letzte bekannte von jedem anderen. */
+export type Buch = { ich: Zettel; andere: Record<string, Zettel> };
+/** Steht AM TERMIN und reist mit ihm auf die eigenen Geräte: auf welcher Fassung der Gruppe beruht, was hier steht. Daran erkennt ein Gerät mit altem Stand, dass es nichts Neues weiß (Fund Notizblock-Bausitzung). */
+export type Marke = { von: string; n: number; f: string; weg?: 1 };
+export type Eigener = { inhalt: unknown; /** Haken „Familie“ und nicht privat */ frei: boolean; marke?: Marke | null };
 export type Familientermin = { uid: string; termin: Termin; /** Name der Person, von der er ist */ von: string; meiner: boolean; /** je pid; `gilt` = auf die jetzige Fassung */ antworten: Record<string, Antwort & { name: string; gilt: boolean }> };
 
 const TITEL = 200, SATZ = 200, VIELE = 1000, TAGE_ALT = 30;
-const TAG = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/, ZEIT = /^(?:[01]\d|2[0-3]):[0-5]\d$/, KENNUNG = /^[A-Za-z0-9._:@=-]{4,120}$/, PID = /^[0-9a-f]{32}$/;
+const TAG = { test: (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s }, ZEIT = /^(?:[01]\d|2[0-3]):[0-5]\d$/, KENNUNG = { test: (s: string) => /^[A-Za-z0-9._:@=-]{4,120}$/.test(s) && !(s in {}) } /* nie „__proto__“ oder „constructor“ */, PID = /^[0-9a-f]{32}$/;
 const zahl = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x > 0;
 const kurz = (x: unknown, n: number) => (typeof x === "string" ? [...x.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, " ").replace(/\s+/g, " ").trim()].slice(0, n).join("") : "");
 
@@ -31,6 +34,8 @@ export function inhaltVon(x: unknown): Inhalt | null {
   return { titel, tag, ...(zeit ? { zeit } : {}), ...(bisTag ? { bisTag } : {}), ...(endeZeit ? { endeZeit } : {}) };
 }
 const druck = (t: Inhalt) => JSON.stringify([t.titel, t.tag, t.zeit || "", t.bisTag || "", t.endeZeit || ""]);
+/** Kurzer Abdruck des Inhalts für die Marke (53 Bit, kein Geheimnis). */
+function abdruck(i: Inhalt) { let a = 0xdeadbeef, b = 0x41c6ce57; for (const c of druck(i)) { const k = c.codePointAt(0)!; a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
 const schluessel = (uid: string, person: string) => `${uid}|${person}`;
 
 /** Liest einen Zettel, wie er vom Server kam. Alles Unbekannte fällt weg; ein Zettel einer neueren Art oder mit fremder Kennung ergibt null. */
@@ -48,7 +53,7 @@ export function zettelLesen(x: unknown, geraet: string): Zettel | null {
   return z;
 }
 
-export const buchNeu = (geraet: string, pid: string, name: string, app: string): Buch => ({ ich: { v: 1, geraet, pid, name: kurz(name, 60), app, z: 1, termine: {}, antworten: {} }, andere: {}, lokal: {} });
+export const buchNeu = (geraet: string, pid: string, name: string, app: string): Buch => ({ ich: { v: 1, geraet, pid, name: kurz(name, 60) || "jemand", app, z: 1, termine: {}, antworten: {} }, andere: {} });
 
 /** Höhere Nummer gilt. Gleichstand (zwei eigene Geräte zugleich): „weg“ geht vor, damit nichts sichtbar bleibt, was jemand zurücknahm; sonst der kleinere Inhalt, auf jedem Gerät derselbe. */
 const terminVor = (a: Termin, b: Termin) => (a.n !== b.n ? a.n > b.n : !!a.weg !== !!b.weg ? !!a.weg : druck(a) < druck(b));
@@ -69,7 +74,8 @@ export function dazunehmen(buch: Buch, zettel: Zettel[]): Buch {
   const andere = { ...buch.andere }; let ich = buch.ich;
   for (const z of zettel) {
     if (z.geraet !== ich.geraet) { if (!andere[z.geraet] || z.z > andere[z.geraet].z) andere[z.geraet] = z; continue; }
-    if (z.z < ich.z || z.pid !== ich.pid) continue;
+    if (z.pid !== ich.pid) { if (z.z >= ich.z) ich = { ...ich, z: z.z + 1 }; continue; }   // hier sagte jemand „ich bin doch Bert“: der alte Zettel wird überschrieben
+    if (z.z < ich.z) continue;
     const termine = { ...ich.termine }, antworten = { ...ich.antworten };
     for (const [uid, t] of Object.entries(z.termine)) if (!termine[uid] || terminVor(t, termine[uid])) termine[uid] = t;
     for (const [uid, a] of Object.entries(z.antworten)) if (!antworten[uid] || antwortVor(a, antworten[uid])) antworten[uid] = a;
@@ -79,28 +85,45 @@ export function dazunehmen(buch: Buch, zettel: Zettel[]): Buch {
 }
 
 const gleich = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const geschrieben = (buch: Buch, termine: Zettel["termine"], antworten: Zettel["antworten"], lokal = buch.lokal): Buch => (gleich(termine, buch.ich.termine) && gleich(antworten, buch.ich.antworten) ? { ...buch, lokal } : { ...buch, lokal, ich: { ...buch.ich, z: buch.ich.z + 1, termine, antworten } });
+const geschrieben = (buch: Buch, termine: Zettel["termine"], antworten: Zettel["antworten"]): Buch => (gleich(termine, buch.ich.termine) && gleich(antworten, buch.ich.antworten) ? buch : { ...buch, ich: { ...buch.ich, z: buch.ich.z + 1, termine, antworten } });
 
+export type Lage = {
+  /** Eben hier am Haken getippt: gilt immer, auch gegen „weg“ vom anderen eigenen Gerät */ getippt?: ReadonlySet<string>;
+  /** Hier oder auf einem eigenen Gerät ausdrücklich gelöscht */ geloescht?: ReadonlySet<string>;
+  /** Die eigenen Geräte sind gerade vollständig abgeglichen: dann gilt, was am Termin steht („kein Haken“, Tag, Uhrzeit), auch gegen Neueres in der Gruppe */ frisch?: boolean;
+  /** Ortstag JJJJ-MM-TT */ heute: string;
+};
 /**
- * Die eigenen Termine dieses Geräts auf den Zettel. `frei`: trägt den Haken „Familie“ und ist nicht privat. `da`: alle eigenen Termine, die es hier gibt. `geloescht`: hier ausdrücklich gelöschte.
- * Kennt dieses Gerät einen Termin gar nicht (das andere eigene Gerät hat ihn), rührt es ihn nicht an. Geändert heißt: anders, als er HIER zuletzt aussah; sonst setzte ein Gerät mit altem Stand den neuen zurück.
+ * Die eigenen Termine dieses Geräts auf den Zettel. `eigene`: alle, die es hier gibt, mit und ohne Haken. Zurück kommen die Marken, die jetzt an die Termine gehören (im selben Schreiben wie die Änderung),
+ * und `haengt`: hier steht der Haken, auf einem anderen eigenen Gerät wurde er zurückgenommen. Die App fragt dann, statt etwas zu zeigen, was jemand versteckt hat.
+ * Was das Gerät nicht kennt, rührt es nicht an. Neu ist nur, was anders ist als seine eigene Marke; sonst setzte ein Gerät mit altem Stand die Gruppe zurück.
  */
-export function eigeneSetzen(buch: Buch, frei: ReadonlyMap<string, Inhalt>, da: ReadonlySet<string>, geloescht: ReadonlySet<string>, heute: string): Buch {
-  const { termine: g } = gilt(buch), termine = { ...buch.ich.termine }, lokal = { ...buch.lokal };
-  for (const [uid, roh] of frei) {
-    const i = inhaltVon(roh), steht = g.get(uid); if (!i || !KENNUNG.test(uid) || (steht && steht.von !== buch.ich.pid)) continue; const f = druck(i), vorher = lokal[uid]; lokal[uid] = f;
-    if (steht && !steht.weg && druck(steht) === f) { termine[uid] = steht; continue; }
-    if (steht && vorher === f) { termine[uid] = steht; continue; }   // hier unverändert: was ein anderes eigenes Gerät neuer weiß, gilt
-    termine[uid] = { ...i, n: (steht?.n || 0) + 1, von: buch.ich.pid };
+export function eigeneSetzen(buch: Buch, eigene: ReadonlyMap<string, Eigener>, lage: Lage): { buch: Buch; marken: Map<string, Marke>; haengt: string[] } {
+  const ich = buch.ich.pid, { termine: g, antworten: aw } = gilt(buch), termine = { ...buch.ich.termine }, marken = new Map<string, Marke>(), haengt: string[] = [], alt = grenze(lage.heute), zu = new Map<string, number>();
+  for (const { uid, a } of aw.values()) zu.set(uid, Math.max(zu.get(uid) || 0, a.zu));
+  for (const [uid, e] of eigene) {
+    const i = inhaltVon(e.inhalt), steht = g.get(uid), m = e.marke || null, tipp = !!lage.getippt?.has(uid); if (!KENNUNG.test(uid) || (steht && steht.von !== ich) || (m && m.von !== ich && !tipp)) continue;   // der Termin eines anderen, auch wenn beide dieselbe Akte führen
+    if (!i) { if (steht && !steht.weg) termine[uid] = { ...steht, n: steht.n + 1, weg: 1 }; continue; }
+    /* Nummer über allem, was je zu diesem Termin gesagt wurde: sonst gälte eine uralte Antwort für eine neue Fassung */
+    const f = abdruck(i), eigenN = m?.von === ich ? m.n : 0, naechste = Math.max(steht?.n || 0, eigenN, zu.get(uid) || 0) + 1, marke = (x: Termin) => { const neu: Marke = { von: ich, n: x.n, f: abdruck(x), ...(x.weg ? { weg: 1 as const } : {}) }; if (!gleich(neu, m)) marken.set(uid, neu); };
+    const raus = () => { termine[uid] = { ...i, n: naechste, von: ich }; marke(termine[uid]); }, weg = () => { termine[uid] = { ...(steht || { ...i, von: ich, n: 0 }), n: naechste, weg: 1 }; marke(termine[uid]); };
+    if (e.frei) {
+      if ((i.bisTag || i.tag) < alt) { if (!steht) continue; }
+      if (steht && !steht.weg && druck(steht) === druck(i)) { termine[uid] = steht; marke(steht); continue; }
+      if (tipp) { raus(); continue; }
+      if (steht?.weg) { if (m?.weg && m.n >= steht.n) raus(); else { termine[uid] = steht; haengt.push(uid); } continue; }   // zurückgenommen, und hier weiß man das noch nicht
+      if (!steht) { raus(); continue; }
+      if (lage.frisch || (m && (m.f !== f || m.weg))) raus(); else termine[uid] = steht;   // unverändert oder ohne Marke: der Zettel gilt, bis die eigenen Geräte abgeglichen sind
+    } else if (steht?.weg) { termine[uid] = steht; if (m) marke(steht); }
+    else if (steht && (tipp || lage.frisch || (m && !m.weg))) weg();
   }
-  for (const [uid, steht] of g) {
-    if (steht.von !== buch.ich.pid || frei.has(uid) || !(geloescht.has(uid) || (da.has(uid) && lokal[uid] !== undefined))) continue;
-    delete lokal[uid]; termine[uid] = steht.weg ? steht : { ...steht, n: steht.n + 1, weg: 1 };
-  }
-  const alt = grenze(heute); for (const [uid, t] of Object.entries(termine)) if ((t.bisTag || t.tag) < alt) { delete termine[uid]; delete lokal[uid]; }
+  for (const uid of lage.geloescht || []) { const steht = g.get(uid); if (steht && steht.von === ich && !eigene.has(uid)) termine[uid] = steht.weg ? steht : { ...steht, n: steht.n + 1, weg: 1 }; }
+  for (const [uid, t] of Object.entries(termine)) if ((t.bisTag || t.tag) < alt) delete termine[uid];
   const antworten = Object.fromEntries(Object.entries(buch.ich.antworten).filter(([uid]) => { const t = g.get(uid); return !t || (t.bisTag || t.tag) >= alt; }));
-  return geschrieben(buch, termine, antworten, lokal);
+  return { buch: geschrieben(buch, termine, antworten), marken, haengt };
 }
+/** „Ich bin doch jemand anderes“: der Zettel dieses Geräts fängt neu an, nichts bleibt unter der falschen Person stehen. Danach `eigeneSetzen` mit allen angehakten als `getippt`. */
+export const personWechseln = (buch: Buch, pid: string, name: string): Buch => (pid === buch.ich.pid ? { ...buch, ich: { ...buch.ich, name: kurz(name, 60) || buch.ich.name, z: buch.ich.z + 1 } } : { ...buch, ich: { ...buch.ich, pid, name: kurz(name, 60) || "jemand", z: buch.ich.z + 1, termine: {}, antworten: {} } });
 /** Tag, vor dem nichts mehr mitreist. Nur Kalenderrechnung, kein Entscheid zwischen zwei Fassungen. */
 function grenze(heute: string) { const [j, m, t] = heute.split("-").map(Number); return new Date(Date.UTC(j, m - 1, t - TAGE_ALT)).toISOString().slice(0, 10); }
 
@@ -111,10 +134,10 @@ export function antwortGeben(buch: Buch, uid: string, wort: Antwort["wort"], sat
   return geschrieben(buch, buch.ich.termine, { ...buch.ich.antworten, [uid]: { zu: t.n, m: (bisher?.m || 0) + 1, wort, ...(s ? { satz: s } : {}) } });
 }
 
-/** Alle Termine der Gruppe, die gerade gelten, mit den Antworten. Vergangene fallen nach dreißig Tagen heraus. */
-export function familientermine(buch: Buch, heute: string): Familientermin[] {
+/** Alle Termine der Gruppe, die gerade gelten, mit den Antworten. Vergangene fallen nach dreißig Tagen heraus. `hier`: Kennungen der eigenen Einträge; führen zwei Menschen dieselbe Akte, stünde derselbe Termin sonst zweimal da. */
+export function familientermine(buch: Buch, heute: string, hier: ReadonlySet<string> = new Set()): Familientermin[] {
   const { termine, antworten } = gilt(buch), nennen = namen(buch), alt = grenze(heute), l: Familientermin[] = [];
-  for (const [uid, termin] of termine) { if (termin.weg || (termin.bisTag || termin.tag) < alt) continue; l.push({ uid, termin, von: nennen(termin.von), meiner: termin.von === buch.ich.pid, antworten: {} }); }
+  for (const [uid, termin] of termine) { if (termin.weg || (termin.von !== buch.ich.pid && hier.has(uid)) || (termin.bisTag || termin.tag) < alt) continue; l.push({ uid, termin, von: nennen(termin.von), meiner: termin.von === buch.ich.pid, antworten: {} }); }
   const je = new Map(l.map((x) => [x.uid, x])); for (const { pid, uid, a } of antworten.values()) { const x = je.get(uid); if (x && pid !== x.termin.von) x.antworten[pid] = { ...a, name: nennen(pid), gilt: a.zu === x.termin.n }; }
   return l.sort((a, b) => (a.termin.tag + (a.termin.zeit || "")).localeCompare(b.termin.tag + (b.termin.zeit || "")) || a.uid.localeCompare(b.uid));
 }
