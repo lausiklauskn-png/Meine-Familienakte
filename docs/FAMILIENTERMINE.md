@@ -15,11 +15,12 @@ Eigenes Fach auf dem Server, eigener langer Schlüssel: die **Familiengruppe**. 
 - Den Schlüssel würfelt das erste Gerät, an dem jemand „Familie“ anhakt. Dabei fragt die App einmal und nennt die Namen: **„Anna und Bert teilen dein Portemonnaie. Sollen sie Termine mit dem Haken ‚Familie‘ sehen?“** · **Ja** · **Nein, nur per QR-Code**. Nichts ist vorgewählt (Fund HS-GELD: das Heft bekommt jeder, der das Portemonnaie teilt, auch ein Freund mit „Nur Portemonnaie“).
 - Bei „Ja“ reist er im gemeinsamen Portemonnaie-Heft als eigenes Ding `x:familie` mit EINEM Feld (Fach und verschlossener Schlüssel zusammen, sonst mischte das Heft zwei Gruppen). Wer später dazukommt, bekommt ihn dann auch: das steht beim Verbinden unter „Nur Portemonnaie“. Bei „Nein“ steht im Heft nichts.
 - Die eigenen Geräte mit dem Briefe-Code bekommen ihn immer, auf diesem Weg. Nach „Beenden“ des Portemonnaies ist das Heft weg; jede App merkt sich die Gruppe darum selbst.
-- **Zwei Geräte beginnen zugleich:** es gilt die Gruppe mit dem kleineren Fach (`geltendeGruppe`). Umziehen heißt: den eigenen Zettel dort hinlegen und im alten Fach verschlossen den Weg zur geltenden hinterlassen, für alle, die per QR-Code nur die alte kennen.
+- **⛔ Kein Gerät wechselt von selbst die Gruppe** (Fund HS-WPP 2, 01.01.2027: sonst sähen zwei Familien gegenseitig alles). Kennt ein eigenes Gerät oder das Portemonnaie-Heft eine andere Gruppe, bietet die App sie nur an, mit Namen: „Wechseln“ · „Nein“. Ebenso beim QR-Code. Nach einem Wechsel geht kein Termin von selbst an die neue Gruppe; am Termin steht „Die Familiengruppe sieht ihn nicht · Zeigen“. Verlassene, ersetzte und beendete Fächer merkt sich jedes Gerät (`ersetzt`) und übernimmt sie nie wieder. `wegHinterlassen`, `weiter` und `geltendeGruppe` im Netzteil werden nicht benutzt: keine App darf ihnen ohne Frage folgen.
+- **Verlassen** geht an jedem Gerät für sich („Gruppe ›“ am Haken). Was die anderen schon sehen, bleibt bei ihnen.
 - Beim Verbinden mit QR-Code kommt eine dritte Wahl dazu: **„Nur Familientermine“**. So sieht jemand die Termine, aber kein Geld und keine Briefe.
 - **Wer bist du?** Beim ersten Haken oder der ersten Antwort fragt jede App einmal: die Namen aus der Gruppe oder „jemand Neues“. Daraus kommt die Personen-Kennung (`pid`), auf allen Geräten und Apps eines Menschen dieselbe. Der Name ist nur Anzeige.
 - Am Haken steht, wer es sieht: „Familie (Anna, Bert)“. Ohne Gruppe führt der Haken zum Verbinden, es geht nichts hinaus.
-- **Herausnehmen** gibt es in der ersten Fassung nicht als Knopf. Ehrlich wirken kann es nur bei jemandem mit „Nur Familientermine“ (neue Gruppe für die anderen). Wer das Portemonnaie teilt, bekäme jeden neuen Schlüssel gleich wieder: dafür muss zuerst das Portemonnaie getrennt werden. Das steht hinter ⓘ.
+- **Andere herausnehmen** gibt es in der ersten Fassung nicht als Knopf. Ehrlich wirken kann es nur bei jemandem mit „Nur Familientermine“ (neue Gruppe für die anderen). Wer das Portemonnaie teilt, bekäme jeden neuen Schlüssel gleich wieder: dafür muss zuerst das Portemonnaie getrennt werden. Das steht hinter ⓘ.
 
 Die bestehenden Formate `private-akte-abgleich-1`, `notizblock-abgleich-1`, `kueche-abgleich-1` bleiben, wie sie sind. Ein älteres Gerät im Portemonnaie-Heft übergeht das neue Feld.
 
@@ -46,7 +47,7 @@ Was gilt, rechnet allein `lib/familientermine.ts`; die Regeln stehen dort oben. 
 
 ## Grenzen der ersten Fassung (benannt, auch hinter ⓘ)
 - **Fremde Familientermine stehen nur in den Apps, nie im Kalender des Geräts.** Sonst stünde derselbe Termin in einem gemeinsamen Google-Kalender zweimal, und ältere Fassungen holten ihn als neuen Termin zurück. Der eigene Termin geht wie bisher in den eigenen Kalender. Kommt das später, steht vorher fest: die Kennung nur aus der `uid`, auch am Eintrag dessen, der ihn angelegt hat, und der Satz, an dem alle Apps ihn erkennen.
-- Das Fach der Gruppe hängt auf dem Server am Portemonnaie dessen, der sie begonnen hat. Beendet er sein Portemonnaie **für alle**, endet auch die Gruppe (Server: „beendet“). Die Termine bleiben auf jedem Gerät; die App sagt es und bietet an, eine neue zu beginnen.
+- Das Fach der Gruppe hängt auf dem Server am Portemonnaie dessen, der sie begonnen hat. Beendet er sein Portemonnaie **für alle**, endet auch die Gruppe (Server: „beendet“). Die Termine bleiben auf jedem Gerät; die App sagt es, fragt den Server nicht weiter und bietet „Neu beginnen“ an.
 - Fremde Termine erinnern nicht. „Passt nicht“ nach „Passt“ ändert nur die Antwort.
 - Serien haben keinen Haken „Familie“; ein einzelner Termin daraus schon, wenn er für sich steht.
 - Ein fremder Familientermin wird kein eigener Eintrag und reist nicht mit den Briefen.

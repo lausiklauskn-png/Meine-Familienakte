@@ -9,7 +9,7 @@ import { gibtFamilie, Abbruch, bildLesen, bildNeu, bildText, gibtBriefe, treffen
 import { codeKennzeichen, codeLesen } from "../lib/geraete-code";
 import { kalenderApp } from "../lib/kalender-geraet";
 import { sperrKnopf } from "./gesperrt";
-import { familieGeben, familieNehmen } from "./familientermine";
+import { familieGeben, familieNehmen, familieWechselt } from "./familientermine";
 import { ebenVerbunden, zugangHolen, type Zugang } from "./portemonnaie-ziel";
 import { codeVorschlagen, mitCodeEinschalten, stand } from "./server-abgleich";
 
@@ -53,7 +53,7 @@ export function VerbindenQr({ handle, zu, tippen }: { handle: FileSystemDirector
   useEffect(() => schluss, [schluss]);
   useEffect(() => { if (s.art !== "zeigen") return; const t = () => setRest(Math.max(0, Math.round((s.bis - Date.now()) / 1000))); t(); const u = window.setInterval(t, 1000); return () => window.clearInterval(u); }, [s]);
   const fehler = (e: unknown) => { schluss(); const a = e as Abbruch; if (a?.art === "selbst") return; setS({ art: "fehler", satz: e instanceof Error && e.message ? e.message : "Das hat nicht geklappt. Bitte noch einmal." }); };
-  const ich = async (z: Zugang): Promise<Hallo> => { const st = await stand(handle), code = st.an ? await codeLesen(st.code) : null, buch = await z.buch(); return { name: (await z.name()) || hiesig(), app: (globalThis as { __qrApp?: string }).__qrApp /* nur Probe */ || kalenderApp(), verbunden: !!buch, buch, briefe: code ? await codeKennzeichen(code) : "", andererGilt: !!st.andererCode && st.codeHier, familie: !!(await familieGeben(handle)) }; };
+  const ich = async (z: Zugang): Promise<Hallo> => { const st = await stand(handle), code = st.an ? await codeLesen(st.code) : null, buch = await z.buch(); return { name: (await z.name()) || hiesig(), app: (globalThis as { __qrApp?: string }).__qrApp /* nur Probe */ || kalenderApp(), verbunden: !!buch, buch, briefe: code ? await codeKennzeichen(code) : "", andererGilt: !!st.andererCode && st.codeHier, familie: !(globalThis as { __familieNimmt?: boolean }).__familieNimmt /* nur Probe */ && !!(await familieGeben(handle)) }; };
 
   const los = async (bild: Bild, zeigt: boolean) => {
     schluss(); const ab = new AbortController(); lauf.current = ab; const meins = () => lauf.current === ab; setS({ art: "trifft" });
@@ -82,7 +82,9 @@ export function VerbindenQr({ handle, zu, tippen }: { handle: FileSystemDirector
     } catch (e) { if (lauf.current === ab) fehler(e); } };
   const nehmen = async (g: Gespraech, p: Paket) => { const ab = lauf.current; try { const z = await zugangHolen(), n = p.geheim ? await z.buchungen() : 0; let leeren = false;
       if (n) { leeren = window.confirm(`Hier ${n === 1 ? "steht schon eine Buchung" : `stehen schon ${n} Buchungen`}. Danach siehst du hier das Portemonnaie von „${g.du.name}“. Deins bleibt aufgehoben, du kannst es dort zurückholen.\n\nWeiter?`); if (!leeren) { await g.sagen({ satz: `Am „${hiesig()}“ wurde abgebrochen.` }).catch(() => undefined); schluss(); setS({ art: "fehler", satz: "Abgebrochen. Hier ist nichts geändert." }); return; } }
-      setS({ art: "arbeitet", satz: `Das Portemonnaie von „${g.du.name}“ kommt …` }); if (p.geheim) { const l = await z.nehmen({ geheim: p.geheim, server: p.server || "" }, hiesig(), leeren); if (l.fehler) throw new Error(l.fehler); }
+      const bisher = p.familie && !(globalThis as { __familieWechselAlt?: boolean }).__familieWechselAlt /* nur Gegenprobe */ ? await familieWechselt(handle, p.familie) : null;
+      if (bisher && !window.confirm(`Dieses Gerät gehört schon zu einer Familiengruppe${bisher.length ? ` mit ${bisher.join(", ")}` : ""}.\n\nWechselst du zu der von „${g.du.name}“, sehen sie neue Termine von dir nicht mehr, und du ihre nicht. Deine Termine zeigst du der neuen Gruppe einzeln.\n\nWechseln?`)) { await g.sagen({ satz: `Am „${hiesig()}“ wurde abgebrochen.` }).catch(() => undefined); schluss(); setS({ art: "fehler", satz: "Abgebrochen. Hier ist nichts geändert." }); return; }
+      setS({ art: "arbeitet", satz: p.familie ? "Die Familiengruppe wird eingestellt …" : `Das Portemonnaie von „${g.du.name}“ kommt …` }); if (p.geheim) { const l = await z.nehmen({ geheim: p.geheim, server: p.server || "" }, hiesig(), leeren); if (l.fehler) throw new Error(l.fehler); }
       if (p.familie) await familieNehmen(handle, p.familie); if (p.briefe && await mitCodeEinschalten(handle, p.briefe) !== "ok") throw new Error("Das Portemonnaie ist verbunden. Der Code für die Briefe passte nicht, bitte noch einmal scannen.");
       await g.sagen({ ok: true }).catch(() => undefined); if (lauf.current !== ab) return; lauf.current = null; gespraech.current = null; /* der Treffpunkt endet beim anderen, sonst verpasste es das „ok“ */ ebenVerbunden(); setS({ art: "fertig", satz: `Verbunden mit „${g.du.name}“. ${p.familie ? "Die Familientermine findest du unter „Fristen und Aufgaben“ im Kalender. Dort sagst du noch, wer du bist." : p.briefe ? "Briefe, Termine und Notizen kommen jetzt herüber." : "Das Portemonnaie gleicht sich jetzt ab."}` });
     } catch (e) { await g.sagen({ satz: `„${hiesig()}“ konnte nicht verbinden.` }).catch(() => undefined); if (lauf.current === ab) fehler(e); } };

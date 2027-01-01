@@ -225,7 +225,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
         <AugeKnopf offen={auf} titel={e.titel} onClick={() => setOffen(auf ? null : e.record.id)} data-mk-auge/>
       </KnopfLeiste>}
     </div>
-    {e.fremd ? vaultHandle && familie?.ich && <FamilieWahl handle={vaultHandle} t={e.fremd} ich={familie.ich.pid}/> : <FamilieAntworten handle={vaultHandle} record={e.record} s={familie}/>}
+    {e.fremd ? vaultHandle && familie?.bereit && familie.ich && <FamilieWahl handle={vaultHandle} t={e.fremd} ich={familie.ich.pid}/> : <FamilieAntworten handle={vaultHandle} record={e.record} s={familie}/>}
     {/* B6 (09.11.): aufgeklappt wird die Zeile selbst zur vollen Ansicht (Titel ganz, Tag mit Jahr); keine zweite Kopie darunter. */}
     {auf && <span hidden data-mk-offen/>}
   </li>; };
