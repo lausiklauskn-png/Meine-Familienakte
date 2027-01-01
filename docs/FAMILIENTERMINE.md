@@ -1,7 +1,7 @@
-# Familientermine (Entwurf 2, 01.01.2027)
+# Familientermine (Entwurf 3, 01.01.2027, nach den Funden der Notizblock-Bausitzung)
 
 Klaus 01.01.2027: „wenn ich unterwegs bin und nur den Notizblock benutze und mit jemandem einen Termin absprechen möchte … dass meine Familie auch sieht, welchen Termin ich gerade abgemacht habe und den sozusagen bestätigt oder zurückruft“.
-Gilt für Familienakte, Private Akte und Notizblock. **Noch nicht gebaut.** Klaus 01.01.2027: „Ja, bau es mit dem Haken Familie“, und: nur wer die Zugangsdaten hat, soll Zugriff haben, die Termine bleiben in der Familiengruppe.
+Gilt für Familienakte, Private Akte und Notizblock. Der Rechenkern steht (`lib/familientermine.ts`, `scripts/run-familientermine-tests.mjs`), Anzeige und Netz noch nicht. Klaus 01.01.2027: „Ja, bau es mit dem Haken Familie“, und: nur wer die Zugangsdaten hat, soll Zugriff haben, die Termine bleiben in der Familiengruppe.
 
 ## Was man sieht
 - Am Termin ein Haken **„Familie“** (ab Werk aus). Nur was ihn trägt, geht hinaus. Ein privater Termin nie.
@@ -12,30 +12,31 @@ Gilt für Familienakte, Private Akte und Notizblock. **Noch nicht gebaut.** Klau
 Eigenes Fach auf dem Server, eigener langer Schlüssel: die **Familiengruppe**. Der Server kann nichts lesen; wer den Schlüssel nicht hat, findet nicht einmal das Fach.
 
 **Wer dazugehört**
-- Den Schlüssel würfelt das erste Gerät, an dem jemand „Familie“ anhakt. Er liegt verschlüsselt im gemeinsamen Portemonnaie-Heft: wer das schon teilt, ist ohne neue Verbindung dabei.
+- Den Schlüssel würfelt das erste Gerät, an dem jemand „Familie“ anhakt. Er reist im gemeinsamen Portemonnaie-Heft als eigenes Ding `x:familie` (`f` = Fach, `w` = Schlüssel, noch einmal verschlossen; Muster `x:liste` im Notizblock). Wer das Heft schon teilt, ist ohne neue Verbindung dabei.
+- **Zwei Geräte beginnen zugleich:** es gilt die Gruppe mit dem kleineren Fach (`geltendeGruppe`). Umziehen heißt: den eigenen Zettel dort hinlegen und im alten Fach verschlossen den Weg zur geltenden hinterlassen, für alle, die per QR-Code nur die alte kennen.
 - Beim Verbinden mit QR-Code kommt eine dritte Wahl dazu: **„Nur Familientermine“**. So sieht jemand die Termine, aber kein Geld und keine Briefe.
+- **Wer bist du?** Beim ersten Haken oder der ersten Antwort fragt jede App einmal: die Namen aus der Gruppe oder „jemand Neues“. Daraus kommt die Personen-Kennung (`pid`), auf allen Geräten und Apps eines Menschen dieselbe. Der Name ist nur Anzeige.
 - Am Haken steht, wer es sieht: „Familie (Anna, Bert)“. Ohne Gruppe führt der Haken zum Verbinden, es geht nichts hinaus.
-- Jemanden herausnehmen = neuer Schlüssel für alle anderen. Was er schon bekommen hat, behält er; das steht dabei.
+- **Herausnehmen** gibt es in der ersten Fassung nicht als Knopf. Ehrlich wirken kann es nur bei jemandem mit „Nur Familientermine“ (neue Gruppe für die anderen). Wer das Portemonnaie teilt, bekäme jeden neuen Schlüssel gleich wieder: dafür muss zuerst das Portemonnaie getrennt werden. Das steht hinter ⓘ.
 
 Die bestehenden Formate `private-akte-abgleich-1`, `notizblock-abgleich-1`, `kueche-abgleich-1` bleiben, wie sie sind. Ein älteres Gerät im Portemonnaie-Heft übergeht das neue Feld.
 
 Jedes Gerät schreibt **nur seinen eigenen Zettel** `g:<Gerät>`, so überschreibt niemand einen anderen:
 
 ```
-{ v: 1, geraet, person, app,
-  termine:   { <uid>: { n, titel, tag: "2027-03-04", zeit: "10:00"|null, bisTag, endeZeit, von: <person>, weg?: 1 } },
-  antworten: { "<uid>|<person>": { zu: <n>, wort: "passt"|"passt-nicht", satz?, m } } }
+{ v: 1, geraet, pid, name, app, z: <zählt jedes Schreiben>,
+  termine:   { <uid>: { n, von: <pid>, titel, tag, zeit?, bisTag?, endeZeit?, weg?: 1 } },
+  antworten: { <uid>: { zu: <n>, m, wort: "passt"|"passt-nicht", satz? } } }
 ```
 
-- `uid`: feste Kennung des Termins (`uidVon`), auf allen Geräten derselben Person gleich. Stehen mehrere Zettel zum selben Termin da, gilt das höchste `n`; bei gleichem `n` und anderem Inhalt der Inhalt mit dem kleineren Fingerabdruck. Uhren entscheiden nie.
-- `n` zählt bei jeder Änderung von Titel, Tag oder Zeit hoch (immer eins mehr als das höchste, das man kennt). Eine Antwort gilt nur für ihr `zu`. Ebenso zählt `m` die Antworten einer Person.
-- **Fehlt ein Termin, ist er nicht gelöscht** (sieben Tage Ablauf). Nur `weg: 1` nimmt ihn bei den anderen weg. Haken „Familie“ weg = `weg: 1`.
-- Hinaus gehen Titel, Tag, Uhrzeit, Name. Nie Notizen, Ort, Dokumente, Verknüpfungen.
+Was gilt, rechnet allein `lib/familientermine.ts`; die Regeln stehen dort oben. `uid`: in den Akten `uidVon`, im Notizblock `<id>@notizblock`.
 
-## Nicht doppelt
-- Ein fremder Familientermin wird **kein eigener Eintrag** der Akte und geht nicht mit den Briefen auf die eigenen anderen Geräte; die holen ihn selbst.
-- In den Kalender des Geräts kommt er nur nach „Passt“, mit der Kennung aus seiner `uid`. Steht dort schon ein Eintrag mit dieser Kennung, entsteht kein zweiter, und keine App liest ihn als neuen Termin zurück.
-- Termine, die selbst aus einem Gerätekalender geholt wurden (`geraet-…`), lassen sich freigeben, behalten aber ihre Herkunft.
+## Grenzen der ersten Fassung (benannt, auch hinter ⓘ)
+- **Fremde Familientermine stehen nur in den Apps, nie im Kalender des Geräts.** Sonst stünde derselbe Termin in einem gemeinsamen Google-Kalender zweimal, und ältere Fassungen holten ihn als neuen Termin zurück. Der eigene Termin geht wie bisher in den eigenen Kalender. Kommt das später, steht vorher fest: die Kennung nur aus der `uid`, auch am Eintrag dessen, der ihn angelegt hat, und der Satz, an dem alle Apps ihn erkennen.
+- Fremde Termine erinnern nicht. „Passt nicht“ nach „Passt“ ändert nur die Antwort.
+- Serien haben keinen Haken „Familie“; ein einzelner Termin daraus schon, wenn er für sich steht.
+- Ein fremder Familientermin wird kein eigener Eintrag und reist nicht mit den Briefen.
+- Im Notizblock haben aus dem Gerätekalender geholte Termine (`geraet-…`) keinen Haken: ihre Nummer gilt nur auf einem Gerät.
 
 ## Proben, die es geben muss
 Zwei Personen mit je zwei Geräten: freigeben, antworten, ändern (Antwort verfällt), Haken weg, Ablauf nach acht Tagen (nichts verschwindet), privat (geht nie hinaus, auch nicht nach dem Umschalten), beide ändern zugleich, derselbe Termin im Gerätekalender nur einmal.
