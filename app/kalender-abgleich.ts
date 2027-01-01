@@ -71,7 +71,8 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
   if (await registerRettung(handle)) return { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [], ruht: true };
   const anbieter = ANBIETER[einst.anbieter];
   const ziel = { anbieter: einst.anbieter, kalenderId: einst.kalenderId };
-  let geprueft = false; if (await nummernPruefen(handle, einst)) { geprueft = true; const frisch = await readLocalVaultData(handle); records = frisch.records; relations = frisch.relations; }
+  // Immer vom Stand im Register aus, nie von dem, was die Seite gerade zeigt: folgt ein Lauf gleich auf den nächsten, kennt die Seite die Einträge des ersten noch nicht, und jeder Termin stünde doppelt im Kalender (gefunden 01.01.2027 unter Last).
+  const geprueft = await nummernPruefen(handle, einst), frisch = await readLocalVaultData(handle); records = frisch.records; relations = frisch.relations;
   const plan = abgleichPlan(records, ziel, { vorgabe: einst.erinnerungen, relations });
   const ergebnis: AbgleichErgebnis = { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [], ...(geprueft ? { geprueft } : {}) };
   const aenderungen: Parameters<typeof updateLocalScheduleKalender>[1] = [];

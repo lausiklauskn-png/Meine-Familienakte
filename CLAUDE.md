@@ -76,11 +76,23 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - **Kalender:** ein Lauf legt sein Ergebnis auf dem Stand von jetzt ab (`kalenderStandMerken`), sonst nahm das Holen dem Abgleich das Datum. Fehlt Android das Recht und wartet etwas, steht oben „Erlauben“. „Jetzt holen“ zählt Einträge der Akte von einem anderen Gerät (`woanders`); geholt werden sie nie, sie kommen über den Abgleich.
 - Nicht am Gerät, nicht der echte Server.
 
-## Geholte Termine zurückschreiben (2.28.165, Durchsicht HS-WPP 01.01.2027)
-- **⛔ Nie nur nach der Nummer schreiben:** vor jeder Änderung an einem geholten Termin im Gerätekalender nachsehen (`geholtSteht` in `lib/kalender-nummern.ts`): gleicher Kalender, gleicher Titel und gleiche Zeit wie zuletzt gesehen oder selbst geschrieben. Sonst nichts schreiben. Vorher überschrieb die App bei ausgeschaltetem „Holen“ oder außerhalb des gelesenen Zeitraums, was inzwischen unter der Nummer stand, oder legte einen zweiten Termin an.
-- Gemeldet wird es einmal (`kalenderQuelle.gesagt` = Stand des Eintrags), auf der Kalenderkarte steht es, solange es so ist (`nurHier` im Plan). Das nächste Holen dieses Termins nimmt den Vermerk weg.
-- `FamilienakteKalenderPlugin`: ein geholter Termin, den es nicht mehr gibt, wird nie neu angelegt (`FA_KALENDER_WEG`). Andere Apps ziehen den Baustein nach.
-- Probe `tests/ui/kalender-fremd-165.test.mjs` (`GEGEN=1`), Rechnung in `scripts/run-kalender-nummern-tests.mjs`. Nicht am Gerät.
+## Familientermine (2.28.166, Klaus 01.01.2027: „bau es mit dem Haken Familie“)
+- Regeln `docs/FAMILIENTERMINE.md`; Rechnung `lib/familientermine.ts`, Schlüssel und Netz `lib/familiengruppe.ts` (beide für Private Akte und Notizblock unverändert), Speicher und Ablauf `app/familientermine.ts` (eigene Datenbank `FamilienakteFamilie1`, nie in der Sicherung; andere Apps: `familieFuer`), Oberfläche `app/familie-teil.tsx`.
+- **⛔ Feste Reihenfolge jeder Runde** (`app/server-abgleich-karte.tsx`): Zettel holen → eigener Abgleich ganz → eigene Termine auf den Zettel → hinlegen. Neue Marken gehen erst auf die eigenen Geräte, der Zettel kommt in der nächsten Runde.
+- Am Termin steht `familie: { frei, marke }`; ob er hinausgeht, sagt allein `familieFrei` (nie privat, archiviert oder aus einem Kalender geholt). Fremde Termine sind nur Anzeige, nie ein Eintrag der Akte, nie im Gerätekalender.
+- Die Gruppe steht nur nach ausdrücklichem Ja im Portemonnaie-Heft (`x:familie`), sonst gibt es den QR-Code „Nur Familientermine“ (auch zwischen zwei verschiedenen Portemonnaies, dann geht nie etwas anderes hinüber). Eine andere Gruppe aus dem Heft wird nie still übernommen.
+- Proben: `npm run check` (Rechnung, Netz), `tests/ui/familientermine-166.test.mjs` (drei Geräte, GEGEN=2). Grenzen stehen in docs; nicht am Gerät, nicht der echte Server.
+
+## Kalender: nie Fremdes überschreiben, eigene Änderungen übernehmen (2.28.166, Durchsicht HS-WPP; 2.28.165 nicht ausgegeben)
+- **⛔ Nie nur nach der Nummer schreiben:** vor jeder Änderung an einem geholten Termin im Gerätekalender nachsehen (`geholtSteht`, `dortJetzt`): gleicher Kalender, Titel, Zeit wie zuletzt geschrieben, sonst wie zuletzt gelesen. Nach eigenem Schreiben zählt der gelesene Stand nicht mehr (zurückgestellt = geändert). Folgen einer Serie werden einzeln nachgesehen.
+- Gemeldet wird es einmal (`kalenderQuelle.gesagt`), auf der Kalenderkarte steht es, solange es so ist; jeder Lauf sieht neu nach.
+- **Eigene Einträge, im Kalender geändert** (Klaus: „Ja“): `zeit` an der Zuordnung = was die App zuletzt schrieb. Aufgaben und Termine übernimmt sie, bei Fristen fragt sie immer, ebenso bei Änderungen auf beiden Seiten (`eigenerGeaendert` in `lib/kalender-einlesen.ts`; nur mit „Termine holen“). Fehlt ein eigener Eintrag im Kalender, ändert sich hier nichts.
+- `FamilienakteKalenderPlugin`: ein geholter Termin, den es nicht mehr gibt, wird nie neu angelegt (`FA_KALENDER_WEG`).
+- **⛔ `kalenderAbgleichen` liest das Register immer selbst:** zwei Läufe hintereinander rechneten sonst mit dem alten Stand der Seite und trugen denselben Termin zweimal ein. Endet die App zwischen dem Eintragen bei Google und dem Vermerk in der Akte, findet sie den Eintrag am Merkmal wieder (`finden` in `app/kalender-anbieter.ts`, nur mit gleichem Titel und Beginn). Outlook hat das nicht (noch nicht eingerichtet).
+- Wer den Kalender trägt und nachziehen muss: `docs/KALENDER-TRAEGER.md`. Proben `tests/ui/kalender-fremd-165`, `kalender-eigene-166` (je GEGEN=1). Nicht am Gerät.
+
+## Video-Handbuch (2.28.166)
+- Baustein byte-gleich aus Workflow PDF Pro (`public/vendor/video-handbuch`, Prüfung in `check:herkunft`), Anschluss `app/video-handbuch.tsx` (Ansicht → Kapitel-Kennungen). Ins Netz erst nach einem Tipp. Android: `VideoRahmen` lässt nur die Videoseite und nur im Rahmen zu. Probe `tests/ui/video-handbuch-166.test.mjs`.
 
 ## Geräte verbinden mit QR-Code (2.28.164, Klaus 01.01.2027)
 - **Kein zweiter Code:** hat ein drittes Gerät schon einen Code für die Briefe (`codeBei`), das gebende aber nicht, bietet es „alles“ nicht an und nennt das dritte (Fund HS-GELD; `GEGEN=3`). Das Lebenszeichen `da` im Heft (höchstens einmal am Tag, Kern der Privaten Akte) hält auch Geräte frisch, an denen nur gelesen wird.

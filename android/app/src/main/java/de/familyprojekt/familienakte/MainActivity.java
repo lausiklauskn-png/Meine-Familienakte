@@ -114,6 +114,8 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
                 }
                 if ("https".equals(uri.getScheme()) && "localhost".equals(uri.getHost()) && uri.getPort() == -1)
                     return super.shouldOverrideUrlLoading(view, request);
+                // Video-Handbuch: nur die Videoseite, nur im Rahmen, nie statt der App
+                if (VideoRahmen.erlaubt(uri.getScheme(), uri.getHost(), uri.getPort(), uri.getPath(), request.isForMainFrame())) return AppNetwork.isOffline();
                 boolean erlaubt = request.isForMainFrame() && Arrays.asList("http", "https", "mailto", "tel").contains(uri.getScheme()) && request.hasGesture() && !AppNetwork.isOffline();
                 if (erlaubt) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)); }

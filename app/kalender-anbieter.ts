@@ -318,6 +318,12 @@ const google: Anbieter = {
     }
     return (await apiJson<{ id: string }>("google", basis, { method: "POST", body: JSON.stringify(googleEreignis(eintrag)) })).id;
   },
+  /** Steht der Eintrag schon dort, weil die App zwischen dem Eintragen und dem Vermerk in der Akte endete? Am Merkmal gesucht; es zählt nur der eigene, mit demselben Titel und Beginn (zwei Akten an einem Konto können dieselbe Nummer vergeben). */
+  async finden(kalenderId, eintrag) {
+    const r = await api("google", `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events?maxResults=20&privateExtendedProperty=${encodeURIComponent(`familienakte=${eintrag.uid}`)}`).catch(() => null); if (!r?.ok) return [];
+    const l = ((await r.json().catch(() => ({}))) as { items?: Array<{ id: string; status?: string; summary?: string; description?: string; start?: { dateTime?: string } }> }).items || [];
+    return l.filter((e) => e.status !== "cancelled" && unserEintrag(e.description, null) && e.summary === eintrag.titel && Date.parse(e.start?.dateTime || "") === Date.parse(eintrag.beginn)).map((e) => ({ eintragId: e.id, gleich: true }));
+  },
   async entfernen(kalenderId, eintragId) {
     const url = `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events/${encodeURIComponent(eintragId)}`;
     // Erst nachsehen: gelöscht wird nur, was diese App selbst eingetragen hat (wie beim Gerätekalender). Ein Eintrag des Nutzers bleibt stehen, nur die Verbindung fällt weg.

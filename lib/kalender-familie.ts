@@ -19,7 +19,7 @@ export type FamilienFelder = {
 };
 export type FamilienHaken = { frei: boolean; marke?: { von: string; n: number; f: string; weg?: 1 } };
 /** Gilt der Haken „Familie“? Nie für Privates, Archiviertes, Gelöschtes oder aus einem Kalender Geholtes. */
-export const familieFrei = (record: FamilyRecordUnion) => { const d = record.data as { familie?: FamilienHaken; privat?: boolean; kalenderQuelle?: unknown }; return d.familie?.frei === true && (d.privat !== true || !!(globalThis as { __familiePrivatAlt?: boolean }).__familiePrivatAlt /* nur Gegenprobe */) && record.status !== "archiviert" && !/^Kalender: /.test(record.source || ""); };
+export const familieFrei = (record: FamilyRecordUnion) => { const d = record.data as { familie?: FamilienHaken; privat?: boolean; kalenderQuelle?: unknown }; return d.familie?.frei === true && d.privat !== true && record.status !== "archiviert" && !/^Kalender: /.test(record.source || ""); };
 export type TerminStand = "fest" | "vorläufig" | "abgelehnt";
 
 const liste = (v: unknown) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);

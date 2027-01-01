@@ -5298,3 +5298,7 @@ span.mappe-schild { cursor: default; }
 .familie-neu { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .familie-neu label { display: grid; gap: 4px; min-width: 0; }
 @media (max-width: 600px) { .familie-zeile, .familie-wahl { padding-left: 0; } }
+/* Platz immer frei, sonst rückt der Kopf beim Wechsel der Seite und der Name wird gestaucht */
+.video-kamera { display: inline-flex; flex: none; align-items: center; width: 24px; height: 24px; }
+.video-kapitel:empty { display: none; }
+:root { --fpv-ebene: 2147482000; }

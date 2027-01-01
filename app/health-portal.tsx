@@ -190,6 +190,7 @@ import { OrdnenMeldung, useUnterlagenOrdnen, type OrdnenMeldungStand, type Ordne
 import { ohnePersonListe, unterlagenZahl as unterlagenWort, zielFelder, zielText } from "../lib/akten-ordnung";
 import { anschriftText, erkenneBetrifft } from "../lib/sortierkern/erkennen";
 import { UpdateFahne, PwaAktualisieren } from "./update-fahne";
+import { VideoKamera, VideoKapitel } from "./video-handbuch";
 import { HilfeThemaEintrag, NEUE_HILFE_THEMEN } from "./hilfe-themen";
 import { HilfeOrdnungAnsicht, hilfeEingerichtet, type HilfeThemaEl } from "./hilfe-ordnung";
 import { FASSUNGEN } from "../lib/fassungen";
@@ -2838,7 +2839,7 @@ function HealthPortalContent() {
           <KalenderFragenHost vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={(n) => reportActivity(n)}/>
           <NotizFensterHost vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} onGespeichert={async (text) => { if (vaultHandle) await refreshLocal(vaultHandle); reportActivity({ kind: "success", text }); }} onFehler={(text) => reportActivity({ kind: "error", text })} onKalender={(tag) => go("reminders", undefined, kalenderZiel(tag))} onTagebuch={() => go("memory")}/>
           <Kopfleiste abWerk={["erinnerung", "kalender", "ablegen", "organizer", "portemonnaie", "post", "netz", "schrift", "discovery"]} meldung={(text) => reportActivity({ kind: "info", text })}
-            fest={<><span hidden className="pseudo-verdeckt"><PseudoKnopf/></span><PwaAktualisieren/></>}
+            fest={<><span hidden className="pseudo-verdeckt"><PseudoKnopf/></span><VideoKamera seite={active}/><PwaAktualisieren/></>}
             eintraege={[
               { id: "schrift", wort: "Schrift", knoten: <SchriftKnopf/> },
               { id: "post", wort: "Post", knoten: <button type="button" className="icon-button brief-knopf" onClick={() => postfachZeigen(false)} title="Postfach – E-Mails lesen und schreiben" aria-label="Postfach öffnen" data-postfach-knopf><Mail size={18}/><span className="kopf-wort" aria-hidden="true">Post</span></button> },
@@ -4401,7 +4402,7 @@ function HelpCenter({ onGo, onSearch, demo, datentresor, herkunft, letzteSicheru
   ];
   const examples = ["Schreiben der Krankenkasse zum Zuschuss", "Rechnung der Waschmaschine", "Mietvertrag Pustelblumenweg", "Impfpass und Vorsorge"];
   return <><PageTitle icon={<LifeBuoy/>} title="Hilfe" text="Kurze und verständliche Erklärungen zur Familienakte – ohne technische Fachsprache."/>
-    <HilfeOrdnungAnsicht themen={themen} herkunft={herkunft} eingerichtet={eingerichtet} oben={<AppLandkarteHilfe onGo={onGo} eingerichtet={eingerichtet} demo={demo} live={live} aktenSichern={() => zurStelle("details.aktensicherung")}/>} zwischen={<>
+    <HilfeOrdnungAnsicht themen={themen} herkunft={herkunft} eingerichtet={eingerichtet} oben={<><VideoKapitel/><AppLandkarteHilfe onGo={onGo} eingerichtet={eingerichtet} demo={demo} live={live} aktenSichern={() => zurStelle("details.aktensicherung")}/></>} zwischen={<>
     <section className="help-start card"><div><span className="badge success">Erste Schritte</span><span className="ui-heading-help"><h2>Was möchtest du tun?</h2><InfoPopover label="Was möchtest du tun? erklären" text={UI_HELP["Was möchtest du tun?"]}/></span></div><div className="help-actions"><button onClick={() => onGo("documents")}><Archive/><span><strong>Dokumente finden</strong></span></button><button onClick={() => onGo("inventory")}><FolderSearch/><span><strong>Bestand prüfen</strong></span></button><button onClick={() => onGo("inbox")}><Upload/><span><strong>Dokument ablegen</strong></span></button><button onClick={() => onGo("memory")}><BookOpen/><span><strong>Tagebuch schreiben</strong></span></button><button onClick={() => onGo("security")}><HardDrive/><span><strong>Tresor öffnen</strong></span></button><button onClick={() => onGo("systemcheck")}><ShieldCheck/><span><strong>Systemprüfung</strong></span></button><button onClick={() => onGo("changelog")}><History/><span><strong>Was gibt’s Neues?</strong></span></button></div></section>
     <details className="card help-suche"><summary><Search size={18}/> Wie suche ich etwas?</summary><div className="search-examples">{examples.map((example) => <button key={example} onClick={() => onSearch(example)}><Search size={16}/>{example}</button>)}</div><p className="fine-print">Das Mikrofon schreibt Gesprochenes in das Suchfeld. Danach erkennt die Familienakte Themen wie Krankenkasse, Leistung, Schreiben, Ärzte, ICD-Codes, Aufgaben oder Fristen. Gesucht wird nur in bereits vorhandenen Angaben; PDF- oder Word-Inhalte werden nicht automatisch gelesen und es werden keine Treffer erfunden.</p></details>
     <KurzhinweiseSchalter/>
