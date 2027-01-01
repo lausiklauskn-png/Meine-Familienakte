@@ -20,7 +20,7 @@ await probe("Zurückschreiben nur, wenn dort noch steht, was zuletzt gesehen ode
   const t = fremd("7", "Zahnarzt", "2027-02-03"), q = E.quelleAus(t, "geraet", E.felderAus(t), "Familie"), im = (x, kal = "3") => ({ ...imKal(x), kalenderId: kal });
   assert.equal(N.geholtSteht(q, im(t)), true); assert.equal(N.geholtSteht(q, undefined), false, "nicht mehr da"); assert.equal(N.geholtSteht(q, im(t, "4")), false, "anderer Kalender");
   assert.equal(N.geholtSteht(q, im({ ...t, titel: "Turnen" })), false, "anderer Titel"); assert.equal(N.geholtSteht(q, im(fremd("7", "Zahnarzt", "2027-02-03", "11:00"))), false, "andere Zeit");
-  const neu = fremd("7", "Zahnarzt", "2027-02-03", "12:00"); assert.equal(N.geholtSteht({ ...q, geschrieben: E.zeitStand(neu) }, im(neu)), true, "selbst geschrieben"); assert.equal(N.geholtSteht({ ...q, eintragId: "7#123" }, im(neu)), true, "Folge einer Serie prüft die Hülle");
+  const neu = fremd("7", "Zahnarzt", "2027-02-03", "12:00"); assert.equal(N.geholtSteht({ ...q, geschrieben: E.zeitStand(neu) }, im(neu)), true, "selbst geschrieben"); assert.equal(N.geholtSteht({ ...q, geschrieben: E.zeitStand(neu) }, im(t)), false, "im Kalender auf die alte Zeit zurückgestellt"); assert.equal(N.geholtSteht({ ...q, eintragId: "7#123" }, im(neu)), false, "Folge einer Serie, dort geändert");
   const punkt = { ...t, ende: t.beginn }, qp = E.quelleAus(punkt, "geraet", E.felderAus(punkt), "Familie"); assert.equal(N.geholtSteht(qp, { ...im(punkt), ende: null }), true, "ohne Ende");
 });
 await probe("Eine Frist mit Kalendernummer kommt an, die Nummer nicht; das andere Gerät löscht und ändert nichts Fremdes, auch wenn sie erledigt ist", () => {

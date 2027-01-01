@@ -24,7 +24,7 @@ import { istNativerOrdner, nativenOrdnerWaehlen, nativePlattform, ordnerPlugin, 
 import { DEMO_PRAEFIX, eigeneDatenDa, wasAendertSich, type DemoQuelle } from "../lib/demo-kopie.ts";
 import { erinnerungenUmziehen } from "../lib/erinnerung-umzug.ts";
 import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf, type Tresor } from "../lib/sicherung-krypto.ts";
-import { endeFehlt, fremdStand, lokaleFelder, quelleAus, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
+import { endeFehlt, fremdStand, lokaleFelder, quelleAus, zeitStand, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
 import { geholterTermin, kalenderAnbieterNamen } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { mitVermerk } from "../lib/kalender-geraet.ts";
@@ -5590,6 +5590,14 @@ async function kalenderTermineEinlesenEinmal(handle: FileSystemDirectoryHandle, 
       continue;
     }
     const record = index.records.find((r) => r.id === s.recordId); if (!record) continue;
+    if ((s.art === "aendern" || s.art === "konflikt") && s.eigen) {
+      // 2.28.166: eigener Eintrag der App, im Kalender geändert. Er bleibt ihr Eintrag (keine Herkunft). „hier“ oder keine Wahl: die App schreibt ihre Fassung wieder hinaus (leerer Stand).
+      const d = record.data as KalenderFelder & { title?: string; dueAt?: string }, dort = s.art === "aendern" || wahl[s.recordId] === "dort"; if (s.art === "konflikt" && !wahl[s.recordId]) continue;
+      if (dort && !(s.art === "aendern" && s.still)) { if (d.dueAt && Array.isArray(d.erinnerungen)) d.erinnerungen = erinnerungenOrdnen(erinnerungenVerschieben(d.erinnerungen, tageZwischen(d.dueAt, s.felder.dueAt))); d.title = s.felder.title; d.dueAt = s.felder.dueAt; if (s.felder.dueTime) d.dueTime = s.felder.dueTime; else delete d.dueTime; endeSetzen(d as Record<string, unknown>, s.felder); record.updatedAt = now;
+        index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Termin im Kalender geändert und übernommen", recordId: record.id, details: `„${d.title}“ steht jetzt am ${s.felder.dueAt}${s.felder.dueTime ? ` ${s.felder.dueTime}` : ""}.` }); }
+      d.kalender = (d.kalender || []).map((k) => k.anbieter === anbieter && k.eintragId === s.termin.eintragId ? { ...k, stand: s.art === "aendern" && s.still ? k.stand : "", zeit: zeitStand(s.termin) } : k);
+      if (s.art === "konflikt") { if (dort) z.konflikteDort++; else z.konflikteHier++; } else if (s.still) still++; else z.geaendert++; continue;
+    }
     if (s.art === "umhaengen" || (s.art === "aendern" && s.still)) {
       const d = record.data as KalenderFelder & Record<string, unknown>, alt = d.kalenderQuelle, neu = quelleAus(s.termin, anbieter, s.felder, kalenderName); still++;
       if (s.art === "umhaengen") {

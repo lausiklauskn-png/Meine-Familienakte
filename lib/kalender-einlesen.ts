@@ -8,7 +8,7 @@
  *    beim Einlesen übersprungen – sie kommen ja aus der Akte.
  *  Reine Rechnung ohne Netz und ohne Dateizugriff. */
 import type { FamilyRecordUnion } from "./family-data-model.ts";
-import { fristKennungen, geholterTermin, istTermin, STANDARD_UHRZEIT, kalenderFelder, kennungAus, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
+import { fristKennungen, kalenderEintrag, soll, geholterTermin, istTermin, STANDARD_UHRZEIT, kalenderFelder, kennungAus, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
 import { herkunft, mitVermerk } from "./kalender-geraet.ts";
 import { lebenderTermin, schonDa, terminSchluessel } from "./kalender-doppelte.ts";
 import { erledigtTreffer, type ErledigtMerker } from "./kalender-erledigt.ts";
@@ -26,12 +26,12 @@ export type FremdTermin = {
 export type EinleseSchritt =
   | { art: "anlegen"; termin: FremdTermin; felder: TerminFelder; /** 2.28.122: geplant mit „Jetzt holen“ (gelöschte zählen nicht als erledigt) */ geloeschteNeu?: boolean }
   /** `still`: hier und dort steht schon dasselbe (z. B. die eigene Änderung kommt zurück) – nur die Merker nachziehen, keine Frage, keine Meldung. */
-  | { art: "aendern"; recordId: string; termin: FremdTermin; felder: TerminFelder; still?: true }
+  | { art: "aendern"; recordId: string; termin: FremdTermin; felder: TerminFelder; still?: true; eigen?: true }
   /** 2.28.137: derselbe Termin hat beim Anbieter eine andere Kennung (Folge einer Serie bekam eine eigene, Konto neu eingerichtet) – umhängen,
    *  Stand und Angaben der Akte bleiben. `tag`: die Folge, zu der ein durch den alten Fehler verschobener Datensatz gehört. */
   | { art: "umhaengen"; recordId: string; termin: FremdTermin; felder: TerminFelder; tag?: true }
   | { art: "archivieren"; recordId: string; termin: FremdTermin }
-  | { art: "konflikt"; recordId: string; termin: FremdTermin; felder: TerminFelder; hier: TerminFelder; hierZeit: string | null; dortZeit: string | null; vorschlag: "hier" | "dort" }
+  | { art: "konflikt"; recordId: string; termin: FremdTermin; felder: TerminFelder; hier: TerminFelder; hierZeit: string | null; dortZeit: string | null; vorschlag: "hier" | "dort"; /** eigener Eintrag der App (Aufgabe oder Frist), im Kalender von Hand geändert; `nurDort`: hier hat sich nichts geändert, gefragt wird, weil es eine Frist ist */ eigen?: true; nurDort?: true }
   | { art: "gleich"; recordId: string }
   /** Brief 2026-12-08 Punkt 18: schon geholter Termin ohne „bis“/Ende-Uhrzeit, der Kalender hat eins – nur diese Felder nachtragen. */
   | { art: "ergaenzen"; recordId: string; termin: FremdTermin; felder: TerminFelder }
@@ -135,6 +135,20 @@ function umhaengen(records: FamilyRecordUnion[], termine: FremdTermin[], anbiete
   return aus;
 }
 
+/** 2.28.166 (Klaus 01.01.2027): ein Eintrag, den die App selbst in den Kalender gesetzt hat, wurde dort geändert. Verglichen wird mit dem, was sie zuletzt schrieb (`zeit` an der Zuordnung); fehlt das, gilt nichts als geändert.
+ *  Aufgaben und Termine übernimmt sie, bei einer Frist fragt sie immer, ebenso, wenn beide Seiten geändert sind. Dass ein Eintrag im Kalender fehlt, ändert hier nichts. */
+function eigenerGeaendert(r: FamilyRecordUnion, t: FremdTermin, anbieter: KalenderAnbieter): EinleseSchritt | null {
+  const z = (kalenderFelder(r).kalender || []).find((x) => x.anbieter === anbieter && x.eintragId === t.eintragId && x.kalenderId === t.kalenderId), e = soll(r) ? kalenderEintrag(r) : null; if (!z?.zeit || !e || (globalThis as { __eigeneBleibenAlt?: boolean }).__eigeneBleibenAlt /* nur Gegenprobe */) return null;
+  if (anbieter === "geraet" && !fristKennungen(r).includes(kennungAus(t.beschreibung || "") || "")) return null; // die Nummer allein sagt nicht, wem der Eintrag gehört
+  const dort = zeitStand(t), hier = zeitStand(e); if (dort === z.zeit) return null;
+  const roh = felderAus(t), d = r.data as { title?: string; dueAt?: string; dueTime?: string | null; bisTag?: string | null; endeZeit?: string | null }, ms = (x?: string | null) => Date.parse(x || ""), beginn = !t.ganztags && ms(t.beginn) === ms(e.beginn), dauer = !t.ganztags && ms(t.ende) - ms(t.beginn) === ms(e.ende) - ms(e.beginn);
+  // Nur was dort wirklich anders ist: eine Frist ohne Uhrzeit steht im Kalender um 9 Uhr, das ist keine Uhrzeit der Frist
+  const felder: TerminFelder = { title: (t.titel || "").trim() === e.titel ? d.title || "" : roh.title, dueAt: beginn ? String(d.dueAt).slice(0, 10) : roh.dueAt, dueTime: beginn ? d.dueTime || null : roh.dueTime, ...(dauer && !d.endeZeit && !d.bisTag ? { bisTag: null, endeZeit: null } : beginn && dauer ? { bisTag: d.bisTag || null, endeZeit: d.endeZeit || null } : { bisTag: roh.bisTag || null, endeZeit: roh.endeZeit || null }) };
+  if (dort === hier) return { art: "aendern", recordId: r.id, termin: t, felder, still: true, eigen: true };
+  if (hier === z.zeit && r.recordType !== "deadline") return { art: "aendern", recordId: r.id, termin: t, felder, eigen: true };
+  return { art: "konflikt", recordId: r.id, termin: t, felder, hier: lokaleFelder(r), hierZeit: r.updatedAt || null, dortZeit: t.geaendert || null, vorschlag: hier === z.zeit ? "dort" : "hier", eigen: true, ...(hier === z.zeit ? { nurDort: true as const } : {}) };
+}
+
 /** Plant das Einlesen einer Liste fremder Termine eines Anbieters. */
 /** `geloeschteNeu` (Klaus 04.12.2026, Bug: alles gelöscht, Kalender neu verbunden, „Jetzt holen“ – nichts kam): beim Tipp auf „Jetzt holen“ zählt ein
  *  in der Akte gelöschter Termin (Papierkorb) nicht mehr als „schon da“; steht der Eintrag im Kalender noch, kommt er neu herein. Der automatische
@@ -158,6 +172,8 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
     if (u) { plan.push({ art: "umhaengen", termin: t, ...u }); continue; }
     if (da && t.geloescht && umgehaengt.has(da.id)) continue; // dieselbe Frist steht unter neuer Kennung im Kalender
     if (!da) {
+      const mein = t.geloescht ? undefined : records.find((r) => !geloescht(r) && !kalenderFelder(r).kalenderQuelle && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId === t.eintragId)), anders = mein && eigenerGeaendert(mein, t, anbieter);
+      if (anders) { plan.push(anders); continue; }
       if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) { const k = kennungAus(t.beschreibung || ""); plan.push({ art: "eigener", eintragId: t.eintragId, ...(k && !bekannt().has(k) ? { woanders: true as const } : {}) }); } continue; }
       const felder = felderAus(t), s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
       // 2.28.122: schon erledigt/archiviert/gelöscht (auch über einen anderen Anbieter, mit neuer Kennung oder geändertem Titel) → nie neu
@@ -184,7 +200,7 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
     const q = kalenderFelder(da).kalenderQuelle!;
     if (t.geloescht) { if (da.status !== "archiviert") plan.push({ art: "archivieren", recordId: da.id, termin: t }); else plan.push({ art: "gleich", recordId: da.id }); continue; }
     const hier = lokaleFelder(da), dort = felderAus(t);
-    const hierGeaendert = lokalStand(hier) !== q.standLokal, dortGeaendert = fremdStand(t) !== q.stand && !(q.geschrieben && zeitStand(t) === q.geschrieben && !eigeneAlt());
+    const hierGeaendert = lokalStand(hier) !== q.standLokal, dortGeaendert = q.geschrieben && !eigeneAlt() ? zeitStand(t) !== q.geschrieben : fremdStand(t) !== q.stand;
     if (!dortGeaendert) { plan.push(endeFehlt(da, dort) ? { art: "ergaenzen", recordId: da.id, termin: t, felder: dort } : { art: "gleich", recordId: da.id }); continue; }
     if (!serieAlt() && hier.title.trim() === dort.title && hier.dueAt === dort.dueAt && hier.dueTime === dort.dueTime) { plan.push({ art: "aendern", recordId: da.id, termin: t, felder: dort, still: true }); continue; }
     if (!hierGeaendert) { plan.push({ art: "aendern", recordId: da.id, termin: t, felder: dort }); continue; }

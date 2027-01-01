@@ -59,7 +59,7 @@ export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Pro
     let geholt = "";
     if (einst.einlesen?.an && einst.einlesen.kalender.length) {
       const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
-      if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); if (t.rest.schritte.length) await einlesenAusfuehren(vaultHandle, einst, t.rest); kalenderFragenOeffnen(t.fragen); geholt = ` ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? "" : "e"} hier und im Kalender geändert – bitte entscheiden.`; }
+      if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); if (t.rest.schritte.length) await einlesenAusfuehren(vaultHandle, einst, t.rest); kalenderFragenOeffnen(t.fragen); geholt = ` ${frageText(v)} – bitte entscheiden.`; }
       else if (v.schritte.length) { const z = await einlesenAusfuehren(vaultHandle, einst, v); geholt = ` Geholt: ${einleseText(z)}`; }
       else if (v.fehler.length) return { text: `Kalender holen: ${v.fehler[0]}`, fehler: true };
       else gelesenMerken(einst, v);
@@ -239,7 +239,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
         await exklusiv(async () => {
           if (await nummernPruefen(vaultHandle, einst)) await aktuell.current.aktualisieren();
           const v = await einlesenVorbereiten((await readLocalVaultData(vaultHandle)).records, einst);
-          if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); offeneFragen = t.fragen; if (aenderungen(t.rest)) { await einlesenAusfuehren(vaultHandle, einst, t.rest); await aktuell.current.aktualisieren(); } aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? " wurde" : "e wurden"} hier und im Kalender geändert.`, knopf: { text: "Jetzt entscheiden", ereignis: KALENDER_FRAGEN } }); return; }
+          if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); offeneFragen = t.fragen; if (aenderungen(t.rest)) { await einlesenAusfuehren(vaultHandle, einst, t.rest); await aktuell.current.aktualisieren(); } aktuell.current.melden({ kind: "info", text: `Kalender: ${frageText(v)}.`, knopf: { text: "Jetzt entscheiden", ereignis: KALENDER_FRAGEN } }); return; }
           if (aenderungen(v)) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); if (einleseGeaendert(z)) aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
           else if (v.fehler.length) aktuell.current.melden({ kind: "error", text: `Kalender holen: ${v.fehler[0]}` });
           else gelesenMerken(einst, v);
@@ -510,6 +510,9 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   </details>;
 }
 
+/** Was gefragt wird, in einem Satz: auf beiden Seiten geändert, oder nur im Kalender und es ist eine Frist (2.28.166). */
+const frageText = (v: EinleseVorschau) => { const k = v.schritte.filter((s) => s.art === "konflikt"), frist = k.length > 0 && k.every((s) => s.nurDort), n = k.length; return frist ? `${n === 1 ? "Eine Frist wurde" : `${n} Fristen wurden`} im Kalender geändert` : `${n === 1 ? "Ein Termin wurde" : `${n} Termine wurden`} hier und im Kalender geändert`; };
+
 /** Stufe D: Termin hier und im Kalender geändert – welche Fassung bleibt? Vorgewählt ist die jüngere Änderung. */
 function HolKonflikte({ vorschau, busy, onEntscheiden, onClose }: { vorschau: EinleseVorschau; busy: boolean; onEntscheiden: (wahl: Record<string, "hier" | "dort">) => void; onClose: () => void }) {
   const konflikte = vorschau.schritte.filter((s): s is Extract<EinleseVorschau["schritte"][number], { art: "konflikt" }> => s.art === "konflikt");
@@ -518,8 +521,8 @@ function HolKonflikte({ vorschau, busy, onEntscheiden, onClose }: { vorschau: Ei
   const alle = (s: "hier" | "dort") => setWahl(Object.fromEntries(konflikte.map((k) => [k.recordId, s])));
   return <div className="modal-backdrop" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="kalender-hol-titel" data-kalender-hol-konflikte>
-      <div className="modal-head"><div><span className="badge warning">Kalender</span><h2 id="kalender-hol-titel">{konflikte.length === 1 ? "Ein Termin wurde" : `${konflikte.length} Termine wurden`} hier und im Kalender geändert</h2></div><button className="icon-button" onClick={onClose} disabled={busy} aria-label="Fenster schließen"><X/></button></div>
-      <p className="fine-print">Dazu kommen {vorschau.zaehlung.anlegen} neue, {vorschau.zaehlung.aendern} geänderte und {vorschau.zaehlung.archivieren} archivierte Termine ohne Frage. Vorgewählt ist jeweils die jüngere Änderung.</p>
+      <div className="modal-head"><div><span className="badge warning">Kalender</span><h2 id="kalender-hol-titel">{frageText(vorschau)}</h2></div><button className="icon-button" onClick={onClose} disabled={busy} aria-label="Fenster schließen"><X/></button></div>
+      <p className="fine-print">Dazu kommen {vorschau.zaehlung.anlegen} neue, {vorschau.zaehlung.aendern} geänderte und {vorschau.zaehlung.archivieren} archivierte Termine ohne Frage. {konflikte.every((k) => k.nurDort) ? "Bei Fristen fragt die App immer. „Meine“ schreibt wieder in den Kalender, was in der App steht." : "Vorgewählt ist jeweils die jüngere Änderung."}</p>
       <div className="button-row"><button type="button" className="button secondary" onClick={() => alle("hier")} data-kalender-hol-alle-hier>Alle: meine</button><button type="button" className="button secondary" onClick={() => alle("dort")} data-kalender-hol-alle-dort>Alle: aus dem Kalender</button></div>
       <ul className="einlesen-konflikte">{konflikte.map((k) => <li key={k.recordId} data-kalender-hol-konflikt={k.recordId}>
         <span>{k.hier.title} ({k.hier.dueAt}{k.hier.dueTime ? ` ${k.hier.dueTime}` : ""}) ⟷ {k.felder.title} ({k.felder.dueAt}{k.felder.dueTime ? ` ${k.felder.dueTime}` : ""})</span>

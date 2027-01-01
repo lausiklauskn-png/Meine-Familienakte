@@ -104,6 +104,8 @@ export type KalenderZuordnung = {
   eintragId: string;
   /** Fingerabdruck des zuletzt geschriebenen Inhalts; ändert er sich, wird der Eintrag aktualisiert. */
   stand: string;
+  /** Titel und Zeit, wie die App sie zuletzt geschrieben hat (`zeitStand`, 2.28.166): steht dort etwas anderes, hat es jemand im Kalender geändert */
+  zeit?: string;
   /** Der Herkunftssatz, der dort steht (2.28.163); fehlt er, hat eine ältere Fassung geschrieben */
   satz?: string;
   am: string;
@@ -287,7 +289,7 @@ export type AbgleichSchritt =
   | { art: "anlegen"; recordId: string; kalenderId: string; eintrag: KalenderEintrag }
   | { art: "aendern"; recordId: string; kalenderId: string; eintrag: KalenderEintrag; zuordnung: KalenderZuordnung }
   | { art: "entfernen"; recordId: string; kalenderId: string; zuordnung: KalenderZuordnung }
-  | { art: "gleich"; recordId: string; kalenderId: string; /** 2.28.165: dort steht etwas anderes, darum blieb die Änderung nur hier (Titel des Termins) */ nurHier?: string };
+  | { art: "gleich"; recordId: string; kalenderId: string; /** 2.28.165: dort stand etwas anderes, darum blieb die Änderung nur hier. Der Abgleich sieht jedes Mal nach, ob es inzwischen geht, und meldet es nicht noch einmal. */ nurHier?: Extract<AbgleichSchritt, { art: "aendern" }>; /** 2.28.166: eigener Eintrag aus einer älteren Fassung: merken, was zuletzt geschrieben wurde */ merken?: { zuordnung: KalenderZuordnung; eintrag: KalenderEintrag } };
 
 /** Kalender eines Eintrags: eigene Wahl beim verbundenen Anbieter, sonst der aus den Einstellungen. */
 export function zielKalenderId(record: FamilyRecordUnion, ziel: { anbieter: KalenderAnbieter; kalenderId: string }) {
@@ -315,8 +317,8 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
       const eintrag = lokal !== quelle.standLokal && soll(record) ? kalenderEintrag(record, { vorgabe: opt.vorgabe, relations: opt.relations, records, geschuetzt: opt.geschuetzt?.(record) }) : null;
       // Schon hinausgeschrieben (die Zuordnung trägt den Stand dieses Eintrags): nicht noch einmal. standLokal ändert sich erst
       // beim nächsten Einlesen – ohne diese Prüfung schrieb der Abgleich denselben Termin endlos in Kalender und Register.
-      if (eintrag && zuordnung && zuordnung.stand !== eintrag.stand && quelle.gesagt !== eintrag.stand) plan.push({ art: "aendern", recordId: record.id, kalenderId: quelle.kalenderId, eintrag: { ...eintrag, quelle: true, ...(gueltigeUhrzeit(felder.dueTime) ? {} : { ganztags: ganzeTage(record.data as KalenderFelder & { dueAt?: string }) }) }, zuordnung });
-      else plan.push({ art: "gleich", recordId: record.id, kalenderId: quelle.kalenderId, ...(eintrag && quelle.gesagt === eintrag.stand ? { nurHier: eintrag.titel } : {}) });
+      const neu = eintrag && zuordnung && zuordnung.stand !== eintrag.stand ? { art: "aendern" as const, recordId: record.id, kalenderId: quelle.kalenderId, eintrag: { ...eintrag, quelle: true, ...(gueltigeUhrzeit(felder.dueTime) ? {} : { ganztags: ganzeTage(record.data as KalenderFelder & { dueAt?: string }) }) }, zuordnung } : null;
+      plan.push(neu && quelle.gesagt !== neu.eintrag.stand ? neu : { art: "gleich", recordId: record.id, kalenderId: quelle.kalenderId, ...(neu ? { nurHier: neu } : {}) });
       continue;
     }
     // Auf einem anderen Gerät aus dessen Kalender geholt: er steht dort schon. Hier nie als neuer Eintrag anlegen; findet ihn das Holen hier, bekommt er seine Nummer.
@@ -330,7 +332,7 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
     if (eintrag && !zuordnung) plan.push({ art: "anlegen", recordId: record.id, kalenderId, eintrag });
     else if (eintrag && zuordnung && (zuordnung.stand !== eintrag.stand || (zuordnung.satz || ALT) !== eintrag.satz)) plan.push({ art: "aendern", recordId: record.id, kalenderId, eintrag, zuordnung });
     else if (!eintrag && zuordnung) plan.push({ art: "entfernen", recordId: record.id, kalenderId, zuordnung });
-    else if (eintrag) plan.push({ art: "gleich", recordId: record.id, kalenderId });
+    else if (eintrag) plan.push({ art: "gleich", recordId: record.id, kalenderId, ...(zuordnung && !zuordnung.zeit && ziel.anbieter !== "ics" ? { merken: { zuordnung, eintrag } } : {}) });
   }
   return plan;
 }
