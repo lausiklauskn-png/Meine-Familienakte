@@ -1,7 +1,7 @@
 // Kalender-Abgleich (Klaus 2026-11-05): Einstellung je Gerät (Demo getrennt), Plan aus dem Kern, Ausführung beim Anbieter,
 // Zuordnung zurück ins Register. Läuft nur, wenn der Nutzer einen Kalender verbunden hat; nichts geschieht still.
 import { workspaceStorage } from "../lib/demo-workspace.ts";
-import { abgleichPlan, ERINNERUNG_VORGABE, erinnerungenOrdnen, fristKennungen, icsDatei, kalenderEintrag, kalenderFelder, kalenderUid, soll, type ErinnerungsWahl, type KalenderAnbieter, type KalenderEintrag, type KalenderQuelle } from "../lib/kalender";
+import { abgleichPlan, UEBERNOMMEN, ERINNERUNG_VORGABE, erinnerungenOrdnen, fristKennungen, icsDatei, kalenderEintrag, kalenderFelder, kalenderUid, soll, type ErinnerungsWahl, type KalenderAnbieter, type KalenderEintrag, type KalenderQuelle } from "../lib/kalender";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { lokaleFelder, lokalStand, zeitStand } from "../lib/kalender-einlesen";
 import { ANBIETER, KalenderFehler } from "./kalender-anbieter";
@@ -92,6 +92,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
     try {
       if (schritt.art === "gleich" && schritt.merken && !warten.has(schritt.recordId)) aenderungen.push({ id: schritt.recordId, ziel: { anbieter: einst.anbieter, kalenderId: schritt.kalenderId }, zuordnung: { ...schritt.merken.zuordnung, zeit: zeitStand(schritt.merken.eintrag) } });
       if (schritt.art === "gleich" || warten.has(schritt.recordId)) { ergebnis.gleich++; continue; }
+      if (schritt.art === "aendern" && !schritt.eintrag.quelle && schritt.zuordnung.stand === UEBERNOMMEN && schritt.zuordnung.zeit === zeitStand(schritt.eintrag)) { aenderungen.push({ id: schritt.recordId, ziel: { anbieter: einst.anbieter, kalenderId: schritt.kalenderId }, zuordnung: { ...schritt.zuordnung, stand: schritt.eintrag.stand, satz: schritt.eintrag.satz } }); ergebnis.gleich++; continue; }
       const hier = { anbieter: einst.anbieter, kalenderId: schritt.kalenderId }; // je Eintrag eigener Kalender möglich
       if (schritt.art === "entfernen") {
         await anbieter.entfernen(schritt.kalenderId, schritt.zuordnung.eintragId, einst.anbieter === "geraet" ? fristKennungen(records.find((r) => r.id === schritt.recordId)!) : undefined);

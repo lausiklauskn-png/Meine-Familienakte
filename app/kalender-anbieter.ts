@@ -312,7 +312,7 @@ const google: Anbieter = {
   async schreiben(kalenderId, eintrag, eintragId) {
     const basis = `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events`;
     if (eintragId) { // PATCH ändert nur die mitgeschickten Felder; PUT ersetzte den ganzen Termin – Ort, Beschreibung, Teilnehmer des Nutzers wären weg (2.28.137)
-      const r = await api("google", `${basis}/${encodeURIComponent(eintragId)}`, { method: "PATCH", body: JSON.stringify(googleEreignis(eintrag)) });
+      const r = await api("google", `${basis}/${encodeURIComponent(eintragId)}`, { method: "PATCH", body: JSON.stringify(googleEreignis(eintrag, true)) });
       if (r.ok) return ((await r.json()) as { id: string }).id;
       if (r.status !== 404 && r.status !== 410) throw new KalenderFehler(`http-${r.status}`, `Der Kalender hat abgelehnt (${r.status}).`);
     }

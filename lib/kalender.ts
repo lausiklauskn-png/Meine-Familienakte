@@ -104,7 +104,7 @@ export type KalenderZuordnung = {
   eintragId: string;
   /** Fingerabdruck des zuletzt geschriebenen Inhalts; ändert er sich, wird der Eintrag aktualisiert. */
   stand: string;
-  /** Titel und Zeit, wie die App sie zuletzt geschrieben hat (`zeitStand`, 2.28.166): steht dort etwas anderes, hat es jemand im Kalender geändert */
+  /** Titel und Zeit, wie die App sie zuletzt geschrieben oder aus dem Kalender übernommen hat (`zeitStand`, 2.28.166): steht dort etwas anderes, hat es jemand im Kalender geändert */
   zeit?: string;
   /** Der Herkunftssatz, der dort steht (2.28.163); fehlt er, hat eine ältere Fassung geschrieben */
   satz?: string;
@@ -342,6 +342,8 @@ function ganzeTage(d: KalenderFelder & { dueAt?: string }) {
   return { von, bis: new Date(Date.UTC(j, m - 1, t + 1)).toISOString().slice(0, 10) };
 }
 
+/** `stand` nach einer Übernahme aus dem Kalender: dort steht schon dasselbe. Der Abgleich merkt sich dann nur den Stand und schreibt nicht, sonst wären Notizen und Erinnerungen weg, die der Nutzer dort ergänzt hat (Fund HS-WPP 2, 01.01.2027). */
+export const UEBERNOMMEN = "uebernommen";
 /** Neue Zuordnungsliste eines Datensatzes nach einem Schritt (ersetzt die für denselben Kalender). */
 export function zuordnungSetzen(liste: KalenderZuordnung[] | undefined, neu: KalenderZuordnung | null, ziel: { anbieter: KalenderAnbieter; kalenderId: string }) {
   const rest = (liste || []).filter((z) => !(z.anbieter === ziel.anbieter && z.kalenderId === ziel.kalenderId));
@@ -382,13 +384,14 @@ export function icsDatei(eintraege: KalenderEintrag[], opt: { jetzt?: Date; abge
 
 // ---------- Nutzlast je Anbieter ----------
 
-export function googleEreignis(e: KalenderEintrag) {
+/** `aendern`: der Eintrag steht schon dort und kann inzwischen „ganztägig“ sein; das andere Feld muss dann ausdrücklich weg. */
+export function googleEreignis(e: KalenderEintrag, aendern = false) {
   // Teil-Änderung (PATCH): das jeweils andere Feld ausdrücklich leeren, damit aus „ganztägig“ und „mit Uhrzeit“ nicht beides wird
   if (e.quelle) return e.ganztags ? { summary: e.titel, start: { date: e.ganztags.von, dateTime: null }, end: { date: e.ganztags.bis, dateTime: null } }
     : { summary: e.titel, start: { dateTime: e.beginn, date: null }, end: { dateTime: e.ende, date: null } };
   return {
     summary: e.titel, description: e.beschreibung, visibility: "private", transparency: "transparent",
-    start: { dateTime: e.beginn }, end: { dateTime: e.ende },
+    start: { dateTime: e.beginn, ...(aendern ? { date: null } : {}) }, end: { dateTime: e.ende, ...(aendern ? { date: null } : {}) },
     reminders: { useDefault: false, overrides: e.erinnerungen.map((minutes) => ({ method: "popup", minutes })) },
     extendedProperties: { private: { familienakte: e.uid } },
   };
@@ -400,7 +403,7 @@ export function graphEreignis(e: KalenderEintrag) {
   if (e.quelle && e.ganztags) return { subject: e.titel, isAllDay: true, start: { dateTime: `${e.ganztags.von}T00:00:00`, timeZone: "UTC" }, end: { dateTime: `${e.ganztags.bis}T00:00:00`, timeZone: "UTC" } };
   if (e.quelle) return { subject: e.titel, isAllDay: false, start: { dateTime: utc(e.beginn), timeZone: "UTC" }, end: { dateTime: utc(e.ende), timeZone: "UTC" } };
   return {
-    subject: e.titel, body: { contentType: "text", content: e.beschreibung }, sensitivity: "private", showAs: "free",
+    subject: e.titel, body: { contentType: "text", content: e.beschreibung }, sensitivity: "private", showAs: "free", isAllDay: false,
     start: { dateTime: utc(e.beginn), timeZone: "UTC" }, end: { dateTime: utc(e.ende), timeZone: "UTC" },
     isReminderOn: e.erinnerungen.length > 0, reminderMinutesBeforeStart: e.erinnerungen[0] ?? 0,
     transactionId: e.uid.replace(/[^a-z0-9-]/gi, "-").slice(0, 100),
@@ -410,5 +413,6 @@ export function graphEreignis(e: KalenderEintrag) {
 export function geraetEreignis(e: KalenderEintrag, zeitzone: string) {
   if (e.quelle && e.ganztags) return { titel: e.titel, ganztags: true, beginn: Date.parse(`${e.ganztags.von}T00:00:00Z`), ende: Date.parse(`${e.ganztags.bis}T00:00:00Z`), zeitzone: "UTC" };
   if (e.quelle) return { titel: e.titel, ganztags: false, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone };
-  return { titel: e.titel, beschreibung: e.beschreibung, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone, erinnerungen: e.erinnerungen, uid: e.uid, ...(e.kennungen ? { kennungen: e.kennungen } : {}) };
+  // ganztags ausdrücklich: hat der Nutzer den Eintrag im Kalender auf „ganztägig“ gestellt, schnitte Android die Uhrzeit sonst ab, und die App sähe bei jedem Lauf wieder eine Änderung
+  return { titel: e.titel, beschreibung: e.beschreibung, ganztags: false, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone, erinnerungen: e.erinnerungen, uid: e.uid, ...(e.kennungen ? { kennungen: e.kennungen } : {}) };
 }
