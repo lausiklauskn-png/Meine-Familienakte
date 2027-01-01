@@ -7,7 +7,7 @@ import { demoActive } from "../lib/demo-workspace";
 import type { Familientermin } from "../lib/familientermine";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { uidVon } from "../lib/kennungen";
-import { FAMILIE_NEU, familieAblehnen, familieAntworten, familieBeginnen, familieGetippt, familieIchBin, familieStand, type FamilieStand } from "./familientermine";
+import { FAMILIE_NEU, familieAblehnen, familieAntworten, familieBeginnen, familieGetippt, familieIchBin, familieMoeglich, familieStand, type FamilieStand } from "./familientermine";
 import { sperrKnopf } from "./gesperrt";
 import { GERAETE_VERBINDEN } from "./server-abgleich-karte";
 import { InfoPopover } from "./ui-controls";
@@ -16,7 +16,7 @@ export const FAMILIE_HILFE = "Termine mit der Familie teilen\n• Setzt du an ei
 const WARTE = { grund: "Einen Moment …" }, namen = (l: Array<{ name: string }>) => l.map((p) => p.name).join(", ");
 
 export function useFamilie(handle: FileSystemDirectoryHandle | null, records: FamilyRecordUnion[]): FamilieStand | null {
-  const [s, setS] = useState<FamilieStand | null>(null), lesen = useCallback(() => { if (handle && !demoActive()) void familieStand(handle, records).then(setS).catch(() => undefined); else setS(null); }, [handle, records]);
+  const [s, setS] = useState<FamilieStand | null>(null), lesen = useCallback(() => { if (handle && familieMoeglich() && !demoActive()) void familieStand(handle, records).then(setS).catch(() => undefined); else setS(null); }, [handle, records]);
   useEffect(() => { lesen(); const arten = [FAMILIE_NEU, "privateakte:abgeglichen"]; for (const a of arten) window.addEventListener(a, lesen); return () => { for (const a of arten) window.removeEventListener(a, lesen); }; }, [lesen]);
   return s;
 }

@@ -13,8 +13,8 @@ import { kalenderApp } from "../lib/kalender-geraet";
 import { uidVon } from "../lib/kennungen";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 
-/** Name der Datenbank; eine App, die diesen Baustein mitnimmt, gibt beim Start ihren eigenen an. */
-let DB = "FamilienakteFamilie1"; export const familieFuer = (db: string) => { DB = db; };
+/** Name der Datenbank; eine App, die den Kalender mitnimmt, gibt beim Start ihren eigenen an und schaltet die Familientermine damit ein. Ohne das gibt es dort keinen Haken: er führte ins Leere (Private Brain hat kein Portemonnaie). */
+let DB = "FamilienakteFamilie1", eigen = false; export const familieFuer = (db: string) => { DB = db; eigen = true; }, familieMoeglich = () => eigen || kalenderApp() === "familienakte";
 type Speicher = { /** gruppeText oder leer */ gruppe: string; /** leer = noch nicht gesagt, wer man ist */ pid: string; name: string; /** steht im gemeinsamen Portemonnaie-Heft, mit ausdrücklichem Ja */ heft: boolean; /** abgelehntes Angebot (Fach) */ nein: string; buch: Buch | null; merk: Merk | null; /** uid, am Haken eben hier getippt */ getippt: string[]; haengt: string[]; fehler: string; zuletzt: number };
 const LEER: Speicher = { gruppe: "", pid: "", name: "", heft: false, nein: "", buch: null, merk: null, getippt: [], haengt: [], fehler: "", zuletzt: 0 };
 const offen = () => new Promise<IDBDatabase>((ja, nein) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore("f"); r.onsuccess = () => ja(r.result); r.onerror = () => nein(r.error); });
