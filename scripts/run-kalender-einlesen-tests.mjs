@@ -48,6 +48,12 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
     // geholt und danach noch einmal gelesen: derselbe Termin, kein zweiter
     if (von !== zu) { const da = e.quelleAus(imKal(), "google", plan[0].felder, "My calendar"); assert.deepEqual(e.einlesePlan([frist("FRI-000900", { ...plan[0].felder, kalenderEintragen: true, kalenderQuelle: da })], [imKal()], "google", { heute: "2026-11-15" }).map((s) => s.art), ["gleich"]); }
   }
+  // Derselbe Termin in beiden Akten, jede mit eigenem Eintrag: Ändern und Erledigen gehen weiter hinaus (Fund der Notizblock-Sitzung). GEGEN=2 → rot
+  if (process.env.GEGEN === "2") globalThis.__doppeltAlt = true;
+  g.kalenderAppSetzen("private-akte"); const pa = k.kalenderEintrag(meins, {}); g.kalenderAppSetzen("familienakte"); const fa = k.kalenderEintrag(meins, {});
+  const beide = { ...meins, data: { ...meins.data, kalender: [{ anbieter: "google", kalenderId: "primary", eintragId: "mein", stand: fa.stand, am: "t" }] } }, holen = e.einlesePlan([beide], [termin("mein", fa.titel, fa.beginn, { beschreibung: fa.beschreibung }), termin("fremd", pa.titel, pa.beginn, { beschreibung: pa.beschreibung })], "google", { heute: "2026-11-15" });
+  assert.deepEqual(holen.map((s) => s.art), ["eigener", "gleich"]); const ziel = { anbieter: "google", kalenderId: "primary" };
+  assert.deepEqual(k.abgleichPlan([beide], ziel, {}).map((s) => s.art), ["gleich"]); assert.deepEqual(k.abgleichPlan([{ ...beide, data: { ...beide.data, dueTime: "19:00" } }], ziel, {}).map((s) => s.art), ["aendern"]); assert.deepEqual(k.abgleichPlan([{ ...beide, status: "erledigt" }], ziel, {}).map((s) => s.art), ["entfernen"]);
   // Einträge von vor dem Update bleiben geschützt, in jeder App
   for (const zu of apps) { g.kalenderAppSetzen(zu); assert.equal(e.einlesePlan([], [termin("g2", "Alt", "2026-11-27T18:00:00Z", { beschreibung: "Aus der Familienakte (FRI-000009). Kennung 0123456789abcdef" })], "google", { heute: "2026-11-15" })[0].art, "eigener"); }
   g.kalenderAppSetzen("familienakte"); gruen("Familienakte, Private Akte und Private Brain holen die Termine der anderen, nie die eigenen; ältere Einträge bleiben geschützt");

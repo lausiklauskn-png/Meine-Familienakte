@@ -169,6 +169,9 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
       const vorhanden = schonDa(ohneVersetzte, felder.title, felder.dueAt, felder.dueTime);
       // vergangene Folge einer Serie (2.28.137) und seit 2.28.143 jeder vergangene Termin (bis zum letzten Tag gerechnet): nicht nachträglich als offen anlegen
       if (!vorhanden && (vergangenesAlt() ? !serieAlt() && folgeBasis(t.eintragId) && felder.dueAt < heute : (felder.bisTag || felder.dueAt) < heute)) continue;
+      // Derselbe Termin steht in beiden Akten, jede mit eigenem Eintrag (2.28.163): der hiesige bleibt der eigene. Bekäme er den fremden als Herkunft, gingen Änderungen und „erledigt“ nie mehr in den Kalender.
+      const hatEigenen = !(globalThis as { __doppeltAlt?: boolean }).__doppeltAlt /* nur Gegenprobe */ && vorhanden && records.some((r) => r.id === vorhanden && !kalenderFelder(r).kalenderQuelle && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId !== t.eintragId));
+      if (hatEigenen) { plan.push({ art: "gleich", recordId: vorhanden! }); continue; }
       if (vorhanden) { plan.push({ art: "doppelt", recordId: vorhanden, termin: t, felder }); continue; }
       if (s && geplant.has(s)) { plan.push({ art: "doppelt", recordId: null, termin: t, felder }); continue; }
       if (s) geplant.add(s);

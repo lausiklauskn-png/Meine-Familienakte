@@ -81,7 +81,9 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - **Jede App nennt sich im Eintrag selbst** (`herkunftSatz` in `lib/kalender-geraet.ts`): „Aus Meiner Familienakte“, „Aus der Privaten Akte“, „Aus Private Brain“, dazu die Kennung. Bis 2.28.162 schrieben alle drei „Aus der Familienakte“, hielten die Termine der anderen für eigene und holten sie nie. **⛔ Die Sätze nie ändern**; der Notizblock und das Android-Plugin kennen sie.
 - **Der Satz entscheidet** (`herkunft`): eigen oder alt → nie geholt; eine andere App → fremder Termin, wird geholt. Alte Einträge bleiben überall geschützt; jede App schreibt ihre offenen Einträge nach dem Update einmal neu (der Satz steckt in `stand`). Die UID bleibt für alle gleich, daran schützen sie auch ältere Fassungen.
 - Google und Microsoft lesen nach dem Update einmal alles neu (`einlesen.regel`), sonst kämen früher übersprungene Termine nie nach.
-- Ein Eintrag derselben App von einem anderen Gerät oder Menschen wird weiter nicht geholt, „Jetzt holen“ nennt ihn.
+- **Derselbe Termin in beiden Akten, jede mit eigenem Eintrag:** der Plan sagt „gleich“, nie „doppelt“ (Fund Notizblock-Bausitzung). Mit dem fremden Eintrag als Herkunft gingen Änderungen und „erledigt“ nie mehr hinaus.
+- Ein Eintrag derselben App von einem anderen Gerät oder Menschen wird weiter nicht geholt, „Jetzt holen“ nennt ihn (im Gerätekalender; Google und Microsoft tragen keine Kennung).
+- ⚠ Grenzen: Ändert man einen geholten Termin, steht es im Kalender, aber die App, der er gehört, liest ihren eigenen Eintrag nicht zurück. · Beide Geräte zugleich aktualisieren: eine ältere Fassung findet die neuen Einträge nicht an der Kennung und legte einen zweiten an.
 - Rechenprobe „alle drei gegeneinander“ in `run-kalender-einlesen-tests` (GEGEN=1 rot). Nicht am Gerät.
 
 ## Zustände (verbindlich)
