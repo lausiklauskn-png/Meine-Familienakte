@@ -1,8 +1,8 @@
 /** Geräte verbinden mit einem QR-Code (2.28.164, Klaus 01.01.2027: „egal, welches zeigt und welches scannt“). Ein Gerät zeigt das Bild, das andere liest es; wer schon verbunden ist, gibt dem anderen den Zugang.
  *  Reine Rechnung und Ablauf, ohne Oberfläche und Speicher: für alle Apps gleich. Serverteil: Datei-Post `treffen.mjs`.
  *
- *  ⛔ Regeln: Im Bild steht nur ein gewürfelter Schlüssel, nie ein Zugang, Code oder Name. Es gilt einmal und zehn Minuten. Wer das Bild nur abfotografiert, bekommt nichts: übergeben wird erst nach dem Ja am GEBENDEN Gerät, auf
- *  beiden steht dieselbe Prüfzahl, und das Übergebene ist zusätzlich mit einem Schlüssel verschlossen, den nur diese beiden Geräte rechnen können. Sind beide verbunden, aber nicht miteinander, wird nie etwas ersetzt. */
+ *  ⛔ Regeln: Im Bild steht nur ein gewürfelter Schlüssel, nie ein Zugang, Code oder Name. Es gilt einmal und drei Minuten, danach ist für das Treffen zehn Minuten Zeit. Wer das Bild nur abfotografiert, bekommt nichts: übergeben wird erst nach dem Ja am GEBENDEN Gerät, auf
+ *  beiden steht dieselbe Prüfzahl (am gebenden muss sie aus dreien gewählt werden, sonst sähe niemand hin), und das Übergebene ist zusätzlich mit einem Schlüssel verschlossen, den nur diese beiden Geräte rechnen können. Sind beide verbunden, aber nicht miteinander, wird nie etwas ersetzt. */
 const FORMAT = "fp-verbinden-1", enc = new TextEncoder(), dec = new TextDecoder();
 /** Wofür das Bild gilt. Akten, eigene Koch-Geräte und die gemeinsame Bibliothek vermischen sich nie. */ export type Art = "akten" | "kueche" | "buecher" | "notizblock";
 const ARTEN: Art[] = ["akten", "kueche", "buecher", "notizblock"];
@@ -11,7 +11,7 @@ export type Hallo = { /** So heißt das Gerät */ name: string; app: string; ver
 export type Rolle = "geben" | "nehmen" | "schon" | "beide-neu" | "verschieden";
 export class Abbruch extends Error { art: string; constructor(art: string, text: string) { super(text); this.art = art; } }
 const SAETZE: Record<string, string> = {
-  vorbei: "Der QR-Code ist abgelaufen. Bitte einen neuen zeigen.", benutzt: "Diesen QR-Code hat schon ein anderes Gerät benutzt. Bitte einen neuen zeigen.", viele: "Gerade verbinden sich zu viele Geräte. Bitte in ein paar Minuten noch einmal.",
+  vorbei: "Der QR-Code ist abgelaufen. Bitte einen neuen zeigen.", benutzt: "Diesen QR-Code hat schon ein anderes Gerät benutzt. Warst du das nicht selbst, tippe dort auf „Nein“ und zeig einen neuen.", viele: "Gerade verbinden sich zu viele Geräte. Bitte in ein paar Minuten noch einmal.",
   gesperrt: "Zu viele Versuche. Bitte in ein paar Minuten noch einmal.", netz: "Der Server ist gerade nicht zu erreichen.", weg: "Dieser Server kann das noch nicht. Er braucht zuerst ein Update.", sicher: "Die Verbindung war nicht sicher und wurde abgebrochen.", ende: "Auf dem anderen Gerät wurde abgebrochen.",
 };
 const abbruch = (art: string) => new Abbruch(art, SAETZE[art] || "Das hat nicht geklappt. Bitte noch einmal.");
@@ -56,10 +56,10 @@ export async function treffen(b: Bild, ich: Hallo, zeigt: boolean, ruf: Ruf, o: 
     // Erst die Zusage, dann die Schlüssel: auch wer Bild UND Server hätte, kann sich keine passende Prüfzahl ausrechnen
     const paar = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]), pk = b64(new Uint8Array(await crypto.subtle.exportKey("raw", paar.publicKey))), zusage = (p: string, z: string) => sha(`${FORMAT}|zusage|${p}|${z}`);
     let a: string, z: string, bPk: string;
-    if (zeigt) { z = hex(zufall(32)); a = pk; for (;;) { const d = await frage<{ da: boolean }>(w); if (d.da) break; if (Date.now() > bis) throw abbruch("vorbei"); await new Promise((f) => setTimeout(f, pause)); } await sagen({ zusage: await zusage(pk, z) }); bPk = (await hoeren<{ pk: string }>()).pk; await sagen({ pk, z }); }
+    if (zeigt) { z = hex(zufall(32)); a = pk; for (;;) { const d = await frage<{ da: boolean }>(w); if (d.da) { bis = Date.now() + 600_000; break; } if (Date.now() > bis) throw abbruch("vorbei"); await new Promise((f) => setTimeout(f, pause)); } await sagen({ zusage: await zusage(pk, z) }); bPk = (await hoeren<{ pk: string }>()).pk; await sagen({ pk, z }); }
     else { const v = (await hoeren<{ zusage: string }>()).zusage; await sagen({ pk }); const d = await hoeren<{ pk: string; z: string }>(); if (await zusage(d.pk, d.z) !== v) throw abbruch("sicher"); a = d.pk; z = d.z; bPk = pk; }
     const s = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: await crypto.subtle.importKey("raw", unb64(zeigt ? bPk : a) as BufferSource, { name: "ECDH", namedCurve: "P-256" }, false, []) }, paar.privateKey, 256)), beide = new Uint8Array([...s, ...b.k]);
-    riegel = await aes(await hkdf(beide, `${b.art}|uebergabe|${a}|${bPk}`)); const zahl = String(parseInt((await sha(`${FORMAT}|pruefzahl|${a}|${z}|${bPk}`)).slice(0, 12), 16) % 10000).padStart(4, "0");
+    riegel = await aes(await hkdf(beide, `${b.art}|uebergabe|${a}|${bPk}`)); /* aus dem ganzen Ablauf: Art, Treffpunkt, beide Schlüssel in ihrer Rolle, das gemeinsame Geheimnis */ const zahl = String(parseInt(hex(await hkdf(beide, `${b.art}|pruefzahl|${name}|a:${a}|${z}|b:${bPk}`, 6)), 16) % 10000).padStart(4, "0");
     // Erst grüßt das scannende Gerät, dann das zeigende: so ist klar, wer zuletzt hört
     let du: Hallo; if (zeigt) { du = await hoeren<Hallo>(); await sagen(ich); } else { await sagen(ich); du = await hoeren<Hallo>(); } return { du: { name: String(du.name || "Gerät").slice(0, 40), app: String(du.app || ""), verbunden: !!du.verbunden, buch: String(du.buch || ""), briefe: String(du.briefe || "") }, rolle: rolle(ich, du), zahl, sagen, hoeren, ende, zuletzt: !zeigt };
   } catch (e) { await ende(); throw e; }

@@ -6,7 +6,7 @@ import jsxA11y from "eslint-plugin-jsx-a11y";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["work/**", "dist/**", "dist-single/**", "dist-einzel/**", "node_modules/**", "public/vendor/**", "public/wfpdf/**", "public/sbkim/**", "public/apps/workflow-pdf/**", "public/apps/wfpdf-pro/**", "public/apps/pb-mail/**", "public/apps/organizer/**", "public/discovery/**", "public/lesekern/**", "app/bausteine/**", "public/native/native-network.js", "public/native/pro-geraet.js", "public/native/installieren.js", "public/native/25_pseudonym.js", "lib/sprachkern/**", "portemonnaie/src/**", "tests/briefkasten/**", "portemonnaie/oberflaeche.js", "portemonnaie/klone/bookledger/**", "portemonnaie/klone/rezeptbuch/**", "android/**", "windows/**"] },
+  { ignores: ["work/**", "dist/**", "dist-single/**", "dist-einzel/**", "node_modules/**", "public/vendor/**", "lib/qr/uqr.mjs", "public/wfpdf/**", "public/sbkim/**", "public/apps/workflow-pdf/**", "public/apps/wfpdf-pro/**", "public/apps/pb-mail/**", "public/apps/organizer/**", "public/discovery/**", "public/lesekern/**", "app/bausteine/**", "public/native/native-network.js", "public/native/pro-geraet.js", "public/native/installieren.js", "public/native/25_pseudonym.js", "lib/sprachkern/**", "portemonnaie/src/**", "tests/briefkasten/**", "portemonnaie/oberflaeche.js", "portemonnaie/klone/bookledger/**", "portemonnaie/klone/rezeptbuch/**", "android/**", "windows/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
