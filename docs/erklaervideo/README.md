@@ -16,7 +16,35 @@ Vorschaubild: [`vorschau.jpg`](vorschau.jpg) (die Übersicht, 640×360).
   Ende. Die App soll später auf jeder Seite nur das passende Kapitel zeigen; das ganze Video steht in der Hilfe.
 - Die Hand tippt echte Knöpfe, ein Band unten sagt in einem Satz, was geschieht, wichtige Stellen kommen näher.
 
-@@TABELLE@@
+| Beginn | Kennung | Titel | App-Seite |
+| --- | --- | --- | --- |
+| 0:00.0 (0 s) | `titel` | Titel | – |
+| 0:03.7 (3.7 s) | `ueberblick` | Überblick | – |
+| 0:34.7 (34.7 s) | `familie` | Familie | Startseite |
+| 0:59.6 (59.6 s) | `personen` | Personen | Familie & Personen |
+| 1:30.8 (90.8 s) | `ablegen` | Ablegen | Ablegen, Eingang |
+| 2:13.5 (133.5 s) | `suche` | Finden | Suche |
+| 2:55.1 (175.1 s) | `zusammenhang` | Vorgänge | Vorgang (ein offener Vorgang) |
+| 3:30.7 (210.7 s) | `lebensbereiche` | Lebensbereiche | Lebensbereiche |
+| 3:58.7 (238.7 s) | `laeuft-noch` | Läuft noch | Läuft noch |
+| 4:35.5 (275.5 s) | `kalender` | Kalender | Kalender & Fristen |
+| 5:34.0 (334 s) | `sicher` | Sicher | Tresor & Backup |
+| 6:17.6 (377.6 s) | `co-pilot` | Co-Pilot | Mit KI arbeiten (✦) |
+| 6:55.2 (415.2 s) | `schluss` | Schluss | – |
+
+Die Liste steht in [`kapitel.json`](kapitel.json), im Format der Videoseite. `t` ist die Sekunde, in der das Schild ganz dasteht; dort
+liegt ein Schlüsselbild. Die Kennungen bleiben bei einem Neuschnitt gleich. Neu sind `suche`, `laeuft-noch` und `co-pilot`.
+
+**Länge 7:01**, 30 Bilder/s, 53 Tipps.
+
+| Fassung | Größe | Bild | Ton |
+| --- | --- | --- | --- |
+| 1080p | 27,5 MB | 1920×1080, Level 4.0, 401 kbit/s | AAC 114 kbit/s |
+| 720p (Hauptfassung) | 22,2 MB | 1280×720, Level 3.1, 316 kbit/s | AAC 97 kbit/s |
+| 480p | 14,1 MB | 854×480, Level 3.1, 171 kbit/s | AAC 89 kbit/s |
+
+Zusammen 63,8 MB (Grenze 65). H.264 High, yuv420p, `+faststart`, BT.709. Auf der Videoseite: `familienakte-erklaervideo-entwurf`
+(720p), `…-entwurf-1080p`, `…-entwurf-480p`.
 
 ## Neu bauen
 
@@ -75,20 +103,34 @@ Nicht gezeigt: **Geräte verbinden mit QR-Code** (2.28.164: in der Demo abgescha
 ein zweites Gerät), **Suche nach Bedeutung** (die App schaltet sie in der Demo ab), Pro-Tresor, Android-Teile, Kalender
 verbinden, Post, Geld, Organizer, Workflow PDF.
 
-@@REST@@
+## Musik
+
+Zwei fertige Stücke: **A** (ruhig, 104 Schläge/min) und **W** (schneller, 128 Schläge/min), mit Higgsfield erzeugt, von Klaus
+bezahlt und freigegeben. **Die Dateien und ihre Adressen liegen in keinem Depot.** `MUSIK_ORDNER=…` nennt den Ordner mit `A.mp3` und `W.mp3`.
+
+| Teil | im Film | Wechsel |
+| --- | --- | --- |
+| A von vorn | 0:00 bis 2:14 | blendet über den letzten Takt aus |
+| W ab 45,26 s (Taktlinie) | 2:14,2 bis 4:35 | setzt auf dem Schild „Finden“ ein, endet von selbst |
+| A ab Takt 36 | 4:35,8 bis Ende | kehrt auf dem Schild „Kalender“ zurück; der Schlussakkord fällt auf die Schlusskarte |
+
+Nie liegen zwei Stücke laut übereinander (A setzt zwei Schläge nach dem letzten Schlag von W ein, W klingt dann aus). Aus A sind zwei
+Takte Pause herausgenommen. Gemessen: −17,3 bis −17,4 LUFS, Spitze höchstens −2,2 dBFS, keine stille Stelle.
+
+## Geprüft und nicht geprüft
+
+Geprüft am fertigen Film: Länge und Format jeder Fassung · keine schwarzen Bilder, keine Tonlöcher (alle drei) · die Übersicht steht 8 s
+still · alle 13 Kapitelstellen zeigen das fertige Schild · Standbilder alle 4 s der 720p-Fassung angesehen.
+
+Nicht geprüft: auf einem echten Tablet oder Handy angesehen · die Mischung angehört · die installierte Android- oder Windows-App.
 
 ## Beim Drehen gefunden
 
-- Nichts, was wie ein Fehler der App aussah.
-- Der erfundene Brief wurde richtig gelesen: Bereich „Energie & Versorgung“ erkannt, die Frist 29.01.2027 vorgeschlagen und
-  nach dem Anhaken mit dem Dokument verknüpft angelegt.
-- Die Warnung im Kalender kam wie beschrieben: „Mattis hat da schon „Fußballtraining“ (18:30).“
-- **Vertauschte Bilder:** diese Aufnahme lief mit 60 Bildern je Sekunde, und 19 von 6 959 Bildern kamen in vertauschter
-  Reihenfolge an. Der erste Schnitt nahm sie der Reihe nach: der Film lief an jeder solchen Stelle etwas nach, am Ende 0,4 s,
-  und die Kapitelsprünge landeten mitten im Übergang. Jetzt ordnet `zeiten.mjs` die Bilder nach ihrer Zeit. Am Film
-  nachgesehen: alle zehn Kapitelstellen zeigen das fertige Schild.
-- Bei 60 Bildern je Sekunde endet der Übergang zur Kapitelkarte ein, zwei Bilder später als gerechnet. Mit 0,1 s Reserve
-  blieb an zwei Kapitelstellen ein schmaler Streifen am Rand. Dieser Film rechnet darum mit 0,2 s (`KARTE_RESERVE`).
-- Die Schlusskarte steht ganz still; dann schickt der Screencast kein Bild mehr. Bei dieser Aufnahme ist das Ende darum
-  nachgetragen (`ende` in `zeiten.json`: Schlussmarke plus 5,9 s, so lange steht die Karte im Drehbuch). `aufnahme.mjs` hält das
-  Ende jetzt selbst fest.
+- **Backup gleich nach dem Start:** einmal stand nach der ersten Sicherung „Seit der letzten Sicherung hat sich etwas geändert“,
+  obwohl niemand etwas geändert hatte. Vermutlich schrieb die App nach dem Start noch selbst etwas in die Akte. Mit 9 s
+  Wartezeit vor dem Kapitel (herausgeschnitten) kam es in vier Läufen nicht wieder.
+- **Notfallblatt:** das Häkchen „Ich habe das Notfallblatt gedruckt …“ steht weit links vom Text, dazwischen ist viel Leerraum.
+- **Akte zu einem Ding:** unter „Dazu gehört“ beim Auto stehen auch Unterlagen ohne Bezug zum Auto (Beleg der Brille, Stromabrechnung),
+  vermutlich über dieselbe Person verknüpft.
+- Der Screencast liefert Bilder manchmal vertauscht; `zeiten.mjs` ordnet sie nach ihrer Zeit. Steht ein Bild still, kommt kein neues;
+  `aufnahme.mjs` hält darum das echte Ende fest.
