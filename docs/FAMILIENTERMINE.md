@@ -1,7 +1,7 @@
-# Familientermine (Entwurf 2, 01.01.2027)
+# Familientermine (Entwurf 3, 01.01.2027, nach den Funden der Notizblock-Bausitzung)
 
 Klaus 01.01.2027: „wenn ich unterwegs bin und nur den Notizblock benutze und mit jemandem einen Termin absprechen möchte … dass meine Familie auch sieht, welchen Termin ich gerade abgemacht habe und den sozusagen bestätigt oder zurückruft“.
-Gilt für Familienakte, Private Akte und Notizblock. **Noch nicht gebaut.** Klaus 01.01.2027: „Ja, bau es mit dem Haken Familie“, und: nur wer die Zugangsdaten hat, soll Zugriff haben, die Termine bleiben in der Familiengruppe.
+Gilt für Familienakte, Private Akte und Notizblock. Der Rechenkern steht (`lib/familientermine.ts`), der Netzteil auch (`lib/familiengruppe.ts`: Schlüssel, Fach, Zettel holen und hinlegen, Weg zur geltenden Gruppe; am echten Briefkasten geprüft). Anzeige und Speicher noch nicht. Klaus 01.01.2027: „Ja, bau es mit dem Haken Familie“, und: nur wer die Zugangsdaten hat, soll Zugriff haben, die Termine bleiben in der Familiengruppe.
 
 ## Was man sieht
 - Am Termin ein Haken **„Familie“** (ab Werk aus). Nur was ihn trägt, geht hinaus. Ein privater Termin nie.
@@ -12,30 +12,44 @@ Gilt für Familienakte, Private Akte und Notizblock. **Noch nicht gebaut.** Klau
 Eigenes Fach auf dem Server, eigener langer Schlüssel: die **Familiengruppe**. Der Server kann nichts lesen; wer den Schlüssel nicht hat, findet nicht einmal das Fach.
 
 **Wer dazugehört**
-- Den Schlüssel würfelt das erste Gerät, an dem jemand „Familie“ anhakt. Er liegt verschlüsselt im gemeinsamen Portemonnaie-Heft: wer das schon teilt, ist ohne neue Verbindung dabei.
+- Den Schlüssel würfelt das erste Gerät, an dem jemand „Familie“ anhakt. Dabei fragt die App einmal und nennt die Namen: **„Anna und Bert teilen dein Portemonnaie. Sollen sie Termine mit dem Haken ‚Familie‘ sehen?“** · **Ja** · **Nein, nur per QR-Code**. Nichts ist vorgewählt (Fund HS-GELD: das Heft bekommt jeder, der das Portemonnaie teilt, auch ein Freund mit „Nur Portemonnaie“).
+- Bei „Ja“ reist er im gemeinsamen Portemonnaie-Heft als eigenes Ding `x:familie` mit EINEM Feld (Fach und verschlossener Schlüssel zusammen, sonst mischte das Heft zwei Gruppen). Wer später dazukommt, bekommt ihn dann auch: das steht beim Verbinden unter „Nur Portemonnaie“. Bei „Nein“ steht im Heft nichts.
+- Die eigenen Geräte mit dem Briefe-Code bekommen ihn immer, auf diesem Weg. Nach „Beenden“ des Portemonnaies ist das Heft weg; jede App merkt sich die Gruppe darum selbst.
+- **Zwei Geräte beginnen zugleich:** es gilt die Gruppe mit dem kleineren Fach (`geltendeGruppe`). Umziehen heißt: den eigenen Zettel dort hinlegen und im alten Fach verschlossen den Weg zur geltenden hinterlassen, für alle, die per QR-Code nur die alte kennen.
 - Beim Verbinden mit QR-Code kommt eine dritte Wahl dazu: **„Nur Familientermine“**. So sieht jemand die Termine, aber kein Geld und keine Briefe.
+- **Wer bist du?** Beim ersten Haken oder der ersten Antwort fragt jede App einmal: die Namen aus der Gruppe oder „jemand Neues“. Daraus kommt die Personen-Kennung (`pid`), auf allen Geräten und Apps eines Menschen dieselbe. Der Name ist nur Anzeige.
 - Am Haken steht, wer es sieht: „Familie (Anna, Bert)“. Ohne Gruppe führt der Haken zum Verbinden, es geht nichts hinaus.
-- Jemanden herausnehmen = neuer Schlüssel für alle anderen. Was er schon bekommen hat, behält er; das steht dabei.
+- **Herausnehmen** gibt es in der ersten Fassung nicht als Knopf. Ehrlich wirken kann es nur bei jemandem mit „Nur Familientermine“ (neue Gruppe für die anderen). Wer das Portemonnaie teilt, bekäme jeden neuen Schlüssel gleich wieder: dafür muss zuerst das Portemonnaie getrennt werden. Das steht hinter ⓘ.
 
 Die bestehenden Formate `private-akte-abgleich-1`, `notizblock-abgleich-1`, `kueche-abgleich-1` bleiben, wie sie sind. Ein älteres Gerät im Portemonnaie-Heft übergeht das neue Feld.
 
 Jedes Gerät schreibt **nur seinen eigenen Zettel** `g:<Gerät>`, so überschreibt niemand einen anderen:
 
 ```
-{ v: 1, geraet, person, app,
-  termine:   { <uid>: { n, titel, tag: "2027-03-04", zeit: "10:00"|null, bisTag, endeZeit, von: <person>, weg?: 1 } },
-  antworten: { "<uid>|<person>": { zu: <n>, wort: "passt"|"passt-nicht", satz?, m } } }
+{ v: 1, geraet, pid, name, app, z: <zählt jedes Schreiben>,
+  termine:   { <uid>: { n, von: <pid>, titel, tag, zeit?, bisTag?, endeZeit?, weg?: 1 } },
+  antworten: { <uid>: { zu: <n>, m, wort: "passt"|"passt-nicht", satz? } } }
 ```
 
-- `uid`: feste Kennung des Termins (`uidVon`), auf allen Geräten derselben Person gleich. Stehen mehrere Zettel zum selben Termin da, gilt das höchste `n`; bei gleichem `n` und anderem Inhalt der Inhalt mit dem kleineren Fingerabdruck. Uhren entscheiden nie.
-- `n` zählt bei jeder Änderung von Titel, Tag oder Zeit hoch (immer eins mehr als das höchste, das man kennt). Eine Antwort gilt nur für ihr `zu`. Ebenso zählt `m` die Antworten einer Person.
-- **Fehlt ein Termin, ist er nicht gelöscht** (sieben Tage Ablauf). Nur `weg: 1` nimmt ihn bei den anderen weg. Haken „Familie“ weg = `weg: 1`.
-- Hinaus gehen Titel, Tag, Uhrzeit, Name. Nie Notizen, Ort, Dokumente, Verknüpfungen.
+Was gilt, rechnet allein `lib/familientermine.ts`; die Regeln stehen dort oben. `uid`: in den Akten `uidVon`, im Notizblock `<id>@notizblock`.
 
-## Nicht doppelt
-- Ein fremder Familientermin wird **kein eigener Eintrag** der Akte und geht nicht mit den Briefen auf die eigenen anderen Geräte; die holen ihn selbst.
-- In den Kalender des Geräts kommt er nur nach „Passt“, mit der Kennung aus seiner `uid`. Steht dort schon ein Eintrag mit dieser Kennung, entsteht kein zweiter, und keine App liest ihn als neuen Termin zurück.
-- Termine, die selbst aus einem Gerätekalender geholt wurden (`geraet-…`), lassen sich freigeben, behalten aber ihre Herkunft.
+## Regeln für Speicher und Netz
+- **Marke am Termin:** jede App speichert am eigenen Termin ein Feld `familie` = `{ frei, marke }`. Es reist mit dem eigenen Abgleich. An der Marke erkennt ein Gerät mit altem Stand, dass es nichts Neues weiß. Die Marken aus `eigeneSetzen` gehören in dasselbe Schreiben wie die Änderung.
+- **Haken hier, auf dem anderen eigenen Gerät zurückgenommen** (`haengt`): die App zeigt „Auf einem anderen Gerät zurückgenommen · Wieder zeigen“, sie zeigt ihn nie von selbst wieder.
+- **Feste Reihenfolge jeder Runde, in allen drei Apps** (Fund Notizblock-Bausitzung, alle Verschränkungen nachgerechnet): 1. Zettel der Gruppe holen. 2. Den eigenen Abgleich ganz durchführen, holen und ablegen. 3. `eigeneSetzen` auf dem Stand aus 2; `frisch` nur, wenn 1 und 2 in dieser Folge ohne Fehler liefen. 4. Erst dann den eigenen Zettel hinlegen. Scheitert das eigene Ablegen, wartet auch der Zettel. Ohne verbundene eigene Geräte entfällt 2. Was sich nach 2 ändert, gehört in die nächste Runde. So lag alles, was in der Gruppe zu sehen ist, vorher schon im eigenen Fach.
+- **Zettel auffrischen:** jedes Gerät legt seinen Zettel spätestens alle zwei Tage neu hin, auch ohne Änderung. Sonst sieht jemand, der später dazukommt, nichts.
+- **`pid`** reist im eigenen Abgleich und in `x:familie` mit (Namen und Kennungen der Gruppe), damit „Wer bist du?“ auch dann alle nennt, wenn gerade kein Zettel da liegt.
+- **Falsch getippt:** „Ich bin jemand anderes“ → `personWechseln`, danach `eigeneSetzen` mit allen angehakten als `getippt`.
+- **Geräte-Kennung und Buch nie in die Sicherung:** nach dem Zurückholen würfelt das Gerät eine neue.
+- Führen zwei Menschen dieselbe Akte, blendet die Anzeige fremde Termine aus, deren `uid` es hier schon gibt (`hier`).
+
+## Grenzen der ersten Fassung (benannt, auch hinter ⓘ)
+- **Fremde Familientermine stehen nur in den Apps, nie im Kalender des Geräts.** Sonst stünde derselbe Termin in einem gemeinsamen Google-Kalender zweimal, und ältere Fassungen holten ihn als neuen Termin zurück. Der eigene Termin geht wie bisher in den eigenen Kalender. Kommt das später, steht vorher fest: die Kennung nur aus der `uid`, auch am Eintrag dessen, der ihn angelegt hat, und der Satz, an dem alle Apps ihn erkennen.
+- Das Fach der Gruppe hängt auf dem Server am Portemonnaie dessen, der sie begonnen hat. Beendet er sein Portemonnaie **für alle**, endet auch die Gruppe (Server: „beendet“). Die Termine bleiben auf jedem Gerät; die App sagt es und bietet an, eine neue zu beginnen.
+- Fremde Termine erinnern nicht. „Passt nicht“ nach „Passt“ ändert nur die Antwort.
+- Serien haben keinen Haken „Familie“; ein einzelner Termin daraus schon, wenn er für sich steht.
+- Ein fremder Familientermin wird kein eigener Eintrag und reist nicht mit den Briefen.
+- Im Notizblock haben aus dem Gerätekalender geholte Termine (`geraet-…`) keinen Haken: ihre Nummer gilt nur auf einem Gerät.
 
 ## Proben, die es geben muss
 Zwei Personen mit je zwei Geräten: freigeben, antworten, ändern (Antwort verfällt), Haken weg, Ablauf nach acht Tagen (nichts verschwindet), privat (geht nie hinaus, auch nicht nach dem Umschalten), beide ändern zugleich, derselbe Termin im Gerätekalender nur einmal.
