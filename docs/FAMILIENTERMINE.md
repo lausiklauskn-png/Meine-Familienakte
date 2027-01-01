@@ -36,7 +36,7 @@ Was gilt, rechnet allein `lib/familientermine.ts`; die Regeln stehen dort oben. 
 ## Regeln für Speicher und Netz
 - **Marke am Termin:** jede App speichert am eigenen Termin ein Feld `familie` = `{ frei, marke }`. Es reist mit dem eigenen Abgleich. An der Marke erkennt ein Gerät mit altem Stand, dass es nichts Neues weiß. Die Marken aus `eigeneSetzen` gehören in dasselbe Schreiben wie die Änderung.
 - **Haken hier, auf dem anderen eigenen Gerät zurückgenommen** (`haengt`): die App zeigt „Auf einem anderen Gerät zurückgenommen · Wieder zeigen“, sie zeigt ihn nie von selbst wieder.
-- `frisch` nur setzen, wenn der eigene Abgleich eben ohne Fehler ganz durchlief.
+- **Feste Reihenfolge jeder Runde, in allen drei Apps** (Fund Notizblock-Bausitzung, alle Verschränkungen nachgerechnet): 1. Zettel der Gruppe holen. 2. Den eigenen Abgleich ganz durchführen, holen und ablegen. 3. `eigeneSetzen` auf dem Stand aus 2; `frisch` nur, wenn 1 und 2 in dieser Folge ohne Fehler liefen. 4. Erst dann den eigenen Zettel hinlegen. Scheitert das eigene Ablegen, wartet auch der Zettel. Ohne verbundene eigene Geräte entfällt 2. Was sich nach 2 ändert, gehört in die nächste Runde. So lag alles, was in der Gruppe zu sehen ist, vorher schon im eigenen Fach.
 - **Zettel auffrischen:** jedes Gerät legt seinen Zettel spätestens alle zwei Tage neu hin, auch ohne Änderung. Sonst sieht jemand, der später dazukommt, nichts.
 - **`pid`** reist im eigenen Abgleich und in `x:familie` mit (Namen und Kennungen der Gruppe), damit „Wer bist du?“ auch dann alle nennt, wenn gerade kein Zettel da liegt.
 - **Falsch getippt:** „Ich bin jemand anderes“ → `personWechseln`, danach `eigeneSetzen` mit allen angehakten als `getippt`.
