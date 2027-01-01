@@ -1,4 +1,3 @@
-import { codeArt } from "./server-code.mjs";
 // 2.28.163 (Fund HS-WPP 01.01.2027): beide Geräte zugleich eingeschaltet → zwei Codes. Folgten beide dem Hinweis „Hier eingeben“, waren die Codes vertauscht, beide zeigten grün und nichts kam an.
 // Jetzt: wer zu spät kommt, legt keinen zweiten an; gibt es doch zwei, gibt genau EIN Gerät ein, das andere zeigt seinen. Echter Briefkasten, zwei Geräte. Alles erfunden. GEGEN=2: die neue Verbindung wird erst nach einem Neustart bemerkt → rot. GEGEN=1: beide geben den Code des anderen ein (wie vorher) → rot
 import { hin } from "./portemonnaie-wege.mjs"; import { vaultFixture } from "./_vault-fixture.mjs"; import { ready, step, soll, fail, summary, internetAn, footer, ROOT } from "./_harness.mjs"; import { briefkastenStarten } from "../briefkasten/server.mjs";
