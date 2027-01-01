@@ -20,15 +20,16 @@ const NEU = ["portemonnaie"];
 const lesen = (): string[] | null => { try { const v = JSON.parse(localStorage.getItem(MERKER) || "null"); if (!v || !Array.isArray(v.reihe)) return null; const r = v.reihe.map(String) as string[]; return [...r, ...NEU.filter((id) => !r.includes(id) && !(Array.isArray(v.neu) && v.neu.includes(id)))]; } catch { return null; } };
 const schreiben = (r: string[] | null) => { try { if (r) localStorage.setItem(MERKER, JSON.stringify({ reihe: r, neu: NEU })); else localStorage.removeItem(MERKER); } catch { /* gilt bis zum Neuladen */ } };
 
-export function Kopfleiste({ eintraege, abWerk, fest, meldung }: { eintraege: KopfEintrag[]; abWerk: string[]; /** Bleibt immer in der Leiste (vor ⋯). */ fest?: ReactNode; meldung?: (text: string) => void }) {
+export function Kopfleiste({ eintraege, abWerk, fest, schmal, meldung }: { eintraege: KopfEintrag[]; abWerk: string[]; /** Bleibt immer in der Leiste (vor ⋯). */ fest?: ReactNode; /** Video-Kamera fürs Menü: am schmalen Handy geht „Ablegen“ oben vor, dann steht die Kamera hier. */ schmal?: ReactNode; meldung?: (text: string) => void }) {
   const bekannt = new Map(eintraege.map((e) => [e.id, e]));
   const [eigen, setEigen] = useState<string[] | null>(lesen);
   const reihe = (eigen || abWerk).filter((id) => bekannt.has(id) && !bekannt.get(id)!.nurMenue);
   const [offen, setOffen] = useState(false);
   const [ueber, setUeber] = useState<string[]>([]);
+  const [kameraUnten, setKameraUnten] = useState(false);
   const [messen, setMessen] = useState(0);
   const leiste = useRef<HTMLDivElement>(null);
-  const setzen = (r: string[] | null) => { setEigen(r); schreiben(r); setUeber([]); setMessen((n) => n + 1); };
+  const setzen = (r: string[] | null) => { setEigen(r); schreiben(r); setUeber([]); setKameraUnten(false); setMessen((n) => n + 1); };
 
   useEffect(() => { ordnenEinrichten(); }, []);
   // Ziehen (app/ordnen.ts): Leiste ↔ Menü, Kasten der Startseite → Leiste.
@@ -46,7 +47,7 @@ export function Kopfleiste({ eintraege, abWerk, fest, meldung }: { eintraege: Ko
     document.addEventListener("pointerdown", daneben); document.addEventListener("keydown", taste);
     return () => { document.removeEventListener("pointerdown", daneben); document.removeEventListener("keydown", taste); }; }, [offen]);
   // Passt die Leiste nicht in die Breite: die hintersten Knöpfe stehen vorn im Menü.
-  useEffect(() => { let t = 0; const neu = () => { window.clearTimeout(t); t = window.setTimeout(() => { setUeber([]); setMessen((n) => n + 1); }, 150); }; window.addEventListener("resize", neu); return () => { window.removeEventListener("resize", neu); window.clearTimeout(t); }; }, []);
+  useEffect(() => { let t = 0; const neu = () => { window.clearTimeout(t); t = window.setTimeout(() => { setUeber([]); setKameraUnten(false); setMessen((n) => n + 1); }, 150); }; window.addEventListener("resize", neu); return () => { window.removeEventListener("resize", neu); window.clearTimeout(t); }; }, []);
   useLayoutEffect(() => {
     const l = leiste.current, kopf = l?.parentElement; if (!l || !kopf || ueber.length) return;
     // Name und Versionszeile müssen ganz sichtbar bleiben (Tipp auf die Version = Update): ihre volle Breite zählt, nicht die gestauchte.
@@ -57,8 +58,13 @@ export function Kopfleiste({ eintraege, abWerk, fest, meldung }: { eintraege: Ko
     // Handy (bis 600 px, Klaus 02.12.): höchstens drei Knöpfe oben.
     const hoechstens = window.matchMedia("(max-width: 600px)").matches ? 3 : Infinity;
     const name = kopf.querySelector<HTMLElement>(".site-brand strong"); const gestaucht = () => !!name && name.scrollWidth > name.clientWidth + 1;
-    for (let i = knoepfe.length - 1; i >= 0 && (breite() > platz || i >= hoechstens || gestaucht()); i--) { knoepfe[i].style.display = "none"; weg.unshift(knoepfe[i].dataset.klId!); }
+    for (let i = knoepfe.length - 1; i >= hoechstens; i--) { knoepfe[i].style.display = "none"; weg.unshift(knoepfe[i].dataset.klId!); }
+    // Am Handy macht erst die Video-Kamera Platz (steht dann im Menü), dann die Knöpfe: „Ablegen“ war sonst bei 360 px weg.
+    const kamera = l.querySelector<HTMLElement>(":scope > .video-kamera"); const kameraWeg = hoechstens < Infinity && !!kamera && !!kamera.offsetWidth && (breite() > platz || gestaucht()); if (kameraWeg) kamera.style.display = "none";
+    for (let i = Math.min(knoepfe.length, hoechstens) - 1; i >= 0 && (breite() > platz || gestaucht()); i--) { knoepfe[i].style.display = "none"; weg.unshift(knoepfe[i].dataset.klId!); }
     knoepfe.forEach((k) => { k.style.display = ""; });
+    if (kamera) kamera.style.display = "";
+    if (kameraWeg) setKameraUnten(true);
     if (weg.length) setUeber(weg);
   }, [messen, eigen]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -66,12 +72,12 @@ export function Kopfleiste({ eintraege, abWerk, fest, meldung }: { eintraege: Ko
   const menue = [...ueber, ...eintraege.map((e) => e.id).filter((id) => !reihe.includes(id))];
   const knopf = (id: string, ort: "oben" | "menue") => { const e = bekannt.get(id)!; const zieh = !e.nurMenue;
     return <span key={id} className={`kl-k${ort === "menue" && ueber.includes(id) ? " kl-ueber" : ""}`} data-kl-id={id} {...(ort === "oben" ? { "data-kl-oben": "" } : {})} {...(zieh ? { "data-zieh": id } : {})} title={ort === "menue" && ueber.includes(id) ? "Passt oben gerade nicht hin" : undefined}>{e.knoten}</span>; };
-  return <div className="header-actions kopfleiste" ref={leiste} data-kopf-leiste={offen ? "auf" : "zu"}>
+  return <div className="header-actions kopfleiste" ref={leiste} data-kopf-leiste={offen ? "auf" : "zu"} data-kamera-unten={kameraUnten ? "" : undefined}>
     <div className="kl-reihe" data-zieh-gruppe="kopf" aria-label="Kopfleiste">{oben.map((id) => knopf(id, "oben"))}</div>
     {fest}
     <button type="button" className="icon-button kl-mehr" onClick={() => setOffen((x) => !x)} aria-expanded={offen} aria-label="Weitere Knöpfe" title="Weitere Knöpfe – lange drücken und nach oben ziehen" data-kopf-auf><ChevronDown size={18} className="kl-pfeil"/></button>
     {offen && <div className="kl-menue" role="menu" aria-label="Weitere Knöpfe" data-kl-menue>
-      <div className="kl-menue-kopf"><small>Lange drücken und nach oben ziehen</small><button type="button" className="icon-button" onClick={() => setOffen(false)} aria-label="Schließen" data-kopf-zu><X size={16}/></button></div>
+      <div className="kl-menue-kopf"><small>Lange drücken und nach oben ziehen</small>{kameraUnten && schmal}<button type="button" className="icon-button" onClick={() => setOffen(false)} aria-label="Schließen" data-kopf-zu><X size={16}/></button></div>
       <div className="kl-menue-liste" data-zieh-gruppe="kopfmenue">{menue.map((id) => knopf(id, "menue"))}</div>
       {eigen && <button type="button" className="text-link kl-zurueck" onClick={() => { setzen(null); meldung?.("Die Leiste steht wieder wie ab Werk."); }} data-kl-zuruecksetzen>Leiste zurücksetzen</button>}
     </div>}

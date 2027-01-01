@@ -22,7 +22,7 @@ const internetAus = (e: MouseEvent) => { const k = (e.target as Element).closest
 /** Die Kamera im Kopf. */
 export function VideoKamera({ seite }: { seite: SectionId }) {
   const ort = useRef<HTMLSpanElement>(null); ansicht = seite;
-  useEffect(() => { let weg = false; const u = window.setTimeout(() => void handbuch().then((v) => { if (!weg && v && ort.current && !ort.current.firstChild) ort.current.append(v.kamera()); }), 800); const o = ort.current; o?.addEventListener("click", internetAus, true); const zurueck = (e: Event) => { if (da?.zu()) { e.preventDefault(); e.stopImmediatePropagation(); } }; window.addEventListener("familienakte:zurueck", zurueck, true); return () => { weg = true; window.clearTimeout(u); o?.removeEventListener("click", internetAus, true); window.removeEventListener("familienakte:zurueck", zurueck, true); }; }, []);
+  useEffect(() => { let weg = false; const u = window.setTimeout(() => void handbuch().then((v) => { if (!weg && v && ort.current && !ort.current.firstChild) ort.current.append(v.kamera()); da?.zeigen(); }), da ? 0 : 800); const o = ort.current; o?.addEventListener("click", internetAus, true); const zurueck = (e: Event) => { if (da?.zu()) { e.preventDefault(); e.stopImmediatePropagation(); } }; window.addEventListener("familienakte:zurueck", zurueck, true); return () => { weg = true; window.clearTimeout(u); o?.removeEventListener("click", internetAus, true); window.removeEventListener("familienakte:zurueck", zurueck, true); }; }, []);
   useEffect(() => { da?.zeigen(); }, [seite]);
   return <span ref={ort} className="video-kamera" data-video-kamera={KAPITEL[seite] ? "da" : "keine"}/>;
 }

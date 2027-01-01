@@ -3829,7 +3829,6 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .kl-menue-liste .kl-k { width: 100%; }
 .kl-menue-liste .kl-k :is(.icon-button, a.icon-button) { width: 100%; min-width: 0; height: 54px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 2px; }
 .kl-menue-liste .kl-k > :not(.icon-button):not(a) { width: 100%; }
-.kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { content: "Abmelden"; font-size: .52rem; font-weight: 700; line-height: 1; }
 .startbloecke > * { min-width: 0; }
 /* Klaus 02.12. (Bild vom Handy): nicht aktivierte weiß (stärkerer Kontrast), aktivierte hellgrau; das Menü um einiges kleiner. */
 .kl-menue { width: min(250px, calc(100vw - 24px)); padding: 6px; border-radius: 12px; }
@@ -3839,7 +3838,7 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .kl-menue-liste { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; min-height: 38px; }
 .kl-menue-liste .kl-k :is(.icon-button, a.icon-button) { height: 40px; gap: 2px; border-radius: 8px; background: #fff; border-color: #dfe6ec; color: #5f6d7b; }
 .kl-menue-liste .kl-k :is(.icon-button, a.icon-button) svg { width: 16px; height: 16px; }
-.kl-menue-liste .kl-k .kopf-wort, .kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { font-size: .46rem; letter-spacing: -.02em; color: #5f6d7b; }
+.kl-menue-liste .kl-k .kopf-wort { font-size: .46rem; letter-spacing: -.02em; color: #5f6d7b; }
 .kl-menue-liste .kl-ueber :is(.icon-button, a.icon-button) { background: #e3e8ed; border-color: #cfd8e0; color: var(--navy); }
 .kl-menue-liste .kl-ueber :is(.icon-button, a.icon-button) .kopf-wort { color: var(--navy); }
 .kl-zurueck { margin: 6px 4px 0; font-size: .72rem; }
@@ -4592,7 +4591,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
   .masthead { overflow-x: clip; }
   .site-header .kl-menue { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); width: auto; max-width: none; max-height: calc(var(--fenster) - 70px); overflow-y: auto; }
   .kl-menue-kopf small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .kl-menue-liste .kl-k .kopf-wort, .kl-menue-liste [data-kl-id="abmelden"] a.icon-button::after { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .kl-menue-liste .kl-k .kopf-wort { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
 /* d) Einstellungen-Karten: Überschrift ist eine schlichte Zeile – Symbol LINKS neben dem Titel, ⓘ dahinter (kein Kasten, kein Symbol darüber). */
 .app-shell :is(.spracherkennung-karte, .texterkennung-karte, .private-meaning, .drucker-karte, .maske-profile) .ui-heading-help { align-items: center; gap: 6px; width: auto; min-width: 0; }
@@ -5300,5 +5299,7 @@ span.mappe-schild { cursor: default; }
 @media (max-width: 600px) { .familie-zeile, .familie-wahl { padding-left: 0; } }
 /* Platz immer frei, sonst rückt der Kopf beim Wechsel der Seite und der Name wird gestaucht */
 .video-kamera { display: inline-flex; flex: none; align-items: center; width: 24px; height: 24px; }
+.kopfleiste[data-kamera-unten] > .video-kamera { display: none; }
+.kl-menue-kopf .video-kamera { margin-left: auto; }
 .video-kapitel:empty { display: none; }
 :root { --fpv-ebene: 2147482000; }

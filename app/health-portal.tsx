@@ -2839,7 +2839,7 @@ function HealthPortalContent() {
           <KalenderFragenHost vaultHandle={vaultHandle} onRefresh={async () => { if (vaultHandle) await refreshLocal(vaultHandle); }} onNotice={(n) => reportActivity(n)}/>
           <NotizFensterHost vaultHandle={vaultHandle} records={familyRecords} relations={familyRelations} onGespeichert={async (text) => { if (vaultHandle) await refreshLocal(vaultHandle); reportActivity({ kind: "success", text }); }} onFehler={(text) => reportActivity({ kind: "error", text })} onKalender={(tag) => go("reminders", undefined, kalenderZiel(tag))} onTagebuch={() => go("memory")}/>
           <Kopfleiste abWerk={["erinnerung", "kalender", "ablegen", "organizer", "portemonnaie", "post", "netz", "schrift", "discovery"]} meldung={(text) => reportActivity({ kind: "info", text })}
-            fest={<><span hidden className="pseudo-verdeckt"><PseudoKnopf/></span><VideoKamera seite={active}/><PwaAktualisieren/></>}
+            fest={<><span hidden className="pseudo-verdeckt"><PseudoKnopf/></span><VideoKamera seite={active}/><PwaAktualisieren/></>} schmal={<VideoKamera seite={active}/>}
             eintraege={[
               { id: "schrift", wort: "Schrift", knoten: <SchriftKnopf/> },
               { id: "post", wort: "Post", knoten: <button type="button" className="icon-button brief-knopf" onClick={() => postfachZeigen(false)} title="Postfach – E-Mails lesen und schreiben" aria-label="Postfach öffnen" data-postfach-knopf><Mail size={18}/><span className="kopf-wort" aria-hidden="true">Post</span></button> },
