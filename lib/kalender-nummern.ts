@@ -45,7 +45,7 @@ export const WARTEN_MS = 2 * 3600_000;
 export const wartetNoch = (r: FamilyRecordUnion, jetzt = Date.now()) => { const am = Date.parse(kalenderFelder(r).kalenderAnkunft || ""); return am <= jetzt && jetzt - am < WARTEN_MS; };
 
 /** Was der Kalender unter einer Nummer wirklich hat. */
-export type ImKalender = { kalenderId: string; titel: string; beginn: string; ende: string | null; ganztags: boolean; beschreibung: string; uid: string };
+export type ImKalender = { kalenderId: string; titel: string; beginn: string; ende: string | null; ganztags: boolean; beschreibung: string; uid: string; /** Minuten vor dem Beginn; fehlt bei einer älteren Hülle */ erinnerungen?: number[] };
 const ungeklaert = (z: { anbieter?: string; geraet?: string } | null | undefined) => vomGeraet(z) && !eigeneNummer(z as KalenderZuordnung);
 /** Nummern, die noch niemand geprüft hat. Leer = nichts zu tun. */
 export function offeneNummern(records: FamilyRecordUnion[]): string[] {

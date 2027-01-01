@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Reopen Android's folder chooser on every explicit click, independent of hint preferences. */
 @CapacitorPlugin(name="ProFolders")
 public class ProFoldersPlugin extends Plugin {
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ExecutorService worker=StillerFaden.neu();
     private final AtomicBoolean choosing=new AtomicBoolean();
     private FolderStore folders;
     @Override public void load(){folders=new FolderStore(getContext());}

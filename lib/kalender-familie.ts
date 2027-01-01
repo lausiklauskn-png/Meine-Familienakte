@@ -17,7 +17,7 @@ export type FamilienFelder = {
   /** Haken „Familie“ (2.28.166): geht an die Familiengruppe hinaus, auch zu Geräten anderer Akten und Apps (docs/FAMILIENTERMINE.md). `marke` schreibt nur der Abgleich. */
   familie?: FamilienHaken;
 };
-export type FamilienHaken = { frei: boolean; marke?: { von: string; n: number; f: string; weg?: 1 } };
+export type FamilienHaken = { frei: boolean; /** Fach der Gruppe, für die der Haken gesetzt wurde; nur dorthin geht er hinaus */ fach?: string; marke?: { von: string; n: number; f: string; weg?: 1 } };
 /** Gilt der Haken „Familie“? Nie für Privates, Archiviertes, Gelöschtes oder aus einem Kalender Geholtes. */
 export const familieFrei = (record: FamilyRecordUnion) => { const d = record.data as { familie?: FamilienHaken; privat?: boolean; kalenderQuelle?: unknown }; return d.familie?.frei === true && d.privat !== true && record.status !== "archiviert" && !/^Kalender: /.test(record.source || ""); };
 export type TerminStand = "fest" | "vorläufig" | "abgelehnt";

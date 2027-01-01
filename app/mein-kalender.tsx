@@ -299,7 +299,7 @@ const getippterTag = (ev: React.MouseEvent<HTMLElement>, erster: string, spalte:
 
 function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZu, onGespeichert }: { tag: string; vaultHandle: FileSystemDirectoryHandle; records: FamilyRecordUnion[]; relations: FamilyRelation[]; ich: string | null; personen: Array<{ id: string; name: string }>; onZu: () => void; onGespeichert: (t: string) => Promise<void> }) {
   const [vorlaeufig, setVorlaeufig] = useState(false);
-  const [privat, setPrivat] = useState(false), [familie, setFamilie] = useState(false);
+  const [privat, setPrivat] = useState(false), /** Fach der Familiengruppe, leer = kein Haken */ [familie, setFamilie] = useState("");
   const [mit, setMit] = useState<string[]>([]);
   const wer = [...(ich ? [ich] : []), ...mit];
   const kalender = useKalenderEinst();
@@ -317,7 +317,7 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
     setBusy(true); setFehler("");
     try {
       const neu = await createLocalScheduleBundle(vaultHandle, { recordType: "task", title: titel.trim(), dueAt: tag, dueTime: zeit || null, bisTag: bisT > tag ? bisT : null, endeZeit: ende || null, farbe, erinnerungen: wahl, kalenderEintragen: privat ? false : kalender ? true : undefined, source: "Mein Kalender", references: [],
-        familie: { fuer: wer, von: ich || undefined, vorlaeufig, privat, ...(familie && !privat ? { familie: { frei: true } } : {}) } });
+        familie: { fuer: wer, von: ich || undefined, vorlaeufig, privat, ...(familie && !privat ? { familie: { frei: true, fach: familie } } : {}) } });
       if (familie && !privat) await familieGetippt(vaultHandle, uidVon("records", neu.schedule));
       glockeEinschalten();
       await onGespeichert(`Eingetragen: ${titel.trim()} – ${datumText(new Date(`${tag}T00:00`), { weekday: "short", day: "2-digit", month: "2-digit" })}${zeit ? `, ${zeit} Uhr` : ""}${kalender ? ` · ${kalenderZiel(kalender)}` : ""}.`);
@@ -331,7 +331,7 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
     <FarbWahl wert={farbe} onChange={(f) => setFarbe(f === farbe ? null : f)}/>
     <ErinnerungsChips wert={wahl} onChange={setWahl} schnell={[...KURZ_ERINNERUNGEN, "1d"]} name="Erinnern"/>
     <span className="mk-wahl" role="group" aria-label="Fest oder vorläufig"><button type="button" className={`chip-knopf${!vorlaeufig ? " aktiv" : ""}`} aria-pressed={!vorlaeufig} onClick={() => setVorlaeufig(false)} data-mk-fest>fest</button><button type="button" className={`chip-knopf${vorlaeufig ? " aktiv" : ""}`} aria-pressed={vorlaeufig} onClick={() => setVorlaeufig(true)} data-mk-vorlaeufig>vorläufig</button><label className="mk-privat"><input type="checkbox" checked={privat} onChange={(e) => setPrivat(e.target.checked)} data-mk-privat/> privat</label></span>
-    {!privat && <FamilieHaken handle={vaultHandle} records={records} an={familie} setAn={setFamilie} name={personen.find((p) => p.id === ich)?.name || ""}/>}
+    {!privat && <FamilieHaken handle={vaultHandle} records={records} fach={familie} setFach={setFamilie} name={personen.find((p) => p.id === ich)?.name || ""}/>}
     {personen.filter((p) => p.id !== ich).length > 0 && <span className="mk-wahl" role="group" aria-label="Für wen noch"><small>Für wen noch</small>{personen.filter((p) => p.id !== ich).map((p) => { const an = mit.includes(p.id); return <button type="button" key={p.id} className={`chip-knopf${an ? " aktiv" : ""}`} aria-pressed={an} onClick={() => setMit(an ? mit.filter((x) => x !== p.id) : [...mit, p.id])} data-mk-mit={p.id}><i className="mk-farbe" style={{ background: personFarbe(personen.map((x) => x.id), p.id) }}/>{p.name.split(" ")[0]}</button>; })}</span>}
     {zeit && kollision.map((k) => <p className="mk-warnung" role="status" key={k.record.id + k.person} data-mk-warnung>{personen.find((p) => p.id === k.person)?.name.split(" ")[0] || "Jemand"} hat da schon „{String((k.record.data as { title?: string }).title || "")}“ ({k.zeit}).</p>)}
     <small className="muted">{privat ? "Privat: bleibt in der App, die anderen sehen nur „belegt“" : kalender ? `Geht auch in: ${kalenderZiel(kalender)}` : "Nur in der App (kein Kalender verbunden)"}</small>

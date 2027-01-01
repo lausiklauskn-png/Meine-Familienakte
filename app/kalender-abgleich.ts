@@ -1,7 +1,7 @@
 // Kalender-Abgleich (Klaus 2026-11-05): Einstellung je Gerät (Demo getrennt), Plan aus dem Kern, Ausführung beim Anbieter,
 // Zuordnung zurück ins Register. Läuft nur, wenn der Nutzer einen Kalender verbunden hat; nichts geschieht still.
 import { workspaceStorage } from "../lib/demo-workspace.ts";
-import { abgleichPlan, UEBERNOMMEN, ERINNERUNG_VORGABE, erinnerungenOrdnen, fristKennungen, icsDatei, kalenderEintrag, kalenderFelder, kalenderUid, soll, type ErinnerungsWahl, type KalenderAnbieter, type KalenderEintrag, type KalenderQuelle } from "../lib/kalender";
+import { abgleichPlan, wahlStand, wasFehlt, ERINNERUNG_VORGABE, erinnerungenOrdnen, fristKennungen, icsDatei, kalenderEintrag, kalenderFelder, kalenderUid, soll, type ErinnerungsWahl, type KalenderAnbieter, type KalenderEintrag, type KalenderQuelle } from "../lib/kalender";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { lokaleFelder, lokalStand, zeitStand } from "../lib/kalender-einlesen";
 import { ANBIETER, KalenderFehler } from "./kalender-anbieter";
@@ -86,13 +86,12 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
     for (const s of v.schritte) if (s.art === "konflikt" || (s.art === "aendern" && s.eigen && !s.still)) warten.add(s.recordId); // auch ein eigener Eintrag, der dort geändert wurde (2.28.166): erst holen, dann schreiben
     if (v.fehler.length && plan.some((s) => s.art === "aendern" && s.eintrag.quelle)) { ergebnis.fehler.push(v.fehler[0]); for (const s of plan) if (s.art === "aendern" && s.eintrag.quelle) warten.add(s.recordId); }
   }
-  const nurHier: string[] = [];
+  const nurHier: string[] = [], geschrieben = (id: string, e: KalenderEintrag) => ({ zeit: zeitStand(e), wahl: wahlStand(records.find((r) => r.id === id)!, relations, records), erinnert: e.erinnerungen });
   for (const s of plan) {
     const schritt = s.art === "gleich" && s.nurHier && einst.anbieter === "geraet" ? s.nurHier : s;
     try {
-      if (schritt.art === "gleich" && schritt.merken && !warten.has(schritt.recordId)) aenderungen.push({ id: schritt.recordId, ziel: { anbieter: einst.anbieter, kalenderId: schritt.kalenderId }, zuordnung: { ...schritt.merken.zuordnung, zeit: zeitStand(schritt.merken.eintrag) } });
+      if (schritt.art === "gleich" && schritt.merken && !warten.has(schritt.recordId)) aenderungen.push({ id: schritt.recordId, ziel: { anbieter: einst.anbieter, kalenderId: schritt.kalenderId }, zuordnung: { ...schritt.merken.zuordnung, ...geschrieben(schritt.recordId, schritt.merken.eintrag) } });
       if (schritt.art === "gleich" || warten.has(schritt.recordId)) { ergebnis.gleich++; continue; }
-      if (schritt.art === "aendern" && !schritt.eintrag.quelle && schritt.zuordnung.stand === UEBERNOMMEN && schritt.zuordnung.zeit === zeitStand(schritt.eintrag)) { aenderungen.push({ id: schritt.recordId, ziel: { anbieter: einst.anbieter, kalenderId: schritt.kalenderId }, zuordnung: { ...schritt.zuordnung, stand: schritt.eintrag.stand, satz: schritt.eintrag.satz } }); ergebnis.gleich++; continue; }
       const hier = { anbieter: einst.anbieter, kalenderId: schritt.kalenderId }; // je Eintrag eigener Kalender möglich
       if (schritt.art === "entfernen") {
         await anbieter.entfernen(schritt.kalenderId, schritt.zuordnung.eintragId, einst.anbieter === "geraet" ? fristKennungen(records.find((r) => r.id === schritt.recordId)!) : undefined);
@@ -100,7 +99,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
       }
       // Beide Geräte hängen oft am selben Konto: hat das andere genau diese Frist schon eingetragen (Kennung), gehört der Eintrag auch hierher und kommt nicht doppelt. Nie einer, der schon einer Frist gehört.
       const schonDa = schritt.art === "anlegen" ? (await anbieter.finden?.(schritt.kalenderId, schritt.eintrag) || []).find((t) => !vergeben.has(t.eintragId)) : null;
-      if (schonDa) { vergeben.add(schonDa.eintragId); aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId: schonDa.eintragId, stand: schonDa.gleich ? schritt.eintrag.stand : "", ...(schonDa.gleich ? { zeit: zeitStand(schritt.eintrag) } : {}), am } }); ergebnis.gleich++; continue; }
+      if (schonDa) { vergeben.add(schonDa.eintragId); aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId: schonDa.eintragId, stand: schonDa.gleich ? schritt.eintrag.stand : "", ...(schonDa.gleich ? geschrieben(schritt.recordId, schritt.eintrag) : {}), am } }); ergebnis.gleich++; continue; }
       if (schritt.art === "anlegen" && einst.anbieter === "geraet" && wartetNoch(records.find((r) => r.id === schritt.recordId)!)) { ergebnis.gleich++; continue; }
       // Steht der eigene Eintrag nicht mehr da (ein anderes Gerät hat ihn ersetzt), zuerst den dieser Frist suchen, sonst entstünde ein zweiter
       let nummer = schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined;
@@ -111,8 +110,13 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
         const dort = await dortJetzt(anbieter, q);
         if (!geholtSteht(q, dort)) { nurHier.push(`„${schritt.eintrag.titel}“`); ergebnis.gleich++; if (q.gesagt !== schritt.eintrag.stand) { ergebnis.fehler.push(`„${schritt.eintrag.titel}“: ${dort ? "Im Kalender steht der Termin inzwischen anders" : "Im Kalender gibt es den Termin nicht mehr"}. Deine Änderung gilt nur hier, im Kalender wurde nichts geändert.${dort && einst.einlesen?.an ? " „Jetzt holen“ zeigt beide zum Entscheiden." : ""}`); aenderungen.push({ id: schritt.recordId, gesagt: schritt.eintrag.stand }); } continue; }
       }
-      const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, nummer);
-      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, ...(schritt.eintrag.quelle ? {} : { satz: schritt.eintrag.satz, zeit: zeitStand(schritt.eintrag) }), am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
+      // Eigener Eintrag, der noch dort steht: nur schreiben, was sich geändert hat. Notizen und Erinnerungen des Nutzers bleiben (lib/kalender.ts wasFehlt).
+      const alt = schritt.art === "aendern" && !schritt.eintrag.quelle && nummer === schritt.zuordnung.eintragId ? schritt.zuordnung : null, vermerk = schritt.eintrag.quelle ? null : geschrieben(schritt.recordId, schritt.eintrag);
+      const teil = alt && vermerk && !(globalThis as { __kalenderAllesAlt?: boolean }).__kalenderAllesAlt /* nur Gegenprobe */ ? await wasFehlt(alt, schritt.eintrag, vermerk.zeit, vermerk.wahl, async () => await anbieter.erinnerungenSind?.(schritt.kalenderId, alt.eintragId, alt.erinnert!) ?? false) : null;
+      if (alt && vermerk && (teil === "zeit" || teil === "")) vermerk.erinnert = alt.erinnert!;
+      if (alt && teil === "") { aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...alt, stand: schritt.eintrag.stand, ...vermerk } }); ergebnis.gleich++; continue; }
+      const eintragId = await anbieter.schreiben(schritt.kalenderId, teil ? { ...schritt.eintrag, teil } : schritt.eintrag, nummer);
+      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, ...(schritt.eintrag.quelle ? {} : { satz: schritt.eintrag.satz, ...vermerk }), am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;
     } catch (grund) {
       ergebnis.fehler.push(`${schritt.recordId}: ${grund instanceof Error ? grund.message : String(grund)}`);

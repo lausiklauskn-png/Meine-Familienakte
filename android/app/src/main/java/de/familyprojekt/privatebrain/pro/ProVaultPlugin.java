@@ -41,7 +41,7 @@ import org.json.JSONObject;
 public class ProVaultPlugin extends Plugin {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     // Attachment and catalog transfers must not wait behind a long password derivation.
-    private final ExecutorService reader = Executors.newSingleThreadExecutor();
+    private final ExecutorService reader = StillerFaden.neu();
     private final AtomicBoolean choosing = new AtomicBoolean();
     private Vault vault;
     @Override public void load() { vault = Vault.get(getContext()); }

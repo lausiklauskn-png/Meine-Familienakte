@@ -31,7 +31,7 @@ import java.security.MessageDigest;
  */
 @CapacitorPlugin(name = "FamilienakteUpdates")
 public final class FamilienakteUpdatesPlugin extends Plugin {
-    private final java.util.concurrent.ExecutorService worker = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService worker = StillerFaden.neu();
     private volatile UpdateFeed.Angebot geprueft;
 
     static String hex(byte[] b) { StringBuilder s = new StringBuilder(b.length * 2); for (byte x : b) s.append(String.format("%02x", x & 0xff)); return s.toString(); }

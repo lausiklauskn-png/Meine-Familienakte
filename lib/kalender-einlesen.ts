@@ -144,7 +144,9 @@ function eigenerGeaendert(r: FamilyRecordUnion, t: FremdTermin, anbieter: Kalend
   const roh = felderAus(t), d = r.data as { title?: string; dueAt?: string; dueTime?: string | null; bisTag?: string | null; endeZeit?: string | null }, ms = (x?: string | null) => Date.parse(x || ""), beginn = !t.ganztags && ms(t.beginn) === ms(e.beginn), dauer = !t.ganztags && ms(t.ende) - ms(t.beginn) === ms(e.ende) - ms(e.beginn);
   // Nur was dort wirklich anders ist: eine Frist ohne Uhrzeit steht im Kalender um 9 Uhr, das ist keine Uhrzeit der Frist
   const felder: TerminFelder = { title: (t.titel || "").trim() === e.titel ? d.title || "" : roh.title, dueAt: beginn ? String(d.dueAt).slice(0, 10) : roh.dueAt, dueTime: beginn || (!d.dueTime && roh.dueTime === STANDARD_UHRZEIT) ? d.dueTime || null : roh.dueTime, ...(dauer && !d.endeZeit && !d.bisTag ? { bisTag: null, endeZeit: null } : beginn && dauer ? { bisTag: d.bisTag || null, endeZeit: d.endeZeit || null } : { bisTag: roh.bisTag || null, endeZeit: roh.endeZeit || null }) };
-  if (dort === hier) return { art: "aendern", recordId: r.id, termin: t, felder, still: true, eigen: true };
+  // Eine Frist ohne Uhrzeit auf „ganztägig“ gestellt: für sie ist es derselbe Tag, es gibt nichts zu fragen
+  const dasselbe = t.ganztags && hier === z.zeit && felder.title === (d.title || "") && felder.dueAt === String(d.dueAt).slice(0, 10) && !d.dueTime && !felder.dueTime && !felder.endeZeit && !d.endeZeit && (felder.bisTag || null) === (d.bisTag || null);
+  if (dort === hier || dasselbe) return { art: "aendern", recordId: r.id, termin: t, felder, still: true, eigen: true };
   if (hier === z.zeit && r.recordType !== "deadline") return { art: "aendern", recordId: r.id, termin: t, felder, eigen: true };
   return { art: "konflikt", recordId: r.id, termin: t, felder, hier: lokaleFelder(r), hierZeit: r.updatedAt || null, dortZeit: t.geaendert || null, vorschlag: hier === z.zeit ? "dort" : "hier", eigen: true, ...(hier === z.zeit ? { nurDort: true as const } : {}) };
 }

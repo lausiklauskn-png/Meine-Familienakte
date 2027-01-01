@@ -68,6 +68,8 @@ export interface Anbieter {
   nachsehen?(nummern: string[]): Promise<Map<string, ImKalender>>;
   /** Gerätekalender: hat ein anderes Gerät am selben Konto genau DIESE Frist schon eingetragen? Erkannt nur an ihrer Kennung, nie an Titel und Zeit. `gleich` = Titel und Beginn stimmen. */
   finden?(kalenderId: string, eintrag: KalenderEintrag): Promise<Array<{ eintragId: string; gleich: boolean }>>;
+  /** Stehen an diesem eigenen Eintrag noch genau die Erinnerungen, die die App zuletzt schrieb? Ist es nicht zu sehen: nein, dann bleiben sie, wie sie sind. */
+  erinnerungenSind?(kalenderId: string, eintragId: string, minuten: number[]): Promise<boolean>;
   /** Nach dem Neustart: ohne Rückfrage feststellen, ob der Zugang noch gilt (Gerät: Recht noch erteilt). */
   wiederaufnehmen?(): Promise<boolean>;
   /** Stufe D: Termine eines Kalenders lesen. `stand` ist der Merker des letzten Lesens (Google syncToken, Microsoft deltaLink);
@@ -83,6 +85,7 @@ export function leseFenster(jetzt = Date.now()) {
 
 const geraetPlugin = () => cap()?.Plugins?.FamilienakteKalender;
 let geraetErlaubt = false;
+const dieselben = (a: number[], b: number[]) => JSON.stringify([...a].sort((x, y) => x - y)) === JSON.stringify([...b].sort((x, y) => x - y));
 const geraet: Anbieter = {
   art: "geraet",
   zustand: () => plattform() === "android" && geraetPlugin() ? { bereit: true } : { bereit: false, art: "plattform", grund: "Nur in der Android-App. Unter Windows und im Browser Google, Microsoft oder die Kalenderdatei wählen." },
@@ -113,13 +116,14 @@ const geraet: Anbieter = {
     const p = geraetPlugin(); if (!p?.nachsehen) throw new KalenderFehler("plattform", "Diese Android-App kann den Gerätekalender noch nicht prüfen (Fassung aktualisieren).");
     const aus = new Map<string, ImKalender>();
     for (let i = 0; i < nummern.length; i += 200) {
-      const r = await p.nachsehen({ nummern: nummern.slice(i, i + 200) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ nummer: string; kalenderId: string; titel?: string; beginn: number; ende?: number; ganztags?: boolean; beschreibung?: string; uid?: string }> };
+      const r = await p.nachsehen({ nummern: nummern.slice(i, i + 200) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ nummer: string; kalenderId: string; titel?: string; beginn: number; ende?: number; ganztags?: boolean; beschreibung?: string; uid?: string; erinnerungen?: number[] }> };
       if (!Array.isArray(r?.termine)) throw new KalenderFehler("FA_KALENDER_LESEN", fehlerText.FA_KALENDER_LESEN);
       const wann = (ms: number, ganz?: boolean) => { const s = new Date(ms).toISOString(); return ganz ? s.slice(0, 10) : s; };
-      for (const t of r.termine) aus.set(String(t.nummer), { kalenderId: String(t.kalenderId), titel: t.titel || "", beginn: wann(t.beginn, t.ganztags), ende: t.ende ? wann(t.ende, t.ganztags) : null, ganztags: !!t.ganztags, beschreibung: t.beschreibung || "", uid: t.uid || "" });
+      for (const t of r.termine) aus.set(String(t.nummer), { kalenderId: String(t.kalenderId), titel: t.titel || "", beginn: wann(t.beginn, t.ganztags), ende: t.ende ? wann(t.ende, t.ganztags) : null, ganztags: !!t.ganztags, beschreibung: t.beschreibung || "", uid: t.uid || "", ...(Array.isArray(t.erinnerungen) ? { erinnerungen: t.erinnerungen } : {}) });
     }
     return aus;
   },
+  async erinnerungenSind(_kalenderId, eintragId, minuten) { const t = (await this.nachsehen!([eintragId])).get(eintragId); return !!t?.erinnerungen && dieselben(t.erinnerungen, minuten); },
   async finden(kalenderId, eintrag) {
     const p = geraetPlugin(); if (!p?.finden || !eintrag.kennungen?.length) return [];
     const r = await p.finden({ kalenderId, kennungen: eintrag.kennungen, beginn: Date.parse(eintrag.beginn) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ eintragId: string; titel?: string; beginn?: number }> } | null;
@@ -316,7 +320,11 @@ const google: Anbieter = {
       if (r.ok) return ((await r.json()) as { id: string }).id;
       if (r.status !== 404 && r.status !== 410) throw new KalenderFehler(`http-${r.status}`, `Der Kalender hat abgelehnt (${r.status}).`);
     }
-    return (await apiJson<{ id: string }>("google", basis, { method: "POST", body: JSON.stringify(googleEreignis(eintrag)) })).id;
+    return (await apiJson<{ id: string }>("google", basis, { method: "POST", body: JSON.stringify(googleEreignis({ ...eintrag, teil: undefined })) })).id;
+  },
+  async erinnerungenSind(kalenderId, eintragId, minuten) {
+    const r = await apiJson<{ reminders?: { useDefault?: boolean; overrides?: Array<{ method?: string; minutes?: number }> } }>("google", `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events/${encodeURIComponent(eintragId)}?fields=reminders`);
+    return !!r.reminders && !r.reminders.useDefault && dieselben((r.reminders.overrides || []).map((o) => o.minutes ?? -1), minuten);
   },
   /** Steht der Eintrag schon dort, weil die App zwischen dem Eintragen und dem Vermerk in der Akte endete? Am Merkmal gesucht; es zählt nur der eigene, mit demselben Titel und Beginn (zwei Akten an einem Konto können dieselbe Nummer vergeben). */
   async finden(kalenderId, eintrag) {
@@ -390,7 +398,11 @@ const microsoft: Anbieter = {
       if (r.ok) return ((await r.json()) as { id: string }).id;
       if (r.status !== 404) throw new KalenderFehler(`http-${r.status}`, `Der Kalender hat abgelehnt (${r.status}).`);
     }
-    return (await apiJson<{ id: string }>("microsoft", `${GRAPH}/me/calendars/${encodeURIComponent(kalenderId)}/events`, { method: "POST", body: JSON.stringify(graphEreignis(eintrag)) })).id;
+    return (await apiJson<{ id: string }>("microsoft", `${GRAPH}/me/calendars/${encodeURIComponent(kalenderId)}/events`, { method: "POST", body: JSON.stringify(graphEreignis({ ...eintrag, teil: undefined })) })).id;
+  },
+  async erinnerungenSind(_kalenderId, eintragId, minuten) {
+    const r = await apiJson<{ isReminderOn?: boolean; reminderMinutesBeforeStart?: number }>("microsoft", `${GRAPH}/me/events/${encodeURIComponent(eintragId)}?$select=isReminderOn,reminderMinutesBeforeStart`);
+    return minuten.length ? r.isReminderOn === true && r.reminderMinutesBeforeStart === minuten[0] : r.isReminderOn === false;
   },
   async entfernen(_kalenderId, eintragId) {
     const url = `${GRAPH}/me/events/${encodeURIComponent(eintragId)}`;

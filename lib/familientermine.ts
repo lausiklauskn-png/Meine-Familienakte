@@ -19,7 +19,7 @@ export type Zettel = { v: 1; geraet: string; /** Kennung der Person */ pid: stri
 export type Buch = { ich: Zettel; andere: Record<string, Zettel> };
 /** Steht AM TERMIN und reist mit ihm auf die eigenen Geräte: auf welcher Fassung der Gruppe beruht, was hier steht. Daran erkennt ein Gerät mit altem Stand, dass es nichts Neues weiß (Fund Notizblock-Bausitzung). */
 export type Marke = { von: string; n: number; f: string; weg?: 1 };
-export type Eigener = { inhalt: unknown; /** Haken „Familie“ und nicht privat */ frei: boolean; marke?: Marke | null };
+export type Eigener = { inhalt: unknown; /** Haken „Familie“ und nicht privat */ frei: boolean; /** Fach der Gruppe, für die der Haken gesetzt wurde: steht ab dem Tipp AM TERMIN und reist mit ihm. ⛔ Nur dorthin geht er hinaus, auf jedem Gerät; ohne Angabe nirgendwohin (Fund HS-WPP 2, 01.01.2027: sonst zeigte ihn ein eigenes Gerät in einer anderen Gruppe dort) */ fach: string; marke?: Marke | null };
 export type Familientermin = { uid: string; termin: Termin; /** Name der Person, von der er ist */ von: string; meiner: boolean; /** je pid; `gilt` = auf die jetzige Fassung */ antworten: Record<string, Antwort & { name: string; gilt: boolean }> };
 
 const TITEL = 200, SATZ = 200, VIELE = 1000, TAGE_ALT = 30;
@@ -92,6 +92,7 @@ export type Lage = {
   /** Hier oder auf einem eigenen Gerät ausdrücklich gelöscht */ geloescht?: ReadonlySet<string>;
   /** Die eigenen Geräte sind gerade vollständig abgeglichen: dann gilt, was am Termin steht („kein Haken“, Tag, Uhrzeit), auch gegen Neueres in der Gruppe */ frisch?: boolean;
   /** Ortstag JJJJ-MM-TT */ heute: string;
+  /** Fach der Gruppe, zu der dieses Buch gehört */ fach: string;
 };
 /**
  * Die eigenen Termine dieses Geräts auf den Zettel. `eigene`: alle, die es hier gibt, mit und ohne Haken. Zurück kommen die Marken, die jetzt an die Termine gehören (im selben Schreiben wie die Änderung),
@@ -102,7 +103,8 @@ export function eigeneSetzen(buch: Buch, eigene: ReadonlyMap<string, Eigener>, l
   const ich = buch.ich.pid, { termine: g, antworten: aw } = gilt(buch), termine = { ...buch.ich.termine }, marken = new Map<string, Marke>(), haengt: string[] = [], alt = grenze(lage.heute), zu = new Map<string, number>();
   for (const { uid, a } of aw.values()) zu.set(uid, Math.max(zu.get(uid) || 0, a.zu));
   for (const [uid, e] of eigene) {
-    const i = inhaltVon(e.inhalt), steht = g.get(uid), m = e.marke || null, tipp = !!lage.getippt?.has(uid); if (!KENNUNG.test(uid) || (steht && steht.von !== ich) || (m && m.von !== ich && !tipp)) continue;   // der Termin eines anderen, auch wenn beide dieselbe Akte führen
+    const steht = g.get(uid); if (!e.fach || !lage.fach || e.fach !== lage.fach) { /* gilt einer anderen Gruppe: hier nie hinaus; stand er hier, zeigte ihn jemand ausdrücklich der anderen, und hier verschwindet er */ if (e.fach && lage.fach && lage.frisch && steht && steht.von === ich && !steht.weg) termine[uid] = { ...steht, n: Math.max(steht.n, zu.get(uid) || 0) + 1, weg: 1 }; continue; }
+    const i = inhaltVon(e.inhalt), m = e.marke || null, tipp = !!lage.getippt?.has(uid); if (!KENNUNG.test(uid) || (steht && steht.von !== ich) || (m && m.von !== ich && !tipp)) continue;   // der Termin eines anderen, auch wenn beide dieselbe Akte führen
     if (!i) { if (steht && !steht.weg) termine[uid] = { ...steht, n: steht.n + 1, weg: 1 }; continue; }
     /* Nummer über allem, was je zu diesem Termin gesagt wurde: sonst gälte eine uralte Antwort für eine neue Fassung */
     const f = abdruck(i), eigenN = m?.von === ich ? m.n : 0, naechste = Math.max(steht?.n || 0, eigenN, zu.get(uid) || 0) + 1, marke = (x: Termin) => { const neu: Marke = { von: ich, n: x.n, f: abdruck(x), ...(x.weg ? { weg: 1 as const } : {}) }; if (!gleich(neu, m)) marken.set(uid, neu); };

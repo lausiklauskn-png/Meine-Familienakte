@@ -19,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * „Teilen → Familienakte“ und „Öffnen mit“ (ACTION_SEND, ACTION_SEND_MULTIPLE, ACTION_VIEW). Nur content://-Adressen
@@ -29,7 +28,7 @@ import java.util.concurrent.Executors;
  */
 @CapacitorPlugin(name = "FamilienakteShare")
 public class FamilienakteSharePlugin extends Plugin {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = StillerFaden.neu();
     private ShareInbox inbox;
     private volatile int refused;
 

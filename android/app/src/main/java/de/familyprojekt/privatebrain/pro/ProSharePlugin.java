@@ -19,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Receives files from Android's share sheet (ACTION_SEND / ACTION_SEND_MULTIPLE).
@@ -28,7 +27,7 @@ import java.util.concurrent.Executors;
  */
 @CapacitorPlugin(name = "ProShare")
 public class ProSharePlugin extends Plugin {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = StillerFaden.neu();
     private ShareInbox inbox;
     private volatile int refused;
     /** Auftrag „Mail gezielt öffnen“ einer anderen Pro-App (fp_oeffnen), bis die Seite ihn abholt. */

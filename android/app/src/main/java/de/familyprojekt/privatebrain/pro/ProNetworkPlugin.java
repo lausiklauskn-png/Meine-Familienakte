@@ -6,11 +6,10 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 @CapacitorPlugin(name = "ProNetwork")
 public class ProNetworkPlugin extends Plugin {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = StillerFaden.neu();
     private void result(PluginCall call) { JSObject value = new JSObject();value.put("offline",AppNetwork.isOffline());call.resolve(value); }
     @PluginMethod public void getState(PluginCall call) { result(call); }
     @PluginMethod public void setOffline(PluginCall call) {
