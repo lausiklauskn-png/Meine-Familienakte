@@ -103,6 +103,13 @@ try {
   await step("Keine Fehler in der Konsole (Demo)", async () => soll(!errors.length, errors.slice(0, 3)));
   await ctx.close();
 
+  await step("Der letzte Vorschlag eines älteren Jahres bekommt „Nein“: das Menü zeigt weiter dasselbe Jahr wie die Seite (GEGEN=faellt → rot, ab 2027)", async () => {
+    const c = await browser.newContext({ ...DESKTOP, viewport: { width: 1000, height: 900 } }); await uhr(c); if (process.env.GEGEN === "faellt") await c.addInitScript(() => { globalThis.__jahrFaelltAlt = true; });
+    const p = await c.newPage(); p.setDefaultTimeout(20000); await p.goto(`${app.base}?demo=1`, { waitUntil: "networkidle" }); await ready(p); await menuEintrag(p, "Steuermappe"); const wahl = p.locator("[data-steuer-jahr]"); await wahl.selectOption("2025"); await p.locator("[data-steuer-vorschlag]").first().waitFor();
+    let n = 0; for (; n < 30 && await p.locator("[data-steuer-nein]").count(); n++) { const vor = await p.locator("[data-steuer-vorschlag]").count(); await p.locator("[data-steuer-nein]").first().click(); for (let i = 0; i < 40 && await p.locator("[data-steuer-vorschlag]").count() === vor && vor < 7; i++) await p.waitForTimeout(100); await p.waitForTimeout(200); }
+    const r = { n, jahr: await wahl.inputValue(), liste: await wahl.locator("option").allInnerTexts() }; await c.close(); return soll(n > 0 && r.jahr === "2025" && r.liste.includes("2025"), r) && `${n}-mal „Nein“, Menü ${r.jahr}`;
+  });
+
   // ---------- Teil 2: Pro-App mit gestelltem Pro-Tresor ----------
   const ctx2 = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" }); await uhr(ctx2);
   await ctx2.addInitScript(`(() => { if (location.origin !== ${JSON.stringify(new URL(app.base).origin)}) return;` + capacitorStub + `

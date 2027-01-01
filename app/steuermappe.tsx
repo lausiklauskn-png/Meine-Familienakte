@@ -111,8 +111,9 @@ export function SteuermappeSeite({ dokumente, personen, speichern, onOpenDocumen
   const [sitAuf, setSitAuf] = useState(false);
   const docs = useMemo(() => dokumente.map(steuerDokument), [dokumente]);
   const zuBestaetigen = useMemo(() => steuerOffen(docs, situation), [docs, situation]);
-  const jahre = useMemo(() => steuerJahre(docs, zuBestaetigen), [docs, zuBestaetigen]);
   const [jahr, setJahr] = useState(vorjahr);
+  /* Das gewählte Jahr bleibt immer stehen, auch wenn sein letzter Vorschlag gerade „Nein“ bekam: sonst zeigte das Menü ein anderes Jahr als die Seite. */
+  const jahre = useMemo(() => [...new Set([...steuerJahre(docs, zuBestaetigen), ...((globalThis as { __jahrFaelltAlt?: boolean }).__jahrFaelltAlt /* nur Gegenprobe */ ? [] : [jahr])])].sort((a, b) => b - a), [docs, zuBestaetigen, jahr]);
   const mappe = useMemo(() => mappeBauen(docs, jahr, situation, zuBestaetigen), [docs, jahr, situation, zuBestaetigen]);
   const [auf, setAuf] = useState<SteuerKategorieId | "">("");
   const [dialog, setDialog] = useState<{ id: string; vorschlag?: SteuerVorschlag } | null>(null);
