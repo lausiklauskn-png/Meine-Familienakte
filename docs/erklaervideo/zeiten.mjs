@@ -1,7 +1,7 @@
 // Gemeinsame Zeitrechnung für Schnitt und Musik: liest _roh/<name>/zeiten.json und rechnet
 // die echten Zeitstempel der Aufnahme in Filmzeit um (Sekunden ab dem ersten Bild).
-// `schnitte` ([{von, bis}] in echter Zeit) wären Wartezeiten, die nicht in den Film kommen;
-// dieses Drehbuch braucht keine, die Rechnung kann es trotzdem.
+// `schnitte` ([{von, bis}] in echter Zeit) sind Wartezeiten, die nicht in den Film kommen
+// (aufnahme.mjs: auslassen). Bilder, Tipps und Marken aus dieser Zeit fallen weg, alles danach rückt vor.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

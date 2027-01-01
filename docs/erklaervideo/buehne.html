@@ -39,6 +39,7 @@ html,body{margin:0;overflow:hidden;background:#0d1b22;font-family:"Inter","DejaV
   left:40px;top:60px;writing-mode:vertical-rl;transform:rotate(180deg)}
 #kapitel.an{opacity:.92}
 #kapitel .nr{display:inline-block;background:var(--akz);color:#fff;border-radius:12px;padding:10px 4px;margin-inline-end:14px}
+#kapitel .nr.sym{background:none;padding:0;font-size:38px;transform:rotate(90deg);margin-inline-end:16px}   /* ein Zeichen statt der Nummer: es steht aufrecht */
 
 /* Hand und Klick-Ring: die zwei Hände aus dem Workflow-PDF-Video („zeigen“ weist hin, „tippen“ führt aus) */
 #hand{position:absolute;left:0;top:0;width:110px;pointer-events:none;z-index:50;
@@ -80,10 +81,29 @@ html,body{margin:0;overflow:hidden;background:#0d1b22;font-family:"Inter","DejaV
 .tafel strong{display:block;font-size:43px;line-height:1.12;font-weight:800;letter-spacing:-.01em}
 .tafel small{display:block;font-size:30px;line-height:1.22;margin-top:5px;color:#38506a;font-weight:500}
 
-/* Kapitelkarte: Nummer, Titel, eine Zeile */
+/* Eröffnung „Was kann …?“ (Klaus 2027-01-01: „die einzelnen Punkte fließen lassen. Ein Punkt, dann der nächste“):
+   erst jeder Punkt allein und groß (Zeichen, ein bis zwei Wörter, eine kurze Zeile), am Ende alle als ruhige Übersicht
+   (nur Zeichen und Stichwort). Aufbau wie im Erklärvideo von Workflow PDF Pro, Farben dieser App. */
+#karte.folie,#karteAlt.folie,#karte.uebersicht,#karteAlt.uebersicht{background:linear-gradient(140deg,#f4fafb,#eef3fb 60%,#faf3ea);color:var(--ink)}
+.folie .punktnr{position:absolute;top:70px;font-size:30px;font-weight:800;color:#fff;background:var(--akz);border-radius:999px;padding:8px 26px}
+.folie .frage{font-size:34px;letter-spacing:.04em;opacity:.6;margin:0 0 26px;text-transform:uppercase;font-weight:700}
+.folie .sym{font-size:190px;line-height:1.1;margin-bottom:10px}
+.folie h1{font-size:118px!important;margin:8px 0 0!important;color:var(--akz-d)}
+.folie p{font-size:52px!important;max-width:90%;opacity:1!important;color:#24405a;font-weight:500}
+.uebersicht h1{font-size:64px!important;color:var(--akz-d);margin:0 0 46px!important}
+.uebersicht .raster{display:grid;grid-template-columns:repeat(4,400px);gap:34px 30px;justify-content:center}
+.uebersicht .raster>div{background:#fff;border:4px solid var(--akz);border-radius:28px;padding:26px 10px 24px;box-shadow:0 10px 30px rgba(20,50,70,.12)}
+.uebersicht .raster>div:nth-child(n+5){position:relative;left:215px}   /* zweite Reihe (drei Kacheln) steht mittig unter der ersten */
+.uebersicht .raster .z{font-size:84px;line-height:1.1}
+.uebersicht .raster b{display:block;font-size:44px;margin-top:12px}
+.uebersicht .raster .auf:nth-child(1){animation-delay:.1s}.uebersicht .raster .auf:nth-child(2){animation-delay:.2s}.uebersicht .raster .auf:nth-child(3){animation-delay:.3s}.uebersicht .raster .auf:nth-child(4){animation-delay:.4s}
+.uebersicht .raster .auf:nth-child(5){animation-delay:.5s}.uebersicht .raster .auf:nth-child(6){animation-delay:.6s}.uebersicht .raster .auf:nth-child(7){animation-delay:.7s}
+
+/* Kapitelkarte: Nummer oder Zeichen, Titel, eine Zeile */
 #karte.kap,#karteAlt.kap{background:linear-gradient(140deg,#f4fafb,#eef3fb 60%,#faf3ea);color:var(--ink)}
 .kap .nr{width:150px;height:150px;border-radius:42px;background:var(--akz);color:#fff;font-size:92px;font-weight:800;
   display:flex;align-items:center;justify-content:center;box-shadow:0 14px 34px rgba(14,111,116,.30)}
+.kap .nr.sym{background:#fff;border:6px solid var(--akz);box-shadow:0 14px 34px rgba(14,111,116,.22);width:170px;height:170px;font-size:100px}
 .kap h1{font-size:88px!important;margin-top:38px!important;color:var(--akz-d)}
 .kap p{font-size:40px!important;color:#38506a;opacity:1!important;max-width:78%}
 .auf{animation:auf .7s .2s cubic-bezier(.2,1,.3,1) both}
@@ -134,6 +154,7 @@ html,body{margin:0;overflow:hidden;background:#0d1b22;font-family:"Inter","DejaV
   window.__geraet = { gx, gy, gW, gH, zoomApp };
   const kap = document.getElementById('kapitel');
   if (q.get('schnell')) kamera.style.transition = 'none';   // beim Bauen des Drehbuchs: Kamerafahrt ohne Wartezeit
+  else if (+q.get('fahrt') > 0) kamera.style.transitionDuration = (+q.get('fahrt')) + 's';   // ?fahrt= Dauer der Kamerafahrt in Sekunden (sonst 1,1)
 
   const warte = ms => new Promise(r => setTimeout(r, ms));
   const hand = document.getElementById('hand');
@@ -195,7 +216,7 @@ html,body{margin:0;overflow:hidden;background:#0d1b22;font-family:"Inter","DejaV
       if (t.classList.contains('an')) { t.classList.remove('an'); setTimeout(() => { t.innerHTML = html; t.classList.add('an'); }, 280); }
       else { t.innerHTML = html; t.classList.add('an'); }
     },
-    kapitel(nr, titel) { kap.innerHTML = nr ? `<span class="nr">${nr}</span>${titel}` : ''; kap.classList.toggle('an', !!nr); },
+    kapitel(nr, titel) { kap.innerHTML = nr ? `<span class="nr${/^\d+$/.test(nr) ? '' : ' sym'}">${nr}</span>${titel}` : ''; kap.classList.toggle('an', !!nr); },
     // Umriss aller sichtbaren Elemente, auf die sel passt (Bühnen-Koordinaten)
     umriss(sel, rahmen) {
       let d = app.contentDocument;
@@ -267,8 +288,23 @@ html,body{margin:0;overflow:hidden;background:#0d1b22;font-family:"Inter","DejaV
       await warte(still || 6000);
       merk('tafel:ende');
     },
+    // Eröffnung: jeder Punkt [Zeichen, Wort, Zeile] steht `halten` ms allein, mit wechselndem Übergang; danach alle als
+    // Übersicht, `still` ms ganz ruhig (zum Anhalten). Marken: „ueberblick“ (der erste Punkt steht da), „punkt:n“,
+    // „tafel:still“ … „tafel:ende“ (die Übersicht steht still).
+    async eroeffnung(frage, punkte, halten, still) {
+      const merk = n => (window.__marken ||= []).push({ n, t: performance.now() });
+      const arten = ['blende', 'schieben', 'wisch', 'wischHoch', 'schieben', 'wisch', 'wischHoch'];
+      for (const [i, [z, t, u]] of punkte.entries()) {
+        await B.karte(`<div class="punktnr">${i + 1} von ${punkte.length}</div><div class="frage auf">${frage}</div><div class="sym auf">${z}</div><h1 class="auf">${t}</h1><p class="auf">${u}</p>`, arten[i % arten.length], null, 1, 'folie');
+        merk(i ? 'punkt:' + (i + 1) : 'ueberblick'); if (!i) merk('punkt:1');
+        await warte(halten || 2400);
+      }
+      await B.karte(`<h1 class="auf">${frage}</h1><div class="raster">${punkte.map(([z, t]) => `<div class="auf"><div class="z">${z}</div><b>${t}</b></div>`).join('')}</div>`, 'blende', null, 1, 'uebersicht');
+      await warte(1500);                      // die letzte Kachel ist angekommen
+      merk('tafel:still'); await warte(still || 5600); merk('tafel:ende');
+    },
     kapitelKarte(nr, titel, zeile, rein, halten) {
-      return B.karte(`<div class="nr plopp">${nr}</div><h1 class="auf">${titel}</h1><p class="auf2">${zeile || ''}</p>`, rein || 'wisch', null, halten || 1500, 'kap');
+      return B.karte(`<div class="nr${/^\d+$/.test(String(nr)) ? '' : ' sym'} plopp">${nr}</div><h1 class="auf">${titel}</h1><p class="auf2">${zeile || ''}</p>`, rein || 'wisch', null, halten || 1500, 'kap');
     },
     bewege(el, art, hinein) {
       const X = hx, Y = hy;

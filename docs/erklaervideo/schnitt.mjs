@@ -22,6 +22,9 @@ import { baueStuecke } from './stuecke.mjs';
 import { KAPITEL } from './drehbuch.mjs';
 import * as FILM from './film.mjs';
 const KENNUNG = FILM.KENNUNG, CRF_PLUS = FILM.CRF_PLUS || 0;   // CRF_PLUS: Zuschlag je Film, wenn der Platz auf der Videoseite es verlangt
+const CRF = FILM.CRF || {};               // CRF je Fassung, wenn ein Film andere Werte braucht als unten: { 1080: …, 720: …, 480: … }
+const SCHAERFEN = FILM.SCHAERFEN || 0;    // leichtes Nachschärfen der verkleinerten Fassungen (720p, 480p): Stärke für unsharp, 0 = aus
+const TON_RATE = FILM.TON || {};         // Datenrate des Tons je Fassung, wenn ein Film andere Werte braucht als unten: { 480: '88k' }
 
 const NAME = process.argv.slice(2).find(a => !a.startsWith('--')) || 'quer';
 const schalter = n => process.argv.includes('--' + n);
@@ -37,9 +40,9 @@ const FASSUNGEN = {
   480: { w: 854, h: 480, level: '3.1', crf: 24, maxrate: '1200k', bufsize: '2400k', ton: '80k' },
 };
 // Während einer Kamerafahrt (Heranzoomen, Zurückfahren: je 1,1 s, jedes Bild ganz neu) braucht x264 sonst fast die
-// Hälfte aller Daten. Dort darf es sparen (halbe Datenrate): in der Bewegung sieht man es nicht, und sobald das Bild
-// steht, rechnet es die folgenden Bilder wieder auf volle Güte.
-const FAHRT_SPAREN = 0.5;
+// Hälfte aller Daten. Dort darf es sparen (Vorgabe: halbe Datenrate; je Film anders mit FAHRT_SPAREN in film.mjs): in der
+// Bewegung sieht man es kaum, und sobald das Bild steht, rechnet es die folgenden Bilder wieder auf volle Güte.
+const FAHRT_SPAREN = FILM.FAHRT_SPAREN ?? 0.5;
 const NUR = (wert('nur') || '1080,720,480').split(',').map(Number).filter(x => FASSUNGEN[x]);
 
 const F = lade(NAME), { ROH, Z, v, dauer } = F, b = Z.bilder;
@@ -55,15 +58,18 @@ fs.writeFileSync(path.join(ROH, 'liste.txt'), liste.join('\n'));
 
 // 2 · Kapitel für die Kapitelleiste des Abspielers (Videoseite, tools/video-aufnehmen.mjs --kapitel): je Kapitel
 // { id, t, titel }. id ist die feste Kennung für Sprungadressen und bleibt bei einem Neuschnitt gleich.
-// t ist die Sekunde, in der das Schild des Kapitels ganz dasteht: Titel = erstes Bild · Überblick = die Tafel
-// (sie wischt 0,7 s herein, 0,5 s später kommt Punkt 1) · Kapitel n = die Kapitelkarte (Wisch 0,7 s, dann 0,5 s,
-// dann die Marke) · Schluss = die Schlusskarte (Marke, dann 0,7 s Iris). Dazu eine kleine Reserve, damit der Sprung
-// sicher hinter dem letzten Bild des Übergangs landet (KARTE_RESERVE in film.mjs, sonst 0,1 s).
+// t ist die Sekunde, in der das Schild des Kapitels ganz dasteht: Titel = erstes Bild · Überblick = der erste Punkt
+// der Eröffnung (Marke „ueberblick“; bei der älteren Eröffnung als Tafel: sie wischt 0,7 s herein, 0,5 s später kommt
+// Punkt 1) · Kapitel n = die Kapitelkarte (Wisch 0,7 s, dann 0,5 s, dann die Marke) · Schluss = die Schlusskarte
+// (Marke, dann 0,7 s Iris). Dazu eine kleine Reserve, damit der Sprung sicher hinter dem letzten Bild des Übergangs
+// landet (KARTE_RESERVE in film.mjs, sonst 0,1 s).
 const sek = x => Math.round(x * 10) / 10, RESERVE = FILM.KARTE_RESERVE ?? 0.1;
 const kennung = t => t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const kapitel = [{ id: 'titel', t: 0, titel: 'Titel' }];
 {
-  const p1 = F.marke('punkt:1'); if (p1 != null) kapitel.push({ id: kennung(KAPITEL[0]), t: sek(p1 - 0.5 + RESERVE), titel: KAPITEL[0] });
+  const u = F.marke('ueberblick'), p1 = F.marke('punkt:1');
+  if (u != null) kapitel.push({ id: kennung(KAPITEL[0]), t: sek(u + RESERVE), titel: KAPITEL[0] });
+  else if (p1 != null) kapitel.push({ id: kennung(KAPITEL[0]), t: sek(p1 - 0.5 + RESERVE), titel: KAPITEL[0] });
   KAPITEL.forEach((titel, i) => { const m = i ? F.marke('kapitel:' + i) : null; if (m != null) kapitel.push({ id: kennung(titel), t: sek(m - 0.5 + RESERVE), titel }); });
   const e = F.marke('schluss'); if (e != null) kapitel.push({ id: 'schluss', t: sek(e + 0.7 + RESERVE), titel: 'Schluss' });
 }
@@ -102,19 +108,20 @@ const sonde = datei => JSON.parse(execFileSync(FP, ['-v', 'error', '-show_entrie
 const film = { fassung: F.fassung, dauer: +dauer.toFixed(2), tipps: F.klicks.length, kamerafahrten: zonen.length, ton: laut, kapitel, dateien: {} };
 for (const q of NUR) {
   const P = FASSUNGEN[q], aus = path.join(ROH, `${KENNUNG}-${q}p.mp4`);
-  const filter = `[0:v]fps=30,scale=${P.w}:${P.h}:flags=lanczos+accurate_rnd+full_chroma_int:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,setsar=1[v]`;
+  const filter = `[0:v]fps=30,scale=${P.w}:${P.h}:flags=lanczos+accurate_rnd+full_chroma_int:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p${SCHAERFEN && q < 1080 ? `,unsharp=3:3:${SCHAERFEN}:3:3:0` : ''},setsar=1[v]`;
   const t0 = Date.now();
   // --nur-ton: das Bild bleibt, wie es ist (unverändert kopiert), nur der Ton kommt neu hinein
   const nurTon = schalter('nur-ton') && fs.existsSync(aus), alt = aus + '.alt.mp4';
+  const tonRate = TON_RATE[q] || P.ton;
   if (nurTon) fs.renameSync(aus, alt);
   const lauf = nurTon ? spawnSync(FF, ['-y', '-hide_banner', '-loglevel', 'error', '-i', alt, '-i', TON, '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
-    '-c:a', 'aac', '-aac_pns', '0', '-b:a', P.ton, '-ar', String(SR), '-ac', '2', '-movflags', '+faststart', '-t', dauer.toFixed(3), aus], { stdio: 'inherit' })
+    '-c:a', 'aac', '-aac_pns', '0', '-b:a', tonRate, '-ar', String(SR), '-ac', '2', '-movflags', '+faststart', '-t', dauer.toFixed(3), aus], { stdio: 'inherit' })
   : spawnSync(FF, ['-y', '-hide_banner', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(ROH, 'liste.txt'), '-i', TON,
     '-filter_complex', filter, '-map', '[v]', '-map', '1:a',
-    '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-profile:v', 'high', '-level:v', P.level, '-refs', '4', '-crf', String(P.crf + CRF_PLUS),
+    '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-profile:v', 'high', '-level:v', P.level, '-refs', '4', '-crf', String((CRF[q] ?? P.crf) + CRF_PLUS),
     '-maxrate', P.maxrate, '-bufsize', P.bufsize, ...X264, '-force_key_frames', kapitel.map(k => k.t.toFixed(3)).join(','),
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
-    '-c:a', 'aac', '-aac_pns', '0', '-b:a', P.ton, '-ar', String(SR), '-ac', '2', '-movflags', '+faststart', '-t', dauer.toFixed(3), aus], { stdio: 'inherit' });
+    '-c:a', 'aac', '-aac_pns', '0', '-b:a', tonRate, '-ar', String(SR), '-ac', '2', '-movflags', '+faststart', '-t', dauer.toFixed(3), aus], { stdio: 'inherit' });
   if (lauf.status !== 0) { console.error('ffmpeg ist gescheitert: ' + q + 'p'); process.exit(1); }
   if (nurTon) fs.rmSync(alt);
   const s = sonde(aus), vs = s.streams.find(x => x.codec_name === 'h264'), as = s.streams.find(x => x.codec_name === 'aac');

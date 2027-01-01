@@ -6,7 +6,8 @@ Stopp drücke, genügend Zeit habe zum Stopp drücken, dann kann ich sehen, was 
 
 **Stand: Entwurf, nicht freigegeben.** Gedreht mit der Familienakte **2.28.161** (die veröffentlichte Fassung, Stand `main`).
 Aufbau und Werkzeuge wie beim Erklärvideo der Privaten Akte (`Private-Akte/docs/erklaervideo`), Vorbild
-`Workflow-PDF-Pro/docs/erklaervideo` und `Privat-Brain-Pro/docs/handbuchvideo` (Sitzung V2).
+`Workflow-PDF-Pro/docs/erklaervideo` und `Privat-Brain-Pro/docs/handbuchvideo` (Sitzung V2). Vorschaubild:
+[`vorschau.jpg`](vorschau.jpg) (die Tafel des Films, 640×360).
 
 ## Der Film
 
@@ -61,8 +62,8 @@ Musikstücke liegen nicht im Depot. In `_roh/quer/` bleiben die Spuren einzeln l
 | `aufnahme.mjs` | startet App und Bühne, stellt das Nötige, nimmt Bild für Bild mit Zeitstempel auf |
 | `beispiel-bauen.mjs` | ein erfundener Brief (PDF), der im Film abgelegt wird |
 | `film.mjs` | Kennung der Dateien und der Plan der Musik (welches Stück wann) |
-| `buehne.html`, `zeiten.mjs`, `ton.mjs`, `stuecke.mjs`, `schnitt.mjs`, `pruefen.mjs` | dieselben Dateien wie beim Erklärvideo der Privaten Akte, Byte für Byte |
-| `server.mjs`, `hand-*.png` | aus `Workflow-PDF-Pro/docs/erklaervideo` (Server leicht angepasst, Hand unverändert) |
+| `buehne.html`, `zeiten.mjs`, `ton.mjs`, `stuecke.mjs`, `schnitt.mjs`, `pruefen.mjs`, `server.mjs` | dieselben Dateien wie beim Erklärvideo der Privaten Akte, Byte für Byte. Dort sind seit der zweiten Fassung dazugekommen: Eröffnung mit einzelnen Punkten, Zeichen statt Nummer am Kapitelschild, einstellbare Kamerafahrt, Güte je Fassung, Nachschärfen. Dieser Film nutzt davon nichts; er ist mit dem Stand davor gedreht und geschnitten. |
+| `hand-*.png` | aus `Workflow-PDF-Pro/docs/erklaervideo`, unverändert |
 
 Der Ordner besteht den Lint des Depots (`npx eslint docs/erklaervideo`). Nach dem Dreh sind dafür im Drehbuch nur ungenutzte
 Namen entfernt worden; es läuft unverändert durch (`--dev`, alle Szenen, 37 Tipps).
