@@ -1,10 +1,10 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "0b5cc202a936f69a04e39ea87fc115e394865d68",
- "stand": "2026-12-30",
+ "commit": "e87f5df35edabc2a2c0b072c33815825862497d7",
+ "stand": "2027-01-01",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
-  "src/haushalt/artikel.ts": "4949d056e4a40414ebbd426f9d032e8e1d969034ae58e1b3e8ef0b9d697f3d3b",
+  "src/haushalt/artikel.ts": "6cebf287d1192ab07f31199799bcf45f2f56f730339cb0364b6a72e19d698f69",
   "src/haushalt/blatt.ts": "c44110dd567a32d4a21e2b4882b153f86b86460420a1f1ce251018091daa058c",
   "src/haushalt/bon.ts": "6331be5b71243a20567e4e0c3c0f7539bbaf14a3687efe54649aa4f8d1a77216",
   "src/haushalt/code.ts": "96ddab28843b847c9e64f2ede8f8689a22fd49d7e40a52e5cf9263fb7bf9fa62",
@@ -24,7 +24,7 @@
   "src/rettung.ts": "84def9bcae56c9e586b69462c57425128ec6e1b15114a0e714ab42b1ed8696cd",
   "src/bon-bild.ts": "1c41d05a1f8627e94ed3dd1bf13f4a4850cc1f05bc2260d7d71b5d9a04811946",
   "src/monat-geben.ts": "93bf6b6d2d32aa4cb1fcfff5b7343c27ca77f5c4d79477561c029384200430dc",
-  "src/abgleich.ts": "f17b02e405dc1dfb0c8b90d19f8a005fed91e90fe3aa4cae2feeeb8186922106",
+  "src/abgleich.ts": "3ebfa045e5f3f95473f43254b238b518bcf0d8a69f55caccbe7ea75f24c42f3c",
   "src/einkaufsliste.ts": "fb5c1e0817c8f3a4c252ba7119da7535f943fe59862ac9e6cf78e7cc3a9dd989",
   "src/text-lesen.ts": "dfa568c3c4077d852c9bc3ce4ed14924478b3c6b4387ffc045dbce14cd332375",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
@@ -56,8 +56,8 @@
   "klone/rezeptbuch/kern/abgleich/kueche.mjs": "56a54fffc88371455d80706090a8ff721fce2c284c358db13011c720b8629c61",
   "klone/rezeptbuch/kern/modell/einkauf-teile.mjs": "9fad43f5ceed8b7694787dc703ba3db3b1abadac3316546a26af7bf8741b16bc",
   "klone/rezeptbuch/kern/modell/angebot.mjs": "f2c6e57551833e9e03bccf5bbbb9867338ae58e2b5b401e3edd42ae8acd755f4",
-  "haushalt.css": "03c3607ef69fd15ad34e742022361e0a1aa2adbb9db83c9b639faaa22146b61e",
-  "bon-pruefen.css": "ac58016fee40a98169889efbe903354c8aeaaf0f56309e8e7bf38ad4b43333b7",
+  "haushalt.css": "2e575c032c18f1fd5df83b765c989137d67962038f45d57315f5056e909c555d",
+  "bon-pruefen.css": "6257b189dce56dc5cc8391099b4e62450025da3082d6874d043de7118b69f9f9",
   "public/vendor/jsqr/jsQR.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
   "public/vendor/jsqr/LICENSE": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
   "public/vendor/ocr-schrift/native-ocr-schrift.js": "b4b4d6f90a864abdc8186ed53ac832b2ee1627a03aafdef3e6234966917179b4",
@@ -74,11 +74,11 @@
   "android/app/src/main/java/de/familyprojekt/familienakte/PaBankPlugin.java": "2e598215ed3424539164c5c7e5693ef54596419f6ef6f3fec3e588a8d2b071e6",
   "android/app/src/test/java/de/familyprojekt/familienakte/BankMeldungenTest.java": "2c63a47f240566f324b2fcf3c753aa942cccb5cac2f5c04df2d046f01453a150",
   "tests/bank-mitteilungen.tsv": "0fac8a1a8a4a784e1716ff3c072cd8b2ed9445ea9c8c27fcb79c183fadb17626",
-  "tests/briefkasten/briefkasten.mjs": "991a64d75e3a64745299e356d86b2cb50b50ed9bee5fa12a1fb1eafdddb99ad4",
+  "tests/briefkasten/briefkasten.mjs": "e50de4ab988f958f7ec449c2d42096aea4add59d23d70c407f85b786404a7f9e",
   "tests/briefkasten/freischalten.mjs": "f995e20d856b80f179c4a34b33c52219b4509a2124470166048a28121126ce23",
   "tests/briefkasten/server.mjs": "64e2621912281d4eb853d97d1fe01d6a0df29e946d20bfcf45299aab43dab397",
-  "tests/briefkasten/HERKUNFT.json": "01f65a5ad692103c71c9d6883a29c06e30c2a62f8ec6b5b391799cff519b9528",
+  "tests/briefkasten/HERKUNFT.json": "f0b2b3a90fbd09b3cba36317079f0432d007e08024440f1a77278fcfd125c881",
   "src/bank.ts": "53b29383bb81338300f3c7cf3b833f66e952f8867cff8d824260270689bf0aa7",
-  "oberflaeche.js": "f7099a4adbb5eece747e00dd8b2d2eaf716615935bbd4c9132c97d8c449ab8b8"
+  "oberflaeche.js": "46b105d35927c98e351266821e5a96362d408e958aa50c403a9b98fb55c02cf8"
  }
 }

@@ -58,6 +58,8 @@ export function besteLesung(texte: string[], lesen: (t: string) => Bon): { text:
   for (const text of texte) { const bon = lesen(text), l = artikelLesen(text, bon.cent), rund = bon.cent !== null && l.length > 0 && artikelRest(l, bon.cent) === 0; if (bon.summeSicher && bon.cent !== null) summen.add(bon.cent);
     const wert = (bon.istBon ? 8 : 0) + (bon.summeSicher ? 16 : 0) + (rund ? 32 : 0) + (bon.cent !== null ? 4 : 0) + (bon.zahlart ? 2 : 0) + (bon.tag ? 2 : 0) + (bon.cent ? Math.max(0, 1 - Math.abs(artikelRest(l, bon.cent)) / bon.cent) : Math.min(l.length, 99) / 100); if (!best || wert > best.wert) best = { text, bon, rund, wert }; }
   if (best && summen.size > 1 && !best.rund) best.bon = { ...best.bon, summeSicher: false, grund: "zweimal gelesen, zwei Beträge" };
+  // Die Lesung mit den richtigen Beträgen verliert manchmal die Kopfzeile: dann nennt eine andere Lesung den Laden (0.9.84), im Text, weil der danach noch einmal ausgewertet wird
+  const laden = best && !best.bon.laden && best.bon.istBon ? texte.map(lesen).find((b) => b.istBon && b.laden)?.laden : ""; if (best && laden) { const text = `${laden}\n${best.text}`, neu = lesen(text), alt = best.bon; /* „Visa Reisen“, „Rückgabe Shop“: der Name darf Zahlart, Rückgabe und Summe nicht ändern (0.9.85) */ if (neu.laden === laden && (['cent', 'summeSicher', 'zahlart', 'rueckgabe', 'tag'] as const).every((k) => neu[k] === alt[k])) best.text = text; best.bon = { ...alt, laden }; }
   return best && { text: best.text, bon: best.bon, rund: best.rund };
 }
 /** Gleiche Ware, andere Schreibweise: „MILCH 3,5%“ und „Milch 3,5 %“. */

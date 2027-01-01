@@ -1030,6 +1030,7 @@ export function StapelWerkzeug({ a: an, vorhanden = [], briefe = {}, bereit, for
                     {t.zitat && <q className="stapel-zitat">{t.zitat.replace(/^„|“$/g, "")}</q>}
                   </div>; })}
             </div>
+            {!!ein.kalender && ablage !== "kopien" && ((c?.kiFrist?.an ?? false) || recs.some((t) => !t.fest && c?.termine[t.id]?.an !== false)) && <small className="muted" data-stapel-geht-auch>Geht auch in: {ein.kalender}</small>}
             <footer>{an.teilen && <button type="button" className="text-link stapel-teilen" disabled={!c} onClick={() => void teilen(it)} title="Diesen Brief weitergeben (Mail, Messenger, Dateien)" data-stapel-teilen={nr + 1}><Share2 size={14} aria-hidden="true"/>Teilen</button>}<button type="button" className={`button ${c?.stimmt ? "primary" : "secondary"} klein`} disabled={!c || (!c.stimmt && !bereit3(it))} aria-pressed={!!c?.stimmt} title={c?.stimmt ? "Bestätigt – tippen nimmt es zurück" : "Tippen bestätigt diesen Brief"} onClick={() => { if (!c!.stimmt) kiBestaetigt(it.id, c!); karteSetzen(it.id, { stimmt: !c!.stimmt }); }} data-brief-stimmt={nr + 1}>{c?.stimmt ? <><Check size={14} aria-hidden="true"/>Stimmt</> : "Stimmt"}</button></footer>
           </article>; })}</div>
         {/* Wohin – Ablage der App (ab Werk) oder nur lesbare Kopien in einen Ordner wie „Scans“ */}

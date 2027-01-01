@@ -122,7 +122,7 @@ export function abgleichBauen(haushalt: Haushalt, kennzeichen?: () => Promise<st
     const a = await laden(); if (!a) return lage(undefined); const b = await bund(await aufschliessen(a));
     // Änderungen von hier bekommen ihre Zeit, auch ohne Netz
     const vor = await haushalt.abgleichen(a.heft, a.geraet, a.vorrat || [], a.erst, a.leeren, a.register, a.spur); a.heft = vor.heft; a.register = vor.stand; a.spur = vor.spur; if (a.vorrat) { delete a.vorrat; delete a.leeren; a.erst = false; } const ich = `g:${a.geraet}`; if (wert(a.heft[ich], "name") !== a.name || wert(a.heft[ich], "_weg")) mischen(a.heft, { [ich]: { name: [a.name, Date.now(), a.geraet], _weg: [null, Date.now(), a.geraet] } });
-    if (kennzeichen) { const k = await kennzeichen().catch(() => null); if (k !== null && k !== (wert(a.heft[ich], "k") || "")) mischen(a.heft, { [ich]: { k: [k || null, Date.now(), a.geraet] } }); } a.codes = andereCodes(a); await sichern(a);
+    if (kennzeichen) { const k = await kennzeichen().catch(() => null); if (k !== null && k !== (wert(a.heft[ich], "k") || "")) mischen(a.heft, { [ich]: { k: [k || null, Date.now(), a.geraet] } }); } { const tag = new Date().toISOString().slice(0, 10); if (wert(a.heft[ich], "da") !== tag) mischen(a.heft, { [ich]: { da: [tag, Date.now(), a.geraet] } }); } /* Lebenszeichen, höchstens eines am Tag (0.9.88): sonst gälte ein Gerät, an dem nur gelesen wird, den anderen nach sieben Tagen als altes */ a.codes = andereCodes(a); await sichern(a);
     let neu = 0, anders = vor.anders;
     try {
       for (let versuch = 0; ; versuch++) {
@@ -251,6 +251,14 @@ export function abgleichBauen(haushalt: Haushalt, kennzeichen?: () => Promise<st
       } catch (e) { if (e instanceof Satz && e.art === "raum" && Date.now() < bis) throw new Satz("Auf dem anderen Gerät wurde abgebrochen."); throw e; }
     },
     abbrechen() { if (verbindung) verbindung.ende = true; },
+    // ---------- Verbinden mit QR-Code: Treffpunkt, Prüfzahl und Verschlüsselung macht lib/verbinden-qr.ts ----------
+    /** Welches Buch? Nur zum Vergleichen zweier Geräte, daraus ist nichts zurückzurechnen. Leer = nicht verbunden. */
+    async buchKennzeichen(): Promise<string> { const a = await laden(); return a ? (await sha(`${FORMAT}|buch|${hex(await aufschliessen(a))}`)).slice(0, 24) : ""; },
+    /** Gebendes Gerät, erst nach dem Ja des Menschen: vorher einmal alles nachlesen und hinlegen, das neue Gerät holt gleich das ganze Buch. */
+    async zugangGeben(): Promise<{ geheim: string; server: string }> { geklaert(); await allein(async () => { const x = await laden(); if (x) { x.teile = {}; await sichern(x); } }); const l = await jetzt(); if (l.fehler) throw new Satz(l.fehler === "beendet" ? "Der Abgleich wurde auf dem anderen Gerät beendet." : l.fehler); const a = await laden(); if (!a) throw new Satz("Der Abgleich ist nicht eingerichtet."); return { geheim: hex(await aufschliessen(a)), server: a.server || "" }; },
+    /** Nehmendes Gerät: erst wenn das Buch ganz da ist, ändert sich hier etwas. `leeren` wie bei `beitreten`. */
+    async zugangNehmen(z: { geheim: string; server: string }, name: string, leeren = false): Promise<Lage> { geklaert(); if (await laden()) throw new Satz("Dieses Gerät ist schon verbunden."); if (!/^[0-9a-f]{64}$/.test(z.geheim)) throw new Satz("Das andere Gerät hat eine neuere Fassung. Bitte beide Geräte aktualisieren."); const s = z.server ? serverForm(z.server) : ""; if (s === null) throw new Satz("Die Adresse des Servers stimmt nicht."); const hier = s === SERVER ? "" : s; ort = hier;
+      const { fern, kaputt } = await holen(await bund(unhex(z.geheim)), {}); if (!fern.length || kaputt.length) throw new Satz("Das Buch vom anderen Gerät war nicht ganz zu holen. Hier ist nichts geändert, bitte noch einmal verbinden."); await anlegen(unhex(z.geheim), name, true, { vorrat: fern, leeren, ...(hier ? { server: hier } : {}) }); return jetzt(); },
     /** Nur dieses Gerät abmelden, oder den Abgleich für alle beenden (dann ist auf dem Server nichts mehr). Die Buchungen bleiben überall. */
     beenden: (alle: boolean) => allein(async () => { let a = await laden(); if (!a) return; const b = await bund(await aufschliessen(a));
       if (alle) for (const w of tueren(a)) { const t = await bund(await ausRiegel(a, a[w]!)); await ruf(`/tuer/${t.fach}`, { method: "DELETE", kopf: mitFach(t) }).catch(() => {}); }

@@ -13,10 +13,12 @@ const pdfText = (zeilen) => { const stream = `BT /F1 12 Tf 50 780 Td 16 TL ${zei
   return Buffer.from(out, "latin1"); };
 const ERKLAERSAETZE = [/Belege aufbewahren/, /kennt das Finanzamt schon/, /Danach richtet sich/, /gesammelt aus deiner Akte/i, /Keine Steuerberatung/i, /nur Vorbereitung/i];
 
+// Die Beispielbelege haben feste Jahre (2025, 2026); die Probe wählt das Jahr darum immer ausdrücklich (seit 01.01.2027 rot). UHR=2026-12-30 stellt die Uhr, GEGEN=jahre: nur dieses und das letzte Jahr im Menü → ab 2027 rot
+const UHR = process.env.UHR ? new Date(`${process.env.UHR}T10:00:00`) : null, HEUER = (UHR || new Date()).getFullYear(), uhr = async (c) => { if (UHR) await c.clock.setSystemTime(UHR); if (process.env.GEGEN === "jahre") await c.addInitScript(() => { globalThis.__jahreAlt = true; }); };
 const app = await startApp(); const browser = await launchBrowser();
 try {
   // ---------- Teil 1: Demo ----------
-  const ctx = await browser.newContext({ ...DESKTOP, viewport: { width: 1000, height: 900 }, acceptDownloads: true });
+  const ctx = await browser.newContext({ ...DESKTOP, viewport: { width: 1000, height: 900 }, acceptDownloads: true }); await uhr(ctx);
   const page = await ctx.newPage(); page.setDefaultTimeout(20000); const errors = collectErrors(page);
   await page.goto(`${app.base}?demo=1`, { waitUntil: "networkidle" }); await ready(page);
   const mappe = page.locator("[data-steuermappe]");
@@ -25,7 +27,7 @@ try {
   await step("Menü Dokumente › Steuermappe öffnet die Seite mit Jahr (ab Werk Vorjahr), Situation, Stand, Kacheln, Fehlt noch, Zum Bestätigen, Weitergeben", async () => {
     await menuEintrag(page, "Steuermappe"); await mappe.waitFor();
     const r = { jahr: await page.locator("[data-steuer-jahr]").inputValue(), teile: await page.locator("[data-steuer-situation], [data-steuer-stand], [data-steuer-kacheln], [data-steuer-fehlt], [data-steuer-bestaetigen], [data-steuer-weitergeben]").count(), kacheln: await page.locator("[data-steuer-kachel]").count() };
-    return soll(r.jahr === String(new Date().getFullYear() - 1) && r.teile === 6 && r.kacheln >= 6, r) && `${r.kacheln} Kacheln, Jahr ${r.jahr}`;
+    return soll(r.jahr === String(HEUER - 1) && r.teile === 6 && r.kacheln >= 6, r) && `${r.kacheln} Kacheln, Jahr ${r.jahr}`;
   });
   await step("(b)/(c) Erklärende Sätze stehen nicht auf der Seite, nur hinter ⓘ; „Keine Steuerberatung“ nirgends auf der Seite", async () => {
     const text = await mappe.innerText(); const sichtbar = ERKLAERSAETZE.filter((r) => r.test(text)).map(String);
@@ -40,10 +42,15 @@ try {
     return soll(/\d+ von \d+ Punkten erledigt/.test(t) && !/erwarteten Belegen/.test(t) && pop > 0, { t, pop }) && t.replace(/\s+/g, " ");
   });
   await step("„Fehlt noch“: Lohnsteuerbescheinigung „kommt über ELSTER“", async () => soll(/Lohnsteuerbescheinigung[\s\S]*kommt über ELSTER/.test(await page.locator("[data-steuer-fehlt]").innerText()), await page.locator("[data-steuer-fehlt]").innerText()));
+  await step("Jahr-Menü: dieses, das letzte und jedes Jahr mit offenen Vorschlägen; 2025 bleibt erreichbar, auch wenn dort noch nichts bestätigt ist", async () => {
+    const l = (await page.locator("[data-steuer-jahr] option").allInnerTexts()).map(Number);
+    return soll([HEUER, HEUER - 1, 2025, 2026].every((j) => l.includes(j)) && l.length === new Set(l).size && l.every((j, i) => !i || l[i - 1] > j), l) && l.join(" · ");
+  });
   await step("Zum Bestätigen (2025): Nebenkostenabrechnung 2025 vorgeschlagen; „Ja“ legt sie in „Haus & Handwerker“, bleibt nach Neuladen", async () => {
+    await jahrWaehlen(2025);
     const v = page.locator("[data-steuer-vorschlag]", { hasText: "Nebenkostenabrechnung" }); await v.waitFor();
     await v.locator("[data-steuer-ja]").click(); await page.locator("[data-steuer-meldung]").waitFor();
-    await page.reload({ waitUntil: "networkidle" }); await ready(page); await menuEintrag(page, "Steuermappe"); await mappe.waitFor();
+    await page.reload({ waitUntil: "networkidle" }); await ready(page); await menuEintrag(page, "Steuermappe"); await mappe.waitFor(); await jahrWaehlen(2025);
     const k = page.locator('[data-steuer-kachel="haus"]'); const t = await k.innerText();
     const weg = await page.locator("[data-steuer-vorschlag]", { hasText: "Nebenkostenabrechnung" }).count();
     return soll(/1 Beleg\b/.test(t) && weg === 0, { t, weg });
@@ -55,7 +62,7 @@ try {
     return soll(r.listen === 1 && r.haus === 1 && r.info === 1 && r.zu === 0, r);
   });
   await step("2026: „Nein“ (Gehaltsabrechnung) verschwindet; „Andere Kategorie“ (Brille) mit Betrag 349,00 → Gesundheit 349,00 €", async () => {
-    await jahrWaehlen(new Date().getFullYear());
+    await jahrWaehlen(2026);
     if (await page.locator("[data-steuer-alle]").count()) await page.locator("[data-steuer-alle]").click();
     const g = page.locator("[data-steuer-vorschlag]", { hasText: "Gehaltsabrechnung" }); await g.waitFor(); await g.locator("[data-steuer-nein]").click(); await page.waitForTimeout(600);
     const b = page.locator("[data-steuer-vorschlag]", { hasText: "Brille" }); await b.locator("[data-steuer-andere]").click();
@@ -67,11 +74,11 @@ try {
   await step("Bibliothek: Knopf „Für die Steuer“ an der Zeile setzt das Merkmal nachträglich (Kontoauszug → Geldanlage 12,34 €, Kachel erscheint)", async () => {
     await menuEintrag(page, "Dokumentenbibliothek"); await page.locator("[data-bibliothek-alle]").click(); await page.waitForTimeout(400);
     const zeile = page.locator("[data-bibliothek-zeile]", { hasText: "Kontoauszug" }).first(); await zeilenHandlung(zeile, "steuer"); // 2.28.124: bei 1000 px im „⋯“
-    await page.locator("[data-steuer-dialog]").waitFor(); await page.locator("[data-steuer-dialog-jahr]").selectOption(String(new Date().getFullYear()));
+    await page.locator("[data-steuer-dialog]").waitFor(); await page.locator("[data-steuer-dialog-jahr]").selectOption("2026");
     await page.locator("[data-steuer-dialog-kategorie]").selectOption("geldanlage"); await page.locator("[data-steuer-dialog-betrag]").fill("12,34");
     await page.locator("[data-steuer-dialog-speichern]").click(); await page.locator("[data-steuer-dialog]").waitFor({ state: "detached" }); await page.waitForTimeout(600);
     const an = await page.locator("[data-bibliothek-zeile]", { hasText: "Kontoauszug" }).first().locator("[data-bibliothek-steuer].an").count();
-    await menuEintrag(page, "Steuermappe"); await jahrWaehlen(new Date().getFullYear());
+    await menuEintrag(page, "Steuermappe"); await jahrWaehlen(2026);
     const t = await page.locator('[data-steuer-kachel="geldanlage"]').innerText().catch(() => "");
     return soll(an === 1 && /12,34 €/.test(t), { an, t });
   });
@@ -79,7 +86,7 @@ try {
     const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }), page.locator("[data-steuer-zip]").click()]);
     const buf = Buffer.from(await (await import("node:fs/promises")).readFile(await dl.path()));
     const namen = []; for (let i = 0; i + 30 < buf.length; i++) if (buf.readUInt32LE(i) === 0x02014b50) { const n = buf.readUInt16LE(i + 28); namen.push(buf.subarray(i + 46, i + 46 + n).toString("utf8")); }
-    const j = new Date().getFullYear();
+    const j = 2026;
     const r = { name: dl.suggestedFilename(), namen, meldung: await page.locator("[data-steuer-meldung]").innerText() };
     return soll(r.name === `Steuermappe_${j}.zip` && namen.includes(`Steuermappe_${j}.pdf`) && namen.includes(`Steuermappe_${j}.csv`) && namen.includes(`steuermappe-${j}.json`) && namen.some((n) => /^Belege\/06_Gesundheit\/01_\d{4}-\d{2}-\d{2}_Gesundheit_.*_349,00EUR\.pdf$/.test(n)) && namen.some((n) => /^Belege\/08_Geldanlage\//.test(n)), r) && namen.join(" · ");
   });
@@ -96,8 +103,15 @@ try {
   await step("Keine Fehler in der Konsole (Demo)", async () => soll(!errors.length, errors.slice(0, 3)));
   await ctx.close();
 
+  await step("Der letzte Vorschlag eines älteren Jahres bekommt „Nein“: das Menü zeigt weiter dasselbe Jahr wie die Seite (GEGEN=faellt → rot, ab 2027)", async () => {
+    const c = await browser.newContext({ ...DESKTOP, viewport: { width: 1000, height: 900 } }); await uhr(c); if (process.env.GEGEN === "faellt") await c.addInitScript(() => { globalThis.__jahrFaelltAlt = true; });
+    const p = await c.newPage(); p.setDefaultTimeout(20000); await p.goto(`${app.base}?demo=1`, { waitUntil: "networkidle" }); await ready(p); await menuEintrag(p, "Steuermappe"); const wahl = p.locator("[data-steuer-jahr]"); await wahl.selectOption("2025"); await p.locator("[data-steuer-vorschlag]").first().waitFor();
+    let n = 0; for (; n < 30 && await p.locator("[data-steuer-nein]").count(); n++) { const vor = await p.locator("[data-steuer-vorschlag]").count(); await p.locator("[data-steuer-nein]").first().click(); for (let i = 0; i < 40 && await p.locator("[data-steuer-vorschlag]").count() === vor && vor < 7; i++) await p.waitForTimeout(100); await p.waitForTimeout(200); }
+    const r = { n, jahr: await wahl.inputValue(), liste: await wahl.locator("option").allInnerTexts() }; await c.close(); return soll(n > 0 && r.jahr === "2025" && r.liste.includes("2025"), r) && `${n}-mal „Nein“, Menü ${r.jahr}`;
+  });
+
   // ---------- Teil 2: Pro-App mit gestelltem Pro-Tresor ----------
-  const ctx2 = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" });
+  const ctx2 = await browser.newContext({ ...DESKTOP, serviceWorkers: "block" }); await uhr(ctx2);
   await ctx2.addInitScript(`(() => { if (location.origin !== ${JSON.stringify(new URL(app.base).origin)}) return;` + capacitorStub + `
     window.__blp = { sends: [] };
     window.Capacitor.Plugins.FamilienakteTresor = {
@@ -136,7 +150,7 @@ try {
   });
   await step("Jahr ohne Beleg: „An BookLedger geben“ aus, nichts geht hinaus", async () => {
     const vorher = (await p2.evaluate(() => window.__blp.sends)).length;
-    await p2.locator("[data-steuer-jahr]").selectOption(String(new Date().getFullYear())); const aus = await p2.locator("[data-steuer-bookledger]").isDisabled();
+    await p2.locator("[data-steuer-jahr]").selectOption(String(HEUER)); const aus = await p2.locator("[data-steuer-bookledger]").isDisabled();
     return soll(aus && (await p2.evaluate(() => window.__blp.sends)).length === vorher, { aus });
   });
   await step("Keine Fehler in der Konsole (Pro)", async () => soll(!errors2.length, errors2.slice(0, 3)));

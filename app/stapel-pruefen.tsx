@@ -12,6 +12,7 @@ import { dateiDrucken } from "./drucken";
 import { pdfLibLaden } from "./stapel";
 import { dateiTeilen } from "./teilen";
 import { stapelDiensteAkte } from "./stapel-trennen";
+import { kalenderZiel, useKalenderEinst } from "./kalender-karte";
 import { KOPIE_HINWEIS, kopieOrdnerOeffnen, kopieOrdnerWaehlen, kopienSchreiben, kopieWahlLesen, kopieWahlSchreiben } from "./lesbare-kopie";
 import { stapelOrdnerGemerkt, stapelOrdnerNativ, stapelOrdnerWaehlen, stapelOrdnerWieder } from "./stapel-ordner";
 import { hintergrundAnhalten, hintergrundFenster, hintergrundHoeren, hintergrundStand, hintergrundStarten, hintergrundUebernehmen } from "./stapel-hintergrund";
@@ -80,7 +81,7 @@ export function briefEintrag(i: CentralIntakeQueueItem, records: FamilyRecordUni
 
 export function StapelPruefen(props: Props) {
   const p = useRef(props); p.current = props;
-  const mitKi = !!props.profil;
+  const mitKi = !!props.profil, kalender = kalenderZiel(useKalenderEinst()) || undefined;
   const ki = useMemo(() => (props.profil ? akteKi(props.profil) : undefined), [props.profil]);
   const anschluss = useMemo<StapelAnschluss>(() => ({
     modus: "akte", texte: STAPEL_TEXTE, speicher: STAPEL_SPEICHER, ui: UI, dienste: stapelDiensteAkte,
@@ -94,14 +95,14 @@ export function StapelPruefen(props: Props) {
       bereiche: FAMILY_CATEGORIES, allgemein: ["Sonstiges", "Archiv", "Korrespondenz"],
       ablegen: (ids, vorgaben, f) => p.current.ablegen(ids, vorgaben, f),
       fristen: (an, aus) => p.current.fristen(an, aus),
-      onDokument: (id) => p.current.onDokument(id), onFristen: () => p.current.onFristen(),
+      onDokument: (id) => p.current.onDokument(id), onFristen: () => p.current.onFristen(), kalender,
       nurKopieErledigt: async (ids) => { await p.current.nurKopieErledigt?.(ids); },
       kopie: KOPIE,
       bearbeiten: ki, bearbeitenFehlt: "Die Maske der Akte ist noch nicht bereit (Tresor öffnen) – ohne sie geht nichts an eine KI.",
       fristAnlegen: async (docId, f) => { await p.current.fristAnlegen?.(docId, f); },
       ki: mitKi ? (k) => p.current.profil ? <Suspense fallback={null}><KiSortierenEingang stuecke={k.stuecke} profil={p.current.profil} onVorschlaege={() => undefined} onEinordnen={(m: Map<string, KiAblage>) => k.onEinordnen(m)} onClose={k.onClose}/></Suspense> : null : undefined,
     },
-  }), [mitKi, ki]);
+  }), [mitKi, ki, kalender]);
   const vorhanden = useMemo<VorhandenesPdf[]>(() => props.queue.filter((i) => !erledigt(i) && !i.stapelTeil && istPdf(i.file) && i.status !== "Analyse läuft").map((i) => ({ id: i.id, name: i.file.name, titel: i.analysis?.title, source: i.source })), [props.queue]);
   const briefe = useMemo(() => Object.fromEntries(props.queue.map((i) => [i.id, briefEintrag(i, props.records)])), [props.queue, props.records]);
   return <StapelWerkzeug a={anschluss} vorhanden={vorhanden} briefe={briefe} bereit={props.bereit} fortsetzen={props.fortsetzen} onClose={props.onClose}/>;

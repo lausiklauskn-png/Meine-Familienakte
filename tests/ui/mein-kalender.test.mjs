@@ -67,6 +67,11 @@ try {
     // 2.28.39 (Punkt 10): das Auge wiederholt Datum, Uhrzeit und Glocke nicht – sie stehen schon in der Zeile.
     return /18:45/.test(flach) && /15 Min\. vorher/.test(flach) && !/18:45/.test(offen) && !/Kennung/.test(text) ? true : (console.log("   ↳", flach, "|", offen), false);
   });
+  await step("2.28.164: „Privat“ beim Bearbeiten ein- und ausschalten; gespeichert ist es auch nach erneutem Öffnen, und ein Kalender wird nicht mehr angeboten", async () => {
+    const auf = async () => { const a = page.locator("[data-termin-aendern]").first(); if (!(await a.isVisible().catch(() => false))) await page.locator("[data-termin-auge]").first().click(); await a.click(); const d = page.locator("[data-termin-bearbeiten]"); await d.waitFor(); return d; }, zu = async (d) => { await d.locator("[data-tb-speichern]").click(); await d.waitFor({ state: "detached" }); };
+    let d = await auf(); const vorher = await d.locator("[data-tb-privat]").isChecked(); await d.locator("[data-tb-privat]").check(); const gleich = await d.locator("[data-tb-kalender]").getAttribute("data-tb-kalender"); await zu(d); d = await auf(); const an = await d.locator("[data-tb-privat]").isChecked(), art = await d.locator("[data-tb-kalender]").getAttribute("data-tb-kalender"); await d.locator("[data-tb-privat]").uncheck(); await zu(d); d = await auf(); const aus = await d.locator("[data-tb-privat]").isChecked(); await d.locator("button", { hasText: "Abbrechen" }).click();
+    return !vorher && gleich === "privat" && an && art === "privat" && !aus ? true : (console.log("   ↳", { vorher, gleich, an, art, aus }), false);
+  });
   await step("Löschen (Klaus 2026-11-06): Mülleimer – erster Tipp „Löschen?“, zweiter löscht; weg aus Kalender und Fristenliste", async () => {
     const zeile = kal.locator("[data-mk-eintrag]", { hasText: "Zahnarzt anrufen" }).first();
     const id = await zeile.getAttribute("data-mk-eintrag");

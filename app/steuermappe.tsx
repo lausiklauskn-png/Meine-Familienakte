@@ -9,7 +9,7 @@ import { InfoPopover } from "./ui-controls";
 import { useVerschiebbar } from "./fliegend";
 import { useHandyBesitzer } from "./handy-besitzer";
 import { workspaceStorage } from "../lib/demo-workspace";
-import { STEUER_KATEGORIEN, SITUATION_START, eur, kategorieTipp, kategorieVon, mappeBauen, merkmalLesen, situationChips, situationLesen, steuerJahre, steuerVorschlag,
+import { STEUER_KATEGORIEN, SITUATION_START, eur, kategorieTipp, kategorieVon, mappeBauen, merkmalLesen, situationChips, situationLesen, steuerJahre, steuerOffen, steuerVorschlag,
   type SteuerDokument, type SteuerKategorieId, type SteuerMerkmal, type SteuerPerson, type SteuerSituation, type SteuerVorschlag } from "../lib/steuermappe";
 import { centAusText, type Betrag } from "../lib/betraege";
 import type { LocalDocument } from "./local-vault";
@@ -110,9 +110,11 @@ export function SteuermappeSeite({ dokumente, personen, speichern, onOpenDocumen
   const [situation, setSituation] = useState<SteuerSituation>(situationHolen);
   const [sitAuf, setSitAuf] = useState(false);
   const docs = useMemo(() => dokumente.map(steuerDokument), [dokumente]);
-  const jahre = useMemo(() => steuerJahre(docs), [docs]);
+  const zuBestaetigen = useMemo(() => steuerOffen(docs, situation), [docs, situation]);
   const [jahr, setJahr] = useState(vorjahr);
-  const mappe = useMemo(() => mappeBauen(docs, jahr, situation), [docs, jahr, situation]);
+  /* Das gewählte Jahr bleibt immer stehen, auch wenn sein letzter Vorschlag gerade „Nein“ bekam: sonst zeigte das Menü ein anderes Jahr als die Seite. */
+  const jahre = useMemo(() => [...new Set([...steuerJahre(docs, zuBestaetigen), ...((globalThis as { __jahrFaelltAlt?: boolean }).__jahrFaelltAlt /* nur Gegenprobe */ ? [] : [jahr])])].sort((a, b) => b - a), [docs, zuBestaetigen, jahr]);
+  const mappe = useMemo(() => mappeBauen(docs, jahr, situation, zuBestaetigen), [docs, jahr, situation, zuBestaetigen]);
   const [auf, setAuf] = useState<SteuerKategorieId | "">("");
   const [dialog, setDialog] = useState<{ id: string; vorschlag?: SteuerVorschlag } | null>(null);
   const [alleBest, setAlleBest] = useState(false);

@@ -9,10 +9,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"; im
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), ziel = path.join(root, "portemonnaie"), pinDatei = path.join(ziel, "HERKUNFT.json");
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const sha = (b) => createHash("sha256").update(b).digest("hex"), wo = (d) => /^(?:public|android|tests)\//.test(d) ? path.join(root, d) : path.join(ziel, d);
+/** Die Oberfläche wird aus Stücken von app.js und haushalt.js zusammengesetzt: nennt ein Stück etwas, das nicht mitkam, merkt es sonst erst der Nutzer (serverDa, 2.28.164). */
+async function namenFehlen() { const { ESLint } = await import("eslint"), globals = (await import("globals")).default, e = new ESLint({ cwd: root, overrideConfigFile: true, allowInlineConfig: false, overrideConfig: [{ files: ["**/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser }, rules: { "no-undef": "error" } }] });
+  const l = (await e.lintText(readFileSync(path.join(ziel, "oberflaeche.js"), "utf8"), { filePath: "pm-oberflaeche.js" })).flatMap((x) => x.messages); for (const m of l) console.log(`🔴 portemonnaie/oberflaeche.js:${m.line} ${m.message}`); return l.length; }
 if (process.argv.includes("--pruefen")) {
   const pin = JSON.parse(readFileSync(pinDatei, "utf8")); let rot = 0, gut = 0;
   for (const [d, s] of Object.entries(pin.dateien)) { const ist = existsSync(wo(d)) ? sha(readFileSync(wo(d))) : "fehlt"; if (ist === s) gut++; else { rot++; console.log(`🔴 portemonnaie: ${d} weicht ab: ${ist} statt ${s}`); } }
-  console.log(`${rot ? "🔴" : "🟢"} portemonnaie/: ${gut} von ${gut + rot} Dateien wie aus ${pin.quelle} @ ${pin.commit.slice(0, 7)}`); process.exit(rot ? 1 : 0);
+  console.log(`${rot ? "🔴" : "🟢"} portemonnaie/: ${gut} von ${gut + rot} Dateien wie aus ${pin.quelle} @ ${pin.commit.slice(0, 7)}`); process.exit(await namenFehlen() || rot ? 1 : 0);
 }
 const quelle = path.resolve(root, arg("--quelle", "../Private-Akte")), git = (...a) => execFileSync("git", ["-C", quelle, ...a], { maxBuffer: 1 << 27 }), commit = git("rev-parse", arg("--stand", "origin/main")).toString().trim();
 const lies = (p) => git("show", `${commit}:${p}`), text = (p) => lies(p).toString("utf8");
@@ -85,9 +88,9 @@ export { bank, geld };
 // ${HINWEIS("app.js und haushalt.js", "zusammengesetzt, Wortlaut bis auf die benannten Ersetzungen gleich")}
 /** \`huelle\`: was in der Quelle app.js mitbringt. \`document\` ist hier nur das Fenster des Portemonnaies, nie die ganze Seite. */
 export function portemonnaieBauen(huelle) {
-const { document, window, $, T, s, echt, esc, ic, toast, geben, echtLaden, fEcht, confirm, addEventListener, setInterval, arbeitet, arbeitZeichen, hintergrund, PAFrage, vollbildZu, paTresor, anFaSenden, fStadt, zbAufbauen, br } = huelle, A = { sprache: () => huelle.spracheZeigen() };
+const { document, window, $, T, s, echt, esc, ic, toast, geben, echtLaden, fEcht, confirm, addEventListener, setInterval, arbeitet, arbeitZeichen, hintergrund, PAFrage, vollbildZu, paTresor, anFaSenden, fStadt, zbAufbauen, br, brLesen } = huelle, A = { sprache: () => huelle.spracheZeigen() };
 const stadtNeu = () => huelle.zeichnen(tippMerken, tippSetzen, portemonnaie);
-${zeile(a, "const tagText = t =>", "app.js tagText")}${zeile(a, "const fehlerText = e =>", "app.js fehlerText")}${zeile(a, "const infoI = (t, wo) =>", "app.js infoI")}${tipp}
+${zeile(a, "const tagText = t =>", "app.js tagText")}${zeile(a, "const fehlerText = e =>", "app.js fehlerText")}${zeile(a, "const infoI = (t, wo) =>", "app.js infoI")}${zeile(a, "const serverDa = l =>", "app.js serverDa")}${zeile(a, "const serverSteht = l =>", "app.js serverSteht")}${tipp}
 ${kopf}
 Object.assign(A, {
 ${tun}});

@@ -15,7 +15,9 @@ try {
     await context.route(muster, async (route) => {
       const r = route.request(); quellen.anfragen.push({ url: r.url(), range: r.headers().range || null });
       if (quellen.langsam) await new Promise((ok) => setTimeout(ok, 400));
-      return route.fulfill({ status: 200, headers: { "content-type": "application/octet-stream", "access-control-allow-origin": "*" }, body: Buffer.alloc(65536) });
+      // wie die echten Server: ab dem Ende gefragt gibt es nichts mehr (416)
+      const ab = Number(/bytes=(\d+)-/.exec(r.headers().range || "")?.[1] || 0); if (ab >= 65536) { quellen.fertig = (quellen.fertig || 0) + 1; return route.fulfill({ status: 416, headers: { "access-control-allow-origin": "*" } }); }
+      return route.fulfill({ status: ab ? 206 : 200, headers: { "content-type": "application/octet-stream", "access-control-allow-origin": "*" }, body: Buffer.alloc(65536 - ab) });
     });
   }
   const page = await context.newPage(); page.setDefaultTimeout(15000); const errors = collectErrors(page);
@@ -42,6 +44,7 @@ try {
     return `${prozent} % · ${text} · erste Quelle ${new URL(quelle).host}`;
   });
   await step("Anhalten: Download stoppt, Stand bleibt; „fortsetzen“ fragt mit Range ab der Stelle weiter", async () => {
+    for (let i = 0; i < 100 && quellen.anfragen.length < 3; i++) await page.waitForTimeout(100); // mindestens eine Datei liegt dann ganz da
     await panel.locator("button", { hasText: "Download anhalten" }).click();
     await page.waitForFunction(() => /angehalten/.test(document.querySelector(".private-meaning")?.innerText || ""), null, { timeout: 30000 });
     const vorher = quellen.anfragen.length;
@@ -50,6 +53,8 @@ try {
     await page.waitForTimeout(2500);
     await page.waitForFunction(() => /Fingerabdruck|verworfen|vollständig/.test(document.querySelector(".private-meaning")?.innerText || ""), null, { timeout: 60000 }).catch(() => {});
     const mitRange = quellen.anfragen.slice(vorher).filter((a) => a.range);
+    const text = (await panel.innerText()).replace(/\s+/g, " ");
+    soll(quellen.fertig > 0 && !/http-416/.test(text) && quellen.anfragen.some((a) => /model_quantized/.test(a.url)), { fertig: quellen.fertig, letzte: quellen.anfragen.at(-1)?.url, text: text.slice(0, 300) }); // was fertig ist, hält nicht mehr auf (2.28.162)
     return soll(quellen.anfragen.length > vorher, { vorher, jetzt: quellen.anfragen.length }) && `${quellen.anfragen.length - vorher} weitere Anfragen, ${mitRange.length} davon fortgesetzt (Range)`;
   });
   await step("Falscher Fingerabdruck: Datei verworfen, Modell nicht „vollständig“, ehrliche Meldung", async () => {

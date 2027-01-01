@@ -2836,6 +2836,7 @@ details.kalender-erinnerung[open] .kalender-aendern { visibility: hidden; }
 .server-abgleich.card { display: grid; gap: .35rem; padding: .6rem .7rem; margin: 0 0 .6rem; }
 .server-abgleich-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
 .server-abgleich-stand { margin: 0; font-size: .82rem; color: var(--muted); } .server-abgleich-stand.fehler { color: var(--red); }
+.server-verbindung { display: flex; align-items: center; gap: .35rem; } .server-verbindung.steht { color: var(--green, #1e7b46); font-weight: 600; } .server-verbindung svg { flex: none; }
 .server-abgleich-code, .server-abgleich-code form { display: grid; gap: .4rem; } .server-abgleich-code output { font: 700 1.05rem/1.4 ui-monospace, monospace; letter-spacing: .04em; user-select: all; } .server-abgleich-code input { display: block; width: 100%; max-width: 20rem; margin-top: .2rem; padding: .3rem .7rem; font-family: ui-monospace, monospace; }
 .server-abgleich-offen { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
 .server-abgleich-offen li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem; } .server-abgleich-offen li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -5273,3 +5274,9 @@ span.mappe-schild { cursor: default; }
   .modal-backdrop.mappe-hinten { place-items: end stretch; align-items: end; padding: 0; }
   .modal.mappe-blatt { width: 100%; max-width: none; border-radius: 16px 16px 0 0; max-height: 88vh; }
 }
+
+/* 2.28.164: Geräte verbinden mit QR-Code */
+.qr-fenster { width: min(430px, 100%); display: grid; gap: .6rem; align-content: start; } .qr-fenster .modal-head { margin: 0; }
+.qr-bild { display: block; width: min(300px, 78vw, 52vh); margin: 0 auto; border-radius: 8px; } .qr-film { display: block; width: 100%; max-height: 46vh; object-fit: cover; border-radius: 10px; background: #111; }
+.qr-scan { display: grid; gap: .5rem; justify-items: start; } .qr-zahl { margin: 0; text-align: center; font-size: 2rem; font-weight: 800; letter-spacing: .25em; font-variant-numeric: tabular-nums; } .qr-wahl { flex-wrap: wrap; }
+.modal .qr-zahl-feld { display: block; width: 9rem; margin-top: .4rem; font-size: 1.6rem; font-weight: 700; letter-spacing: .25em; text-align: center; font-variant-numeric: tabular-nums; }
