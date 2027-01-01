@@ -1,7 +1,7 @@
 {
   "name": "familienakte-windows",
   "private": true,
-  "version": "2.28.163",
+  "version": "2.28.164",
   "type": "module",
   "scripts": {
     "tauri": "tauri"

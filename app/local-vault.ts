@@ -6558,6 +6558,7 @@ export async function updateLocalScheduleFamilie(handle: FileSystemDirectoryHand
     const data = record.data as Record<string, unknown>;
     for (const k of ["fuer", "von", "vorlaeufig", "privat", "antworten"]) delete data[k];
     Object.assign(data, familienEingabe(f));
+    if (changes.privat) data.kalenderEintragen = false;
     const now = new Date().toISOString();
     record.updatedAt = now;
     index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: changes.antwort ? "Antwort zum Termin" : "Termin für die Familie geändert", recordId: record.id, details: `${record.id}: ${changes.antwort ? (changes.antwort.wert === "passt" ? "passt" : changes.antwort.wert ? "passt nicht" : "Antwort zurückgenommen") : "fest/vorläufig, privat oder Personen geändert"}.` });
@@ -6566,10 +6567,10 @@ export async function updateLocalScheduleFamilie(handle: FileSystemDirectoryHand
   });
 }
 
-export async function updateLocalScheduleTermin(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
+export async function updateLocalScheduleTermin(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; privat?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
   return beiKonfliktErneut(() => updateLocalScheduleTerminEinmal(handle, id, changes));
 }
-async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
+async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; privat?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const erinnerung = index.records.find((item) => item.id === id && item.recordType === "reminder");
@@ -6590,7 +6591,7 @@ async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle
   }
   const record = index.records.find((item) => item.id === id && (item.recordType === "deadline" || item.recordType === "task"));
   if (!record || (record.recordType !== "deadline" && record.recordType !== "task")) throw new Error("Die Aufgabe oder Frist wurde nicht gefunden.");
-  const data = record.data as { title: string; dueAt?: string } & KalenderFelder;
+  const data = record.data as { title: string; dueAt?: string; privat?: boolean } & KalenderFelder;
   if (changes.title !== undefined) { if (!changes.title.trim()) throw new Error("Der Titel darf nicht leer sein."); data.title = changes.title.trim(); }
   if (changes.dueAt !== undefined) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(changes.dueAt)) throw new Error("Bitte einen gültigen Tag wählen.");
@@ -6601,6 +6602,8 @@ async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle
   if (changes.dueTime !== undefined) { const zeit = gueltigeUhrzeit(changes.dueTime); if (zeit) data.dueTime = zeit; else delete data.dueTime; }
   if (changes.erinnerungen !== undefined) data.erinnerungen = erinnerungenOrdnen(changes.erinnerungen);
   if (typeof changes.kalenderEintragen === "boolean") data.kalenderEintragen = changes.kalenderEintragen;
+  // „Privat“ nimmt auch den Haken weg: eine ältere Fassung auf dem zweiten Gerät kennt die Sperre in `soll` nicht und trüge ihn sonst im Wechsel wieder ein
+  if (typeof changes.privat === "boolean") { if (changes.privat) { data.privat = true; data.kalenderEintragen = false; } else delete data.privat; }
   if (changes.kalenderWahl !== undefined) { const w = kalenderEingabe({ kalenderWahl: changes.kalenderWahl }).kalenderWahl; if (w) data.kalenderWahl = w; else delete data.kalenderWahl; }
   // „von – bis“ und Farbe (02.12.2026): null entfernt; „bis“ nur nach dem Beginn.
   if (changes.bisTag !== undefined) { if (changes.bisTag && /^\d{4}-\d{2}-\d{2}$/.test(changes.bisTag) && data.dueAt && changes.bisTag > data.dueAt) data.bisTag = changes.bisTag; else delete data.bisTag; }

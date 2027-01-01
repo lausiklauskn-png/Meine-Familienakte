@@ -307,7 +307,7 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
     if (!titel.trim()) return setFehler("Bitte eintragen, woran erinnert werden soll.");
     setBusy(true); setFehler("");
     try {
-      await createLocalScheduleBundle(vaultHandle, { recordType: "task", title: titel.trim(), dueAt: tag, dueTime: zeit || null, bisTag: bisT > tag ? bisT : null, endeZeit: ende || null, farbe, erinnerungen: wahl, kalenderEintragen: kalender && !privat ? true : undefined, source: "Mein Kalender", references: [],
+      await createLocalScheduleBundle(vaultHandle, { recordType: "task", title: titel.trim(), dueAt: tag, dueTime: zeit || null, bisTag: bisT > tag ? bisT : null, endeZeit: ende || null, farbe, erinnerungen: wahl, kalenderEintragen: privat ? false : kalender ? true : undefined, source: "Mein Kalender", references: [],
         familie: { fuer: wer, von: ich || undefined, vorlaeufig, privat } });
       glockeEinschalten();
       await onGespeichert(`Eingetragen: ${titel.trim()} – ${datumText(new Date(`${tag}T00:00`), { weekday: "short", day: "2-digit", month: "2-digit" })}${zeit ? `, ${zeit} Uhr` : ""}${kalender ? ` · ${kalenderZiel(kalender)}` : ""}.`);

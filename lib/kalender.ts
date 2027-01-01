@@ -308,6 +308,8 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
     const quelle = kalenderFelder(record).kalenderQuelle;
     if (quelle && quelle.anbieter === ziel.anbieter) {
       const zuordnung = (kalenderFelder(record).kalender || []).find((z) => z.anbieter === ziel.anbieter && z.eintragId === quelle.eintragId);
+      // Privat geworden: ein Eintrag, den die App selbst daneben angelegt hatte, geht weg; der des Nutzers bleibt
+      if (istPrivat(record)) for (const z of kalenderFelder(record).kalender || []) if (z.anbieter === ziel.anbieter && z.eintragId !== quelle.eintragId) plan.push({ art: "entfernen", recordId: record.id, kalenderId: z.kalenderId, zuordnung: z });
       const felder = record.data as { title?: string; dueAt?: string; dueTime?: string | null };
       const lokal = kurzHash(JSON.stringify({ t: (felder.title || "").trim(), d: felder.dueAt || "", u: felder.dueTime || null }));
       const eintrag = lokal !== quelle.standLokal && soll(record) ? kalenderEintrag(record, { vorgabe: opt.vorgabe, relations: opt.relations, records, geschuetzt: opt.geschuetzt?.(record) }) : null;
