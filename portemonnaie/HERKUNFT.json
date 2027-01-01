@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "e87f5df35edabc2a2c0b072c33815825862497d7",
+ "commit": "e52fe419328b3f48ea4b5eacd1c0a14cf8b07c26",
  "stand": "2027-01-01",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -24,7 +24,7 @@
   "src/rettung.ts": "84def9bcae56c9e586b69462c57425128ec6e1b15114a0e714ab42b1ed8696cd",
   "src/bon-bild.ts": "1c41d05a1f8627e94ed3dd1bf13f4a4850cc1f05bc2260d7d71b5d9a04811946",
   "src/monat-geben.ts": "93bf6b6d2d32aa4cb1fcfff5b7343c27ca77f5c4d79477561c029384200430dc",
-  "src/abgleich.ts": "3ebfa045e5f3f95473f43254b238b518bcf0d8a69f55caccbe7ea75f24c42f3c",
+  "src/abgleich.ts": "ea378fc0478dd0e82c4f4c116c9a0b322fcb136e220e430e9e86dd188b821baa",
   "src/einkaufsliste.ts": "fb5c1e0817c8f3a4c252ba7119da7535f943fe59862ac9e6cf78e7cc3a9dd989",
   "src/text-lesen.ts": "dfa568c3c4077d852c9bc3ce4ed14924478b3c6b4387ffc045dbce14cd332375",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
@@ -56,7 +56,7 @@
   "klone/rezeptbuch/kern/abgleich/kueche.mjs": "56a54fffc88371455d80706090a8ff721fce2c284c358db13011c720b8629c61",
   "klone/rezeptbuch/kern/modell/einkauf-teile.mjs": "9fad43f5ceed8b7694787dc703ba3db3b1abadac3316546a26af7bf8741b16bc",
   "klone/rezeptbuch/kern/modell/angebot.mjs": "f2c6e57551833e9e03bccf5bbbb9867338ae58e2b5b401e3edd42ae8acd755f4",
-  "haushalt.css": "2e575c032c18f1fd5df83b765c989137d67962038f45d57315f5056e909c555d",
+  "haushalt.css": "cf20876c8b0c823cef220caccf1b9c1a51827cdf99ef9179e7b86ce3c5f27698",
   "bon-pruefen.css": "6257b189dce56dc5cc8391099b4e62450025da3082d6874d043de7118b69f9f9",
   "public/vendor/jsqr/jsQR.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
   "public/vendor/jsqr/LICENSE": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",

@@ -6074,6 +6074,16 @@ async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHand
   return geaendert;
 }
 
+/** Marken der Familientermine an die Termine (docs/FAMILIENTERMINE.md). Nur, wenn der Termin noch so ist, wie ihn der Abgleich gelesen hat; sonst kommt er in der nächsten Runde dran. Liefert, wie viele geschrieben wurden. */
+export async function familienMarkenSchreiben(handle: FileSystemDirectoryHandle, marken: Array<{ id: string; stand: string; marke: NonNullable<FamilienFelder["familie"]>["marke"] }>): Promise<number> {
+  return beiKonfliktErneut(async () => {
+    if (!marken.length || !(await requestVaultPermission(handle))) return 0;
+    const index = await readIndex(handle), am = new Date().toISOString(); let n = 0;
+    for (const m of marken) { const r = index.records.find((x) => x.id === m.id); if (!r || JSON.stringify(r) !== m.stand) continue; const d = r.data as FamilienFelder; d.familie = { frei: d.familie?.frei === true, marke: m.marke }; r.updatedAt = am; n++; index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Familientermin", recordId: r.id, details: `${r.id}: Stand der Familiengruppe vermerkt.` }); }
+    if (n) await writeIndex(handle, index); return n;
+  });
+}
+
 export type LocalScheduleStatus = "offen" | "in_bearbeitung" | "wartet_auf_antwort" | "erledigt" | "zurückgestellt";
 
 export async function updateLocalScheduleStatus(handle: FileSystemDirectoryHandle, id: string, status: LocalScheduleStatus) {
@@ -6568,10 +6578,10 @@ export async function updateLocalScheduleFamilie(handle: FileSystemDirectoryHand
   });
 }
 
-export async function updateLocalScheduleTermin(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; privat?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
+export async function updateLocalScheduleTermin(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; privat?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null; /** Haken „Familie“ */ familie?: boolean }) {
   return beiKonfliktErneut(() => updateLocalScheduleTerminEinmal(handle, id, changes));
 }
-async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; privat?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null }) {
+async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle, id: string, changes: { title?: string; dueAt?: string; dueTime?: string | null; erinnerungen?: ErinnerungsWahl[]; kalenderWahl?: KalenderFelder["kalenderWahl"] | null; kalenderEintragen?: boolean; privat?: boolean; bisTag?: string | null; endeZeit?: string | null; farbe?: string | null; familie?: boolean }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   const index = await readIndex(handle);
   const erinnerung = index.records.find((item) => item.id === id && item.recordType === "reminder");
@@ -6605,6 +6615,7 @@ async function updateLocalScheduleTerminEinmal(handle: FileSystemDirectoryHandle
   if (typeof changes.kalenderEintragen === "boolean") data.kalenderEintragen = changes.kalenderEintragen;
   // „Privat“ nimmt auch den Haken weg: eine ältere Fassung auf dem zweiten Gerät kennt die Sperre in `soll` nicht und trüge ihn sonst im Wechsel wieder ein
   if (typeof changes.privat === "boolean") { if (changes.privat) { data.privat = true; data.kalenderEintragen = false; } else delete data.privat; }
+  if (typeof changes.familie === "boolean") { const d = data as FamilienFelder; if (changes.familie || d.familie) d.familie = { ...d.familie, frei: changes.familie && data.privat !== true }; }
   if (changes.kalenderWahl !== undefined) { const w = kalenderEingabe({ kalenderWahl: changes.kalenderWahl }).kalenderWahl; if (w) data.kalenderWahl = w; else delete data.kalenderWahl; }
   // „von – bis“ und Farbe (02.12.2026): null entfernt; „bis“ nur nach dem Beginn.
   if (changes.bisTag !== undefined) { if (changes.bisTag && /^\d{4}-\d{2}-\d{2}$/.test(changes.bisTag) && data.dueAt && changes.bisTag > data.dueAt) data.bisTag = changes.bisTag; else delete data.bisTag; }

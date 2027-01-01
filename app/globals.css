@@ -5280,3 +5280,21 @@ span.mappe-schild { cursor: default; }
 .qr-bild { display: block; width: min(300px, 78vw, 52vh); margin: 0 auto; border-radius: 8px; } .qr-film { display: block; width: 100%; max-height: 46vh; object-fit: cover; border-radius: 10px; background: #111; }
 .qr-scan { display: grid; gap: .5rem; justify-items: start; } .qr-zahl { margin: 0; text-align: center; font-size: 2rem; font-weight: 800; letter-spacing: .25em; font-variant-numeric: tabular-nums; } .qr-wahl { flex-wrap: wrap; }
 .modal .qr-zahl-feld { display: block; width: 9rem; margin-top: .4rem; font-size: 1.6rem; font-weight: 700; letter-spacing: .25em; text-align: center; font-variant-numeric: tabular-nums; }
+/* Familientermine (2.28.166, app/familie-teil.tsx) */
+.familie-frage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 2px; font-size: .9rem; }
+.familie-frage > span { flex: 1 1 12rem; min-width: 0; }
+.familie-frage .text-link { min-height: 28px; }
+.familie-zeile { display: block; padding: 0 0 4px 62px; color: var(--muted); overflow-wrap: anywhere; }
+.familie-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 6px 62px; }
+.familie-wahl .chip-knopf { min-height: 28px !important; height: auto !important; }
+.familie-fenster h2 { display: flex; align-items: center; gap: 8px; }
+.familie-fenster h2 svg { flex: none; }
+.mk-neu .check-row { padding: 0; background: none; align-items: center; }
+.mk-neu .check-row input { margin-top: 0; }
+.familie-wahl form { display: flex; flex: 1 1 14rem; gap: 6px; min-width: 0; }
+.familie-wahl input { flex: 1 1 8rem; min-width: 0; min-height: 28px; }
+.familie-wahl small { color: var(--muted); overflow-wrap: anywhere; }
+.familie-wer, .familie-neu { display: grid; gap: 8px; }
+.familie-neu { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.familie-neu label { display: grid; gap: 4px; min-width: 0; }
+@media (max-width: 600px) { .familie-zeile, .familie-wahl { padding-left: 0; } }
