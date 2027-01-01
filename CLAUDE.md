@@ -77,6 +77,7 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - Nicht am Gerät, nicht der echte Server.
 
 ## Geräte verbinden mit QR-Code (2.28.164, Klaus 01.01.2027)
+- **Kein zweiter Code:** hat ein drittes Gerät schon einen Code für die Briefe (`codeBei`), das gebende aber nicht, bietet es „alles“ nicht an und nennt das dritte (Fund HS-GELD; `GEGEN=3`). Das Lebenszeichen `da` im Heft (höchstens einmal am Tag, Kern der Privaten Akte) hält auch Geräte frisch, an denen nur gelesen wird.
 - **Löschen bei Google und Outlook (2.28.164):** vorher nachsehen; gelöscht wird nur, was die App selbst eingetragen hat (`unserEintrag`: eigener Satz oder Merkmal am Eintrag). Sonst bleibt der Eintrag, nur die Verbindung fällt weg. Gegenprobe `GEGEN=loeschen` in `tests/ui/kalender.test.mjs`. Outlook ist nur gerechnet, nicht gegen einen Dienst geprüft (noch nicht eingerichtet).
 
 - Ablauf und Schlüssel in `lib/verbinden-qr.ts` (rein, für alle Apps gleich; Arten `akten`, `kueche`, `buecher`, `notizblock` treffen sich nie), Fenster `app/verbinden-qr.tsx`, QR-Erzeuger `lib/qr/` (uqr, MIT, unverändert, `HERKUNFT.json`), Leser jsQR. Serverteil: Datei-Post `treffen.mjs` (nur Arbeitsspeicher, ungescannt drei, sonst zehn Minuten).

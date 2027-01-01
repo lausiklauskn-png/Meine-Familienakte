@@ -122,7 +122,7 @@ export function abgleichBauen(haushalt: Haushalt, kennzeichen?: () => Promise<st
     const a = await laden(); if (!a) return lage(undefined); const b = await bund(await aufschliessen(a));
     // Änderungen von hier bekommen ihre Zeit, auch ohne Netz
     const vor = await haushalt.abgleichen(a.heft, a.geraet, a.vorrat || [], a.erst, a.leeren, a.register, a.spur); a.heft = vor.heft; a.register = vor.stand; a.spur = vor.spur; if (a.vorrat) { delete a.vorrat; delete a.leeren; a.erst = false; } const ich = `g:${a.geraet}`; if (wert(a.heft[ich], "name") !== a.name || wert(a.heft[ich], "_weg")) mischen(a.heft, { [ich]: { name: [a.name, Date.now(), a.geraet], _weg: [null, Date.now(), a.geraet] } });
-    if (kennzeichen) { const k = await kennzeichen().catch(() => null); if (k !== null && k !== (wert(a.heft[ich], "k") || "")) mischen(a.heft, { [ich]: { k: [k || null, Date.now(), a.geraet] } }); } a.codes = andereCodes(a); await sichern(a);
+    if (kennzeichen) { const k = await kennzeichen().catch(() => null); if (k !== null && k !== (wert(a.heft[ich], "k") || "")) mischen(a.heft, { [ich]: { k: [k || null, Date.now(), a.geraet] } }); } { const tag = new Date().toISOString().slice(0, 10); if (wert(a.heft[ich], "da") !== tag) mischen(a.heft, { [ich]: { da: [tag, Date.now(), a.geraet] } }); } /* Lebenszeichen, höchstens eines am Tag (0.9.88): sonst gälte ein Gerät, an dem nur gelesen wird, den anderen nach sieben Tagen als altes */ a.codes = andereCodes(a); await sichern(a);
     let neu = 0, anders = vor.anders;
     try {
       for (let versuch = 0; ; versuch++) {
