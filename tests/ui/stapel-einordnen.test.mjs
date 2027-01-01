@@ -65,6 +65,13 @@ try {
     await page.click("[data-stapel-alle-zuruecknehmen]");
     return soll(await zahlBestaetigt(page) === 0 && !(await page.locator("[data-stapel-alle-zuruecknehmen]").count()) && await page.locator("[data-stapel-alle-stimmen]").count() === 1, await page.locator(".stapel-einordnen-kopf").innerText()) && "0 bestätigt";
   });
+  // 2.28.163: ist ein Kalender verbunden, steht an jedem Brief mit angehaktem Termin, wohin er noch geht; ohne Kalender, ohne Termin oder abgewählt steht nichts da
+  await step("„Geht auch in: …“ steht nur an Briefen mit angehaktem Termin und nur mit verbundenem Kalender", async () => {
+    const s = () => page.locator("[data-stapel-geht-auch]"), ohne = await s().count(), mit = await page.locator("[data-stapel-karte]").evaluateAll((l) => l.filter((k) => k.querySelector(".stapel-termin input[type=checkbox]:checked:not(:disabled)")).length);
+    await page.evaluate(() => { localStorage.setItem("familienakte-kalender-v1", JSON.stringify({ anbieter: "google", kalenderId: "erfunden", kalenderName: "Familie Muster", erinnerungen: [], automatisch: false })); dispatchEvent(new Event("familienakte-kalender")); }); await page.waitForTimeout(300);
+    const da = await s().count(), text = da ? await s().first().innerText() : ""; while (await page.evaluate(() => { const e = document.querySelector(".stapel-termin input[type=checkbox]:checked:not(:disabled)"); e?.click(); return !!e; })) await page.waitForTimeout(60); await page.waitForTimeout(200); const ab = await s().count();
+    return soll(mit > 0 && ohne === 0 && da === mit && /Geht auch in: Google.* · Familie Muster/.test(text) && ab === 0, { mit, ohne, da, text, ab });
+  });
   await step("Keine Seitenfehler", async () => { const e = errors.filter((x) => !/cdnjs|ERR_TUNNEL|Failed to load resource/.test(x)); return soll(!e.length, e.join(" | ")); });
 } catch (error) { fail("Abbruch", String(error?.message || error)); }
 finally { await browser.close(); await app.stop(); }

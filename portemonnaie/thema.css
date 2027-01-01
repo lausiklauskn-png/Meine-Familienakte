@@ -53,3 +53,4 @@ button:active,.knopf:active{translate:0 1px;filter:brightness(.92)}
 .hb-bonreihe+form,.hb-bonreihe+.pm-form,form[data-form=posten]{margin-top:.5rem}
 .pm-weiter{margin:.4rem auto .2rem;width:fit-content;max-width:100%;white-space:normal;height:auto;min-height:var(--knopf-hoehe)}
 .hb-antwort .chips{display:flex;flex-wrap:wrap;gap:.375rem}.hb-f-zeile .icon{color:var(--muted)}
+.server-da{color:var(--green,#1e7b46);font-weight:600}

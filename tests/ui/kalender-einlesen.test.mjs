@@ -124,6 +124,15 @@ try {
     const eltern = (await register()).filter((r) => r.data.kalenderQuelle?.eintragId === "g-eltern");
     return soll(google.laeufe.length > vorher && (await page.locator("[data-kalender-hol-konflikte]").count()) === 0 && eltern.length === 1 && eltern[0].data.title === "Elternabend Klasse 3b – 19 Uhr" && eltern[0].data.dueTime === "19:00", eltern) && "keine Frage, ein Termin";
   });
+  // GEGEN=1: das Holen schreibt wie bis 2.28.161 den alten Zwischenstand zurück → rot
+  await step("„Jetzt abgleichen“ holt auch etwas: „Letzter Abgleich“ steht danach auf jetzt (Klaus 01.01.2027: blieb beim alten Datum)", async () => {
+    await page.evaluate((g) => { if (g) globalThis.__kalenderStandAlt = true; const k = "familienakte-kalender-v1", e = JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify({ ...e, letzterAbgleich: "2026-12-19T09:00:00.000Z" })); window.dispatchEvent(new Event("familienakte-kalender")); }, process.env.GEGEN === "1");
+    const stand = karte.locator("[data-kalender-stand]"); await page.waitForFunction(() => /19\.12\./.test(document.querySelector("[data-kalender-stand]")?.textContent || ""));
+    google.antwort = { items: [{ id: "g-neu", summary: "Neu geholt (erfunden)", start: { dateTime: "2036-12-01T10:00:00+01:00" }, end: { dateTime: "2036-12-01T10:30:00+01:00" }, updated: new Date().toISOString() }], nextSyncToken: "tok5" };
+    await karte.locator("[data-kalender-abgleichen]").click(); await warteMeldung(page, /Kalender abgeglichen.*Geholt/); await page.waitForTimeout(300);
+    const text = await stand.textContent(), e = await page.evaluate(() => JSON.parse(localStorage.getItem("familienakte-kalender-v1")));
+    return soll(!/19\.12\./.test(text) && Date.now() - Date.parse(e.letzterAbgleich) < 60000 && Object.values(e.einlesen.staende).includes("tok5"), { text, e }) && text.trim();
+  });
   await step("Im Kalender gelöscht → in der Akte archiviert, nicht gelöscht", async () => {
     google.antwort = { items: [{ id: "g-urlaub", status: "cancelled" }], nextSyncToken: "tok4" };
     await karte.locator("[data-kalender-jetzt-holen]").click();

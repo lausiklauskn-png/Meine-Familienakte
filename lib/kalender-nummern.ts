@@ -8,7 +8,7 @@
  */
 import { lokalStand } from "./kalender-einlesen.ts";
 import { fristKennungen, istTermin, kalenderEintrag, kalenderFelder, kennungAus, soll, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
-import { eigeneNummer, geraetFuerNummern, mitVermerk } from "./kalender-geraet.ts";
+import { eigeneNummer, eigenOderAlt, geraetFuerNummern, mitVermerk } from "./kalender-geraet.ts";
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 
 type Daten = Record<string, unknown> & KalenderFelder;
@@ -53,10 +53,10 @@ export function offeneNummern(records: FamilyRecordUnion[]): string[] {
   for (const r of records) { if (!istTermin(r)) continue; const d = r.data as KalenderFelder; if (ungeklaert(d.kalenderQuelle)) aus.add(d.kalenderQuelle!.eintragId); for (const z of d.kalender || []) if (ungeklaert(z)) aus.add(z.eintragId); if (ungeklaert(d.kalenderWahl)) aus.add(""); }
   return [...aus];
 }
-const kern = (t: unknown) => String(t || "").trim().slice(0, 200), AUS_DER_AKTE = /Aus der Familienakte/;
+const kern = (t: unknown) => String(t || "").trim().slice(0, 200);
 const ortsTag = (t: Date) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 function geholtIstDieser(r: FamilyRecordUnion, q: KalenderQuelle, e: ImKalender | undefined): boolean {
-  if (!e || e.kalenderId !== q.kalenderId || AUS_DER_AKTE.test(e.beschreibung)) return false; const d = r.data as { title?: string; dueAt?: string; dueTime?: string | null };
+  if (!e || e.kalenderId !== q.kalenderId || eigenOderAlt(e.beschreibung)) return false; const d = r.data as { title?: string; dueAt?: string; dueTime?: string | null };
   // Nur wenn Titel, Tag und Uhrzeit alle stimmen. Weicht etwas ab, kann der Eintrag beim Abgleich überschrieben worden sein, und die App schriebe das Falsche in den echten Termin; lieber ohne Verbindung, das Holen findet ihn neu.
   if (kern(e.titel) !== kern(d.title)) return false;
   // eine Folge der Serie: ihr Beginn steht in der Kennung, unter der Nummer steht der Beginn der ganzen Serie
@@ -65,7 +65,7 @@ function geholtIstDieser(r: FamilyRecordUnion, q: KalenderQuelle, e: ImKalender 
 }
 /** Trägt der Eintrag eine Kennung, entscheidet sie. Ältere tragen keine: dann müssen Titel UND Beginn stimmen (die „Miete“ vom Januar ist nicht die vom Februar). */
 function eigenerIstDieser(r: FamilyRecordUnion, z: KalenderZuordnung, e: ImKalender | undefined): boolean {
-  if (!e || e.kalenderId !== z.kalenderId || !AUS_DER_AKTE.test(e.beschreibung)) return false; const k = kennungAus(e.beschreibung); if (k) return fristKennungen(r).includes(k);
+  if (!e || e.kalenderId !== z.kalenderId || !eigenOderAlt(e.beschreibung)) return false; const k = kennungAus(e.beschreibung); if (k) return fristKennungen(r).includes(k);
   const soll = kalenderEintrag(r); return !!soll && kern(e.titel) === kern(soll.titel) && Date.parse(e.beginn) === Date.parse(soll.beginn);
 }
 /** Prüft ungeklärte Nummern gegen den Kalender dieses Geräts und trägt sie als eigene ein oder nimmt sie weg. Ändert `records`; gibt an, was geschah. `kalender` = Kalender dieses Geräts (id, name). */
@@ -89,7 +89,7 @@ export type Ueberzaehlig = { eintragId: string; kalenderId: string; titel: strin
 export function ueberzaehlige(records: FamilyRecordUnion[], termine: Array<{ eintragId: string; kalenderId: string; titel: string; beginn: string; beschreibung?: string | null }>): Ueberzaehlig[] {
   const zugeordnet = new Set<string>(), nach = new Map<string, FamilyRecordUnion>();
   for (const r of records) { if (!istTermin(r)) continue; const f = kalenderFelder(r); for (const z of [f.kalenderQuelle, ...(f.kalender || [])]) if (vomGeraet(z)) zugeordnet.add(z!.eintragId); for (const k of fristKennungen(r)) nach.set(k, r); }
-  const eigene = termine.filter((t) => AUS_DER_AKTE.test(t.beschreibung || "") && !t.eintragId.includes("#")), da = eigene.filter((t) => zugeordnet.has(t.eintragId)), daheim = new Set(da.map((t) => t.eintragId));
+  const eigene = termine.filter((t) => eigenOderAlt(t.beschreibung) && !t.eintragId.includes("#")), da = eigene.filter((t) => zugeordnet.has(t.eintragId)), daheim = new Set(da.map((t) => t.eintragId));
   return eigene.filter((t) => !zugeordnet.has(t.eintragId)).flatMap((t) => {
     const k = kennungAus(t.beschreibung || ""), r = k ? nach.get(k) : undefined;
     const zuViel = k ? !!r && (!soll(r) || (kalenderFelder(r).kalender || []).some((z) => daheim.has(z.eintragId))) : da.some((x) => x.kalenderId === t.kalenderId && kern(x.titel) === kern(t.titel) && Date.parse(x.beginn) === Date.parse(t.beginn));

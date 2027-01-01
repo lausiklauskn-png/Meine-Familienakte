@@ -35,7 +35,7 @@ export type KalenderEinst = {
   letzterAbgleich?: string;
   letzterFehler?: string | null;
   /** Stufe D: Termine aus dem Kalender holen – welche Kalender, Merker je Kalender, letzter Lauf. */
-  einlesen?: { an: boolean; kalender: Array<{ id: string; name: string }>; staende: Record<string, string | null>; zuletzt?: string | null; fehler?: string | null };
+  einlesen?: { an: boolean; kalender: Array<{ id: string; name: string }>; staende: Record<string, string | null>; /** Nach welcher Regel zuletzt gelesen wurde. Ab 2 kommen Termine der anderen Akten-Apps mit: einmal alles neu lesen, die Merker kennen sie als übersprungen */ regel?: number; zuletzt?: string | null; fehler?: string | null };
 };
 
 export function kalenderEinstLesen(): KalenderEinst | null {
@@ -45,12 +45,17 @@ export function kalenderEinstLesen(): KalenderEinst | null {
     return { ...e, erinnerungen: Array.isArray(e.erinnerungen) ? erinnerungenOrdnen(e.erinnerungen) : ERINNERUNG_VORGABE };
   } catch { return null; }
 }
+/** Ergebnis eines Laufs ablegen: auf dem Stand von JETZT, nicht auf dem, mit dem der Lauf begann. Sonst nahm das Holen dem Abgleich sein Datum wieder weg („Letzter Abgleich“ blieb stehen, Klaus 01.01.2027, 2.28.162) und der Abgleich dem Holen seine Merker. */
+export function kalenderStandMerken(einst: KalenderEinst, neu: (e: KalenderEinst) => KalenderEinst) {
+  const jetzt = (globalThis as { __kalenderStandAlt?: boolean }).__kalenderStandAlt /* nur Gegenprobe */ ? einst : kalenderEinstLesen();
+  if (jetzt && jetzt.anbieter === einst.anbieter && jetzt.kalenderId === einst.kalenderId) kalenderEinstSchreiben(neu(jetzt)); // inzwischen getrennt oder anderer Kalender: nichts zurückholen
+}
 export function kalenderEinstSchreiben(e: KalenderEinst | null) {
   try { if (e) workspaceStorage.setItem(KALENDER_EINST_SCHLUESSEL, JSON.stringify(e)); else workspaceStorage.removeItem(KALENDER_EINST_SCHLUESSEL); } catch { /* nur für diese Sitzung */ }
   window.dispatchEvent(new Event("familienakte-kalender"));
 }
 
-export type AbgleichErgebnis = { angelegt: number; geaendert: number; entfernt: number; gleich: number; fehler: string[]; /** Nummern wurden geprüft, das Verzeichnis ist neu */ geprueft?: true };
+export type AbgleichErgebnis = { /** nichts getan: im Verzeichnis der Akte fehlt etwas, erst muss zurückgeholt sein (2.28.162: früher still) */ ruht?: true; angelegt: number; geaendert: number; entfernt: number; gleich: number; fehler: string[]; /** Nummern wurden geprüft, das Verzeichnis ist neu */ geprueft?: true };
 
 /**
  * Führt den Plan aus. Jeder Schritt einzeln: ein Fehler bei einer Frist hält die anderen nicht auf und wird mit Grund
@@ -58,7 +63,7 @@ export type AbgleichErgebnis = { angelegt: number; geaendert: number; entfernt: 
  */
 export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, records: FamilyRecordUnion[], relations: FamilyRelation[], einst: KalenderEinst): Promise<AbgleichErgebnis> {
   // Fehlt im Verzeichnis etwas, ruht der Abgleich, bis zurückgeholt ist: sonst stünden Einträge im Kalender, deren Zuordnung hier niemand speichert
-  if (await registerRettung(handle)) return { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [] };
+  if (await registerRettung(handle)) return { angelegt: 0, geaendert: 0, entfernt: 0, gleich: 0, fehler: [], ruht: true };
   const anbieter = ANBIETER[einst.anbieter];
   const ziel = { anbieter: einst.anbieter, kalenderId: einst.kalenderId };
   let geprueft = false; if (await nummernPruefen(handle, einst)) { geprueft = true; const frisch = await readLocalVaultData(handle); records = frisch.records; relations = frisch.relations; }
@@ -91,7 +96,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
       let nummer = schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined;
       if (nummer && !schritt.eintrag.quelle && einst.anbieter === "geraet" && anbieter.nachsehen && !(globalThis as { __toteNummerAlt?: boolean }).__toteNummerAlt && !(await anbieter.nachsehen([nummer])).has(nummer)) { nummer = (await anbieter.finden?.(schritt.kalenderId, schritt.eintrag) || []).find((t) => !vergeben.has(t.eintragId))?.eintragId; if (nummer) vergeben.add(nummer); }
       const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, nummer);
-      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
+      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, ...(schritt.eintrag.quelle ? {} : { satz: schritt.eintrag.satz }), am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;
     } catch (grund) {
       ergebnis.fehler.push(`${schritt.recordId}: ${grund instanceof Error ? grund.message : String(grund)}`);
@@ -99,7 +104,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
     }
   }
   if (aenderungen.length) await updateLocalScheduleKalender(handle, aenderungen);
-  kalenderEinstSchreiben({ ...einst, letzterAbgleich: am, letzterFehler: ergebnis.fehler[0] || null });
+  kalenderStandMerken(einst, (e) => ({ ...e, letzterAbgleich: am, letzterFehler: ergebnis.fehler[0] || null }));
   return ergebnis;
 }
 

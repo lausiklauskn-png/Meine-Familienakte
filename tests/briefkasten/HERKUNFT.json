@@ -1,8 +1,9 @@
 {
  "quelle": "lausiklauskn-png/Datei-Post",
- "stand": "9109612",
+ "stand": "7fdc214",
  "dateien": {
-  "briefkasten.mjs": "991a64d75e3a64745299e356d86b2cb50b50ed9bee5fa12a1fb1eafdddb99ad4",
-  "freischalten.mjs": "f995e20d856b80f179c4a34b33c52219b4509a2124470166048a28121126ce23"
+  "briefkasten.mjs": "e50de4ab988f958f7ec449c2d42096aea4add59d23d70c407f85b786404a7f9e",
+  "freischalten.mjs": "f995e20d856b80f179c4a34b33c52219b4509a2124470166048a28121126ce23",
+  "treffen.mjs": "19364e56ce82b7c35e45596a5306210f97856a110222d9271aaed6314c0e05d1"
  }
 }

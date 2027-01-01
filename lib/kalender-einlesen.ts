@@ -4,12 +4,12 @@
  *  - Ein fremder Termin wird einmal angelegt (Frist mit Quelle) und danach an seiner Kennung beim Anbieter wiedererkannt.
  *  - Nur im Kalender geändert → still übernehmen. Nur in der Akte geändert → geht beim nächsten Hinausschreiben in den Kalender.
  *    Beide geändert → Frage. Im Kalender gelöscht → in der Akte archiviert, nie endgültig gelöscht.
- *  - Eigene Einträge der Familienakte (fa-…@familienakte, Beschreibung „Aus der Familienakte“, bekannte Zuordnung) werden
+ *  - Eigene Einträge dieser App (Herkunftssatz in der Beschreibung, ältere auch an fa-…@familienakte, bekannte Zuordnung) werden
  *    beim Einlesen übersprungen – sie kommen ja aus der Akte.
  *  Reine Rechnung ohne Netz und ohne Dateizugriff. */
 import type { FamilyRecordUnion } from "./family-data-model.ts";
-import { geholterTermin, kalenderFelder, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
-import { mitVermerk } from "./kalender-geraet.ts";
+import { fristKennungen, geholterTermin, istTermin, STANDARD_UHRZEIT, kalenderFelder, kennungAus, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
+import { herkunft, mitVermerk } from "./kalender-geraet.ts";
 import { lebenderTermin, schonDa, terminSchluessel } from "./kalender-doppelte.ts";
 import { erledigtTreffer, type ErledigtMerker } from "./kalender-erledigt.ts";
 
@@ -35,7 +35,7 @@ export type EinleseSchritt =
   | { art: "gleich"; recordId: string }
   /** Brief 2026-12-08 Punkt 18: schon geholter Termin ohne „bis“/Ende-Uhrzeit, der Kalender hat eins – nur diese Felder nachtragen. */
   | { art: "ergaenzen"; recordId: string; termin: FremdTermin; felder: TerminFelder }
-  | { art: "eigener"; eintragId: string }
+  | { art: "eigener"; eintragId: string; /** steht hier in keiner Frist: ein anderes Gerät (oder die Schwester-App) hat ihn eingetragen */ woanders?: true }
   /** Klaus 03.12.2026: gleicher Termin (Titel, Tag, Uhrzeit) liegt schon in der Akte oder kam im selben Lauf schon – nicht noch einmal anlegen.
    *  recordId = der vorhandene Termin (bekommt die Herkunft, wenn er noch keine hat); null = im selben Lauf schon dabei. */
   | { art: "doppelt"; recordId: string | null; termin: FremdTermin; felder: TerminFelder }
@@ -85,8 +85,8 @@ export function lokaleFelder(record: FamilyRecordUnion): TerminFelder {
 /** Eigene Einträge der Akte beim Anbieter erkennen (nicht noch einmal einlesen). */
 const geloescht = (r: FamilyRecordUnion) => Boolean((r.data as { geloeschtAm?: string }).geloeschtAm);
 export function istEigener(t: FremdTermin, records: FamilyRecordUnion[], anbieter: KalenderAnbieter, ohneGeloeschte = false) {
-  if (t.familienakte || (t.uid && /^fa-.*@familienakte$/.test(t.uid))) return true;
-  if (t.beschreibung && /Aus der Familienakte/.test(t.beschreibung)) return true;
+  // Der Satz entscheidet: Vermerk und UID tragen alle drei Apps gleich. Was eine andere App eingetragen hat, ist hier ein fremder Termin und wird geholt (2.28.163).
+  const h = herkunft(t.beschreibung); if (h === "eigen" || h === "alt" || (h !== "andere" && (t.familienakte || (t.uid && /^fa-.*@familienakte$/.test(t.uid))))) return true;
   return records.some((r) => !(ohneGeloeschte && geloescht(r)) && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId === t.eintragId && !kalenderFelder(r).kalenderQuelle));
 }
 
@@ -143,6 +143,7 @@ function umhaengen(records: FamilyRecordUnion[], termine: FremdTermin[], anbiete
 export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[], anbieter: KalenderAnbieter, optionen: { geloeschteNeu?: boolean; erledigt?: ErledigtMerker[]; heute?: string; /** 2.28.143: ein Lauf über mehrere Kalender teilt sich, was er schon anlegt */ geplant?: Set<string> } = {}): EinleseSchritt[] {
   const plan: EinleseSchritt[] = [];
   const geplant = optionen.geplant || new Set<string>();
+  let kennungen: Set<string> | null = null; const bekannt = () => (kennungen ??= new Set(records.filter((r) => istTermin(r) && !geloescht(r)).flatMap((r) => fristKennungen(r))));
   const quelle = new Map<string, FamilyRecordUnion>();
   for (const r of records) {
     const q = kalenderFelder(r).kalenderQuelle; if (!q || q.anbieter !== anbieter) continue;
@@ -157,17 +158,24 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
     if (u) { plan.push({ art: "umhaengen", termin: t, ...u }); continue; }
     if (da && t.geloescht && umgehaengt.has(da.id)) continue; // dieselbe Frist steht unter neuer Kennung im Kalender
     if (!da) {
-      if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) plan.push({ art: "eigener", eintragId: t.eintragId }); continue; }
+      if (t.geloescht || istEigener(t, records, anbieter, optionen.geloeschteNeu)) { if (!t.geloescht) { const k = kennungAus(t.beschreibung || ""); plan.push({ art: "eigener", eintragId: t.eintragId, ...(k && !bekannt().has(k) ? { woanders: true as const } : {}) }); } continue; }
       const felder = felderAus(t), s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
       // 2.28.122: schon erledigt/archiviert/gelöscht (auch über einen anderen Anbieter, mit neuer Kennung oder geändertem Titel) → nie neu
       // 2.28.157: archiviert heißt „im Kalender gelöscht“. Steht er hier noch im Kalender und fehlt nur seine Nummer, hat ihn ein anderes Gerät unter einer fremden Nummer nicht gefunden: er gilt wieder.
       const lebt = s && !(globalThis as { __nummernAlt?: boolean }).__nummernAlt ? ohneVersetzte.find((r) => r.status === "archiviert" && !geloescht(r) && geholterTermin(r) && !kalenderFelder(r).kalenderQuelle && terminSchluessel(lokaleFelder(r).title, lokaleFelder(r).dueAt, lokaleFelder(r).dueTime) === s) : undefined;
       if (lebt && !ohneVersetzte.some((r) => lebenderTermin(r) && terminSchluessel(lokaleFelder(r).title, lokaleFelder(r).dueAt, lokaleFelder(r).dueTime) === s)) { plan.push({ art: "doppelt", recordId: lebt.id, termin: t, felder }); continue; }
-      const fertig = erledigtTreffer(ohneVersetzte, optionen.erledigt?.filter((m) => !versetzt.has(m.id)), anbieter, t, felder, optionen);
+      // Eintrag einer Schwester-App (2.28.163): eine Frist ohne Uhrzeit steht im Kalender um 9 Uhr, hier aber ohne
+      const schwester = herkunft(t.beschreibung) === "andere" && !(globalThis as { __schwesterAlt?: boolean }).__schwesterAlt /* nur Gegenprobe */, ohneZeit = schwester && felder.dueTime === STANDARD_UHRZEIT ? { ...felder, dueTime: null } : null, merker = optionen.erledigt?.filter((m) => !versetzt.has(m.id));
+      const fertig = erledigtTreffer(ohneVersetzte, merker, anbieter, t, felder, optionen) || (ohneZeit && erledigtTreffer(ohneVersetzte, merker, anbieter, t, ohneZeit, optionen));
       if (fertig) { plan.push({ art: "erledigt", recordId: fertig.recordId, termin: t, felder }); continue; }
-      const vorhanden = schonDa(ohneVersetzte, felder.title, felder.dueAt, felder.dueTime);
+      const vorhanden = schonDa(ohneVersetzte, felder.title, felder.dueAt, felder.dueTime) || (ohneZeit && schonDa(ohneVersetzte, felder.title, felder.dueAt, null));
       // vergangene Folge einer Serie (2.28.137) und seit 2.28.143 jeder vergangene Termin (bis zum letzten Tag gerechnet): nicht nachträglich als offen anlegen
       if (!vorhanden && (vergangenesAlt() ? !serieAlt() && folgeBasis(t.eintragId) && felder.dueAt < heute : (felder.bisTag || felder.dueAt) < heute)) continue;
+      // Derselbe Termin steht in beiden Akten, jede mit eigenem Eintrag (2.28.163): der hiesige bleibt der eigene. Bekäme er den fremden als Herkunft, gingen Änderungen und „erledigt“ nie mehr in den Kalender.
+      const hatEigenen = !(globalThis as { __doppeltAlt?: boolean }).__doppeltAlt /* nur Gegenprobe */ && vorhanden && records.some((r) => r.id === vorhanden && !kalenderFelder(r).kalenderQuelle && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId !== t.eintragId));
+      // … und auch ohne eigenen Eintrag nie den der Schwester-App: hakte sie ihn ab, wäre die eigene Frist archiviert. Nur ein Termin, der selbst aus dem Kalender kam, bekommt hier seine Nummer.
+      const eigeneFrist = schwester && vorhanden && ohneVersetzte.some((r) => r.id === vorhanden && !kalenderFelder(r).kalenderQuelle && !geholterTermin(r));
+      if (hatEigenen || eigeneFrist) { plan.push({ art: "gleich", recordId: vorhanden! }); continue; }
       if (vorhanden) { plan.push({ art: "doppelt", recordId: vorhanden, termin: t, felder }); continue; }
       if (s && geplant.has(s)) { plan.push({ art: "doppelt", recordId: null, termin: t, felder }); continue; }
       if (s) geplant.add(s);

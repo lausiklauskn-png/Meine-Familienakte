@@ -30,7 +30,7 @@ import { LeerHinweis, NachtragHinweis, PlatzHinweis, useLeerStand } from "./leer
 import type { GeraeteKopie } from "./zweiter-ort";
 import { NotfallblattDialog, PapierkorbLeerenDialog, SicherungAnlegenDialog, SicherungErinnerung, SicherungPasswortDialog } from "./sicherung-dialoge";
 import { LaufwerkKarteWennEingerichtet, abgleichWaehlen } from "./laufwerk-karte";
-import { GERAETE_VERBINDEN, useServerAbgleich } from "./server-abgleich-karte";
+import { GERAETE_VERBINDEN, useServerAbgleich, useVerbunden } from "./server-abgleich-karte";
 import { briefeZiel, portemonnaieZiel } from "./portemonnaie-ziel";
 import { KopfKnopf, Kopfleiste } from "./kopfleiste";
 import { dateiAusgeben } from "./dateiausgabe";
@@ -793,7 +793,7 @@ function HealthPortalContent() {
     const felder: FeldSetzen[] = liste.flatMap((u): FeldSetzen[] => [...(u.bereich ? [{ id: u.id, feld: "bereich" as const, wert: u.bereich }] : []), ...(u.absender ? [{ id: u.id, feld: "absender" as const, wert: u.absender }] : []), ...(u.art ? [{ id: u.id, feld: "art" as const, wert: u.art }] : []), ...(u.person ? [{ id: u.id, feld: "person" as const, wert: u.person }] : [])]);
     if (felder.length) await dokumenteFelderSetzen(vaultHandle, felder, { von: "KI", grund: "Vorschlag der KI, bestätigt", aktion: VON_KI });
     const fristen = liste.filter((u) => u.frist);
-    for (const u of fristen) await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: u.frist!.was, dueAt: u.frist!.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: u.id, relationType: "basiert auf" }] });
+    for (const u of fristen) await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: u.frist!.was, dueAt: u.frist!.datum, source: "Vorschlag der KI, bestätigt", kalenderEintragen: kalenderEinstLesen() ? true : undefined, notes: null, references: [{ recordType: "document", id: u.id, relationType: "basiert auf" }] });
     await refreshLocal(vaultHandle);
     const nAndere = felder.length - nBereich;
     return [nBereich ? `${nBereich}× Bereich` : "", titel.length ? `${titel.length}× Titel` : "", fristen.length ? `${fristen.length} ${fristen.length === 1 ? "Frist" : "Fristen"}` : "", nAndere ? `${nAndere}× Absender/Art/Person` : ""].filter(Boolean).join(", ") + " übernommen ✓" + (geschuetzt ? ` ${geschuetzt} ${geschuetzt === 1 ? "Angabe" : "Angaben"} von dir ${geschuetzt === 1 ? "bleibt" : "bleiben"}, wie ${geschuetzt === 1 ? "sie ist" : "sie sind"}.` : "");
@@ -1063,6 +1063,7 @@ function HealthPortalContent() {
   // 2.28.155: Mein Rezeptbuch auf demselben Gerät reicht die Einkaufsliste herein (ListeAnnehmen): Portemonnaie nach vorn, dort kommt die Frage
   useEffect(() => { const P = (window as unknown as { Capacitor?: { Plugins?: { PaListe?: { addListener?: (a: string, t: () => void) => Promise<{ remove: () => unknown }> | { remove: () => unknown } } } } }).Capacitor?.Plugins?.PaListe; if (!P?.addListener || demoActive()) return; const h = Promise.resolve(P.addListener("da", () => zumPortemonnaie.current())); return () => { void h.then((x) => x?.remove?.()).catch(() => undefined); }; }, []);
   useServerAbgleich(vaultHandle, akteGeladen, String((vaultAuditLog[0] as { id?: string } | undefined)?.id || "") || null, () => refreshLocal()); // 2.28.154
+  const verbunden = useVerbunden(vaultHandle, akteGeladen);
   // 2.28.143: bis die Akte gelesen ist, steht „Lädt …“ am Logo und „…“ statt einer falschen 0 im Startkasten
   const [startLaeuft, setStartLaeuft] = useState(true);
   useEffect(() => {
@@ -2933,8 +2934,8 @@ function HealthPortalContent() {
           onOpenDocument={openDocument} onBibliothek={() => go("documents")}
           ausgabe={vaultHandle ? { zip: (jahr, sit, ich) => mappeAlsZip(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich),
             ...(proTresorVerfuegbar() ? { bookledger: async (jahr: number, sit: Parameters<typeof mappeBauen>[2], ich: string | null) => { const t = await mappeAnBookLedger(vaultHandle, mappeBauen(localDocuments.map(steuerDokumentSicht), jahr, sit), sit, steuerPersonen, ich); await refreshLocal(vaultHandle); return t; } } : {}) } : undefined}/>}
-        {/* 2.28.149: das Portemonnaie nimmt die ganze Seite ein; geschlossen zählt es neue Bons, sobald in der Akte ein Haushaltsbuch liegt. */}
-        {(active === "portemonnaie" || (vaultHandle && haushaltsbuch)) && <Suspense fallback={null}>
+        {/* 2.28.149: das Portemonnaie nimmt die ganze Seite ein; geschlossen zählt es neue Bons und gleicht ab, sobald in der Akte ein Haushaltsbuch liegt oder sie mit anderen Geräten verbunden ist. */}
+        {(active === "portemonnaie" || (vaultHandle && (haushaltsbuch || verbunden))) && <Suspense fallback={null}>
           <PortemonnaieSeite zeigen={() => go("portemonnaie")} zuBriefen={() => { briefeZiel.offen = true; go("security"); }} offen={active === "portemonnaie"} handle={vaultHandle} geladen={akteGeladen} demo={demoActive()} dokumente={akteGeladen ? localDocuments : null} neuLaden={() => refreshLocal()} oeffnen={(id) => void openDocument(id)} zumTresor={() => go("security")} spracheZeigen={() => { try { localStorage.setItem(EINST_OFFEN, "sprache"); } catch { /* dann ist der Abschnitt zu */ } go("einstellungen"); }}
             melden={(text) => reportActivity({ kind: "info", text })} ausgeben={dateiAusgeben} schliessen={() => { if (navigation.canBack) navigation.back(); else go("overview"); }}/></Suspense>}
         {gegenFenster && vaultHandle && <GegenlesenFenster handle={vaultHandle} onZu={() => setGegenFenster(false)} onNachrechnen={() => setBetraegeLauf((n) => n + 1)} onListe={() => setGegenAuf((n) => n + 1)} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)}/>}
@@ -3030,7 +3031,7 @@ function HealthPortalContent() {
           textVon={stapelText} einreihen={stapelEinreihen}
           ablegen={async (ids, vorgaben, fortschritt) => { const r = await sammelAblegen(ids, [], fortschritt, undefined, vorgaben); return { docIds: r.docIds, fehler: r.fehler }; }}
           fristen={stapelTermine}
-          fristAnlegen={async (docId, f) => { if (!vaultHandle) return; await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: f.was, dueAt: f.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: docId, relationType: "basiert auf" }] }); await refreshLocal(vaultHandle); }}
+          fristAnlegen={async (docId, f) => { if (!vaultHandle) return; await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: f.was, dueAt: f.datum, source: "Vorschlag der KI, bestätigt", kalenderEintragen: kalenderEinstLesen() ? true : undefined, notes: null, references: [{ recordType: "document", id: docId, relationType: "basiert auf" }] }); await refreshLocal(vaultHandle); }}
           onDokument={(docId) => { setStapelPruefenAuf(false); go("documents", docId); }} onFristen={() => { setStapelPruefenAuf(false); go("reminders"); }}
           onClose={() => { setStapelPruefenAuf(false); setStapelFortsetzen(null); }}/></Suspense>}{benennenIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint, bereich: localDocuments.find((d) => d.id === item.savedDocumentId)?.category || undefined }))}

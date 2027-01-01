@@ -4,16 +4,18 @@ import { X } from "lucide-react";
 import { istHaushaltsbuch } from "../lib/portemonnaie-saetze";
 import { akteWechseln } from "../portemonnaie/anschluss.ts";
 import { readLocalVaultData } from "./local-vault";
-import { portemonnaieZiel as ziel } from "./portemonnaie-ziel";
+import { PORTEMONNAIE_NOETIG, portemonnaieZiel as ziel } from "./portemonnaie-ziel";
+import { stand as abgleichStand } from "./server-abgleich";
 import { portemonnaieFuer, type Portemonnaie, type PortemonnaieHuelle } from "./portemonnaie";
 
 /**
  * Portemonnaie als ganze Seite (Klaus 29.12.2026: „X schließt wieder und nimmt die gesamte Seite ein“). `offen`: das Fenster steht über allem außer Vorschau und Rückfragen.
- * Ist es zu, zählt es nur neue Bons und gleicht ab – und das auch nur, wenn in DIESER Akte ein Haushaltsbuch liegt.
+ * Ist es zu, zählt es nur neue Bons und gleicht ab – und das auch nur, wenn in DIESER Akte ein Haushaltsbuch liegt oder sie mit anderen Geräten verbunden ist.
  * Je Akte ein eigenes Exemplar: wechselt `handle`, wird das alte stillgelegt, bevor das neue entsteht.
  */
 export default function PortemonnaieSeite({ offen, handle, geladen, zumTresor, ...huelle }: PortemonnaieHuelle & { offen: boolean; handle: FileSystemDirectoryHandle | null; /** Akte gelesen */ geladen: boolean; zumTresor: () => void }) {
   const ort = useRef<HTMLDivElement>(null), [pm, setPm] = useState<Portemonnaie | null>(null), [fehler, setFehler] = useState(""), jetzt = useRef(huelle); jetzt.current = huelle; pm?.huelle(huelle);
+  const [noetig, setNoetig] = useState(false); useEffect(() => { const h = () => setNoetig(true); window.addEventListener(PORTEMONNAIE_NOETIG, h); return () => window.removeEventListener(PORTEMONNAIE_NOETIG, h); }, []);
   const demo = huelle.demo, eins = useRef<Portemonnaie | null>(null);
   // Andere Akte oder keine mehr: stilllegen. Aufräumarbeiten laufen in React alle vor den neuen Effekten, das alte ist also still, bevor das neue entsteht.
   useEffect(() => () => { eins.current?.stilllegen(); eins.current = null; setPm(null); void akteWechseln(null); }, [handle, demo]);
@@ -21,11 +23,12 @@ export default function PortemonnaieSeite({ offen, handle, geladen, zumTresor, .
     if (!handle || eins.current) return; let lebt = true; setFehler("");
     void (async () => {
       // Bei geschlossenem Fenster gilt, was in dieser Akte steht – der Stand der Hülle kann noch von der vorigen sein
-      if (!offen && !(await readLocalVaultData(handle)).records.some(istHaushaltsbuch)) return;
+      // Mit anderen Geräten verbunden, aber noch nichts gebucht: auch dann entsteht es, sonst glich es sich nach dem Öffnen der App nie ab und wusste nichts von den Codes der anderen (2.28.162)
+      if (!offen && !noetig && !(await readLocalVaultData(handle)).records.some(istHaushaltsbuch) && !(!huelle.demo && (await abgleichStand(handle).catch(() => null))?.verbunden)) return;
       const neu = lebt ? await portemonnaieFuer(handle, jetzt.current) : null; if (!lebt) { neu?.stilllegen(); return; } eins.current = neu; setPm(neu);
     })().catch((e) => { if (lebt) setFehler(e instanceof Error ? e.message : "Das Portemonnaie ließ sich nicht öffnen."); });
     return () => { lebt = false; };
-  }, [handle, demo, offen]);
+  }, [handle, demo, offen, noetig]);
   useLayoutEffect(() => {
     if (!offen) return; document.documentElement.classList.add("portemonnaie-offen"); const vorher = document.activeElement as HTMLElement | null, verdeckt = () => !!document.querySelector(".modal-backdrop");
     // Vor den Fenstern der App (capture): ist eine Vorschau offen, schließt Esc nur sie

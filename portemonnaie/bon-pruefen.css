@@ -1,16 +1,16 @@
 /* Bon prüfen (0.9.80): das Bild, darüber der gelesene Text. Schmaler Kopf, Knöpfe unten, alles dazwischen gehört dem Bon. */
 .bonpruefen{background:#5b6472;touch-action:auto;color:var(--ink)}
-.bp-kopf{flex:none;display:flex;align-items:center;gap:8px;background:#fff;padding:4px 6px 4px 12px;min-height:40px}.bp-kopf>b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.bp-kopf{flex:none;display:flex;align-items:center;gap:8px;background:#fff;padding:4px 6px 4px 12px;min-height:40px}.bp-kopf>b{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9375rem}
 .bp-kopf .pa-info{margin:0}.bp-kopf .pa-info[open]{position:absolute;left:8px;right:8px;top:calc(44px + var(--sicher-oben));z-index:3;background:#fff;border-radius:10px;padding:8px 12px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-.bp-zoom{margin-left:auto;display:flex}.bp-zoom button{width:36px;height:36px;font-size:20px;color:var(--navy)}.bp-kopf .bp-zu{width:36px;height:36px;flex:none}
+.bp-zoom{margin-left:auto;display:flex}.bp-zoom button{width:36px;height:36px;font-size:1.25rem;color:var(--navy)}.bp-kopf .bp-zu{width:36px;height:36px;flex:none}
 .bp-feld{flex:1;min-height:0;overflow:auto;padding:8px;overscroll-behavior:contain}.bp-feld>.leer{color:#fff}
 .bp-bild{position:relative;margin:0 auto;background:#fff;min-width:0}.bp-bild img{display:block;width:100%;height:100%}@media(min-width:700px){.bp-bild:not([style*="width:1"]){max-width:none}.bp-feld{padding:12px max(12px,calc(50vw - 320px))}}
 .bp-z{position:absolute;display:flex;align-items:center;gap:.5em;padding:0 .2em;margin:0;border-radius:3px;background:#fff;color:#101828;font-size:inherit;line-height:1;text-align:left;white-space:nowrap;touch-action:manipulation;-webkit-user-select:none;user-select:none;box-shadow:inset 0 0 0 1px rgba(16,24,40,.12)}
 .bp-z span{flex:1;min-width:0;overflow:hidden;line-height:1.25}.bp-z i{font-style:normal;color:#475467}.bp-z b{flex:none;font-variant-numeric:tabular-nums}
 .bp-z.gelb,.bp-z.frei{background:#fff3c4;box-shadow:inset 0 0 0 1.5px #d99a00}.bp-z.frei{border-radius:3px;font-style:italic}.bp-z.ok{background:#dcf5e3;box-shadow:inset 0 0 0 1px #58a56f}.bp-z.summe{font-weight:700}.bp-z.wahl{outline:2px solid var(--navy);outline-offset:0;z-index:1}
 .bonpruefen [hidden]{display:none!important}body:has(.bonpruefen) .cp-stern{display:none} /* der ✦ läge auf „Alles stimmt“ */
-.bp-los{margin:10px auto 0;display:grid;gap:4px;font-size:14px}.bp-los small{color:#fff}.bp-z.los{position:static;min-height:36px;padding:0 10px;width:100%}
-.bp-fuss{flex:none;background:#fff;padding:6px 12px calc(8px + var(--sicher-unten,0px))}.bp-stand{margin:0 0 4px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}.bp-stand.offen{color:#8a5a00}.bp-stand.gut{color:#1b7a3d}.bp-stand .icon{width:16px;height:16px}
+.bp-los{margin:10px auto 0;display:grid;gap:4px;font-size:.875rem}.bp-los small{color:#fff}.bp-z.los{position:static;min-height:36px;padding:0 10px;width:100%}
+.bp-fuss{flex:none;background:#fff;padding:6px 12px calc(8px + var(--sicher-unten,0px))}.bp-stand{margin:0 0 4px;font-size:.875rem;font-weight:600;display:flex;align-items:center;gap:6px}.bp-stand.offen{color:#8a5a00}.bp-stand.gut{color:#1b7a3d}.bp-stand .icon{width:16px;height:16px}
 .bp-fuss .reihe{margin:0;gap:8px;align-items:center}.bp-fuss .reihe .pm-knopf{flex:1}.bp-fuss .hb-drei{margin-bottom:6px}.bp-v{margin:0 0 8px;min-height:36px;white-space:normal;text-align:left}
 /* Privat oder Firma: am rechten Rand des Bons, eine Zeile hoch */
-.bp-bild.pf{margin:0}.bp-pf{position:absolute;left:calc(100% + 4px);width:58px;display:flex;font-style:normal}.bp-pf .hb-pf{flex:1;min-width:0;min-height:0;height:100%;padding:0;text-align:center;font-size:12px;line-height:1;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(16,24,40,.12)}.bp-fuss .hb-pf-alle{margin:0 0 6px}
+.bp-bild.pf{margin:0}.bp-pf{position:absolute;left:calc(100% + 4px);width:58px;display:flex;font-style:normal}.bp-pf .hb-pf{flex:1;min-width:0;min-height:0;height:100%;padding:0;text-align:center;font-size:.75rem;line-height:1;border-radius:3px;box-shadow:inset 0 0 0 1px rgba(16,24,40,.12)}.bp-fuss .hb-pf-alle{margin:0 0 6px}
