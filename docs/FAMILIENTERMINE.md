@@ -1,7 +1,7 @@
-# Familientermine (Entwurf 1, 01.01.2027)
+# Familientermine (Entwurf 2, 01.01.2027)
 
 Klaus 01.01.2027: „wenn ich unterwegs bin und nur den Notizblock benutze und mit jemandem einen Termin absprechen möchte … dass meine Familie auch sieht, welchen Termin ich gerade abgemacht habe und den sozusagen bestätigt oder zurückruft“.
-Gilt für Familienakte, Private Akte und Notizblock. **Noch nicht gebaut.** Offen ist Klaus' Antwort, ob nur freigegebene Termine zu sehen sind (Vorschlag: ja).
+Gilt für Familienakte, Private Akte und Notizblock. **Noch nicht gebaut.** Klaus 01.01.2027: „Ja, bau es mit dem Haken Familie“, und: nur wer die Zugangsdaten hat, soll Zugriff haben, die Termine bleiben in der Familiengruppe.
 
 ## Was man sieht
 - Am Termin ein Haken **„Familie“** (ab Werk aus). Nur was ihn trägt, geht hinaus. Ein privater Termin nie.
@@ -9,7 +9,15 @@ Gilt für Familienakte, Private Akte und Notizblock. **Noch nicht gebaut.** Offe
 - Bei Anna steht am Termin, wer geantwortet hat. Ändert sie Tag, Uhrzeit oder Titel, gelten alte Antworten nicht mehr: „noch keine Antwort auf die Änderung“.
 
 ## Format `familientermine-1` (nie ändern, Neues nur als neue Nummer)
-Eigenes Fach auf dem Server. Name, Ausweis und Schlüssel kommen mit HKDF (Kennwort `familientermine-1`) aus dem langen Schlüssel des gemeinsamen Portemonnaies. Wer das teilt, braucht keine neue Verbindung. Die bestehenden Formate `private-akte-abgleich-1`, `notizblock-abgleich-1`, `kueche-abgleich-1` bleiben, wie sie sind.
+Eigenes Fach auf dem Server, eigener langer Schlüssel: die **Familiengruppe**. Der Server kann nichts lesen; wer den Schlüssel nicht hat, findet nicht einmal das Fach.
+
+**Wer dazugehört**
+- Den Schlüssel würfelt das erste Gerät, an dem jemand „Familie“ anhakt. Er liegt verschlüsselt im gemeinsamen Portemonnaie-Heft: wer das schon teilt, ist ohne neue Verbindung dabei.
+- Beim Verbinden mit QR-Code kommt eine dritte Wahl dazu: **„Nur Familientermine“**. So sieht jemand die Termine, aber kein Geld und keine Briefe.
+- Am Haken steht, wer es sieht: „Familie (Anna, Bert)“. Ohne Gruppe führt der Haken zum Verbinden, es geht nichts hinaus.
+- Jemanden herausnehmen = neuer Schlüssel für alle anderen. Was er schon bekommen hat, behält er; das steht dabei.
+
+Die bestehenden Formate `private-akte-abgleich-1`, `notizblock-abgleich-1`, `kueche-abgleich-1` bleiben, wie sie sind. Ein älteres Gerät im Portemonnaie-Heft übergeht das neue Feld.
 
 Jedes Gerät schreibt **nur seinen eigenen Zettel** `g:<Gerät>`, so überschreibt niemand einen anderen:
 
