@@ -3,21 +3,39 @@
 /* global B */   // B ist die Bühne (buehne.html): die Funktionen in page.evaluate laufen dort im Browser
 export const SZENEN = {};
 
+// Die sieben Punkte der Eröffnung: [Zeichen, Wort, kurze Zeile]
 export const PUNKTE = [
-  ['Eine Akte für die ganze Familie', 'Termine, Eingang, Unterlagen, Lebensbereiche'],
-  ['Jede Person hat ihren Platz', 'Steckbrief, Unterlagen, Termine, Tagebuch'],
-  ['Ablegen und Einordnen', 'die App liest, schlägt vor, findet die Frist'],
-  ['Alles im Zusammenhang', 'eine Suche, ein Vorgang hält alles zusammen'],
-  ['Lebensbereiche', 'Wohnen, Fahrzeuge, Käufe und Garantien'],
-  ['Familienkalender', 'Termine für mehrere, Warnung bei Überschneidung'],
-  ['Sicher auf deinem Gerät', 'ohne Konto, ohne Cloud, KI nur mit Maske'],
+  ['🏠', 'Eine Akte', 'Für die ganze Familie'],
+  ['👪', 'Personen', 'Jede hat ihren Platz'],
+  ['📥', 'Ablegen', 'Die App liest den Brief und findet die Frist'],
+  ['🔎', 'Finden', 'Eine Suche für alles'],
+  ['🧩', 'Vorgänge', 'Was zusammengehört, bleibt zusammen'],
+  ['🗓️', 'Kalender', 'Termine für mehrere, mit Warnung'],
+  ['🔒', 'Sicher', 'Ohne Konto, ohne Cloud, verschlüsselt'],
 ];
-// Kurze Namen für die Kapitelleiste des Abspielers (ein bis zwei Wörter)
-export const KAPITEL = ['Überblick', 'Familie', 'Personen', 'Ablegen', 'Zusammenhang', 'Lebensbereiche', 'Kalender', 'Sicher'];
+// Die Kapitel des Films: [Zeichen, Titel der Karte, Zeile der Karte, kurzer Name für die Kapitelleiste des Abspielers].
+// Aus dem kurzen Namen wird die feste Kennung (Ausnahmen: KENNUNGEN in film.mjs). Jedes Kapitel gehört zu einer Seite oder
+// Funktion der App und ist für sich verständlich (Klaus 2027-01-01: die App zeigt später auf jeder Seite nur das passende
+// Kapitel): es beginnt mit seinem Schild auf der Startseite und endet ruhig.
+export const KARTEN = [
+  ['🏠', 'Eine Akte für die Familie', 'die Startseite zeigt alles Wichtige', 'Familie'],
+  ['👪', 'Jede Person hat ihren Platz', 'Unterlagen, Termine, Tagebuch', 'Personen'],
+  ['📥', 'Ablegen', 'die App liest den Brief und findet die Frist', 'Ablegen'],
+  ['🔎', 'Finden', 'ein Wort genügt, getippt oder gesprochen', 'Finden'],
+  ['🧩', 'Vorgänge', 'was zusammengehört, bleibt zusammen', 'Vorgänge'],
+  ['🚗', 'Lebensbereiche', 'vom Auto bis zur Wohnung', 'Lebensbereiche'],
+  ['⏳', 'Läuft noch', 'alles, was du noch verfolgst', 'Läuft noch'],
+  ['🗓️', 'Familienkalender', 'Termine für mehrere, mit Warnung', 'Kalender'],
+  ['🔒', 'Sicher', 'ohne Konto, ohne Cloud, Backup verschlüsselt', 'Sicher'],
+  ['✨', 'Co-Pilot', 'Fragen an eine KI, nur mit Maske', 'Co-Pilot'],
+];
+export const KAPITEL = ['Überblick', ...KARTEN.map(k => k[3])];
+const NR = Object.fromEntries(KARTEN.map((k, i) => [k[3], i + 1]));   // Kapitel nach seinem kurzen Namen
 
 // Die Demo-Familie der App (feste Kennungen in der Reihenfolge, in der die Demo sie anlegt)
 const JONNA = 'PER-000001', MATTIS = 'PER-000002';
 const ELLA = 'Ella Lindqvist-Arenberg';
+const WASCHMASCHINE = 'VORG-000001';   // „Waschmaschine – Garantiefall“
 const TAG = '2027-01-21';   // Donnerstag in einer Woche (die Uhr der App steht auf dem 14.01.2027)
 
 // Eintrag im blauen Menü links: erst die Gruppe, dann der Punkt im aufgeklappten Feld
@@ -51,8 +69,28 @@ export async function VORHER(S) {
   // Die Antwort auf „Wem gehört dieses Handy?“ wieder vergessen (nur der Merker dieses Browsers)
   const weg = await app.evaluate(() => { const k = []; for (const s of [localStorage, sessionStorage]) for (let i = s.length - 1; i >= 0; i--) { const n = s.key(i); if (/ich-v1/.test(n)) { k.push(n); s.removeItem(n); } } return k; });
   console.log('  Vorbereitung: Fußballtraining für Mattis angelegt; Merker gelöscht: ' + (weg.join(', ') || '(keiner gefunden)'));
+  await S.appLaden(); await S.fest(1500);
+  // Für das Kapitel „Sicher“: eine eigene Akte neben der Demo, mit dem erfundenen Brief darin. Abgelegt über die Oberfläche selbst.
+  if (S.dev && !S.NUR.some(n => n === 'sicher')) return;   // beim Bauen nur, wenn sie gebraucht wird
+  const eigen = await S.appLaden(false); await S.fest(1500);
+  await eigen.click('[data-ablegen-knopf]');
+  const [wahl] = await Promise.all([S.page.waitForEvent('filechooser'), eigen.click('[data-ablegen="dateien"]')]);
+  await wahl.setFiles(`${S.BEISPIEL}/Stadtwerke-Jahresabrechnung-Strom-2026.pdf`);
+  await eigen.waitForSelector('[data-eingang-zeile]', { timeout: 90000 }); await S.fest(1500);
+  for (let i = 0; ; i++) {   // die Liste zeichnet sich beim ersten Start noch einmal neu, dabei geht der Haken verloren
+    await S.fest(1500);
+    if (!await eigen.isChecked('.intake-queue-item [data-queue-wahl]').catch(() => false)) await eigen.click('.intake-queue-item [data-queue-wahl]', { timeout: 5000 }).catch(() => {});
+    await S.fest(600);
+    if (await eigen.click('[data-auswahl-aktion=ablegen]', { timeout: 3000 }).then(() => true, () => false)) break;
+    if (i > 4) throw new Error('eigene Akte: Ablegen geht nicht');
+  }
+  await eigen.waitForFunction(() => /1 Dokument abgelegt|1 Dokument liegt/.test(document.body.innerText), null, { timeout: 30000 });
   await S.appLaden();
   await S.fest(1500);
+}
+// Internetschalter der App: das Mikrofon des Browsers braucht ihn, sonst bleibt er aus (wie ab Werk)
+async function internet(S, an) {
+  await S.app().evaluate(an => { const k = document.querySelector('.netz-schalter'); if (k && (k.dataset.netz === 'an') !== an) k.click(); }, an); await S.fest(500);
 }
 
 // Hinter der Kapitelkarte: Fenster schließen, zur Startseite, nach oben
@@ -69,34 +107,39 @@ async function heim(S) {
   });
   await S.fest(500);
 }
-async function kapitelAnfang(S, nr, vor) {
-  const [titel, zeile] = PUNKTE[nr - 1];
+async function kapitelAnfang(S, name, vor) {
+  const nr = NR[name], [zeichen, titel, zeile] = KARTEN[nr - 1];
   await S.text(''); await S.handWeg();
-  await S.page.evaluate(([nr, t, z]) => B.kapitelKarte(nr, t, z, 'wisch', 500), [nr, titel, zeile]);
+  await S.page.evaluate(([n, t, z]) => B.kapitelKarte(n, t, z, 'wisch', 500), [zeichen, titel, zeile]);
   await S.marke('kapitel:' + nr);          // die Karte steht ganz da: hier landet der Sprung aus der Kapitelleiste
   const t0 = Date.now();
   await heim(S); if (vor) await vor();
-  await S.kapitel(String(nr), titel);
+  await S.kapitel(zeichen, titel);
   await S.warte(Math.max(200, 2000 - (Date.now() - t0)));   // jede Kapitelkarte steht etwa gleich lang
   await S.kartenWeg('wischHoch');
 }
 
 // Die Titelkarte steht schon ganz da, wenn die Aufnahme beginnt: das erste Bild des Films ist der Titel.
 export async function VORSPANN(S) {
-  await S.karte(await S.page.evaluate(f => B.titel('Familienakte', 'Die Unterlagen der ganzen Familie — auf deinem Gerät', 'Fassung ' + f), S.FASSUNG), 'ohne', null, 1500);
+  await S.karte(await S.page.evaluate(() => B.titel('Familienakte', 'Die Unterlagen der ganzen Familie — auf deinem Gerät')), 'ohne', null, 1500);
   await S.fest(1500);
 }
 
+const FRAGE = 'Was kann die Familienakte?';
 SZENEN.anfang = async S => {
   await S.marke('kapitel:0');
-  await S.warte(3600);
-  await S.page.evaluate(([p, f, dev]) => B.tafel('Was kann die<br>Familienakte?', 'Fassung ' + f, p, 'wisch', dev ? 120 : 950, dev ? 400 : 7000), [PUNKTE, S.FASSUNG, S.dev]);
-  await S.foto('tafel');
+  await S.warte(2600);
+  if (S.dev) {   // beim Bauen: Standbilder statt der ganzen Folge
+    for (const i of [0, 2]) { const [z, t, u] = PUNKTE[i]; await S.karte(`<div class="punktnr">${i + 1} von 7</div><div class="frage auf">${FRAGE}</div><div class="sym auf">${z}</div><h1 class="auf">${t}</h1><p class="auf">${u}</p>`, 'blende', null, 900, 'folie'); await S.fest(900); await S.foto('punkt' + (i + 1)); }
+    await S.karte(`<h1 class="auf">${FRAGE}</h1><div class="raster">${PUNKTE.map(([z, t]) => `<div class="auf"><div class="z">${z}</div><b>${t}</b></div>`).join('')}</div>`, 'blende', null, 900, 'uebersicht'); await S.fest(1600); await S.foto('uebersicht');
+    return;
+  }
+  await S.page.evaluate(([f, p]) => B.eroeffnung(f, p, 2400, 5600), [FRAGE, PUNKTE]);
 };
 
 SZENEN.familie = async S => {
   const { zeige, text, warte } = S;
-  await kapitelAnfang(S, 1);
+  await kapitelAnfang(S, 'Familie');
   await text('Die Startseite: <b>alles Wichtige</b> der Familie auf einen Blick');
   await warte(900);
   await S.nah(await S.umriss('.site-main [data-ak]'), { rand: 44 });
@@ -110,15 +153,15 @@ SZENEN.familie = async S => {
 };
 
 SZENEN.personen = async S => {
-  const { tippe, text, warte } = S;
-  await kapitelAnfang(S, 2);
+  const { tippe, text, warte } = S; const app = S.app();
+  await kapitelAnfang(S, 'Personen');
   await text('Links im Menü: <b>Familie &amp; Personen</b>');
   await menue(S, 'Familie & Personen', 'Personen');
   await S.handWeg(); await S.foto('personen');
   await text('Jedes Mitglied der Familie hat <b>seinen Platz</b> — mit allem, was dazugehört');
   await S.nah(await S.umriss('.site-main [data-person-zeile]'), { rand: 50, halten: 2400 }); await S.fern(600);
-  await tippe(`.site-main [data-person-zeile="${ELLA}"]`, { nachher: 1400 });
-  await S.handWeg(); await S.foto('ella');
+  await tippe(`.site-main [data-person-zeile="${ELLA}"]`, { nachher: 1000 });
+  await S.handWeg(); await app.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await S.fest(800); await S.foto('ella');
   await text('Ein Tipp auf <b>Ella</b>: Steckbrief, Unterlagen, Vorgänge, Termine, Tagebuch');
   await warte(1800);
   await tippe('.site-main [data-klapp-knopf="person-Termine & Fristen"]', { nachher: 1200 });
@@ -128,7 +171,7 @@ SZENEN.personen = async S => {
 
 SZENEN.ablegen = async S => {
   const { tippe, text, warte } = S; const app = S.app();
-  await kapitelAnfang(S, 3);
+  await kapitelAnfang(S, 'Ablegen');
   await text('Ein neuer Brief? <b>Ablegen</b> — oben in der Leiste');
   await tippe('[data-ablegen-knopf]', { nachher: 900 });
   await S.foto('menue');
@@ -159,47 +202,97 @@ SZENEN.ablegen = async S => {
   await S.nah(await S.rect('.global-activity-lines'), { rand: 50, halten: 3200 }); await S.fern(600);
 };
 
-SZENEN.zusammen = async S => {
-  const { tippe, text, warte, page } = S; const app = S.app();
-  await kapitelAnfang(S, 4);
-  await text('Eine <b>Suche</b> für alles: Unterlagen, Termine, Geräte, Tagebuch');
-  await S.tippeText('.site-main input[aria-label^="Gesamte Akte"]', 'Waschmaschine', { pause: 80, rollen: false });
-  await page.keyboard.press('Enter'); await S.fest(1500); await S.handWeg(); await S.foto('treffer');
-  await text('Zehn Treffer, <b>nach Art getrennt</b> — Dokumente, Aufgabe, Frist, Gerät');
-  await S.nah(await S.umriss('.site-main .such-zeile-knopf'), { rand: 30, f: 1.3, halten: 3000 }); await S.fern(600);
-  await text('Der Knopf <b>Zusammenhang</b> zeigt, was zusammengehört');
-  await tippe('.site-main button.context-open-link', { nachher: 1600 });
-  await S.handWeg(); await S.foto('vorgang');
-  await text('Ein <b>Vorgang</b> hält alles zusammen: Briefe, Termine, das Gerät');
-  await warte(2600);
+SZENEN.finden = async S => {
+  const { tippe, text, warte } = S; const app = S.app();
+  const feld = '.site-main input[aria-label^="Gesamte Akte"]';
+  await kapitelAnfang(S, 'Finden', () => internet(S, true));
+  await text('Oben steht <b>eine Suche für alles</b>: Unterlagen, Termine, Geräte, Tagebuch');
+  await S.tippeText(feld, 'Waschmaschine', { pause: 90, rollen: false });
+  await S.fest(1500); await S.handWeg(); await S.foto('treffer');
+  await text('Ein Wort genügt: die Treffer stehen <b>nach Art getrennt</b>');
+  await S.nah(await S.umriss('.site-main .such-zeile-knopf'), { rand: 30, f: 1.3, halten: 3200 }); await S.fern(600);
+  await text('Ein <b>Tipp</b> auf einen Treffer öffnet ihn');
+  await tippe('.site-main .such-zeile-knopf', { nachher: 1800, fx: 0.25 });
+  await S.handWeg(); await app.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await S.fest(700); await S.foto('offen'); await warte(2400);
+  // Sprechen. Die Erkennung ist gestellt (aufnahme.mjs), die Anzeige der App ist echt.
+  await text('Oder <b>sprechen</b>: das Mikrofon neben dem Suchfeld');
+  await tippe('.main-navigation > button', { nachher: 900, rollen: false });
+  await tippe('.site-main [data-such-feld] .dictation-button', { nachher: 900, rollen: false });
+  await S.handWeg(); await S.foto('mikro');
+  await text('„<b>Schulausflug</b>“ — die App schreibt mit und sucht gleich');
+  for (const t of ['Schul', 'Schulausflug']) { await S.sag(t, false); await S.fest(S.dev ? 120 : 650); }
+  await S.sag('Schulausflug', true);
+  await S.fest(1400); await S.foto('gesprochen');
+  await S.nah(await S.umriss(feld + ', .site-main .such-zeile-knopf'), { rand: 30, f: 1.25, halten: 3200 }); await S.fern(700);
+  await tippe('.site-main [data-such-feld] .dictation-button', { nachher: 700, rollen: false });   // Aufnahme beenden
+  await S.handWeg();
+};
+
+SZENEN.vorgang = async S => {
+  const { tippe, text, warte } = S; const app = S.app();
+  await kapitelAnfang(S, 'Vorgänge', () => internet(S, false));
+  await text('Die Waschmaschine ist kaputt: Briefe, Termine, ein Gerät — ein <b>Vorgang</b>');
+  await menue(S, 'Termine & Aufgaben', 'Läuft noch');
+  await S.foto('liste');
+  await tippe(`.site-main [data-cockpit-eintrag="${WASCHMASCHINE}"]`, { nachher: 1600, fx: 0.4 });
+  await S.handWeg(); await app.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await S.fest(800); await S.foto('vorgang');
+  await text('Der Vorgang hält <b>alles zusammen</b>, was zu dieser Sache gehört');
+  await warte(3000);
+  await text('Die <b>Zeitleiste</b>: was war, der Reihe nach');
   await app.evaluate(() => window.scrollBy({ top: 330, behavior: 'smooth' })); await S.fest(900); await S.foto('chronik');
-  await warte(2600);
+  await warte(3000);
   await text('Und er weiß, <b>was noch offen ist</b>');
   await app.evaluate(() => window.scrollBy({ top: 380, behavior: 'smooth' })); await S.fest(900); await S.foto('offen');
   await warte(3000);
+  await app.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await S.fest(900);
+  await text('<b>Weitergeben</b>: alles zu dieser Sache als ein PDF, mit Deckblatt');
+  await tippe(await S.knopf('[data-vorgang-werkzeuge]', /^Weitergeben$/), { nachher: 1300 });
+  await S.handWeg(); await S.foto('weitergeben'); await warte(3400);
 };
 
 SZENEN.bereiche = async S => {
   const { tippe, text, warte } = S; const app = S.app();
-  await kapitelAnfang(S, 5);
-  await text('Die <b>Lebensbereiche</b> — ein Tipp öffnet den Bereich');
+  await kapitelAnfang(S, 'Lebensbereiche');
+  await text('Auf der Startseite stehen die <b>Lebensbereiche</b> — ein Tipp öffnet einen');
   await tippe('.site-main [data-bereich-chip="Käufe & Garantien"]', { nachher: 1500 });
   await S.handWeg(); await S.foto('kaeufe');
   await text('<b>Käufe und Garantien</b>: Belege, Garantien und ihre Fristen an einem Ort');
   await S.nah(await S.rect('.site-main [data-bereich-unterlagen]'), { rand: 30, halten: 3400 }); await S.fern(600);
   await app.evaluate(() => window.scrollBy({ top: 300, behavior: 'smooth' })); await S.fest(900); await S.foto('kaeufe-2');
-  await warte(2400);
-  await text('<b>Läuft noch</b>: alle offenen Vorgänge und die Akten zu Auto, Wohnung, Geräten');
-  await app.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await S.fest(700);
+  await warte(2600);
+  await text('Genauso <b>Fahrzeuge</b>: alles zum Auto, mit Terminen und Papieren');
+  await tippe('.main-navigation > button', { nachher: 900, rollen: false });
+  await tippe('.site-main [data-bereich-chip="Fahrzeuge"]', { nachher: 1500 });
+  await S.handWeg(); await S.foto('auto'); await warte(3600);
+};
+
+SZENEN.laeuft = async S => {
+  const { tippe, text, warte } = S; const app = S.app();
+  await kapitelAnfang(S, 'Läuft noch');
+  await text('Links im Menü: <b>Termine &amp; Aufgaben</b>, dann <b>Läuft noch</b>');
   await menue(S, 'Termine & Aufgaben', 'Läuft noch');
-  await S.handWeg(); await S.foto('laeuft');
-  await warte(3600);
+  await S.handWeg(); await S.foto('seite');
+  await text('Hier steht, was du <b>noch verfolgst</b> — mit der nächsten Aufgabe dazu');
+  await app.evaluate(() => { const e = document.querySelector('.site-main [data-cockpit-eintrag]'); window.scrollTo({ top: e.getBoundingClientRect().top + window.scrollY - 190, behavior: 'smooth' }); }); await S.fest(900); await S.foto('liste');
+  await S.nah(await S.umriss('.site-main [data-vorgang-auge]').then(async a => { const b = await S.umriss('.site-main [data-cockpit-eintrag^="VORG"]'); return { ...b, w: a.x + a.w - b.x }; }), { rand: 30, f: 1.45, halten: 2600 }); await S.fern(600);
+  await text('Das <b>Auge</b> zeigt kurz, worum es geht');
+  const auge = `.site-main [data-vorgang-auge="${WASCHMASCHINE}"]`;
+  await tippe(auge, { nachher: 1000 });
+  await S.handWeg(); await S.foto('auge'); await warte(3200);
+  await tippe(auge, { nachher: 700 });
+  await text('Daneben die <b>Akten zu Dingen</b>: Auto, Wohnung, Waschmaschine, Fahrrad');
+  await tippe(await S.knopf('.site-main', /^Brummwerk Kombi/), { nachher: 1500, fx: 0.3 });
+  await S.foto('objekt'); await warte(900);
+  await tippe(await S.knopf('.modal, [role=dialog]', /^Ganze Akte ansehen/), { nachher: 1500, fx: 0.4 });
+  await S.handWeg(); await app.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await S.fest(800);
+  await text('Die Akte vom <b>Auto</b>: Papiere, Termine und Vorgänge dazu');
+  await S.foto('auto'); await warte(3600);
 };
 
 SZENEN.kalender = async S => {
   const { tippe, zeige, text, warte, page } = S; const app = S.app();
   const kal = '[data-mein-kalender] ';
-  await kapitelAnfang(S, 6);
+  await kapitelAnfang(S, 'Kalender');
   await text('Der <b>Kalender</b> — oben in der Leiste');
   await tippe('[data-mein-kalender-knopf]', { nachher: 1300 });
   await S.foto('frage');
@@ -236,21 +329,40 @@ SZENEN.kalender = async S => {
 };
 
 SZENEN.sicher = async S => {
-  const { tippe, text, warte } = S; const app = S.app();
-  await kapitelAnfang(S, 7);
+  const { tippe, text, warte } = S;
+  // In der Demo legt die App kein Backup an. Darum läuft hier die App ohne Demo, mit einer eigenen kleinen Akte (VORHER).
+  await kapitelAnfang(S, 'Sicher', () => S.auslassen(async () => { await S.appLaden(false); await S.fest(1200); }));
+  const app = S.app(), karte = '[data-sicherung-karte] ';
   await text('Die Akte liegt <b>nur auf deinem Gerät</b> — ohne Konto, ohne Cloud');
   await menue(S, 'Hilfe', 'Tresor & Backup');
-  await S.handWeg(); await S.foto('tresor'); await warte(2200);
-  await text('Das <b>Backup</b> geht auf deinen eigenen Speicher — verschlüsselt');
-  await tippe(await S.knopf('.site-main', /^Mehr Möglichkeiten/), { nachher: 1000, fx: 0.15 });
-  await tippe(await S.knopf('.site-main', /^Einzelnes Backup erstellen/), { nachher: 1200 });
-  await S.handWeg(); await S.foto('dialog');
-  // In der Demo legt die App kein Backup an (sie sagt es selbst). Gezeigt wird darum nur, wie gesichert würde.
-  await text('<b>Verschlüsselt</b> mit Passwort — dazu ein <b>Notfallblatt</b>, falls es einmal fehlt');
-  await S.nah(await S.rect('[data-sicherung-anlegen]'), { rand: 16, halten: 4200 }); await S.fern(600);
-  await tippe(await S.knopf('[data-sicherung-anlegen]', /^Abbrechen/), { nachher: 900 });
-  await S.handWeg(); await S.foto('zu');
-  await text('Und die <b>KI ✦</b>: nur wenn du willst — und nur mit Maske');
+  await S.handWeg(); await S.foto('tresor'); await warte(2400);
+  await text('Ein <b>Backup</b> gehört auf einen zweiten Speicher, zum Beispiel einen USB-Stick');
+  await tippe(karte + '[data-zweiter-ort-waehlen]', { nachher: 1200 });
+  await S.foto('wahl'); await S.liste('.modal button, .modal input, [data-sicherung-karte] button', 30);
+  await text('Ein <b>Passwort</b> — damit ist das Backup verschlüsselt');
+  await S.tippeText('[data-zweiter-ort-passwort] [data-passwort]', 'Sonnenblume-2027', { pause: 55 });
+  await S.tippeText('[data-zweiter-ort-passwort] [data-passwort-wieder]', 'Sonnenblume-2027', { pause: 45 });
+  await S.foto('passwort');
+  await tippe('[data-zweiter-ort-pw-los]', { nachher: 300 });
+  await S.handWeg();
+  await app.waitForSelector('[data-notfallblatt]', { timeout: 60000 }); await S.fest(900);
+  await text('Das <b>Notfallblatt</b> hilft, wenn das Passwort einmal fehlt');
+  await S.foto('blatt'); await S.nah(await S.rect('[data-notfallblatt]'), { rand: 20, halten: 3000 }); await S.fern(600);
+  await tippe('[data-notfall-bestaetigung] input', { nachher: 600 });
+  await tippe('[data-notfall-fertig]', { nachher: 900 });
+  await S.handWeg();
+  await app.waitForFunction(() => document.querySelector('[data-sicherung-karte]')?.dataset.ampel === 'gut', null, { timeout: 90000 }).catch(() => {});
+  await app.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await S.fest(900);
+  await text('Fertig: <b>gesichert und geprüft</b>. Ab jetzt sichert die App von selbst');
+  await S.foto('fertig');
+  await S.nah(await S.rect('[data-sicherung-karte]'), { rand: 40, halten: 3400 }); await S.fern(900);
+};
+
+SZENEN.copilot = async S => {
+  const { tippe, text } = S;
+  await kapitelAnfang(S, 'Co-Pilot', () => S.auslassen(async () => { await S.appLaden(); await S.fest(1200); }));
+  const app = S.app();
+  await text('Der <b>Stern ✦</b> unten rechts: eine KI hilft beim Schreiben — nur wenn du willst');
   await tippe('.ki-fab', { nachher: 1400 });
   await tippe('[data-ki-weg-knopf="kopieren"]', { nachher: 700 });
   await S.tippeText('[data-ki-wunsch]', 'Bitte die Hausverwaltung um Einsicht in die Belege. Absender: Mattis Lindqvist-Arenberg, Pustelblumenweg 7.', { pause: 32 });
@@ -284,4 +396,4 @@ SZENEN.schluss = async S => {
 };
 
 // Reihenfolge im Film
-export const FOLGE = ['anfang', 'familie', 'personen', 'ablegen', 'zusammen', 'bereiche', 'kalender', 'sicher', 'schluss'];
+export const FOLGE = ['anfang', 'familie', 'personen', 'ablegen', 'finden', 'vorgang', 'bereiche', 'laeuft', 'kalender', 'sicher', 'copilot', 'schluss'];

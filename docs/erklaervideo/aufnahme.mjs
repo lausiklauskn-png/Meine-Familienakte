@@ -7,7 +7,9 @@
 //   node docs/erklaervideo/aufnahme.mjs                   ganzes Video (baut dist/, wenn es fehlt; --bau baut neu)
 //   node docs/erklaervideo/aufnahme.mjs --nur=a,b         einzelne Szenen
 //   node docs/erklaervideo/aufnahme.mjs --dev [--nur=…]   ohne Aufnahme: Standbild bei jedem Bandtext (zum Bauen)
-// Danach: node docs/erklaervideo/schnitt.mjs quer
+// Danach: MUSIK_ORDNER=… node docs/erklaervideo/schnitt.mjs quer
+//
+// Spracherkennung gibt es im Test-Browser nicht: was „gesprochen“ wird, gibt das Drehbuch vor (S.sag; README: Was gestellt ist).
 /* global B */   // B ist die Bühne (buehne.html): die Funktionen in page.evaluate laufen dort im Browser
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +17,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { starteServer } from './server.mjs';
+import * as FILM from './film.mjs';
+// Dauer einer Kamerafahrt: FAHRT in film.mjs (Sekunden, sonst 1,1); 50 ms dazu, bis das Bild sicher steht.
+const FAHRT = FILM.FAHRT ?? 1.1, FAHRT_MS = Math.round(FAHRT * 1000) + 50;
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -53,17 +58,27 @@ await ctx.addInitScript(`if (location.pathname.startsWith('/app/')) {
   window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('USB-Stick', { create: true });
   const platz = navigator.storage.estimate.bind(navigator.storage); navigator.storage.estimate = async () => ({ ...(await platz()), quota: 5e10 });
 }`);
+// Spracherkennung gibt es im Test-Browser nicht (wie im Erklärvideo von Workflow PDF Pro): das Mikrofon der App bekommt
+// eine gestellte Erkennung, das Drehbuch gibt vor, was „gesprochen“ wird (S.sag). Die Anzeige der App ist echt.
+await ctx.addInitScript(() => {
+  if (!location.pathname.startsWith('/app/') || location.pathname.includes('/apps/')) return;
+  window.__rec = [];
+  class Erk { constructor() { window.__rec.push(this); } start() { setTimeout(() => this.onstart && this.onstart({}), 10); } stop() { setTimeout(() => this.onend && this.onend({}), 20); } abort() { setTimeout(() => this.onend && this.onend({}), 20); } }
+  window.SpeechRecognition = Erk; window.webkitSpeechRecognition = Erk;
+  window.__sag = (t, fertig) => { const r = window.__rec[window.__rec.length - 1]; if (!r || !r.onresult) return false; const a = [{ transcript: t, confidence: 0.9 }]; a.isFinal = !!fertig; r.onresult({ resultIndex: 0, results: [a] }); return true; };
+  });
 const page = await ctx.newPage();
 page.on('pageerror', e => console.log('  [Seitenfehler]', String(e).slice(0, 240)));
 page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource|net::ERR/.test(m.text())) console.log('  [Konsole]', m.text().slice(0, 240)); });
 page.on('dialog', d => { console.log('  [Dialog]', d.message().slice(0, 160)); d.accept().catch(() => {}); });
-await page.goto(`${url}/buehne.html?w=${W}&h=${H}&aw=960&ah=600&z=1.33333&akz=164f7d&akzd=0b3154${dev ? '&schnell=1' : ''}`);
+await page.goto(`${url}/buehne.html?w=${W}&h=${H}&aw=960&ah=600&z=1.33333&akz=164f7d&akzd=0b3154${dev ? '&schnell=1' : '&fahrt=' + FAHRT}`);
 await page.waitForFunction(() => window.__bereit);
 // Die App startet gleich in der Demo: die eingebaute Beispielfamilie, im Kopf steht der rote Knopf „DEMO“.
-const appLaden = async () => {
-  await page.evaluate(u => B.laden(u), `${url}/app/index.html?demo=1`);
+// Nur für das Kapitel „Sicher“ läuft sie ohne Demo (demo = false): dort gibt es ein echtes Backup, in der Demo nicht.
+const appLaden = async (demo = true) => {
+  await page.evaluate(u => B.laden(u), `${url}/app/index.html${demo ? '?demo=1' : ''}`);
   const f = page.frames().find(f => /\/app\/(index\.html)?(\?|#|$)/.test(f.url()));
-  await f.waitForSelector('.site-header[data-demo-beispiele="ja"]', { timeout: 180000 });
+  await f.waitForSelector(demo ? '.site-header[data-demo-beispiele="ja"]' : '.site-main [data-ak=unt]', { timeout: 180000 });
   return f;
 };
 let app = await appLaden();
@@ -122,6 +137,12 @@ async function waehle(sel, label, { nachher = 800, in: r } = {}) {
   await (r ? r.frame : app).selectOption(sel, { label });
   await warte(nachher);
 }
+// Wartezeit, die nicht in den Film kommt (das Gerät rechnet): das Stück zwischen Anfang und Ende fällt beim Schnitt heraus.
+const schnitte = [];
+// Wartezeit, die nicht in den Film kommt. Bilder aus dieser Zeit fallen weg; davor und danach bleibt je ein kleiner Rand
+// (vor, nach in Sekunden), damit der Schnitt nicht mitten in einer Bewegung liegt.
+async function auslassen(tun, { vor = 0.15, nach = 0.15 } = {}) { const von = await jetzt(); try { return await tun(); } finally { const bis = await jetzt(); if (bis - von > 400) schnitte.push({ von: von / 1000 + vor, bis: bis / 1000 - nach }); } }
+const sag = (t, fertig) => app.evaluate(([t, f]) => window.__sag(t, f), [t, fertig]);
 // Nur zeigen (kein Klick)
 async function zeige(sel, { halten = 900, fx = 0.5, fy = 0.6, dx = 0, dy = 0, in: r, rollen = true } = {}) {
   await warteAuf(sel, { in: r }); if (rollen) await insBild(sel, r);
@@ -150,8 +171,8 @@ const rectText = (bereich, re, r) => page.evaluate(a => B.rectText(...a), [berei
 // ist, stimmen rect/zeige/tippe weiter (sie messen, was gerade zu sehen ist) — nur nicht während der Fahrt (1,1 s).
 let nahNr = 0;
 // Die Fahrten stehen als Marken in zeiten.json (zoom:an … zoom:da, zoom:ab … zoom:weg): dort darf der Schnitt sparen.
-async function nah(r, { f, rand = 40, halten = 0 } = {}) { if (!r) { console.log('    (nah: Ausschnitt fehlt)'); return; } await marke('zoom:an'); await zoom(pad(r, rand), f); await fest(dev ? 350 : 1150); await marke('zoom:da'); await foto('nah' + (++nahNr)); await warte(halten); }
-async function fern(ms = 1000) { await marke('zoom:ab'); await zoom(null); await fest(dev ? 350 : 1150); await marke('zoom:weg'); await warte(Math.max(0, ms - 1150)); }
+async function nah(r, { f, rand = 40, halten = 0 } = {}) { if (!r) { console.log('    (nah: Ausschnitt fehlt)'); return; } await marke('zoom:an'); await zoom(pad(r, rand), f); await fest(dev ? 350 : FAHRT_MS); await marke('zoom:da'); await foto('nah' + (++nahNr)); await warte(halten); }
+async function fern(ms = 1000) { await marke('zoom:ab'); await zoom(null); await fest(dev ? 350 : FAHRT_MS); await marke('zoom:weg'); await warte(Math.max(0, ms - FAHRT_MS)); }
 async function tippeText(sel, wort, { pause = 55, rollen = true, in: r, nachher = 450 } = {}) {
   if (sel) await tippe(sel, { nachher: 250, rollen, in: r });
   for (const z of wort) { await page.keyboard.type(z); await page.waitForTimeout(dev ? 5 : pause); }
@@ -181,12 +202,13 @@ async function waehleDatei(sel, dateien, o) {
   const [wahl] = await Promise.all([page.waitForEvent('filechooser', { timeout: 15000 }), tippe(sel, { nachher: 200, ...o })]);
   await wahl.setFiles([].concat(dateien).map(d => path.join(BEISPIEL, d)));
 }
-const S = { app: () => app, page, url, inApp, marke, datei, tippe, zeige, zieheVon, text, kapitel, rect, rahmen, warte, fest, warteAuf, karte, kartenWeg, zoom, pad, tippeText, knopf, liste, handZu, handWeg, foto, insBild, waehleDatei, waehle, umriss, rectText, nah, fern,
-  dev, BEISPIEL, LISTE, FASSUNG, appLaden: async () => { app = await appLaden(); return app; } };
+const jetzt = () => page.evaluate(() => performance.timeOrigin + performance.now());
+const S = { app: () => app, page, url, inApp, marke, auslassen, sag, datei, tippe, zeige, zieheVon, text, kapitel, rect, rahmen, warte, fest, warteAuf, karte, kartenWeg, zoom, pad, tippeText, knopf, liste, handZu, handWeg, foto, insBild, waehleDatei, waehle, umriss, rectText, nah, fern,
+  dev, NUR, BEISPIEL, LISTE, FASSUNG, appLaden: async demo => { app = await appLaden(demo); return app; } };
 
 // ── Drehbuch ──
 const { SZENEN, VORHER, VORSPANN, FOLGE } = await import('./drehbuch.mjs');
-if (VORHER) await VORHER(S);
+if (VORHER) try { await VORHER(S); } catch (e) { await page.screenshot({ path: path.join(ZIEL, 'vorher-FEHLER.jpg'), type: 'jpeg', quality: 70 }); await browser.close(); srv.close(); throw e; }
 if (VORSPANN && !NUR.length) await VORSPANN(S);   // was schon dastehen soll, bevor das erste Bild aufgenommen wird
 
 // ── Aufnahme: CDP-Screencast, jedes Bild mit seinem Zeitstempel ──
@@ -201,7 +223,6 @@ cdp.on('Page.screencastFrame', async f => {
 });
 const start = async () => { if (dev) return; laeuft = true; await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 93, maxWidth: W, maxHeight: H, everyNthFrame: 1 }); };
 const stop = async () => { if (dev) return; await cdp.send('Page.stopScreencast'); laeuft = false; };
-const jetzt = () => page.evaluate(() => performance.timeOrigin + performance.now());
 
 const basis = await jetzt();
 await start();
@@ -223,6 +244,6 @@ await stop();
 const klicks = await page.evaluate(() => (window.__klicks || []).map(k => performance.timeOrigin + k));
 const marken = await page.evaluate(() => (window.__marken || []).map(m => ({ ...m, t: (performance.timeOrigin + m.t) / 1000 })));
 bilder.sort((x, y) => x.t - y.t);   // nach der Zeit des Bildes, nicht nach dem Eintreffen (siehe zeiten.mjs)
-fs.writeFileSync(path.join(ZIEL, 'zeiten.json'), JSON.stringify({ W, H, fassung: FASSUNG, bilder, ende, klicks: klicks.map(k => k / 1000), szenen, marken, beginn: basis / 1000 }, null, 1));
+fs.writeFileSync(path.join(ZIEL, 'zeiten.json'), JSON.stringify({ W, H, fassung: FASSUNG, bilder, ende, klicks: klicks.map(k => k / 1000), szenen, marken, schnitte, beginn: basis / 1000 }, null, 1));
 console.log(`${NAME}: ${bilder.length} Bilder in ${((Date.now() - beginn) / 1000).toFixed(1)} s, ${klicks.length} Klicks → ${ZIEL}`);
 await browser.close(); srv.close();

@@ -70,7 +70,7 @@ const kapitel = [{ id: 'titel', t: 0, titel: 'Titel' }];
   const u = F.marke('ueberblick'), p1 = F.marke('punkt:1');
   if (u != null) kapitel.push({ id: kennung(KAPITEL[0]), t: sek(u + RESERVE), titel: KAPITEL[0] });
   else if (p1 != null) kapitel.push({ id: kennung(KAPITEL[0]), t: sek(p1 - 0.5 + RESERVE), titel: KAPITEL[0] });
-  KAPITEL.forEach((titel, i) => { const m = i ? F.marke('kapitel:' + i) : null; if (m != null) kapitel.push({ id: kennung(titel), t: sek(m - 0.5 + RESERVE), titel }); });
+  KAPITEL.forEach((titel, i) => { const m = i ? F.marke('kapitel:' + i) : null; if (m != null) kapitel.push({ id: FILM.KENNUNGEN?.[titel] || kennung(titel), t: sek(m - 0.5 + RESERVE), titel }); });
   const e = F.marke('schluss'); if (e != null) kapitel.push({ id: 'schluss', t: sek(e + 0.7 + RESERVE), titel: 'Schluss' });
 }
 fs.writeFileSync(path.join(ROH, 'kapitel.json'), JSON.stringify(kapitel));
