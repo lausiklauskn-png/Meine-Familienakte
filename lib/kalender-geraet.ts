@@ -8,7 +8,9 @@ export const eigeneNummer = (z: { anbieter?: string; geraet?: string }) => z.anb
 let app = "familienakte";
 export const kalenderAppSetzen = (name: string) => { app = name; };
 /** Die Schwester-App, deren Einträge im selben Kalender stehen können: in der Familienakte „die Private Akte“ und umgekehrt. */
-export const andereKalenderApp = () => app === "private-akte" ? "die Familienakte" : "die Private Akte";
+export const andereKalenderApp = () => app === "private-akte" ? "die Familienakte" : app === "private-brain" ? "die Familienakte oder die Private Akte" : "die Private Akte";
+/** So heißt diese App in Meldungen, am Satzanfang. */
+export const dieseKalenderApp = () => app === "private-akte" ? "Die Private Akte" : app === "private-brain" ? "Private Brain" : "Die Familienakte";
 export const kalenderApp = () => app;
 /** So nennt sich jede App im Kalendereintrag (2.28.163). Bis dahin schrieben alle drei „Aus der Familienakte“: jede hielt die Termine der anderen für eigene und holte sie nie (Klaus 01.01.2027).
  *  Der alte Satz bleibt VORN stehen, der neue kommt dahinter: ältere Fassungen auf dem zweiten Gerät finden ihre Einträge nur an ihm, sonst trügen sie alles noch einmal ein (Fund HS-WPP).

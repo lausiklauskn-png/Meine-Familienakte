@@ -76,6 +76,12 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - **Kalender:** ein Lauf legt sein Ergebnis auf dem Stand von jetzt ab (`kalenderStandMerken`), sonst nahm das Holen dem Abgleich das Datum. Fehlt Android das Recht und wartet etwas, steht oben „Erlauben“. „Jetzt holen“ zählt Einträge der Akte von einem anderen Gerät (`woanders`); geholt werden sie nie, sie kommen über den Abgleich.
 - Nicht am Gerät, nicht der echte Server.
 
+## Geholte Termine zurückschreiben (2.28.165, Durchsicht HS-WPP 01.01.2027)
+- **⛔ Nie nur nach der Nummer schreiben:** vor jeder Änderung an einem geholten Termin im Gerätekalender nachsehen (`geholtSteht` in `lib/kalender-nummern.ts`): gleicher Kalender, gleicher Titel und gleiche Zeit wie zuletzt gesehen oder selbst geschrieben. Sonst nichts schreiben. Vorher überschrieb die App bei ausgeschaltetem „Holen“ oder außerhalb des gelesenen Zeitraums, was inzwischen unter der Nummer stand, oder legte einen zweiten Termin an.
+- Gemeldet wird es einmal (`kalenderQuelle.gesagt` = Stand des Eintrags), auf der Kalenderkarte steht es, solange es so ist (`nurHier` im Plan). Das nächste Holen dieses Termins nimmt den Vermerk weg.
+- `FamilienakteKalenderPlugin`: ein geholter Termin, den es nicht mehr gibt, wird nie neu angelegt (`FA_KALENDER_WEG`). Andere Apps ziehen den Baustein nach.
+- Probe `tests/ui/kalender-fremd-165.test.mjs` (`GEGEN=1`), Rechnung in `scripts/run-kalender-nummern-tests.mjs`. Nicht am Gerät.
+
 ## Geräte verbinden mit QR-Code (2.28.164, Klaus 01.01.2027)
 - **Kein zweiter Code:** hat ein drittes Gerät schon einen Code für die Briefe (`codeBei`), das gebende aber nicht, bietet es „alles“ nicht an und nennt das dritte (Fund HS-GELD; `GEGEN=3`). Das Lebenszeichen `da` im Heft (höchstens einmal am Tag, Kern der Privaten Akte) hält auch Geräte frisch, an denen nur gelesen wird.
 - **Löschen bei Google und Outlook (2.28.164):** vorher nachsehen; gelöscht wird nur, was die App selbst eingetragen hat (`unserEintrag`: eigener Satz oder Merkmal am Eintrag). Sonst bleibt der Eintrag, nur die Verbindung fällt weg. Gegenprobe `GEGEN=loeschen` in `tests/ui/kalender.test.mjs`. Outlook ist nur gerechnet, nicht gegen einen Dienst geprüft (noch nicht eingerichtet).

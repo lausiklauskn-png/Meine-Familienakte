@@ -115,7 +115,7 @@ export type KalenderZuordnung = {
  *  Felder in der Akte beim letzten Einlesen; weichen sie ab, hat die jeweilige Seite geändert. */
 export type KalenderQuelle = { anbieter: KalenderAnbieter; kalenderId: string; eintragId: string; stand: string; standLokal: string; am: string; kalenderName?: string | null;
   /** 2.28.137: Titel und Zeit, wie die Akte sie zuletzt hinausgeschrieben hat (`zeitStand`) – kommt genau das zurück, ist es keine fremde Änderung. */
-  geschrieben?: string; /** wie bei der Zuordnung */ geraet?: string };
+  geschrieben?: string; /** 2.28.165: für diesen Stand des Eintrags wurde schon gesagt, dass im Kalender etwas anderes steht und nichts geschrieben wird. Das nächste Holen nimmt es weg. */ gesagt?: string; /** wie bei der Zuordnung */ geraet?: string };
 
 export type KalenderFelder = {
   dueTime?: string;
@@ -287,7 +287,7 @@ export type AbgleichSchritt =
   | { art: "anlegen"; recordId: string; kalenderId: string; eintrag: KalenderEintrag }
   | { art: "aendern"; recordId: string; kalenderId: string; eintrag: KalenderEintrag; zuordnung: KalenderZuordnung }
   | { art: "entfernen"; recordId: string; kalenderId: string; zuordnung: KalenderZuordnung }
-  | { art: "gleich"; recordId: string; kalenderId: string };
+  | { art: "gleich"; recordId: string; kalenderId: string; /** 2.28.165: dort steht etwas anderes, darum blieb die Änderung nur hier (Titel des Termins) */ nurHier?: string };
 
 /** Kalender eines Eintrags: eigene Wahl beim verbundenen Anbieter, sonst der aus den Einstellungen. */
 export function zielKalenderId(record: FamilyRecordUnion, ziel: { anbieter: KalenderAnbieter; kalenderId: string }) {
@@ -315,8 +315,8 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
       const eintrag = lokal !== quelle.standLokal && soll(record) ? kalenderEintrag(record, { vorgabe: opt.vorgabe, relations: opt.relations, records, geschuetzt: opt.geschuetzt?.(record) }) : null;
       // Schon hinausgeschrieben (die Zuordnung trägt den Stand dieses Eintrags): nicht noch einmal. standLokal ändert sich erst
       // beim nächsten Einlesen – ohne diese Prüfung schrieb der Abgleich denselben Termin endlos in Kalender und Register.
-      if (eintrag && zuordnung && zuordnung.stand !== eintrag.stand) plan.push({ art: "aendern", recordId: record.id, kalenderId: quelle.kalenderId, eintrag: { ...eintrag, quelle: true, ...(gueltigeUhrzeit(felder.dueTime) ? {} : { ganztags: ganzeTage(record.data as KalenderFelder & { dueAt?: string }) }) }, zuordnung });
-      else plan.push({ art: "gleich", recordId: record.id, kalenderId: quelle.kalenderId });
+      if (eintrag && zuordnung && zuordnung.stand !== eintrag.stand && quelle.gesagt !== eintrag.stand) plan.push({ art: "aendern", recordId: record.id, kalenderId: quelle.kalenderId, eintrag: { ...eintrag, quelle: true, ...(gueltigeUhrzeit(felder.dueTime) ? {} : { ganztags: ganzeTage(record.data as KalenderFelder & { dueAt?: string }) }) }, zuordnung });
+      else plan.push({ art: "gleich", recordId: record.id, kalenderId: quelle.kalenderId, ...(eintrag && quelle.gesagt === eintrag.stand ? { nurHier: eintrag.titel } : {}) });
       continue;
     }
     // Auf einem anderen Gerät aus dessen Kalender geholt: er steht dort schon. Hier nie als neuer Eintrag anlegen; findet ihn das Holen hier, bekommt er seine Nummer.

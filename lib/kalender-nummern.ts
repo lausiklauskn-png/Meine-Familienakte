@@ -6,7 +6,7 @@
  *  - Nummern ohne oder mit fremdem Vermerk (ältere Fassung, eingelesene Sicherung) gelten erst, wenn der Eintrag im Kalender wirklich dieser Termin ist (`nummernKlaeren`), sonst fallen sie weg. Der Kalender wird dabei nie geändert.
  * Google, Microsoft und Kalenderdatei haben Kennungen, die überall gelten; für sie ändert sich nichts. Reine Rechnung ohne Netz und Speicher.
  */
-import { lokalStand } from "./kalender-einlesen.ts";
+import { fremdStand, lokalStand, zeitStand } from "./kalender-einlesen.ts";
 import { fristKennungen, istTermin, kalenderEintrag, kalenderFelder, kennungAus, soll, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
 import { eigeneNummer, eigenOderAlt, geraetFuerNummern, mitVermerk } from "./kalender-geraet.ts";
 import type { FamilyRecordUnion } from "./family-data-model.ts";
@@ -67,6 +67,12 @@ function geholtIstDieser(r: FamilyRecordUnion, q: KalenderQuelle, e: ImKalender 
 function eigenerIstDieser(r: FamilyRecordUnion, z: KalenderZuordnung, e: ImKalender | undefined): boolean {
   if (!e || e.kalenderId !== z.kalenderId || !eigenOderAlt(e.beschreibung)) return false; const k = kennungAus(e.beschreibung); if (k) return fristKennungen(r).includes(k);
   const soll = kalenderEintrag(r); return !!soll && kern(e.titel) === kern(soll.titel) && Date.parse(e.beginn) === Date.parse(soll.beginn);
+}
+/** Steht unter der Nummer noch genau der Termin, den die App geholt (oder zuletzt selbst geschrieben) hat? Nur dann darf sie ihn ändern (2.28.165, Fund HS-WPP 01.01.2027: geprüft wurde nur die Nummer. Ist „Holen“ aus oder liegt der Termin
+ *  außerhalb des gelesenen Zeitraums, überschrieb die App eine Änderung im Kalender, und nach einem neu eingerichteten Konto einen ganz anderen Termin). Bei einer Folge der Serie prüft das Plugin Serie und Beginn selbst. */
+export function geholtSteht(q: KalenderQuelle, e: ImKalender | undefined): boolean {
+  if (!e || e.kalenderId !== q.kalenderId) return false; if (q.eintragId.includes("#")) return true;
+  const t = { eintragId: q.eintragId, kalenderId: e.kalenderId, titel: e.titel, beginn: e.beginn, ende: e.ende, ganztags: e.ganztags }; return [t, ...(t.ende ? [] : [{ ...t, ende: t.beginn }])].some((x) => fremdStand(x) === q.stand || (!!q.geschrieben && zeitStand(x) === q.geschrieben));
 }
 /** Prüft ungeklärte Nummern gegen den Kalender dieses Geräts und trägt sie als eigene ein oder nimmt sie weg. Ändert `records`; gibt an, was geschah. `kalender` = Kalender dieses Geräts (id, name). */
 export function nummernKlaeren(records: FamilyRecordUnion[], da: Map<string, ImKalender>, kalender: Array<{ id: string; name: string }>): { eigen: number; weg: Array<{ id: string; eintragId: string }>; wieder: string[] } {

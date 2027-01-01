@@ -14,6 +14,7 @@ const geraet = `(() => {
     zustand: async () => ({ erlaubt: true }), erlauben: async () => ({ erlaubt: true }), entfernen: async () => ({ entfernt: true }),
     kalender: async () => ({ kalender: [{ id: "3", name: "Familie", konto: "Mein Gerät", haupt: true }] }),
     lesen: async () => { const g = mem().geaendert; return { termine: [...basis.map((b) => { const id = "12#" + b, x = g[id] || {}; return { eintragId: id, titel: x.titel || "Turnen", beginn: x.beginn || b, ende: x.ende || b + 3600000, ganztags: false }; }), { eintragId: "40", titel: g["40"]?.titel || "Zahnarzt", beginn: g["40"]?.beginn || basis[3] + 7200000, ende: g["40"]?.ende || basis[3] + 9000000, ganztags: false }] }; },
+    nachsehen: async ({ nummern }) => { const { termine } = await window.Capacitor.Plugins.FamilienakteKalender.lesen(); return { termine: nummern.flatMap((nummer) => termine.filter((x) => x.eintragId === nummer).map((x) => ({ ...x, nummer, kalenderId: "3" }))) }; }, // wie das Plugin seit 2.28.157
     schreiben: async (a) => { const m = mem(); m.geschrieben.push(a); if (a.eintragId) m.geaendert[a.eintragId] = a; merk(m); return { eintragId: a.eintragId || "99" }; },
   };
   if (localStorage.getItem("probe-verbunden")) localStorage.setItem("familienakte-kalender-v1", localStorage.getItem("familienakte-kalender-v1") || JSON.stringify({ anbieter: "geraet", kalenderId: "3", kalenderName: "Familie", erinnerungen: ["1d"], einlesen: { an: true, kalender: [{ id: "3", name: "Familie" }], staende: {} } }));

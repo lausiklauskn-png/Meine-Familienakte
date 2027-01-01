@@ -6,7 +6,7 @@ import { geraetEreignis, googleEreignis, graphEreignis, type KalenderAnbieter, t
 import type { FremdTermin } from "../lib/kalender-einlesen";
 import type { ImKalender } from "../lib/kalender-nummern";
 import { FARBEN } from "../lib/kalender-ansicht";
-import { kalenderApp, unserEintrag } from "../lib/kalender-geraet";
+import { dieseKalenderApp, unserEintrag } from "../lib/kalender-geraet";
 
 export type KalenderInfo = { id: string; name: string; konto?: string; haupt?: boolean };
 export type AnbieterZustand = { bereit: true } | { bereit: false; grund: string; art: "einrichtung" | "plattform" | "internet" };
@@ -35,9 +35,10 @@ export class KalenderFehler extends Error {
   constructor(public code: string, text: string) { super(text); }
 }
 const fehlerText: Record<string, string> = {
-  get FA_KALENDER_KEIN_RECHT() { return `${kalenderApp() === "private-akte" ? "Die Private Akte" : "Die Familienakte"} darf den Kalender nicht benutzen. In den Android-Einstellungen bei der App „Kalender“ erlauben.`; },
+  get FA_KALENDER_KEIN_RECHT() { return `${dieseKalenderApp()} darf den Kalender nicht benutzen. In den Android-Einstellungen bei der App „Kalender“ erlauben.`; },
   FA_KALENDER_LESEN: "Die Kalender auf dem Gerät konnten nicht gelesen werden.",
   FA_KALENDER_SERIE: "Dieser Termin gehört zu einer Serie. Bitte die einzelne Folge in der Kalender-App ändern.",
+  FA_KALENDER_WEG: "Im Kalender gibt es den Termin nicht mehr. Deine Änderung gilt nur hier, im Kalender wurde nichts geändert.",
   FA_KALENDER_SCHREIBEN: "Der Termin konnte nicht in den Kalender geschrieben werden.",
   KALENDER_ZEIT_ABGELAUFEN: "Die Anmeldung wurde nicht innerhalb von 5 Minuten abgeschlossen.",
   KALENDER_ABGELEHNT: "Die Anmeldung wurde abgelehnt oder abgebrochen.",
@@ -214,7 +215,7 @@ async function anmelden(art: "google" | "microsoft", erneut = false, scopeUeber?
   if (art === "google") {
     const url = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: k.googleWeb, redirect_uri: ziel, response_type: "token", scope, state, include_granted_scopes: "true", ...(erneut ? {} : { prompt: "select_account" }) })}`;
     const fenster = fensterOeffnen(url);
-    if (!fenster) throw new KalenderFehler("popup", "Das Anmeldefenster wurde blockiert. Bitte Pop-ups für die Familienakte erlauben.");
+    if (!fenster) throw new KalenderFehler("popup", "Das Anmeldefenster wurde blockiert. Bitte Pop-ups für diese App erlauben.");
     const n = await warteAufRueckkehr(state, fenster);
     if (!n.accessToken) throw new KalenderFehler("KALENDER_ABGELEHNT", fehlerText.KALENDER_ABGELEHNT);
     return { token: n.accessToken, bis: Date.now() + (Number(n.expiresIn) || 3600) * 1000 - 60000 };
@@ -222,7 +223,7 @@ async function anmelden(art: "google" | "microsoft", erneut = false, scopeUeber?
   const { verifier, challenge } = await pkce();
   const url = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?${new URLSearchParams({ client_id: k.microsoft, redirect_uri: ziel, response_type: "code", response_mode: "query", scope, state, code_challenge: challenge, code_challenge_method: "S256", ...(erneut ? {} : { prompt: "select_account" }) })}`;
   const fenster = fensterOeffnen(url);
-  if (!fenster) throw new KalenderFehler("popup", "Das Anmeldefenster wurde blockiert. Bitte Pop-ups für die Familienakte erlauben.");
+  if (!fenster) throw new KalenderFehler("popup", "Das Anmeldefenster wurde blockiert. Bitte Pop-ups für diese App erlauben.");
   const n = await warteAufRueckkehr(state, fenster);
   if (!n.code) throw new KalenderFehler("KALENDER_ABGELEHNT", fehlerText.KALENDER_ABGELEHNT);
   const antwort = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: k.microsoft, grant_type: "authorization_code", code: n.code, redirect_uri: ziel, code_verifier: verifier, scope }) });

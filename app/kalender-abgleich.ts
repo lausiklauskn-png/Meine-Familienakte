@@ -9,7 +9,7 @@ import { dateiAusgeben } from "./dateiausgabe";
 import { kalenderNummernPruefen, readLocalVaultData, registerRettung, updateLocalScheduleKalender } from "./local-vault";
 import { kalenderGeraetSetzen } from "../lib/kalender-geraet";
 import { geraetKennung } from "./laufwerk";
-import { ueberzaehlige, wartetNoch, type Ueberzaehlig } from "../lib/kalender-nummern";
+import { geholtSteht, ueberzaehlige, wartetNoch, type Ueberzaehlig } from "../lib/kalender-nummern";
 
 if (typeof window !== "undefined") kalenderGeraetSetzen(geraetKennung().id);
 /** Vor jedem Lauf: welches Gerät ist dieses, und stimmen die Nummern im Kalender? Schlägt das Nachsehen fehl, läuft gar nichts. Gibt an, ob sich im Verzeichnis etwas geändert hat. */
@@ -95,6 +95,12 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
       // Steht der eigene Eintrag nicht mehr da (ein anderes Gerät hat ihn ersetzt), zuerst den dieser Frist suchen, sonst entstünde ein zweiter
       let nummer = schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined;
       if (nummer && !schritt.eintrag.quelle && einst.anbieter === "geraet" && anbieter.nachsehen && !(globalThis as { __toteNummerAlt?: boolean }).__toteNummerAlt && !(await anbieter.nachsehen([nummer])).has(nummer)) { nummer = (await anbieter.finden?.(schritt.kalenderId, schritt.eintrag) || []).find((t) => !vergeben.has(t.eintragId))?.eintragId; if (nummer) vergeben.add(nummer); }
+      // Ein geholter Termin gehört dem Nutzer: geändert wird er nur, wenn dort noch steht, was die App zuletzt sah (lib/kalender-nummern.ts geholtSteht). Sonst bleibt der Kalender, wie er ist, und es steht einmal da.
+      const q = schritt.eintrag.quelle ? kalenderFelder(records.find((r) => r.id === schritt.recordId)!).kalenderQuelle : null;
+      if (q && einst.anbieter === "geraet" && anbieter.nachsehen && !(globalThis as { __nurNummerAlt?: boolean }).__nurNummerAlt /* nur Gegenprobe */) {
+        const dort = (await anbieter.nachsehen([q.eintragId])).get(q.eintragId);
+        if (!geholtSteht(q, dort)) { ergebnis.fehler.push(`„${schritt.eintrag.titel}“: ${dort ? "Im Kalender steht der Termin inzwischen anders" : "Im Kalender gibt es den Termin nicht mehr"}. Deine Änderung gilt nur hier, im Kalender wurde nichts geändert.${dort ? " „Jetzt holen“ zeigt beide zum Entscheiden." : ""}`); aenderungen.push({ id: schritt.recordId, gesagt: schritt.eintrag.stand }); continue; }
+      }
       const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, nummer);
       aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, ...(schritt.eintrag.quelle ? {} : { satz: schritt.eintrag.satz }), am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;
@@ -104,7 +110,9 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
     }
   }
   if (aenderungen.length) await updateLocalScheduleKalender(handle, aenderungen);
-  kalenderStandMerken(einst, (e) => ({ ...e, letzterAbgleich: am, letzterFehler: ergebnis.fehler[0] || null }));
+  // Gemeldet wird es einmal; auf der Karte steht es, solange es so ist.
+  const nurHier = plan.flatMap((s) => s.art === "gleich" && s.nurHier ? [`„${s.nurHier}“`] : []);
+  kalenderStandMerken(einst, (e) => ({ ...e, letzterAbgleich: am, letzterFehler: ergebnis.fehler[0] || (nurHier.length ? `${nurHier.slice(0, 3).join(", ")}${nurHier.length > 3 ? " …" : ""}: Im Kalender steht es anders oder gar nicht mehr. Deine Änderung gilt nur hier.` : null) }));
   return ergebnis;
 }
 
