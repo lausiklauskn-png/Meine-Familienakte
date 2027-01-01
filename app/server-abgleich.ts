@@ -77,7 +77,7 @@ const internetAus = () => { const p = (globalThis as unknown as { PBNetwork?: { 
 export const mobileDaten = () => { const c = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection; return !!c && !(globalThis as { __mobilAlt?: boolean }).__mobilAlt /* nur Gegenprobe */ && (c.type === "cellular" || c.saveData === true); };
 /** Der Treffpunkt zweier Geräte (QR-Code, lib/verbinden-qr.ts): derselbe Server, ohne Fach. */
 export async function treffpunktRuf(server: string, pfad: string, o: { method?: string; json?: unknown; ausweis?: string }): Promise<Response> {
-  if (internetAus()) throw new Satz("Das Internet ist in der App ausgeschaltet.", "netz"); const ort = (globalThis as { __paAbgleichServer?: string }).__paAbgleichServer || server || SERVER;
+  if (internetAus()) throw new Satz("Das Internet ist in der App ausgeschaltet. Schalte es oben im Kopf ein, dann noch einmal.", "aus"); const ort = (globalThis as { __paAbgleichServer?: string }).__paAbgleichServer || server || SERVER;
   return fetch(`${ort}/api/briefkasten${pfad}`, { method: o.method || "GET", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(30_000), headers: { ...(o.ausweis ? { "x-gast": o.ausweis } : {}), ...(o.json ? { "content-type": "application/json" } : {}) }, body: o.json ? JSON.stringify(o.json) : undefined });
 }
 async function ruf(b: { server: string }, pfad: string, o: { method?: string; json?: unknown; bytes?: Uint8Array; token: string; stand?: number }): Promise<Response> {
