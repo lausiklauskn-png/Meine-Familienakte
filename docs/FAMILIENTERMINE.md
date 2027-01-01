@@ -1,7 +1,7 @@
 # Familientermine (Entwurf 3, 01.01.2027, nach den Funden der Notizblock-Bausitzung)
 
 Klaus 01.01.2027: „wenn ich unterwegs bin und nur den Notizblock benutze und mit jemandem einen Termin absprechen möchte … dass meine Familie auch sieht, welchen Termin ich gerade abgemacht habe und den sozusagen bestätigt oder zurückruft“.
-Gilt für Familienakte, Private Akte und Notizblock. Der Rechenkern steht (`lib/familientermine.ts`, `scripts/run-familientermine-tests.mjs`), Anzeige und Netz noch nicht. Klaus 01.01.2027: „Ja, bau es mit dem Haken Familie“, und: nur wer die Zugangsdaten hat, soll Zugriff haben, die Termine bleiben in der Familiengruppe.
+Gilt für Familienakte, Private Akte und Notizblock. Der Rechenkern steht (`lib/familientermine.ts`), der Netzteil auch (`lib/familiengruppe.ts`: Schlüssel, Fach, Zettel holen und hinlegen, Weg zur geltenden Gruppe; am echten Briefkasten geprüft). Anzeige und Speicher noch nicht. Klaus 01.01.2027: „Ja, bau es mit dem Haken Familie“, und: nur wer die Zugangsdaten hat, soll Zugriff haben, die Termine bleiben in der Familiengruppe.
 
 ## Was man sieht
 - Am Termin ein Haken **„Familie“** (ab Werk aus). Nur was ihn trägt, geht hinaus. Ein privater Termin nie.
@@ -45,6 +45,7 @@ Was gilt, rechnet allein `lib/familientermine.ts`; die Regeln stehen dort oben. 
 
 ## Grenzen der ersten Fassung (benannt, auch hinter ⓘ)
 - **Fremde Familientermine stehen nur in den Apps, nie im Kalender des Geräts.** Sonst stünde derselbe Termin in einem gemeinsamen Google-Kalender zweimal, und ältere Fassungen holten ihn als neuen Termin zurück. Der eigene Termin geht wie bisher in den eigenen Kalender. Kommt das später, steht vorher fest: die Kennung nur aus der `uid`, auch am Eintrag dessen, der ihn angelegt hat, und der Satz, an dem alle Apps ihn erkennen.
+- Das Fach der Gruppe hängt auf dem Server am Portemonnaie dessen, der sie begonnen hat. Beendet er sein Portemonnaie **für alle**, endet auch die Gruppe (Server: „beendet“). Die Termine bleiben auf jedem Gerät; die App sagt es und bietet an, eine neue zu beginnen.
 - Fremde Termine erinnern nicht. „Passt nicht“ nach „Passt“ ändert nur die Antwort.
 - Serien haben keinen Haken „Familie“; ein einzelner Termin daraus schon, wenn er für sich steht.
 - Ein fremder Familientermin wird kein eigener Eintrag und reist nicht mit den Briefen.
