@@ -42,8 +42,8 @@ export async function familieStand(h: FileSystemDirectoryHandle, records: Family
 /** Merkt sich das verlassene Fach; das neue zählt nicht mehr als verlassen. */
 const weggelegt = (x: Speicher, alt?: string, neu?: string) => [...new Set([...x.ersetzt, ...(alt ? [alt] : [])])].filter((f) => f !== neu).slice(-50);
 /** Die Gruppe im gemeinsamen Portemonnaie-Heft. Namen kommen nur dazu, nie weg: schriebe jedes Gerät seine eigene Liste, überschrieben sich zwei endlos (Fund HS-Notizblock, 01.01.2027). Eine andere Gruppe ersetzt es nur im Augenblick des eigenen Wechsels (`gewechselt`), nicht in jeder Runde: sonst schrieben zwei gegenläufig gewechselte Geräte ebenso hin und her. */
-const insHeft = async (k: string, gewechselt = false) => { const s = await lesen(k), z = zugang.jetzt; if (!s.heft || !s.gruppe || !z) return; const [mein, dort] = await Promise.all([gruppeLesen(s.gruppe), z.familieLesen().then(gruppeLesen)]); if (!mein) return;
-  if (!dort || dort.fach !== mein.fach) { if (!dort || (gewechselt && s.ersetzt.includes(dort.fach))) await z.familieSetzen(s.gruppe); return; }
+const insHeft = async (k: string, gewechselt = false) => { const s = await lesen(k), z = zugang.jetzt; if (!s.gruppe || !z) return; const [mein, dort] = await Promise.all([gruppeLesen(s.gruppe), z.familieLesen().then(gruppeLesen)]); if (!mein) return;
+  if (!dort || dort.fach !== mein.fach) { if (s.heft && (!dort || (gewechselt && s.ersetzt.includes(dort.fach)))) await z.familieSetzen(s.gruppe); return; }
   const neu = (da: Person[], von: Person[]) => von.some((p) => !da.some((q) => q.pid === p.pid)); if (neu(dort.leute, mein.leute)) await z.familieSetzen(gruppeText({ ...dort, leute: leuteDazu(dort.leute, mein.leute) }));
   if (neu(mein.leute, dort.leute)) await aendern(k, (x) => x.fach === mein.fach ? { ...x, gruppe: gruppeText({ ...mein, leute: leuteDazu(mein.leute, dort.leute) }) } : x); };
 /** Eine neue Gruppe. `heft`: alle, die das Portemonnaie teilen, gehören dazu (ausdrücklich gefragt); sonst kommt man nur per QR-Code dazu. */
