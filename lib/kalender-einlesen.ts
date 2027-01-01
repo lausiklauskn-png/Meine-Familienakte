@@ -8,7 +8,7 @@
  *    beim Einlesen übersprungen – sie kommen ja aus der Akte.
  *  Reine Rechnung ohne Netz und ohne Dateizugriff. */
 import type { FamilyRecordUnion } from "./family-data-model.ts";
-import { fristKennungen, geholterTermin, istTermin, kalenderFelder, kennungAus, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
+import { fristKennungen, geholterTermin, istTermin, STANDARD_UHRZEIT, kalenderFelder, kennungAus, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
 import { herkunft, mitVermerk } from "./kalender-geraet.ts";
 import { lebenderTermin, schonDa, terminSchluessel } from "./kalender-doppelte.ts";
 import { erledigtTreffer, type ErledigtMerker } from "./kalender-erledigt.ts";
@@ -164,14 +164,18 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
       // 2.28.157: archiviert heißt „im Kalender gelöscht“. Steht er hier noch im Kalender und fehlt nur seine Nummer, hat ihn ein anderes Gerät unter einer fremden Nummer nicht gefunden: er gilt wieder.
       const lebt = s && !(globalThis as { __nummernAlt?: boolean }).__nummernAlt ? ohneVersetzte.find((r) => r.status === "archiviert" && !geloescht(r) && geholterTermin(r) && !kalenderFelder(r).kalenderQuelle && terminSchluessel(lokaleFelder(r).title, lokaleFelder(r).dueAt, lokaleFelder(r).dueTime) === s) : undefined;
       if (lebt && !ohneVersetzte.some((r) => lebenderTermin(r) && terminSchluessel(lokaleFelder(r).title, lokaleFelder(r).dueAt, lokaleFelder(r).dueTime) === s)) { plan.push({ art: "doppelt", recordId: lebt.id, termin: t, felder }); continue; }
-      const fertig = erledigtTreffer(ohneVersetzte, optionen.erledigt?.filter((m) => !versetzt.has(m.id)), anbieter, t, felder, optionen);
+      // Eintrag einer Schwester-App (2.28.163): eine Frist ohne Uhrzeit steht im Kalender um 9 Uhr, hier aber ohne
+      const schwester = herkunft(t.beschreibung) === "andere" && !(globalThis as { __schwesterAlt?: boolean }).__schwesterAlt /* nur Gegenprobe */, ohneZeit = schwester && felder.dueTime === STANDARD_UHRZEIT ? { ...felder, dueTime: null } : null, merker = optionen.erledigt?.filter((m) => !versetzt.has(m.id));
+      const fertig = erledigtTreffer(ohneVersetzte, merker, anbieter, t, felder, optionen) || (ohneZeit && erledigtTreffer(ohneVersetzte, merker, anbieter, t, ohneZeit, optionen));
       if (fertig) { plan.push({ art: "erledigt", recordId: fertig.recordId, termin: t, felder }); continue; }
-      const vorhanden = schonDa(ohneVersetzte, felder.title, felder.dueAt, felder.dueTime);
+      const vorhanden = schonDa(ohneVersetzte, felder.title, felder.dueAt, felder.dueTime) || (ohneZeit && schonDa(ohneVersetzte, felder.title, felder.dueAt, null));
       // vergangene Folge einer Serie (2.28.137) und seit 2.28.143 jeder vergangene Termin (bis zum letzten Tag gerechnet): nicht nachträglich als offen anlegen
       if (!vorhanden && (vergangenesAlt() ? !serieAlt() && folgeBasis(t.eintragId) && felder.dueAt < heute : (felder.bisTag || felder.dueAt) < heute)) continue;
       // Derselbe Termin steht in beiden Akten, jede mit eigenem Eintrag (2.28.163): der hiesige bleibt der eigene. Bekäme er den fremden als Herkunft, gingen Änderungen und „erledigt“ nie mehr in den Kalender.
       const hatEigenen = !(globalThis as { __doppeltAlt?: boolean }).__doppeltAlt /* nur Gegenprobe */ && vorhanden && records.some((r) => r.id === vorhanden && !kalenderFelder(r).kalenderQuelle && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId !== t.eintragId));
-      if (hatEigenen) { plan.push({ art: "gleich", recordId: vorhanden! }); continue; }
+      // … und auch ohne eigenen Eintrag nie den der Schwester-App: hakte sie ihn ab, wäre die eigene Frist archiviert. Nur ein Termin, der selbst aus dem Kalender kam, bekommt hier seine Nummer.
+      const eigeneFrist = schwester && vorhanden && ohneVersetzte.some((r) => r.id === vorhanden && !kalenderFelder(r).kalenderQuelle && !geholterTermin(r));
+      if (hatEigenen || eigeneFrist) { plan.push({ art: "gleich", recordId: vorhanden! }); continue; }
       if (vorhanden) { plan.push({ art: "doppelt", recordId: vorhanden, termin: t, felder }); continue; }
       if (s && geplant.has(s)) { plan.push({ art: "doppelt", recordId: null, termin: t, felder }); continue; }
       if (s) geplant.add(s);

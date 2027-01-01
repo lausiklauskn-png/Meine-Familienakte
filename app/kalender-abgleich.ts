@@ -96,7 +96,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
       let nummer = schritt.art === "aendern" ? schritt.zuordnung.eintragId : undefined;
       if (nummer && !schritt.eintrag.quelle && einst.anbieter === "geraet" && anbieter.nachsehen && !(globalThis as { __toteNummerAlt?: boolean }).__toteNummerAlt && !(await anbieter.nachsehen([nummer])).has(nummer)) { nummer = (await anbieter.finden?.(schritt.kalenderId, schritt.eintrag) || []).find((t) => !vergeben.has(t.eintragId))?.eintragId; if (nummer) vergeben.add(nummer); }
       const eintragId = await anbieter.schreiben(schritt.kalenderId, schritt.eintrag, nummer);
-      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
+      aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, ...(schritt.eintrag.quelle ? {} : { satz: schritt.eintrag.satz }), am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;
     } catch (grund) {
       ergebnis.fehler.push(`${schritt.recordId}: ${grund instanceof Error ? grund.message : String(grund)}`);

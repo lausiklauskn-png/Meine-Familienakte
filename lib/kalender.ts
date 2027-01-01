@@ -6,7 +6,7 @@
 // ein neutraler Titel („Frist“) bleibt als ausdrückliche Wahl (opt.geschuetzt) möglich, wird aber nicht mehr selbst gesetzt.
 import { datumText } from "./datum-format.ts";
 import { erkanntStand } from "./fristen-sicher.ts";
-import { eigeneNummer, herkunftSatz, kalenderApp } from "./kalender-geraet.ts";
+import { ALT, eigeneNummer, herkunftSatz, kalenderApp } from "./kalender-geraet.ts";
 import { eigeneKennung, uidVon } from "./kennungen.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
 import { isSensitiveHealthText } from "./family-privacy.ts";
@@ -104,6 +104,8 @@ export type KalenderZuordnung = {
   eintragId: string;
   /** Fingerabdruck des zuletzt geschriebenen Inhalts; ändert er sich, wird der Eintrag aktualisiert. */
   stand: string;
+  /** Der Herkunftssatz, der dort steht (2.28.163); fehlt er, hat eine ältere Fassung geschrieben */
+  satz?: string;
   am: string;
   /** Nur Gerätekalender: das Gerät, das diese Nummer vergab (lib/kalender-nummern.ts). */
   geraet?: string;
@@ -139,6 +141,7 @@ export type KalenderEintrag = {
   kennungen?: string[];
   titel: string;
   beschreibung: string;
+  satz: string;
   /** Beginn und Ende als UTC-Zeitpunkt (ISO). */
   beginn: string;
   ende: string;
@@ -241,12 +244,13 @@ export function kalenderEintrag(record: FamilyRecordUnion, opt: EintragOptionen 
   const art = record.recordType === "deadline" ? "Frist" : "Aufgabe";
   const titel = geschuetzt ? art : (record.data.title || art).trim().slice(0, 200);
   const kennungen = opt.mitKennung ? fristKennungen(record) : undefined;
-  const beschreibung = `${geschuetzt ? `${herkunftSatz()}. Einzelheiten nur in der App.` : `${herkunftSatz()} (${record.id}).`}${kennungen ? ` Kennung ${kennungen[0]}` : ""}`;
+  const alt = `${geschuetzt ? `${ALT}. Einzelheiten nur in der App.` : `${ALT} (${record.id}).`}${kennungen ? ` Kennung ${kennungen[0]}` : ""}`, satz = herkunftSatz(), beschreibung = satz === ALT ? alt : `${alt}${kennungen ? "." : ""} ${satz}`;
   const wahl = Array.isArray(felder.erinnerungen) ? erinnerungenOrdnen(felder.erinnerungen) : (opt.vorgabe || ERINNERUNG_VORGABE);
   const erinnerungen = erinnerungsMinuten(wahl, uhrzeit, verknuepfteErinnerungen(record, beginn, opt.records, opt.relations), beginn);
-  const inhalt = { titel, beschreibung, beginn: beginn.toISOString(), ende: ende.toISOString(), erinnerungen };
+  // `stand` rechnet weiter mit dem alten Satz: er wandert mit dem Abgleich der Geräte, und eine ältere Fassung schriebe den Eintrag sonst im Wechsel mit dieser endlos neu. Ob der neue Satz schon dort steht, sagt `satz`.
+  const inhalt = { titel, beschreibung: alt, beginn: beginn.toISOString(), ende: ende.toISOString(), erinnerungen };
   const updated = Date.parse(record.updatedAt);
-  return { recordId: record.id, uid: kalenderUid(record), ...(kennungen ? { kennungen } : {}), ...inhalt, geschuetzt, sequenz: Number.isFinite(updated) ? Math.floor(updated / 1000) % 2147483647 : 0, stand: kurzHash(JSON.stringify(inhalt)) };
+  return { recordId: record.id, uid: kalenderUid(record), ...(kennungen ? { kennungen } : {}), ...inhalt, beschreibung, satz, geschuetzt, sequenz: Number.isFinite(updated) ? Math.floor(updated / 1000) % 2147483647 : 0, stand: kurzHash(JSON.stringify(inhalt)) };
 }
 
 /** Alle Erinnerungen einer Aufgabe/Frist mit Zeitpunkt (Detailansicht, Vorschau A): eigene, sonst die Vorgabe; früheste zuerst. */
@@ -320,7 +324,7 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
     // Gewechselter Kalender beim selben Anbieter: im alten entfernen, im neuen anlegen (nicht doppelt stehen lassen).
     for (const alt of beimAnbieter) if (alt.kalenderId !== kalenderId) plan.push({ art: "entfernen", recordId: record.id, kalenderId: alt.kalenderId, zuordnung: alt });
     if (eintrag && !zuordnung) plan.push({ art: "anlegen", recordId: record.id, kalenderId, eintrag });
-    else if (eintrag && zuordnung && zuordnung.stand !== eintrag.stand) plan.push({ art: "aendern", recordId: record.id, kalenderId, eintrag, zuordnung });
+    else if (eintrag && zuordnung && (zuordnung.stand !== eintrag.stand || (zuordnung.satz || ALT) !== eintrag.satz)) plan.push({ art: "aendern", recordId: record.id, kalenderId, eintrag, zuordnung });
     else if (!eintrag && zuordnung) plan.push({ art: "entfernen", recordId: record.id, kalenderId, zuordnung });
     else if (eintrag) plan.push({ art: "gleich", recordId: record.id, kalenderId });
   }

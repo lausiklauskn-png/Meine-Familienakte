@@ -12,7 +12,7 @@ import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 import { doppelteTermine } from "../lib/kalender-doppelte";
 import { andereKalenderApp } from "../lib/kalender-geraet";
 import { erkanntStand } from "../lib/fristen-sicher";
-import { einlesenAusfuehren, fragenAbtrennen, einlesenVorbereiten, einleseText, exklusiv, type EinleseVorschau } from "./kalender-einlesen";
+import { einlesenAusfuehren, fragenAbtrennen, einlesenVorbereiten, gelesenMerken, einleseText, exklusiv, type EinleseVorschau } from "./kalender-einlesen";
 import { einleseGeaendert } from "../lib/kalender-einlesen";
 import { X } from "lucide-react";
 import { readLocalVaultData, updateLocalScheduleKalender } from "./local-vault";
@@ -62,6 +62,7 @@ export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Pro
       if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); if (t.rest.schritte.length) await einlesenAusfuehren(vaultHandle, einst, t.rest); kalenderFragenOeffnen(t.fragen); geholt = ` ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? "" : "e"} hier und im Kalender geändert – bitte entscheiden.`; }
       else if (v.schritte.length) { const z = await einlesenAusfuehren(vaultHandle, einst, v); geholt = ` Geholt: ${einleseText(z)}`; }
       else if (v.fehler.length) return { text: `Kalender holen: ${v.fehler[0]}`, fehler: true };
+      else gelesenMerken(einst, v);
     }
     if (r.fehler.length) return { text: `Kalender: ${r.fehler[0]}`, fehler: true };
     return { text: `Kalender abgeglichen${r.angelegt + r.geaendert + r.entfernt ? ` (${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt)` : ""}.${geholt}${fehltHinweis(frisch.records)}` };
@@ -195,12 +196,16 @@ export function offeneSchritte(records: FamilyRecordUnion[], relations: FamilyRe
  * Hält den verbundenen Kalender aktuell: nach jeder Änderung an Fristen (anlegen, erledigt, zurückgestellt, Haken) läuft
  * der Abgleich, solange der Zugang gilt. Ohne Zugang (Browser nach Neuladen) wartet er sichtbar auf „Neu anmelden“.
  */
+const ERLAUBT = "familienakte:kalender-erlaubt";
 export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle | null, records: FamilyRecordUnion[], relations: FamilyRelation[], aktualisieren: () => Promise<void>, melden: (n: Notice) => void) {
   const einst = useKalenderEinst();
   const laeuft = useRef(false);
   const zuletztGelaufen = useRef("");
+  const zuletztGeholt = useRef(0);
   const [bereit, setBereit] = useState(0);
   useEffect(() => { if (einst?.anbieter === "geraet") void ANBIETER.geraet.wiederaufnehmen?.().then(() => setBereit((x) => x + 1)); }, [einst?.anbieter]);
+  // Android hat das Recht wieder gegeben: was wartet, geht gleich hinaus und herein, nicht erst bei der nächsten Änderung
+  useEffect(() => { const erlaubt = () => { zuletztGeholt.current = 0; setBereit((x) => x + 1); }; window.addEventListener(ERLAUBT, erlaubt); return () => window.removeEventListener(ERLAUBT, erlaubt); }, []);
   // Fund 8: Holen ab Werk an, sobald ein Kalender verbunden ist (einmal gespeichert; der Haken in „Termine holen“ zeigt es).
   useEffect(() => { if (einst && einst.anbieter !== "ics" && !einst.einlesen) kalenderEinstSchreiben(mitHolenVorgabe(einst)); }, [einst]);
   useEffect(() => {
@@ -223,7 +228,6 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
   }, [vaultHandle, records, relations, einst?.anbieter, einst?.kalenderId, einst?.erinnerungen?.join(), bereit]);
   // Stufe D: Termine aus dem Kalender holen – beim Start, beim Zurückkehren in die App (Fund 8, höchstens jede Minute) und alle
   // 15 Minuten. Unterschiede (hier und im Kalender geändert): Meldung mit „Jetzt entscheiden“, das die Fragen direkt öffnet.
-  const zuletztGeholt = useRef(0);
   const aktuell = useRef({ records, aktualisieren, melden }); aktuell.current = { records, aktualisieren, melden };
   useEffect(() => {
     if (!vaultHandle || !einst?.einlesen?.an || einst.anbieter === "ics") return;
@@ -238,6 +242,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
           if (v.zaehlung.konflikte) { const t = fragenAbtrennen(v, einst); offeneFragen = t.fragen; if (aenderungen(t.rest)) { await einlesenAusfuehren(vaultHandle, einst, t.rest); await aktuell.current.aktualisieren(); } aktuell.current.melden({ kind: "info", text: `Kalender: ${v.zaehlung.konflikte} Termin${v.zaehlung.konflikte === 1 ? " wurde" : "e wurden"} hier und im Kalender geändert.`, knopf: { text: "Jetzt entscheiden", ereignis: KALENDER_FRAGEN } }); return; }
           if (aenderungen(v)) { const z = await einlesenAusfuehren(vaultHandle, einst, v); await aktuell.current.aktualisieren(); if (einleseGeaendert(z)) aktuell.current.melden({ kind: "success", text: `Kalender geholt: ${einleseText(z)}` }); }
           else if (v.fehler.length) aktuell.current.melden({ kind: "error", text: `Kalender holen: ${v.fehler[0]}` });
+          else gelesenMerken(einst, v);
         });
       } catch (g) { aktuell.current.melden(kalenderFehler(g)); }
       finally { laeuft.current = false; }
@@ -263,7 +268,7 @@ export function KalenderAnmeldeHinweis({ vaultHandle, records, relations, onRefr
   useEffect(() => { const neu = () => setTakt((x) => x + 1); window.addEventListener("pb:network", neu); return () => window.removeEventListener("pb:network", neu); }, []);
   // Gerätekalender (2.28.162): hat Android das Recht genommen (neu installiert, lange nicht benutzt), ging nichts mehr hinaus und niemand sagte es
   const [gefragt, setGefragt] = useState(false), geraet = einst?.anbieter === "geraet";
-  useEffect(() => { if (!geraet) return; const nach = () => { if (document.visibilityState === "visible") void ANBIETER.geraet.wiederaufnehmen?.().then(() => { setGefragt(true); setTakt((x) => x + 1); }); }; nach(); document.addEventListener("visibilitychange", nach); return () => document.removeEventListener("visibilitychange", nach); }, [geraet]);
+  useEffect(() => { if (!geraet) return; const nach = () => { const vorher = ANBIETER.geraet.verbunden(); if (document.visibilityState === "visible") void ANBIETER.geraet.wiederaufnehmen?.().then(() => { if (!vorher && ANBIETER.geraet.verbunden()) window.dispatchEvent(new Event(ERLAUBT)); setGefragt(true); setTakt((x) => x + 1); }); }; nach(); document.addEventListener("visibilitychange", nach); return () => document.removeEventListener("visibilitychange", nach); }, [geraet]);
   if (!einst || !vaultHandle || einst.anbieter === "ics" || (geraet && !gefragt)) return null;
   const a = ANBIETER[einst.anbieter];
   const warten = offeneSchritte(records, relations, einst);
@@ -272,8 +277,8 @@ export function KalenderAnmeldeHinweis({ vaultHandle, records, relations, onRefr
     setBusy(true);
     try {
       if (geraet) await a.verbinden(); else await kalenderNeuAnmelden(einst.anbieter as "google" | "microsoft");
-      const r = await kalenderAbgleichen(vaultHandle, records, relations, einst);
-      await onRefresh();
+      const r = await exklusiv(async () => { const d = await readLocalVaultData(vaultHandle); return kalenderAbgleichen(vaultHandle, d.records, d.relations, einst); });
+      await onRefresh(); window.dispatchEvent(new Event(ERLAUBT));
       onNotice(r.fehler.length ? { kind: "error", text: `Kalender: ${r.fehler[0]}` } : { kind: "success", text: `Kalender: ${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt.` });
     } catch (g) { onNotice({ kind: "error", text: `Kalender: ${g instanceof Error ? g.message : String(g)}` }); }
     finally { setBusy(false); setTakt((x) => x + 1); }

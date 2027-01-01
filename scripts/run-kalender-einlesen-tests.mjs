@@ -37,7 +37,7 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   gruen("Neuer fremder Termin wird angelegt; eigene Einträge (Zuordnung, UID, Beschreibung, Vermerk) und gelöschte Unbekannte übersprungen");
 }
 
-// 2.28.163: Familienakte, Private Akte und Private Brain holen die Termine der jeweils anderen, aber nie die eigenen (Klaus 01.01.2027). GEGEN=1: alle schreiben wieder denselben Satz → rot
+// 2.28.163: Familienakte, Private Akte und Private Brain holen die Termine der jeweils anderen, aber nie die eigenen (Klaus 01.01.2027). GEGEN=1: alle schreiben wieder denselben Satz → rot · GEGEN=3: der Eintrag der Schwester-App gilt wieder als Herkunft der eigenen Frist → rot
 {
   const g = await import("../lib/kalender-geraet.ts"), apps = ["familienakte", "private-akte", "private-brain"]; if (process.env.GEGEN === "1") globalThis.__herkunftAlt = true;
   const meins = { ...frist("FRI-000123", { title: "Zahnarzt", dueAt: "2026-11-27", dueTime: "18:00", kalenderEintragen: true }), createdAt: "2026-11-01T00:00:00Z" };
@@ -49,11 +49,19 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
     if (von !== zu) { const da = e.quelleAus(imKal(), "google", plan[0].felder, "My calendar"); assert.deepEqual(e.einlesePlan([frist("FRI-000900", { ...plan[0].felder, kalenderEintragen: true, kalenderQuelle: da })], [imKal()], "google", { heute: "2026-11-15" }).map((s) => s.art), ["gleich"]); }
   }
   // Derselbe Termin in beiden Akten, jede mit eigenem Eintrag: Ändern und Erledigen gehen weiter hinaus (Fund der Notizblock-Sitzung). GEGEN=2 → rot
-  if (process.env.GEGEN === "2") globalThis.__doppeltAlt = true;
+  if (process.env.GEGEN === "2") globalThis.__doppeltAlt = globalThis.__schwesterAlt = true;
   g.kalenderAppSetzen("private-akte"); const pa = k.kalenderEintrag(meins, {}); g.kalenderAppSetzen("familienakte"); const fa = k.kalenderEintrag(meins, {});
-  const beide = { ...meins, data: { ...meins.data, kalender: [{ anbieter: "google", kalenderId: "primary", eintragId: "mein", stand: fa.stand, am: "t" }] } }, holen = e.einlesePlan([beide], [termin("mein", fa.titel, fa.beginn, { beschreibung: fa.beschreibung }), termin("fremd", pa.titel, pa.beginn, { beschreibung: pa.beschreibung })], "google", { heute: "2026-11-15" });
+  const beide = { ...meins, data: { ...meins.data, kalender: [{ anbieter: "google", kalenderId: "primary", eintragId: "mein", stand: fa.stand, satz: fa.satz, am: "t" }] } }, holen = e.einlesePlan([beide], [termin("mein", fa.titel, fa.beginn, { beschreibung: fa.beschreibung }), termin("fremd", pa.titel, pa.beginn, { beschreibung: pa.beschreibung })], "google", { heute: "2026-11-15" });
   assert.deepEqual(holen.map((s) => s.art), ["eigener", "gleich"]); const ziel = { anbieter: "google", kalenderId: "primary" };
   assert.deepEqual(k.abgleichPlan([beide], ziel, {}).map((s) => s.art), ["gleich"]); assert.deepEqual(k.abgleichPlan([{ ...beide, data: { ...beide.data, dueTime: "19:00" } }], ziel, {}).map((s) => s.art), ["aendern"]); assert.deepEqual(k.abgleichPlan([{ ...beide, status: "erledigt" }], ziel, {}).map((s) => s.art), ["entfernen"]);
+  // Geräte gemischt alt und neu (Fund HS-WPP 01.01.2027): der alte Satz steht vorn (daran sucht die ältere Fassung), und der gemerkte Stand ist derselbe wie bei ihr, sonst schrieben beide im Wechsel endlos
+  for (const mitKennung of [true, false]) { const neu = k.kalenderEintrag(meins, { mitKennung }); globalThis.__herkunftAlt = true; const alt = k.kalenderEintrag(meins, { mitKennung }); globalThis.__herkunftAlt = process.env.GEGEN === "1"; assert.ok(neu.beschreibung.startsWith(alt.beschreibung) && neu.beschreibung !== alt.beschreibung && neu.beschreibung.endsWith("Aus Meiner Familienakte"), neu.beschreibung); assert.equal(neu.stand, alt.stand); assert.equal(k.kennungAus(neu.beschreibung), k.kennungAus(alt.beschreibung)); }
+  const vonAlt = { ...beide, data: { ...beide.data, kalender: [{ anbieter: "google", kalenderId: "primary", eintragId: "mein", stand: fa.stand, am: "t" }] } }, einmal = k.abgleichPlan([vonAlt], ziel, {}); assert.deepEqual(einmal.map((s) => s.art), ["aendern"], "einmal mit dem neuen Satz"); assert.deepEqual(k.abgleichPlan([{ ...vonAlt, data: { ...vonAlt.data, kalender: [{ ...vonAlt.data.kalender[0], stand: einmal[0].eintrag.stand, satz: einmal[0].eintrag.satz }] } }], ziel, {}).map((s) => s.art), ["gleich"], "danach Ruhe");
+  // Eigene Frist OHNE Kalendereintrag: der Eintrag der Schwester wird nie ihre Herkunft (sonst archivierte deren „erledigt“ sie), auch ohne Uhrzeit (dort 9 Uhr); erledigt bleibt erledigt. Ein Termin, der selbst aus dem Kalender kam, bekommt dagegen seine Nummer
+  if (process.env.GEGEN === "3") globalThis.__schwesterAlt = true;
+  for (const zeit of ["18:00", null]) { const f = { ...meins, data: { title: "Zahnarzt", dueAt: "2026-11-27", ...(zeit ? { dueTime: zeit } : {}) } }; g.kalenderAppSetzen("private-akte"); const s = k.kalenderEintrag({ ...f, id: "FRI-000700" }, { mitKennung: true }), dort = termin("schwester", s.titel, s.beginn, { beschreibung: s.beschreibung }); g.kalenderAppSetzen("familienakte");
+    const art = (r) => e.einlesePlan([r], [dort], "google", { heute: "2026-11-15" }).map((x) => x.art); assert.deepEqual(art(f), ["gleich"], `offen ${zeit}`); assert.deepEqual(art({ ...f, status: "erledigt" }), ["erledigt"], `erledigt ${zeit}`); assert.deepEqual(art({ ...f, source: "Kalender: Familie" }), ["doppelt"], `geholt ${zeit}`); }
+  gruen("Zwei Fassungen nebeneinander: einmal neuer Satz, dann Ruhe; der Eintrag der Schwester-App wird nie Herkunft einer eigenen Frist");
   // Einträge von vor dem Update bleiben geschützt, in jeder App
   for (const zu of apps) { g.kalenderAppSetzen(zu); assert.equal(e.einlesePlan([], [termin("g2", "Alt", "2026-11-27T18:00:00Z", { beschreibung: "Aus der Familienakte (FRI-000009). Kennung 0123456789abcdef" })], "google", { heute: "2026-11-15" })[0].art, "eigener"); }
   g.kalenderAppSetzen("familienakte"); gruen("Familienakte, Private Akte und Private Brain holen die Termine der anderen, nie die eigenen; ältere Einträge bleiben geschützt");

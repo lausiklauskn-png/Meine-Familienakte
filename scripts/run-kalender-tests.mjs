@@ -71,7 +71,7 @@ gruen("Gesundheit: echter Titel (Klaus 2026-11-05), Notizen nie in ICS/Google/Mi
 const ziel = { anbieter: "google", kalenderId: "primary" };
 const plan1 = k.abgleichPlan([frist(), frist({ id: "FRIST-000008" }, { kalenderEintragen: undefined }), rem], ziel);
 assert.deepEqual(plan1.map((s) => [s.art, s.recordId]), [["anlegen", "FRIST-000007"]], "nicht angehakte Fristen werden nie still eingetragen");
-const z = { anbieter: "google", kalenderId: "primary", eintragId: "abc", stand: e.stand, am: "2026-11-05" };
+const z = { anbieter: "google", kalenderId: "primary", eintragId: "abc", stand: e.stand, satz: e.satz, am: "2026-11-05" };
 assert.deepEqual(k.abgleichPlan([frist({}, { kalender: [z] })], ziel).map((s) => s.art), ["gleich"]);
 assert.deepEqual(k.abgleichPlan([frist({}, { kalender: [z], title: "Neu" })], ziel).map((s) => s.art), ["aendern"]);
 assert.deepEqual(k.abgleichPlan([frist({ status: "erledigt" }, { kalender: [z] })], ziel).map((s) => s.art), ["entfernen"]);

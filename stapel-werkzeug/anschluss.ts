@@ -95,6 +95,8 @@ export type StapelEinordnen = {
   /** Termine: angehakte bestätigen, abgewählte verwerfen. Gibt die Zahl der eingetragenen zurück. */
   fristen: (bestaetigen: Array<{ id: string; datum: string }>, verwerfen: string[]) => Promise<number>;
   onDokument: (docId: string) => void; onFristen: () => void;
+  /** Name des verbundenen Kalenders: bestätigte Termine gehen auch dorthin. Leer/ohne = nur in die App */
+  kalender?: string;
   /** „Nur lesbare Kopien“: diese Teile nicht ablegen – bei der App als erledigt vermerken */
   nurKopieErledigt?: (ids: string[]) => Promise<void>;
   /** „Mit KI einordnen“: Fenster der App; ohne = kein Knopf */

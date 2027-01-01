@@ -793,7 +793,7 @@ function HealthPortalContent() {
     const felder: FeldSetzen[] = liste.flatMap((u): FeldSetzen[] => [...(u.bereich ? [{ id: u.id, feld: "bereich" as const, wert: u.bereich }] : []), ...(u.absender ? [{ id: u.id, feld: "absender" as const, wert: u.absender }] : []), ...(u.art ? [{ id: u.id, feld: "art" as const, wert: u.art }] : []), ...(u.person ? [{ id: u.id, feld: "person" as const, wert: u.person }] : [])]);
     if (felder.length) await dokumenteFelderSetzen(vaultHandle, felder, { von: "KI", grund: "Vorschlag der KI, bestätigt", aktion: VON_KI });
     const fristen = liste.filter((u) => u.frist);
-    for (const u of fristen) await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: u.frist!.was, dueAt: u.frist!.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: u.id, relationType: "basiert auf" }] });
+    for (const u of fristen) await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: u.frist!.was, dueAt: u.frist!.datum, source: "Vorschlag der KI, bestätigt", kalenderEintragen: kalenderEinstLesen() ? true : undefined, notes: null, references: [{ recordType: "document", id: u.id, relationType: "basiert auf" }] });
     await refreshLocal(vaultHandle);
     const nAndere = felder.length - nBereich;
     return [nBereich ? `${nBereich}× Bereich` : "", titel.length ? `${titel.length}× Titel` : "", fristen.length ? `${fristen.length} ${fristen.length === 1 ? "Frist" : "Fristen"}` : "", nAndere ? `${nAndere}× Absender/Art/Person` : ""].filter(Boolean).join(", ") + " übernommen ✓" + (geschuetzt ? ` ${geschuetzt} ${geschuetzt === 1 ? "Angabe" : "Angaben"} von dir ${geschuetzt === 1 ? "bleibt" : "bleiben"}, wie ${geschuetzt === 1 ? "sie ist" : "sie sind"}.` : "");
@@ -3031,7 +3031,7 @@ function HealthPortalContent() {
           textVon={stapelText} einreihen={stapelEinreihen}
           ablegen={async (ids, vorgaben, fortschritt) => { const r = await sammelAblegen(ids, [], fortschritt, undefined, vorgaben); return { docIds: r.docIds, fehler: r.fehler }; }}
           fristen={stapelTermine}
-          fristAnlegen={async (docId, f) => { if (!vaultHandle) return; await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: f.was, dueAt: f.datum, source: "Vorschlag der KI, bestätigt", notes: null, references: [{ recordType: "document", id: docId, relationType: "basiert auf" }] }); await refreshLocal(vaultHandle); }}
+          fristAnlegen={async (docId, f) => { if (!vaultHandle) return; await createLocalScheduleBundle(vaultHandle, { recordType: "deadline", title: f.was, dueAt: f.datum, source: "Vorschlag der KI, bestätigt", kalenderEintragen: kalenderEinstLesen() ? true : undefined, notes: null, references: [{ recordType: "document", id: docId, relationType: "basiert auf" }] }); await refreshLocal(vaultHandle); }}
           onDokument={(docId) => { setStapelPruefenAuf(false); go("documents", docId); }} onFristen={() => { setStapelPruefenAuf(false); go("reminders"); }}
           onClose={() => { setStapelPruefenAuf(false); setStapelFortsetzen(null); }}/></Suspense>}{benennenIds && <Suspense fallback={null}><KiSortierenEingang
           stuecke={centralIntakeQueue.filter((item) => benennenIds.includes(item.id) && item.savedDocumentId && item.analysis?.contentHint?.trim()).map((item) => ({ id: item.id, name: eingangBestand?.get(item.savedDocumentId!)?.titel || item.file.name, text: item.analysis!.contentHint, bereich: localDocuments.find((d) => d.id === item.savedDocumentId)?.category || undefined }))}

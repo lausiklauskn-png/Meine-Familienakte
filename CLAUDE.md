@@ -76,15 +76,22 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - **Kalender:** ein Lauf legt sein Ergebnis auf dem Stand von jetzt ab (`kalenderStandMerken`), sonst nahm das Holen dem Abgleich das Datum. Fehlt Android das Recht und wartet etwas, steht oben „Erlauben“. „Jetzt holen“ zählt Einträge der Akte von einem anderen Gerät (`woanders`); geholt werden sie nie, sie kommen über den Abgleich.
 - Nicht am Gerät, nicht der echte Server.
 
+## Zwei Codes beim Abgleich (2.28.163, Fund HS-WPP 01.01.2027)
+
+Beide Geräte zugleich eingeschaltet ergab zwei Codes; folgten beide „Hier eingeben“, waren sie vertauscht, beide zeigten grün und nichts kam an. Jetzt fragt die Karte vor „Aufgeschrieben, einschalten“ noch einmal nach (`codeBei` → Eingabe, außer der Mensch wählte selbst „Neuen Code geben“). Gibt es doch zwei, gilt auf allen Geräten der Code mit dem **kleinsten Kennzeichen** (`andererCode` in `app/server-abgleich.ts`, `Stand.codeHier`): nur wo ein anderer steht, kommt „Hier eingeben“, das andere zeigt seinen. Grün gibt es bei zwei Codes nie. „Neuen geben“ würfelt bis zu sechsmal, damit der neue der gültige ist. Gleich nach dem Verbinden läuft das Portemonnaie im Hintergrund an (`useVerbunden`), ohne Neustart; sonst fragte niemand den Server, und das zweite Gerät gab immer einen eigenen Code. Antwortet der Server nicht, fragt die Karte erst nach. Probe `tests/ui/zwei-codes-163.test.mjs` (GEGEN=1, 2). Stapel: `StapelEinordnen.kalender` zeigt „Geht auch in: …“, und die Frist der KI bekommt denselben Kalender-Haken. Nicht am Gerät.
+
 ## Kalender zwischen den Apps (2.28.163, Klaus 01.01.2027)
 
-- **Jede App nennt sich im Eintrag selbst** (`herkunftSatz` in `lib/kalender-geraet.ts`): „Aus Meiner Familienakte“, „Aus der Privaten Akte“, „Aus Private Brain“, dazu die Kennung. Bis 2.28.162 schrieben alle drei „Aus der Familienakte“, hielten die Termine der anderen für eigene und holten sie nie. **⛔ Die Sätze nie ändern**; der Notizblock und das Android-Plugin kennen sie.
-- **Der Satz entscheidet** (`herkunft`): eigen oder alt → nie geholt; eine andere App → fremder Termin, wird geholt. Alte Einträge bleiben überall geschützt; jede App schreibt ihre offenen Einträge nach dem Update einmal neu (der Satz steckt in `stand`). Die UID bleibt für alle gleich, daran schützen sie auch ältere Fassungen.
+- **Jede App nennt sich im Eintrag selbst** (`herkunftSatz` in `lib/kalender-geraet.ts`): „Aus Meiner Familienakte“, „Aus der Privaten Akte“, „Aus Private Brain“, dazu die Kennung. Der alte Satz „Aus der Familienakte (FRIST-…). Kennung ….“ bleibt **vorn** stehen, der neue steht dahinter: ältere Fassungen auf dem zweiten Gerät suchen vorn. `stand` rechnet mit dem alten Satz, `satz` an der Zuordnung sagt, ob der neue dort steht (sonst schrieben alte und neue Fassung im Wechsel endlos). Bis 2.28.162 schrieben alle drei „Aus der Familienakte“, hielten die Termine der anderen für eigene und holten sie nie. **⛔ Die Sätze nie ändern**; der Notizblock und das Android-Plugin kennen sie.
+- **Der Satz entscheidet** (`herkunft`): eigen oder alt → nie geholt; eine andere App → fremder Termin, wird geholt. Alte Einträge bleiben überall geschützt; jede App schreibt ihre offenen Einträge nach dem Update einmal neu (`satz`). Die UID bleibt für alle gleich, daran schützen sie auch ältere Fassungen.
 - Google und Microsoft lesen nach dem Update einmal alles neu (`einlesen.regel`), sonst kämen früher übersprungene Termine nie nach.
+- Der Eintrag einer Schwester-App wird nie Herkunft einer eigenen Frist, auch nicht ohne eigenen Kalendereintrag oder ohne Uhrzeit (dort 9 Uhr). Nur ein Termin, der selbst aus dem Kalender kam, bekommt hier seine Nummer.
 - **Derselbe Termin in beiden Akten, jede mit eigenem Eintrag:** der Plan sagt „gleich“, nie „doppelt“ (Fund Notizblock-Bausitzung). Mit dem fremden Eintrag als Herkunft gingen Änderungen und „erledigt“ nie mehr hinaus.
 - Ein Eintrag derselben App von einem anderen Gerät oder Menschen wird weiter nicht geholt, „Jetzt holen“ nennt ihn (im Gerätekalender; Google und Microsoft tragen keine Kennung).
-- ⚠ Grenzen: Ändert man einen geholten Termin, steht es im Kalender, aber die App, der er gehört, liest ihren eigenen Eintrag nicht zurück. · Beide Geräte zugleich aktualisieren: eine ältere Fassung findet die neuen Einträge nicht an der Kennung und legte einen zweiten an.
+- ⚠ Grenzen: Ändert man einen geholten Termin, steht es im Kalender, aber die App, der er gehört, liest ihren eigenen Eintrag nicht zurück. Ändert eine ältere Fassung auf dem zweiten Gerät einen Eintrag, fehlt ihm der neue Satz, bis diese hier ihn nachträgt.
 - Rechenprobe „alle drei gegeneinander“ in `run-kalender-einlesen-tests` (GEGEN=1 rot). Nicht am Gerät.
+
+Grenze: Steht ein Termin in beiden Akten und wird nur in einer verschoben, kommt er in die andere als zweiter herein.
 
 ## Zustände (verbindlich)
 
