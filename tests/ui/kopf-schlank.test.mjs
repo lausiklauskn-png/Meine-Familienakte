@@ -19,7 +19,7 @@ export const kopfMessen = (page) => page.evaluate(() => {
 const app = await startApp();
 const browser = await launchBrowser();
 try {
-  const ctx = await browser.newContext(DESKTOP);
+  const ctx = await browser.newContext(DESKTOP), UHR = process.env.UHR ? new Date(`${process.env.UHR}T10:00:00`) : null, heuer = (UHR || new Date()).getFullYear(); if (UHR) await ctx.clock.setSystemTime(UHR);
   const page = await ctx.newPage(); page.setDefaultTimeout(15000);
   const errors = collectErrors(page);
   await page.goto(app.base, { waitUntil: "networkidle" }); await ready(page);
@@ -45,7 +45,8 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   await step("Alle Bereiche und Untermenüs erreichbar; jede bisherige Route öffnet dieselbe Seite (Gegenprobe gegen die Aufnahme vor dem Umbau)", async () => {
     const neu = await menueRouten(page);
-    const fehlt = ALT.filter((a) => !neu.some((n) => n.bereich === a.bereich && n.punkt === a.punkt && n.ziel === a.ziel));
+    /* Die Aufnahme ist von 2026; das Jahr-Menü der Steuermappe zeigt dieses und das letzte Jahr und die Jahre der Beispielbelege (2025, 2026) */ const jahre = [...new Set([heuer, heuer - 1, 2026, 2025])].sort((x, y) => y - x).join(""); const soll26 = ALT.map((a) => ({ ...a, ziel: a.ziel.replace("Steuermappe20262025", `Steuermappe${jahre}`) }));
+    const fehlt = soll26.filter((a) => !neu.some((n) => n.bereich === a.bereich && n.punkt === a.punkt && n.ziel === a.ziel));
     soll(neu.length === ALT.length && !fehlt.length, { neu: neu.length, alt: ALT.length, fehlt: fehlt.slice(0, 5), neuBeispiel: neu.slice(0, 3) });
     return `${neu.length} Ziele wie vorher, alle mit derselben Seite`;
   });
