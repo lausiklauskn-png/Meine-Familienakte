@@ -195,13 +195,26 @@ export type FehltNoch = { art: "vorjahr" | "typisch" | "elster"; titel: string; 
 export type ZumBestaetigen = { dokument: SteuerDokument; vorschlag: SteuerVorschlag };
 export type SteuerMappe = { jahr: number; kacheln: SteuerKachel[]; da: number; soll: number; prozent: number; fehlt: FehltNoch[]; bestaetigen: ZumBestaetigen[]; belege: SteuerBeleg[] };
 
-export function steuerJahre(dokumente: SteuerDokument[], heute = new Date()): number[] {
+/** Alles, was „Zum Bestätigen“ stehen kann, über alle Jahre. Liest den Text jeder Unterlage: einmal je Bestand rechnen, nicht je Jahr. */
+export function steuerOffen(dokumente: SteuerDokument[], situation: SteuerSituation): ZumBestaetigen[] {
+  const l: ZumBestaetigen[] = [];
+  for (const d of dokumente) {
+    if (d.aussortiert || d.steuer) continue;
+    const v = steuerVorschlag({ titel: d.titel, name: d.name, text: d.text, datum: d.datum, hinzugefuegt: d.hinzugefuegt, bereich: d.bereich, betraege: d.betraege }, situation);
+    if (v) l.push({ dokument: d, vorschlag: v });
+  }
+  return l;
+}
+
+/** Jahre zur Auswahl: dieses, das letzte und jedes mit Belegen oder offenen Vorschlägen (seit 01.01.2027: sonst war 2025 mit lauter Vorschlägen nicht mehr zu erreichen). */
+export function steuerJahre(dokumente: SteuerDokument[], offen: ZumBestaetigen[], heute = new Date()): number[] {
   const j = new Set<number>([heute.getFullYear(), heute.getFullYear() - 1]);
   for (const d of dokumente) if (d.steuer?.stand === "ja") j.add(d.steuer.jahr);
+  if (!(globalThis as { __jahreAlt?: boolean }).__jahreAlt /* nur Gegenprobe */) for (const o of offen) j.add(o.vorschlag.jahr);
   return [...j].sort((a, b) => b - a);
 }
 
-export function mappeBauen(dokumente: SteuerDokument[], jahr: number, situation: SteuerSituation): SteuerMappe {
+export function mappeBauen(dokumente: SteuerDokument[], jahr: number, situation: SteuerSituation, offen: ZumBestaetigen[] = steuerOffen(dokumente, situation)): SteuerMappe {
   const aktiv = dokumente.filter((d) => !d.aussortiert);
   const belegeVon = (j: number) => aktiv.filter((d) => d.steuer?.stand === "ja" && d.steuer.jahr === j).map((d) => ({ dokument: d, merkmal: d.steuer! }))
     .sort((a, b) => (a.dokument.datum || a.dokument.hinzugefuegt).localeCompare(b.dokument.datum || b.dokument.hinzugefuegt));
@@ -232,12 +245,7 @@ export function mappeBauen(dokumente: SteuerDokument[], jahr: number, situation:
   if (situation.geldanlage && !da_("geldanlage")?.belege.length && !fehlt.some((f) => f.kategorie === "geldanlage")) fehlt.push({ art: "typisch", titel: "Jahressteuerbescheinigung der Bank", kurz: "für Anlage KAP", kategorie: "geldanlage" });
   if (situation.kinder > 0 && !da_("kinder")?.belege.length && !fehlt.some((f) => f.kategorie === "kinder")) fehlt.push({ art: "typisch", titel: "Kita- oder Betreuungskosten", kurz: "Jahresbescheinigung", kategorie: "kinder" });
   if (situation.vermietung && !da_("vermietung")?.belege.length && !fehlt.some((f) => f.kategorie === "vermietung")) fehlt.push({ art: "typisch", titel: "Mieteinnahmen und Kosten", kurz: "für Anlage V", kategorie: "vermietung" });
-  const bestaetigen: ZumBestaetigen[] = [];
-  for (const d of aktiv) {
-    if (d.steuer) continue;
-    const v = steuerVorschlag({ titel: d.titel, name: d.name, text: d.text, datum: d.datum, hinzugefuegt: d.hinzugefuegt, bereich: d.bereich, betraege: d.betraege }, situation);
-    if (v && v.jahr === jahr) bestaetigen.push({ dokument: d, vorschlag: v });
-  }
+  const bestaetigen = offen.filter((o) => o.vorschlag.jahr === jahr);
   bestaetigen.sort((a, b) => (b.dokument.datum || b.dokument.hinzugefuegt).localeCompare(a.dokument.datum || a.dokument.hinzugefuegt));
   return { jahr, kacheln, da, soll, prozent: soll ? Math.round(da / soll * 100) : 100, fehlt, bestaetigen, belege };
 }

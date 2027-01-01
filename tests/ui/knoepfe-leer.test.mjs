@@ -48,7 +48,7 @@ try {
     await footer(page, "Fristen und Aufgaben");
     const form = page.locator("form", { has: page.locator('button:has-text("Frist oder Aufgabe bestätigt anlegen")') });
     await form.locator('input[placeholder="Zum Beispiel: Antwort an Krankenkasse"]').fill("Erste eigene Frist (erfunden)");
-    await form.locator('input[type="date"]').first().fill("2026-12-24");
+    await form.locator('input[type="date"]').first().fill(new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)); /* immer in der Zukunft: „Offen“, nicht „Überfällig“ */
     await form.locator('input[placeholder="Zum Beispiel: Schreiben vom 07.10.2026"]').fill("Probe");
     await form.locator('.schedule-confirm input[type="checkbox"]').check(); // seit dem Kalender zwei Haken im Formular
     await form.locator("button", { hasText: "Frist oder Aufgabe bestätigt anlegen" }).click(); await page.waitForTimeout(800);

@@ -87,4 +87,12 @@ assert.equal(s.merkmalLesen({ stand: "ja", jahr: 2025, kategorie: "erfunden" }),
 assert.equal(s.merkmalLesen({ stand: "ja", jahr: 2025, kategorie: "haus", cent: -5 }).cent, null);
 gruen("Pauschbeträge je Jahr (2025 Kita 4.800 €, 2024 4.000 €), Tipp mit Werten des Jahres; Merkmal mit falscher Kategorie abgewiesen");
 
+// 5 Jahr-Menü (01.01.2027): Jahre, in denen nur Vorschläge warten, bleiben wählbar; „Nein“ und Aussortiertes zählen nicht
+{ const neu = (id, jahr, o = {}) => doc(id, { titel: `Spendenbescheinigung ${jahr}`, datum: `${jahr}-06-10`, hinzugefuegt: `${jahr}-06-11T10:00:00Z`, ...o }), h = new Date(2027, 0, 1);
+  const l = [neu("X", 2025), neu("N", 2023, { steuer: { ...m("spenden", 0), stand: "nein", jahr: 2023 } }), neu("W", 2022, { aussortiert: true }), doc("J", { steuer: m("arbeit", 100, { jahr: 2024 }) })], offen = s.steuerOffen(l, SIT);
+  assert.deepEqual(offen.map((o) => [o.dokument.id, o.vorschlag.jahr]), [["X", 2025]]); assert.deepEqual(s.steuerJahre(l, offen, h), [2027, 2026, 2025, 2024]);
+  globalThis.__jahreAlt = true; assert.deepEqual(s.steuerJahre(l, offen, h), [2027, 2026, 2024], "Gegenprobe"); delete globalThis.__jahreAlt;
+  assert.deepEqual(s.mappeBauen(l, 2025, SIT, offen), s.mappeBauen(l, 2025, SIT)); assert.equal(s.mappeBauen(l, 2025, SIT).bestaetigen.length, 1); }
+gruen("Jahr-Menü: dieses, letztes, bestätigte und Jahre mit offenen Vorschlägen; Gegenprobe alter Stand ohne 2025");
+
 console.log(`\nSteuermappe: ${n} Proben grün`);
