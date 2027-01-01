@@ -12,7 +12,9 @@ Gilt für Familienakte, Private Akte und Notizblock. Der Rechenkern steht (`lib/
 Eigenes Fach auf dem Server, eigener langer Schlüssel: die **Familiengruppe**. Der Server kann nichts lesen; wer den Schlüssel nicht hat, findet nicht einmal das Fach.
 
 **Wer dazugehört**
-- Den Schlüssel würfelt das erste Gerät, an dem jemand „Familie“ anhakt. Er reist im gemeinsamen Portemonnaie-Heft als eigenes Ding `x:familie` (`f` = Fach, `w` = Schlüssel, noch einmal verschlossen; Muster `x:liste` im Notizblock). Wer das Heft schon teilt, ist ohne neue Verbindung dabei.
+- Den Schlüssel würfelt das erste Gerät, an dem jemand „Familie“ anhakt. Dabei fragt die App einmal und nennt die Namen: **„Anna und Bert teilen dein Portemonnaie. Sollen sie Termine mit dem Haken ‚Familie‘ sehen?“** · **Ja** · **Nein, nur per QR-Code**. Nichts ist vorgewählt (Fund HS-GELD: das Heft bekommt jeder, der das Portemonnaie teilt, auch ein Freund mit „Nur Portemonnaie“).
+- Bei „Ja“ reist er im gemeinsamen Portemonnaie-Heft als eigenes Ding `x:familie` mit EINEM Feld (Fach und verschlossener Schlüssel zusammen, sonst mischte das Heft zwei Gruppen). Wer später dazukommt, bekommt ihn dann auch: das steht beim Verbinden unter „Nur Portemonnaie“. Bei „Nein“ steht im Heft nichts.
+- Die eigenen Geräte mit dem Briefe-Code bekommen ihn immer, auf diesem Weg. Nach „Beenden“ des Portemonnaies ist das Heft weg; jede App merkt sich die Gruppe darum selbst.
 - **Zwei Geräte beginnen zugleich:** es gilt die Gruppe mit dem kleineren Fach (`geltendeGruppe`). Umziehen heißt: den eigenen Zettel dort hinlegen und im alten Fach verschlossen den Weg zur geltenden hinterlassen, für alle, die per QR-Code nur die alte kennen.
 - Beim Verbinden mit QR-Code kommt eine dritte Wahl dazu: **„Nur Familientermine“**. So sieht jemand die Termine, aber kein Geld und keine Briefe.
 - **Wer bist du?** Beim ersten Haken oder der ersten Antwort fragt jede App einmal: die Namen aus der Gruppe oder „jemand Neues“. Daraus kommt die Personen-Kennung (`pid`), auf allen Geräten und Apps eines Menschen dieselbe. Der Name ist nur Anzeige.
