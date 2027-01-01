@@ -331,7 +331,7 @@ SZENEN.kalender = async S => {
 SZENEN.sicher = async S => {
   const { tippe, text, warte } = S;
   // In der Demo legt die App kein Backup an. Darum läuft hier die App ohne Demo, mit einer eigenen kleinen Akte (VORHER).
-  await kapitelAnfang(S, 'Sicher', () => S.auslassen(async () => { await S.appLaden(false); await S.fest(1200); return 'neu'; }));
+  await kapitelAnfang(S, 'Sicher', () => S.auslassen(async () => { await S.appLaden(false); await S.fest(9000); return 'neu'; }));
   const app = S.app(), karte = '[data-sicherung-karte] ';
   await text('Die Akte liegt <b>nur auf deinem Gerät</b> — ohne Konto, ohne Cloud');
   await menue(S, 'Hilfe', 'Tresor & Backup');
@@ -352,7 +352,10 @@ SZENEN.sicher = async S => {
   await tippe('[data-notfall-bestaetigung] input', { nachher: 600 });
   await tippe('[data-notfall-fertig]', { nachher: 900 });
   await S.handWeg();
-  await app.waitForFunction(() => document.querySelector('[data-sicherung-karte]')?.dataset.ampel === 'gut', null, { timeout: 90000 }).catch(() => {});
+  await S.auslassen(async () => {
+    const gut = () => app.waitForFunction(() => document.querySelector('[data-sicherung-karte]')?.dataset.ampel === 'gut', null, { timeout: 8000 }).then(() => true, () => false);
+    if (!await gut()) { console.log('    (Sicherung noch einmal: ' + await app.evaluate(() => document.querySelector('[data-zweiter-ort-zustand]')?.textContent) + ')'); await app.click('[data-zweiter-ort-jetzt]'); if (!await gut()) throw new Error('Sicherung wird nicht grün'); }
+  });
   await app.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' })); await S.fest(900);
   await text('Fertig: <b>gesichert und geprüft</b>. Ab jetzt sichert die App von selbst');
   await S.foto('fertig');
