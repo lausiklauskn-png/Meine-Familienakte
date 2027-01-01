@@ -112,8 +112,8 @@ async function kapitelAnfang(S, name, vor) {
   await S.text(''); await S.handWeg();
   await S.page.evaluate(([n, t, z]) => B.kapitelKarte(n, t, z, 'wisch', 500), [zeichen, titel, zeile]);
   await S.marke('kapitel:' + nr);          // die Karte steht ganz da: hier landet der Sprung aus der Kapitelleiste
-  const t0 = Date.now();
-  await heim(S); if (vor) await vor();
+  let t0 = Date.now();
+  await heim(S); if (vor && await vor() === 'neu') t0 = Date.now() - 400;   // neu geladen: diese Zeit ist herausgeschnitten, das Schild steht danach noch
   await S.kapitel(zeichen, titel);
   await S.warte(Math.max(200, 2000 - (Date.now() - t0)));   // jede Kapitelkarte steht etwa gleich lang
   await S.kartenWeg('wischHoch');
@@ -331,14 +331,15 @@ SZENEN.kalender = async S => {
 SZENEN.sicher = async S => {
   const { tippe, text, warte } = S;
   // In der Demo legt die App kein Backup an. Darum läuft hier die App ohne Demo, mit einer eigenen kleinen Akte (VORHER).
-  await kapitelAnfang(S, 'Sicher', () => S.auslassen(async () => { await S.appLaden(false); await S.fest(1200); }));
+  await kapitelAnfang(S, 'Sicher', () => S.auslassen(async () => { await S.appLaden(false); await S.fest(1200); return 'neu'; }));
   const app = S.app(), karte = '[data-sicherung-karte] ';
   await text('Die Akte liegt <b>nur auf deinem Gerät</b> — ohne Konto, ohne Cloud');
   await menue(S, 'Hilfe', 'Tresor & Backup');
   await S.handWeg(); await S.foto('tresor'); await warte(2400);
   await text('Ein <b>Backup</b> gehört auf einen zweiten Speicher, zum Beispiel einen USB-Stick');
+  await warte(1500);
   await tippe(karte + '[data-zweiter-ort-waehlen]', { nachher: 1200 });
-  await S.foto('wahl'); await S.liste('.modal button, .modal input, [data-sicherung-karte] button', 30);
+  await S.foto('wahl');
   await text('Ein <b>Passwort</b> — damit ist das Backup verschlüsselt');
   await S.tippeText('[data-zweiter-ort-passwort] [data-passwort]', 'Sonnenblume-2027', { pause: 55 });
   await S.tippeText('[data-zweiter-ort-passwort] [data-passwort-wieder]', 'Sonnenblume-2027', { pause: 45 });
@@ -360,7 +361,7 @@ SZENEN.sicher = async S => {
 
 SZENEN.copilot = async S => {
   const { tippe, text } = S;
-  await kapitelAnfang(S, 'Co-Pilot', () => S.auslassen(async () => { await S.appLaden(); await S.fest(1200); }));
+  await kapitelAnfang(S, 'Co-Pilot', () => S.auslassen(async () => { await S.appLaden(); await S.fest(1200); return 'neu'; }));
   const app = S.app();
   await text('Der <b>Stern ✦</b> unten rechts: eine KI hilft beim Schreiben — nur wenn du willst');
   await tippe('.ki-fab', { nachher: 1400 });
