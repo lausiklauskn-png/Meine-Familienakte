@@ -37,6 +37,22 @@ const termin = (eintragId, titel, beginn, extra = {}) => ({ eintragId, kalenderI
   gruen("Neuer fremder Termin wird angelegt; eigene Einträge (Zuordnung, UID, Beschreibung, Vermerk) und gelöschte Unbekannte übersprungen");
 }
 
+// 2.28.163: Familienakte, Private Akte und Private Brain holen die Termine der jeweils anderen, aber nie die eigenen (Klaus 01.01.2027). GEGEN=1: alle schreiben wieder denselben Satz → rot
+{
+  const g = await import("../lib/kalender-geraet.ts"), apps = ["familienakte", "private-akte", "private-brain"]; if (process.env.GEGEN === "1") globalThis.__herkunftAlt = true;
+  const meins = { ...frist("FRI-000123", { title: "Zahnarzt", dueAt: "2026-11-27", dueTime: "18:00", kalenderEintragen: true }), createdAt: "2026-11-01T00:00:00Z" };
+  for (const von of apps) for (const zu of apps) for (const schutz of [false, true]) {
+    g.kalenderAppSetzen(von); const e1 = k.kalenderEintrag(meins, { mitKennung: true, geschuetzt: schutz }), imKal = (x = {}) => termin("g1", e1.titel, e1.beginn, { beschreibung: e1.beschreibung, uid: e1.uid, familienakte: e1.uid, ...x });
+    g.kalenderAppSetzen(zu); const plan = e.einlesePlan([], [imKal()], "google", { heute: "2026-11-15" });
+    assert.equal(plan[0].art, von === zu ? "eigener" : "anlegen", `${von} → ${zu}`); if (von === zu) assert.equal(plan[0].woanders, true); else assert.equal(plan[0].felder.title, e1.titel);
+    // geholt und danach noch einmal gelesen: derselbe Termin, kein zweiter
+    if (von !== zu) { const da = e.quelleAus(imKal(), "google", plan[0].felder, "My calendar"); assert.deepEqual(e.einlesePlan([frist("FRI-000900", { ...plan[0].felder, kalenderEintragen: true, kalenderQuelle: da })], [imKal()], "google", { heute: "2026-11-15" }).map((s) => s.art), ["gleich"]); }
+  }
+  // Einträge von vor dem Update bleiben geschützt, in jeder App
+  for (const zu of apps) { g.kalenderAppSetzen(zu); assert.equal(e.einlesePlan([], [termin("g2", "Alt", "2026-11-27T18:00:00Z", { beschreibung: "Aus der Familienakte (FRI-000009). Kennung 0123456789abcdef" })], "google", { heute: "2026-11-15" })[0].art, "eigener"); }
+  g.kalenderAppSetzen("familienakte"); gruen("Familienakte, Private Akte und Private Brain holen die Termine der anderen, nie die eigenen; ältere Einträge bleiben geschützt");
+}
+
 // Wiedererkennen an der Quelle: nur Kalender geändert → ändern; nur Akte → gleich (geht beim Hinausschreiben); beide → Frage; gelöscht → archivieren.
 {
   const t0 = termin("g2", "Elternabend", "2026-11-25T18:00:00Z");

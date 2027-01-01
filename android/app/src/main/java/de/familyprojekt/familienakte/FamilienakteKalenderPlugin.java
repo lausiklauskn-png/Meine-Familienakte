@@ -160,7 +160,8 @@ public class FamilienakteKalenderPlugin extends Plugin {
     }
 
     /** Hat die Akte diesen Eintrag angelegt? Erkennbar an ihrer Beschreibung oder Kennung (lib/kalender.ts kalenderEintrag). */
-    static boolean vonDerAkte(String beschreibung, String uid) { return beschreibung.contains("Aus der Familienakte") || uid.matches("fa-.*@familienakte"); }
+    private static final java.util.regex.Pattern AKTE = java.util.regex.Pattern.compile("Aus (der Familienakte|Meiner Familienakte|der Privaten Akte|Private Brain)"); // lib/kalender-geraet.ts SAETZE; wem er gehört, sagt die Kennung
+    static boolean vonDerAkte(String beschreibung, String uid) { return AKTE.matcher(beschreibung).find() || uid.matches("fa-.*@familienakte"); }
     private static final java.util.regex.Pattern KENNUNG = java.util.regex.Pattern.compile("\\bKennung ([0-9a-f]{16})\\b");
     /** Trägt der Eintrag eine Kennung, muss sie zu dieser Frist gehören (sonst ist er von einer anderen Frist oder der anderen Akten-App). Ältere Einträge tragen keine. */
     static boolean passt(String beschreibung, java.util.Collection<String> kennungen) { java.util.regex.Matcher m = KENNUNG.matcher(beschreibung); return !m.find() || kennungen.contains(m.group(1)); }
@@ -201,7 +202,7 @@ public class FamilienakteKalenderPlugin extends Plugin {
         if (!kalenderId.matches("\\d{1,18}") || kennungen.isEmpty() || beginn == null) { call.reject("INVALID_INPUT"); return; }
         Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon(); ContentUris.appendId(b, beginn - 31 * 86400000L); ContentUris.appendId(b, beginn + 31 * 86400000L);
         try (Cursor c = getContext().getContentResolver().query(b.build(), new String[] { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN },
-                CalendarContract.Instances.CALENDAR_ID + " = ? AND " + CalendarContract.Instances.DESCRIPTION + " LIKE 'Aus der Familienakte%Kennung %'", new String[] { kalenderId }, CalendarContract.Instances.EVENT_ID)) {
+                CalendarContract.Instances.CALENDAR_ID + " = ? AND " + CalendarContract.Instances.DESCRIPTION + " LIKE 'Aus %Kennung %'", new String[] { kalenderId }, CalendarContract.Instances.EVENT_ID)) {
             JSArray termine = new JSArray();
             while (c != null && c.moveToNext()) if (KENNUNG.matcher(text(c, 1)).find() && passt(text(c, 1), kennungen))
                 termine.put(new JSObject().put("eintragId", String.valueOf(c.getLong(0))).put("titel", text(c, 2)).put("beginn", c.getLong(3)));

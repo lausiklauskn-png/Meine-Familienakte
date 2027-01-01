@@ -13,6 +13,8 @@ public class KalenderKennungTest {
     @Test public void verschobeneFolgeBehaeltIhreKennung() { assertEquals("12#1766500000000", FamilienakteKalenderPlugin.kennung(77, 1766590000000L, "", "", 12, 1766500000000L)); }
     /** 2.28.157: gelöscht und geändert wird nur, was die Akte selbst eingetragen hat. */
     @Test public void nurEintraegeDerAkte() {
+        for (String satz : new String[] { "Aus Meiner Familienakte", "Aus der Privaten Akte", "Aus Private Brain" }) assertTrue(satz, FamilienakteKalenderPlugin.vonDerAkte(satz + " (FRIST-000001). Kennung 0123456789abcdef", ""));
+        assertFalse("Notizblock", FamilienakteKalenderPlugin.vonDerAkte("Aus dem Notizblock. Kennung 0123456789abcdef", ""));
         assertTrue(FamilienakteKalenderPlugin.vonDerAkte("Aus der Familienakte (FRIST-000001).", "")); assertTrue(FamilienakteKalenderPlugin.vonDerAkte("", "fa-frist-000001-0a1b2c3d@familienakte"));
         assertFalse(FamilienakteKalenderPlugin.vonDerAkte("", "")); assertFalse(FamilienakteKalenderPlugin.vonDerAkte("Zahnarzt, Karte mitnehmen", "abc123@google.com"));
     }

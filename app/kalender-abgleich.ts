@@ -35,7 +35,7 @@ export type KalenderEinst = {
   letzterAbgleich?: string;
   letzterFehler?: string | null;
   /** Stufe D: Termine aus dem Kalender holen – welche Kalender, Merker je Kalender, letzter Lauf. */
-  einlesen?: { an: boolean; kalender: Array<{ id: string; name: string }>; staende: Record<string, string | null>; zuletzt?: string | null; fehler?: string | null };
+  einlesen?: { an: boolean; kalender: Array<{ id: string; name: string }>; staende: Record<string, string | null>; /** Nach welcher Regel zuletzt gelesen wurde. Ab 2 kommen Termine der anderen Akten-Apps mit: einmal alles neu lesen, die Merker kennen sie als übersprungen */ regel?: number; zuletzt?: string | null; fehler?: string | null };
 };
 
 export function kalenderEinstLesen(): KalenderEinst | null {

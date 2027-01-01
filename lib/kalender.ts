@@ -6,7 +6,7 @@
 // ein neutraler Titel („Frist“) bleibt als ausdrückliche Wahl (opt.geschuetzt) möglich, wird aber nicht mehr selbst gesetzt.
 import { datumText } from "./datum-format.ts";
 import { erkanntStand } from "./fristen-sicher.ts";
-import { eigeneNummer, kalenderApp } from "./kalender-geraet.ts";
+import { eigeneNummer, herkunftSatz, kalenderApp } from "./kalender-geraet.ts";
 import { eigeneKennung, uidVon } from "./kennungen.ts";
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model";
 import { isSensitiveHealthText } from "./family-privacy.ts";
@@ -241,7 +241,7 @@ export function kalenderEintrag(record: FamilyRecordUnion, opt: EintragOptionen 
   const art = record.recordType === "deadline" ? "Frist" : "Aufgabe";
   const titel = geschuetzt ? art : (record.data.title || art).trim().slice(0, 200);
   const kennungen = opt.mitKennung ? fristKennungen(record) : undefined;
-  const beschreibung = `${geschuetzt ? "Aus der Familienakte. Einzelheiten nur in der App." : `Aus der Familienakte (${record.id}).`}${kennungen ? ` Kennung ${kennungen[0]}` : ""}`;
+  const beschreibung = `${geschuetzt ? `${herkunftSatz()}. Einzelheiten nur in der App.` : `${herkunftSatz()} (${record.id}).`}${kennungen ? ` Kennung ${kennungen[0]}` : ""}`;
   const wahl = Array.isArray(felder.erinnerungen) ? erinnerungenOrdnen(felder.erinnerungen) : (opt.vorgabe || ERINNERUNG_VORGABE);
   const erinnerungen = erinnerungsMinuten(wahl, uhrzeit, verknuepfteErinnerungen(record, beginn, opt.records, opt.relations), beginn);
   const inhalt = { titel, beschreibung, beginn: beginn.toISOString(), ende: ende.toISOString(), erinnerungen };

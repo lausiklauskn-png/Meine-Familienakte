@@ -4,12 +4,12 @@
  *  - Ein fremder Termin wird einmal angelegt (Frist mit Quelle) und danach an seiner Kennung beim Anbieter wiedererkannt.
  *  - Nur im Kalender geändert → still übernehmen. Nur in der Akte geändert → geht beim nächsten Hinausschreiben in den Kalender.
  *    Beide geändert → Frage. Im Kalender gelöscht → in der Akte archiviert, nie endgültig gelöscht.
- *  - Eigene Einträge der Familienakte (fa-…@familienakte, Beschreibung „Aus der Familienakte“, bekannte Zuordnung) werden
+ *  - Eigene Einträge dieser App (Herkunftssatz in der Beschreibung, ältere auch an fa-…@familienakte, bekannte Zuordnung) werden
  *    beim Einlesen übersprungen – sie kommen ja aus der Akte.
  *  Reine Rechnung ohne Netz und ohne Dateizugriff. */
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 import { fristKennungen, geholterTermin, istTermin, kalenderFelder, kennungAus, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
-import { mitVermerk } from "./kalender-geraet.ts";
+import { herkunft, mitVermerk } from "./kalender-geraet.ts";
 import { lebenderTermin, schonDa, terminSchluessel } from "./kalender-doppelte.ts";
 import { erledigtTreffer, type ErledigtMerker } from "./kalender-erledigt.ts";
 
@@ -85,8 +85,8 @@ export function lokaleFelder(record: FamilyRecordUnion): TerminFelder {
 /** Eigene Einträge der Akte beim Anbieter erkennen (nicht noch einmal einlesen). */
 const geloescht = (r: FamilyRecordUnion) => Boolean((r.data as { geloeschtAm?: string }).geloeschtAm);
 export function istEigener(t: FremdTermin, records: FamilyRecordUnion[], anbieter: KalenderAnbieter, ohneGeloeschte = false) {
-  if (t.familienakte || (t.uid && /^fa-.*@familienakte$/.test(t.uid))) return true;
-  if (t.beschreibung && /Aus der Familienakte/.test(t.beschreibung)) return true;
+  // Der Satz entscheidet: Vermerk und UID tragen alle drei Apps gleich. Was eine andere App eingetragen hat, ist hier ein fremder Termin und wird geholt (2.28.163).
+  const h = herkunft(t.beschreibung); if (h === "eigen" || h === "alt" || (h !== "andere" && (t.familienakte || (t.uid && /^fa-.*@familienakte$/.test(t.uid))))) return true;
   return records.some((r) => !(ohneGeloeschte && geloescht(r)) && (kalenderFelder(r).kalender || []).some((z) => z.anbieter === anbieter && z.eintragId === t.eintragId && !kalenderFelder(r).kalenderQuelle));
 }
 

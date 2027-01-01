@@ -10,4 +10,15 @@ export const kalenderAppSetzen = (name: string) => { app = name; };
 /** Die Schwester-App, deren Einträge im selben Kalender stehen können: in der Familienakte „die Private Akte“ und umgekehrt. */
 export const andereKalenderApp = () => app === "private-akte" ? "die Familienakte" : "die Private Akte";
 export const kalenderApp = () => app;
+/** So nennt sich jede App im Kalendereintrag (2.28.163). Bis dahin schrieben alle drei „Aus der Familienakte“: jede hielt die Termine der anderen für eigene und holte sie nie (Klaus 01.01.2027).
+ *  ⛔ Die Sätze nie ändern: daran erkennen sich die Apps (auch der Notizblock und das Android-Plugin). Ihre Einträge schreibt jede App nach dem Update einmal neu. */
+const SAETZE: Record<string, string> = { familienakte: "Aus Meiner Familienakte", "private-akte": "Aus der Privaten Akte", "private-brain": "Aus Private Brain" }, ALT = "Aus der Familienakte";
+export const herkunftSatz = () => (globalThis as { __herkunftAlt?: boolean }).__herkunftAlt /* nur Gegenprobe */ ? ALT : SAETZE[app] || ALT;
+/** Wer hat den Eintrag geschrieben? `alt` = eine der Apps vor 2.28.163; wem er gehört, ist nicht zu erkennen, darum bleibt er geschützt wie ein eigener. */
+export function herkunft(beschreibung: string | null | undefined): "eigen" | "andere" | "alt" | null {
+  const t = beschreibung || ""; if (t.includes(herkunftSatz())) return "eigen";
+  return Object.values(SAETZE).some((s) => t.includes(s)) ? "andere" : t.includes(ALT) ? "alt" : null;
+}
+/** Ein Eintrag dieser App oder einer vor 2.28.163 */
+export const eigenOderAlt = (beschreibung: string | null | undefined) => { const h = herkunft(beschreibung); return h === "eigen" || h === "alt"; };
 export const mitVermerk = <T extends { anbieter: string; geraet?: string }>(z: T): T => (z.anbieter === "geraet" && dieses ? { ...z, geraet: dieses } : z);

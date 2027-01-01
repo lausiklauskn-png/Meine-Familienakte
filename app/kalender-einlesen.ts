@@ -13,6 +13,7 @@ export function exklusiv<T>(fn: () => Promise<T>): Promise<T> { const p = kette.
 
 export type EinleseVorschau = { schritte: Array<EinleseSchritt & { kalenderName: string }>; zaehlung: ReturnType<typeof einleseZaehlung>; staende: Record<string, string | null>; fehler: string[] };
 
+const REGEL = 2;
 /** Liest alle gewählten Kalender und plant; schreibt nichts. */
 export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: KalenderEinst, fortschritt?: (l: Lauf) => void, optionen: { geloeschteNeu?: boolean } = {}): Promise<EinleseVorschau> {
   const a = ANBIETER[einst.anbieter];
@@ -25,7 +26,7 @@ export async function einlesenVorbereiten(records: FamilyRecordUnion[], einst: K
   for (const [i, k] of e.kalender.entries()) {
     fortschritt?.({ text: `Kalender „${k.name}“ wird gelesen:`, n: i, gesamt: e.kalender.length });
     try {
-      const r = await a.lesen(k.id, staende[k.id] || null);
+      const r = await a.lesen(k.id, e.regel === REGEL ? staende[k.id] || null : null);
       let termine: FremdTermin[] = r.termine;
       // Vollständiges Lesen (kein Merker): Einträge, die im Fenster nicht mehr vorkommen, gelten als im Kalender gelöscht.
       if (r.voll) termine = [...termine, ...fehlendeTermine(records, termine, einst.anbieter, k.id, r.fenster || leseFenster())];
@@ -60,7 +61,7 @@ export async function einlesenAusfuehren(handle: FileSystemDirectoryHandle, eins
     const z = await kalenderTermineEinlesen(handle, liste, einst.anbieter, name, wahl);
     for (const k of Object.keys(summe) as Array<keyof typeof summe>) summe[k] += z[k];
   }
-  kalenderStandMerken(einst, (e) => ({ ...e, einlesen: { ...(e.einlesen || einst.einlesen!), staende: vorschau.staende, zuletzt: new Date().toISOString(), fehler: vorschau.fehler[0] || null } }));
+  kalenderStandMerken(einst, (e) => ({ ...e, einlesen: { ...(e.einlesen || einst.einlesen!), staende: vorschau.staende, regel: REGEL, zuletzt: new Date().toISOString(), fehler: vorschau.fehler[0] || null } }));
   return summe;
 }
 export const einleseText = (z: { angelegt: number; geaendert: number; archiviert: number; konflikteDort: number; konflikteHier: number; doppelt?: number; ergaenzt?: number; erledigt?: number }) =>

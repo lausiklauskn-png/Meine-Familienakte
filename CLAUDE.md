@@ -73,8 +73,16 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - **⛔ „Verbindung zum Server steht“ ist nie geraten:** beim Öffnen der Karte wird gefragt (`erstPortemonnaie`, wartet auf das Portemonnaie und gibt dessen Antwort zurück); grün nur, wenn der Server in den letzten fünf Minuten geantwortet hat (`stand().netz`). Dafür entsteht das Portemonnaie im Hintergrund auch ohne Buchung, sobald verbunden ist (`useVerbunden`).
 - **Verbindung, Code und Schalter bleiben** über Beenden und Aktualisieren (Klaus: „wie eine Karte“). Probe `verbindung-bleibt-162` mit festem Speicher, `ALT_DIST=<dist der alten Fassung>` für das Update.
 - **Laden des Bedeutungsmodells im Browser** (`app/browser-modelle.ts`): 416 heißt, die Datei liegt schon ganz da. Vorher gelang ein einmal unterbrochenes Laden nie wieder.
-- **Kalender:** ein Lauf legt sein Ergebnis auf dem Stand von jetzt ab (`kalenderStandMerken`), sonst nahm das Holen dem Abgleich das Datum. Fehlt Android das Recht und wartet etwas, steht oben „Erlauben“. „Jetzt holen“ zählt Einträge der Akte von einem anderen Gerät (`woanders`); geholt werden sie nie, sie kommen über den Abgleich. ⚠ Offen: Familienakte und Private Akte halten die Einträge der jeweils anderen für eigene (gemeinsamer Satz „Aus der Familienakte“).
+- **Kalender:** ein Lauf legt sein Ergebnis auf dem Stand von jetzt ab (`kalenderStandMerken`), sonst nahm das Holen dem Abgleich das Datum. Fehlt Android das Recht und wartet etwas, steht oben „Erlauben“. „Jetzt holen“ zählt Einträge der Akte von einem anderen Gerät (`woanders`); geholt werden sie nie, sie kommen über den Abgleich.
 - Nicht am Gerät, nicht der echte Server.
+
+## Kalender zwischen den Apps (2.28.163, Klaus 01.01.2027)
+
+- **Jede App nennt sich im Eintrag selbst** (`herkunftSatz` in `lib/kalender-geraet.ts`): „Aus Meiner Familienakte“, „Aus der Privaten Akte“, „Aus Private Brain“, dazu die Kennung. Bis 2.28.162 schrieben alle drei „Aus der Familienakte“, hielten die Termine der anderen für eigene und holten sie nie. **⛔ Die Sätze nie ändern**; der Notizblock und das Android-Plugin kennen sie.
+- **Der Satz entscheidet** (`herkunft`): eigen oder alt → nie geholt; eine andere App → fremder Termin, wird geholt. Alte Einträge bleiben überall geschützt; jede App schreibt ihre offenen Einträge nach dem Update einmal neu (der Satz steckt in `stand`). Die UID bleibt für alle gleich, daran schützen sie auch ältere Fassungen.
+- Google und Microsoft lesen nach dem Update einmal alles neu (`einlesen.regel`), sonst kämen früher übersprungene Termine nie nach.
+- Ein Eintrag derselben App von einem anderen Gerät oder Menschen wird weiter nicht geholt, „Jetzt holen“ nennt ihn.
+- Rechenprobe „alle drei gegeneinander“ in `run-kalender-einlesen-tests` (GEGEN=1 rot). Nicht am Gerät.
 
 ## Zustände (verbindlich)
 
