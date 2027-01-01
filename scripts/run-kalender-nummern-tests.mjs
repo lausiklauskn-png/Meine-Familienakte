@@ -18,7 +18,7 @@ const plan = (g, kal) => { D.kalenderGeraetSetzen(g.id); const p = K.abgleichPla
 
 await probe("Eine Frist mit Kalendernummer kommt an, die Nummer nicht; das andere Gerät löscht und ändert nichts Fremdes, auch wenn sie erledigt ist", () => {
   const T = geraet("T", akte([eigene("FRIST-000001", "Einspruch abschicken", "2027-02-10", "812", "T")])), H = geraet("H", akte([])); bis(T, H);
-  assert.deepEqual(titel(H), ["Einspruch abschicken"]); assert.ok(!JSON.stringify(Object.values(T.stand())).includes("812"), "Nummer steht auf dem Server"); assert.ok(!JSON.stringify(H.akte).includes("812"));
+  assert.deepEqual(titel(H), ["Einspruch abschicken"]); for (const [wo, was] of [["auf dem Server", Object.values(T.stand())], ["am anderen Gerät", H.akte]]) assert.ok(!/"812"|:812\b/.test(JSON.stringify(was)), `Nummer steht ${wo}`); /* nur als ganzer Wert: „812“ steckt zufällig auch in Zeiten und Kennungen */
   assert.deepEqual(plan(H, "5").map((s) => s.art), ["anlegen"]); assert.equal(T.akte.records[0].data.kalender[0].eintragId, "812");
   T.akte.records[0].status = "erledigt"; T.akte.records[0].updatedAt = zeit(); bis(T, H); assert.equal(H.akte.records[0].status, "erledigt"); assert.deepEqual(plan(H, "5"), []); assert.deepEqual(plan(T, "3").map((s) => [s.art, s.zuordnung.eintragId]), [["entfernen", "812"]]);
 });
