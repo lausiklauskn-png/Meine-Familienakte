@@ -110,6 +110,8 @@ export type KalenderZuordnung = {
   wahl?: string;
   /** Die Minuten, die die App zuletzt dorthin schrieb: stehen dort andere, hat der Nutzer sie im Kalender gestellt */
   erinnert?: number[];
+  /** Gerätekalender: die Kennung, die in der Beschreibung steht. Wurden zwei gleiche Fristen zu einer, muss die neue hinein, sonst erkennt das andere Gerät den Eintrag nicht */
+  kennung?: string;
   /** Der Herkunftssatz, der dort steht (2.28.163); fehlt er, hat eine ältere Fassung geschrieben */
   satz?: string;
   am: string;
@@ -357,9 +359,9 @@ function ganzeTage(d: KalenderFelder & { dueAt?: string }) {
 /** `stand` nach einer Übernahme aus dem Kalender: passt zu keinem Eintrag, der Abgleich sieht also nach, was noch hinaus muss (`wasFehlt`). */
 export const UEBERNOMMEN = "uebernommen";
 /** Was an einem eigenen Eintrag wirklich zu schreiben ist (Funde HS-WPP 2, 01.01.2027). `dortUnsere`: im Kalender stehen noch genau die Erinnerungen, die die App zuletzt schrieb.
- *  null = alles (ältere Zuordnung oder ein neuer Satz); "" = nichts. Eine hier geänderte Erinnerung geht immer hinaus; verschiebt sich nur der Abstand („am Tag, 9 Uhr“ nach einer neuen Uhrzeit), nur, wenn der Nutzer dort keine eigenen gestellt hat. */
+ *  null = alles (ältere Zuordnung, ein neuer Satz oder eine neue Kennung); "" = nichts. Eine hier geänderte Erinnerung geht immer hinaus; verschiebt sich nur der Abstand („am Tag, 9 Uhr“ nach einer neuen Uhrzeit), nur, wenn der Nutzer dort keine eigenen gestellt hat. */
 export async function wasFehlt(z: KalenderZuordnung, e: KalenderEintrag, zeit: string, wahl: string, dortUnsere: () => Promise<boolean>): Promise<"" | NonNullable<KalenderEintrag["teil"]> | null> {
-  if (!z.zeit || z.wahl === undefined || !z.erinnert || (z.satz || ALT) !== e.satz) return null;
+  if (!z.zeit || z.wahl === undefined || !z.erinnert || (z.satz || ALT) !== e.satz || (z.kennung || "") !== (e.kennungen?.[0] || "")) return null;
   const zeitNeu = z.zeit !== zeit, erinnern = z.wahl !== wahl || (JSON.stringify(z.erinnert) !== JSON.stringify(e.erinnerungen) && await dortUnsere());
   return zeitNeu ? erinnern ? "beides" : "zeit" : erinnern ? "erinnerungen" : "";
 }

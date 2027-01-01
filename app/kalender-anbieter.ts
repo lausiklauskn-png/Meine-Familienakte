@@ -106,7 +106,9 @@ const geraet: Anbieter = {
   async schreiben(kalenderId, eintrag, eintragId) {
     const p = geraetPlugin(); if (!p) throw new KalenderFehler("plattform", "Nur in der Android-App.");
     const zeitzone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
-    const r = await p.schreiben({ kalenderId, eintragId, ...geraetEreignis(eintrag, zeitzone) }).catch((g) => { throw alsFehler(g); }) as { eintragId?: string };
+    const ruf = (e: KalenderEintrag) => p.schreiben({ kalenderId, eintragId, ...geraetEreignis(e, zeitzone) }).catch((g) => { throw alsFehler(g); }) as Promise<{ eintragId?: string }>;
+    // Gehört die gemerkte Nummer nicht mehr zu unserem Eintrag (Kalender geleert, Nummer neu vergeben), wird er ganz neu angelegt; Fremdes bleibt unberührt
+    const r = await ruf(eintrag).catch((g: KalenderFehler) => { if (eintrag.teil && g.code === "FA_KALENDER_WEG" && !(globalThis as { __teilOhneRueckfall?: boolean }).__teilOhneRueckfall /* nur Gegenprobe */) return ruf({ ...eintrag, teil: undefined }); throw g; });
     if (!r?.eintragId) throw new KalenderFehler("FA_KALENDER_SCHREIBEN", fehlerText.FA_KALENDER_SCHREIBEN);
     return r.eintragId;
   },
@@ -264,6 +266,8 @@ async function apiJson<T>(art: "google" | "microsoft", url: string, init: Reques
   return antwort.status === 204 ? ({} as T) : antwort.json() as Promise<T>;
 }
 
+/** Den Eintrag gibt es dort nicht mehr: nichts zu vergleichen, das Schreiben legt ihn neu an. */
+const endgueltigWeg = (g: unknown): null => { if (g instanceof KalenderFehler && (g.code === "http-404" || g.code === "http-410")) return null; throw g; };
 const loeschtAlles = () => !!(globalThis as { __loeschtAlles?: boolean }).__loeschtAlles; // nur Gegenprobe
 /**
  * Löschen antwortet mit 204 ohne Inhalt. Der Internetschalter (native-network.js, byte-gleich aus Private Brain Pro) baut
@@ -323,7 +327,7 @@ const google: Anbieter = {
     return (await apiJson<{ id: string }>("google", basis, { method: "POST", body: JSON.stringify(googleEreignis({ ...eintrag, teil: undefined })) })).id;
   },
   async erinnerungenSind(kalenderId, eintragId, minuten) {
-    const r = await apiJson<{ reminders?: { useDefault?: boolean; overrides?: Array<{ method?: string; minutes?: number }> } }>("google", `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events/${encodeURIComponent(eintragId)}?fields=reminders`);
+    const r = await apiJson<{ reminders?: { useDefault?: boolean; overrides?: Array<{ method?: string; minutes?: number }> } }>("google", `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events/${encodeURIComponent(eintragId)}?fields=reminders`).catch(endgueltigWeg); if (!r) return false;
     return !!r.reminders && !r.reminders.useDefault && dieselben((r.reminders.overrides || []).map((o) => o.minutes ?? -1), minuten);
   },
   /** Steht der Eintrag schon dort, weil die App zwischen dem Eintragen und dem Vermerk in der Akte endete? Am Merkmal gesucht; es zählt nur der eigene, mit demselben Titel und Beginn (zwei Akten an einem Konto können dieselbe Nummer vergeben). */
@@ -401,7 +405,7 @@ const microsoft: Anbieter = {
     return (await apiJson<{ id: string }>("microsoft", `${GRAPH}/me/calendars/${encodeURIComponent(kalenderId)}/events`, { method: "POST", body: JSON.stringify(graphEreignis({ ...eintrag, teil: undefined })) })).id;
   },
   async erinnerungenSind(_kalenderId, eintragId, minuten) {
-    const r = await apiJson<{ isReminderOn?: boolean; reminderMinutesBeforeStart?: number }>("microsoft", `${GRAPH}/me/events/${encodeURIComponent(eintragId)}?$select=isReminderOn,reminderMinutesBeforeStart`);
+    const r = await apiJson<{ isReminderOn?: boolean; reminderMinutesBeforeStart?: number }>("microsoft", `${GRAPH}/me/events/${encodeURIComponent(eintragId)}?$select=isReminderOn,reminderMinutesBeforeStart`).catch(endgueltigWeg); if (!r) return false;
     return minuten.length ? r.isReminderOn === true && r.reminderMinutesBeforeStart === minuten[0] : r.isReminderOn === false;
   },
   async entfernen(_kalenderId, eintragId) {

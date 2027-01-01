@@ -86,7 +86,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
     for (const s of v.schritte) if (s.art === "konflikt" || (s.art === "aendern" && s.eigen && !s.still)) warten.add(s.recordId); // auch ein eigener Eintrag, der dort geändert wurde (2.28.166): erst holen, dann schreiben
     if (v.fehler.length && plan.some((s) => s.art === "aendern" && s.eintrag.quelle)) { ergebnis.fehler.push(v.fehler[0]); for (const s of plan) if (s.art === "aendern" && s.eintrag.quelle) warten.add(s.recordId); }
   }
-  const nurHier: string[] = [], geschrieben = (id: string, e: KalenderEintrag) => ({ zeit: zeitStand(e), wahl: wahlStand(records.find((r) => r.id === id)!, relations, records), erinnert: e.erinnerungen });
+  const nurHier: string[] = [], geschrieben = (id: string, e: KalenderEintrag) => ({ zeit: zeitStand(e), wahl: wahlStand(records.find((r) => r.id === id)!, relations, records), erinnert: e.erinnerungen, ...(e.kennungen ? { kennung: e.kennungen[0] } : {}) });
   for (const s of plan) {
     const schritt = s.art === "gleich" && s.nurHier && einst.anbieter === "geraet" ? s.nurHier : s;
     try {
