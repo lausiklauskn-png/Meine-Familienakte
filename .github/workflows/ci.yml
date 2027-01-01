@@ -93,9 +93,9 @@ jobs:
         run: |
           DEBUG=pw:browser node tests/ui/_opfs-reload-diagnose.mjs
           DEBUG=pw:browser node tests/ui/pro-dokumente.test.mjs
-      - name: Oberflächenproben (Playwright), Teil 1 von 2
-        # 2.28.122: zusammen ≈ 95 min – nahe der Grenze. Teil 2 läuft parallel im Job „oberflaeche-2“; verteilt nach gemessener Dauer (tests/ui-dauer.json).
-        run: UI_TEIL=1/2 npm run test:ui
+      - name: Oberflächenproben (Playwright), Teil 1 von 5
+        # Zusammen ≈ 150 min (2.28.163). Teil 2 bis 5 laufen parallel in den Jobs „oberflaeche-2“ bis „-5“; verteilt nach gemessener Dauer (tests/ui-dauer.json). Jede Datei läuft genau einmal.
+        run: UI_TEIL=1/5 npm run test:ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -105,8 +105,13 @@ jobs:
             dist-single/
           retention-days: 7
 
-  oberflaeche-2:
-    # Teil 2 der Oberflächenproben, parallel zu „pruefung“ (Teil 1). Beide müssen grün sein.
+  oberflaeche:
+    # Teil 2 bis 5 der Oberflächenproben, parallel zu „pruefung“ (Teil 1). Alle müssen grün sein.
+    name: oberflaeche-${{ matrix.teil }}
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [2, 3, 4, 5]
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
@@ -127,5 +132,5 @@ jobs:
             sleep 20
           done
           exit 1
-      - name: Oberflächenproben (Playwright), Teil 2 von 2
-        run: UI_TEIL=2/2 npm run test:ui
+      - name: Oberflächenproben (Playwright), Teil ${{ matrix.teil }} von 5
+        run: UI_TEIL=${{ matrix.teil }}/5 npm run test:ui
