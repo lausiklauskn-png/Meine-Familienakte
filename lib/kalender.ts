@@ -275,9 +275,11 @@ export const letzterTag = (record: FamilyRecordUnion) => { const tag = String((r
 /** Geholter Termin, dessen letzter Tag vor heute liegt: „vorbei“, nie „überfällig“. */
 export const terminVorbei = (record: FamilyRecordUnion, heute: string) => geholterTermin(record) && !!letzterTag(record) && letzterTag(record) < heute;
 
+/** „Privat“ heißt: bleibt in der App (Kalender je Person). Gilt an EINER Stelle für jeden Weg hinaus, auch für „Einmal alle offenen eintragen“ und Haken, die schon gesetzt sind (Fund HS-WPP 01.01.2027). */
+export const istPrivat = (record: FamilyRecordUnion) => (record.data as { privat?: boolean }).privat === true && !(globalThis as { __privatAlt?: boolean }).__privatAlt /* nur Gegenprobe */;
 export function soll(record: FamilyRecordUnion) {
   // S4: eine aus einer Unterlage erkannte, noch nicht bestätigte Frist geht nicht in den verbundenen Kalender
-  return istTermin(record) && !erkanntStand(record.data) && kalenderFelder(record).kalenderEintragen === true && !["erledigt", "zurückgestellt", "archiviert"].includes(record.status) && Boolean(record.data.dueAt);
+  return istTermin(record) && !istPrivat(record) && !erkanntStand(record.data) && kalenderFelder(record).kalenderEintragen === true && !["erledigt", "zurückgestellt", "archiviert"].includes(record.status) && Boolean(record.data.dueAt);
 }
 
 /** kalenderId: der Kalender, in dem der Schritt geschieht (beim Entfernen der der alten Zuordnung). */

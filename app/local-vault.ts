@@ -34,7 +34,7 @@ import { uidVon, doppelteKennungenTrennen } from "../lib/kennungen.ts";
 import { offenerVorgangNamens, uebergabeVorgaenge, vorgangSchluessel, zusammenfuehrenPlan, type AufraeumVorgang } from "../lib/vorgang.ts";
 import { fehlendeVerknuepfungen, type NachtragEintrag } from "../lib/verknuepfung-nachtrag.ts";
 import { abgleichAnwenden, abgleichPlanen, stabil, type Akte as AbgleichAkte, type Konflikt as AbgleichKonflikt, type Seite as AbgleichSeite, type Zeile as AbgleichZeile } from "../lib/abgleich.ts";
-import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
+import { ERINNERUNG_VORGABE, erinnerungAusDatum, erinnerungenOrdnen, erinnerungenVerschieben, gueltigeUhrzeit, istPrivat, tageZwischen, zuordnungSetzen, type ErinnerungsWahl, type KalenderAnbieter, type KalenderFelder, type KalenderZuordnung } from "../lib/kalender.ts";
 import { workspaceStorage } from "../lib/demo-workspace.ts";
 import type { ProUebergabe } from "../lib/pro-verbund-vertrag";
 import { kontaktPruefen, kontaktUebernehmen, type PersonKontakt } from "../lib/person-kontakt.ts";
@@ -6058,7 +6058,7 @@ async function updateLocalScheduleKalenderEinmal(handle: FileSystemDirectoryHand
       const record = index.records.find((item) => item.id === aenderung.id && (item.recordType === "deadline" || item.recordType === "task"));
       if (!record || (record.recordType !== "deadline" && record.recordType !== "task")) continue;
       const data = record.data as KalenderFelder;
-      if (typeof aenderung.kalenderEintragen === "boolean" && data.kalenderEintragen !== aenderung.kalenderEintragen) {
+      if (typeof aenderung.kalenderEintragen === "boolean" && data.kalenderEintragen !== aenderung.kalenderEintragen && !(aenderung.kalenderEintragen && istPrivat(record))) {
         data.kalenderEintragen = aenderung.kalenderEintragen;
         record.updatedAt = now;
         index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Kalender", recordId: record.id, details: `${record.id}: ${aenderung.kalenderEintragen ? "in den Kalender eintragen" : "nicht mehr in den Kalender"}; Änderung durch Benutzerbefehl.` });

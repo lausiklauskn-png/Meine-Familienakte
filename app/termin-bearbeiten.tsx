@@ -1,7 +1,7 @@
 import { CalendarCheck, CalendarX, X } from "lucide-react";
 import { useState } from "react";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
-import { ERINNERUNG_VORGABE, KURZ_ERINNERUNGEN, erinnerungenVerschieben, kalenderFelder, tageZwischen, type ErinnerungsWahl } from "../lib/kalender";
+import { ERINNERUNG_VORGABE, KURZ_ERINNERUNGEN, erinnerungenVerschieben, istPrivat, kalenderFelder, tageZwischen, type ErinnerungsWahl } from "../lib/kalender";
 import { DatumFeld } from "./datum-feld";
 import { KALENDER_OEFFNEN } from "./erinnern-teil";
 import { ErinnerungsChips, KalenderAuswahl, kalenderZiel, useKalenderEinst, type KalenderWahl } from "./kalender-karte";
@@ -66,10 +66,10 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
         {!nurErinnerung && <>
         <label><span>Bis Tag (mehrere Tage)</span><DatumFeld value={bisT} min={datum ? plusTage(datum, 1) : undefined} onChange={(e) => setBisT(e.target.value)} data-tb-bis/></label>
         <label><span>Bis Uhrzeit</span><DatumFeld art="time" value={ende} onChange={(e) => setEnde(e.target.value)} data-tb-ende/></label>
-        <div className="memory-erinnern-titel"><span className="muted">Farbe</span><FarbWahl wert={farbe} onChange={(f) => setFarbe(f === farbe ? null : f)}/></div><button type="button" className={`memory-erinnern-kalender kalender-ampel ${kalender && imKalender ? "gruen" : "rot"}`} onClick={() => { if (!kalender) { onZu(); window.dispatchEvent(new Event(KALENDER_OEFFNEN)); } else { setKalenderGetippt(true); setImKalender((x) => !x); } }} data-tb-kalender={kalender ? (imKalender ? "an" : "aus") : "keiner"}>
+        <div className="memory-erinnern-titel"><span className="muted">Farbe</span><FarbWahl wert={farbe} onChange={(f) => setFarbe(f === farbe ? null : f)}/></div>{istPrivat(record) ? <p className="muted" data-tb-kalender="privat">Privat: bleibt in der App, geht in keinen Kalender.</p> : <button type="button" className={`memory-erinnern-kalender kalender-ampel ${kalender && imKalender ? "gruen" : "rot"}`} onClick={() => { if (!kalender) { onZu(); window.dispatchEvent(new Event(KALENDER_OEFFNEN)); } else { setKalenderGetippt(true); setImKalender((x) => !x); } }} data-tb-kalender={kalender ? (imKalender ? "an" : "aus") : "keiner"}>
           {kalender && imKalender ? <CalendarCheck size={18}/> : <CalendarX size={18}/>}<span><strong>{!kalender ? "Kein Kalender verbunden" : imKalender ? "In den Kalender" : "Nicht in den Kalender"}</strong><small>{!kalender ? "tippen zum Verbinden" : imKalender ? `${kalenderZiel(kalender)} – tippen zum Abwählen` : "tippen, um einzutragen"}</small></span>
-        </button>
-        {kalender && imKalender && <KalenderAuswahl einst={kalender} wert={kal} onChange={setKal}/>}
+        </button>}
+        {kalender && imKalender && !istPrivat(record) && <KalenderAuswahl einst={kalender} wert={kal} onChange={setKal}/>}
         <ErinnerungsChips wert={wahl} onChange={setWahl} schnell={[...KURZ_ERINNERUNGEN, "1d", "7d"]} name="Erinnern"/></>}
       </div>
       {fehler && <p className="form-error" role="alert">{fehler}</p>}

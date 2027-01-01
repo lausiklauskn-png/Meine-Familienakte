@@ -239,3 +239,14 @@ export function hinaus(l: Lage, buch: Buch, andere: Fern[]): string[] {
     for (const [u, e] of l.e) { if (e.b !== "documents" || g.tot.has(u)) continue; const p = g.e.get(u), z = buch.zeilen[u]; if (p && z && enthaelt(p.v, z.v)) continue; for (const s of summenVon(e.x)) if (!hat.has(s)) aus.add(s); } }
   return [...aus].sort((x, y) => groesse.get(x)! - groesse.get(y)! || (x < y ? -1 : 1));
 }
+
+/** Zwei verschiedene Codes (2.28.163). Gaben beide den Code des anderen ein, waren sie vertauscht und wieder verschieden (Fund HS-WPP 01.01.2027): darum rechnen alle Geräte dieselbe Regel. Gültig ist der Code, den die meisten Geräte haben, bei Gleichstand der
+ *  mit dem kleinsten Kennzeichen; eingegeben wird nur, wo ein anderer steht. Wer seinen Code ausdrücklich neu gegeben hat, soll nicht wieder den alten der Mehrheit eingeben; bei Gleichstand sorgt schon das Würfeln dafür (`codeVorschlagen`).
+ *  Alte, nie abgemeldete Geräte: gibt es auch lebende (Zeichen in den letzten sieben Tagen), zählen nur die. Hat noch ein Gerät denselben Code wie dieses (`leise`), ist ein abweichender Code nur ein Hinweis, kein Zwang; „Das ist nicht mein Gerät“ merkt es sich. */
+export type AndererCode = { /** Name des Geräts, leer = keins */ name: string; kennzeichen: string; hier: boolean; leise: boolean };
+export const KEIN_ANDERER: AndererCode = { name: "", kennzeichen: "", hier: false, leise: false }; const LEBT = 7 * 864e5;
+export function andererCodeVon(mein: string, codes: Array<{ name: string; kennzeichen: string; am: number }>, o: { nichtMeine: string[]; selbstNeu: boolean; jetzt: number }): AndererCode {
+  const alle = codes.filter((x) => !o.nichtMeine.includes(x.kennzeichen)), lebend = alle.filter((x) => o.jetzt - x.am < LEBT), leise = alle.some((x) => x.kennzeichen === mein), l = lebend.length || leise ? lebend : alle, zahl = (k: string) => l.filter((x) => x.kennzeichen === k).length + (k === mein ? 1 : 0);
+  const fremd = l.filter((x) => x.kennzeichen !== mein).sort((a, b) => zahl(b.kennzeichen) - zahl(a.kennzeichen) || (a.kennzeichen < b.kennzeichen ? -1 : 1))[0]; if (!fremd) return KEIN_ANDERER;
+  const n = zahl(fremd.kennzeichen) - zahl(mein); return { name: fremd.name, kennzeichen: fremd.kennzeichen, leise, hier: (n > 0 && !o.selbstNeu) || (n === 0 && fremd.kennzeichen < mein) };
+}

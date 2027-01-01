@@ -3,7 +3,7 @@
 // übernehmen → fertig) und der automatische Abgleich, solange ein Kalender verbunden ist.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarCheck, CalendarClock, CalendarCog, CalendarPlus, Download, Link2Off, LogIn, RefreshCw } from "lucide-react";
-import { fristKennungen, abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERINNERUNG_VORGABE, erinnerungenOrdnen, erinnerungsName, MAX_ERINNERUNGEN, MAX_TAGE_VORHER, istTermin, kalenderAnbieterNamen, kalenderFelder, type ErinnerungsWahl, type KalenderAnbieter } from "../lib/kalender";
+import { fristKennungen, abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERINNERUNG_VORGABE, erinnerungenOrdnen, erinnerungsName, MAX_ERINNERUNGEN, MAX_TAGE_VORHER, istPrivat, istTermin, kalenderAnbieterNamen, kalenderFelder, type ErinnerungsWahl, type KalenderAnbieter } from "../lib/kalender";
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { istSpeicherDruck, speicherMeldung } from "../lib/speicher-fehler";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
@@ -45,7 +45,7 @@ export function kalenderFragenOeffnen(v?: EinleseVorschau) { if (v) offeneFragen
 /** ⟳ (Startseite, Kalender): Akte → Kalender abgleichen und Termine holen, sofort. Bei Unterschieden öffnen die Fragen direkt.
  *  null = kein Kalender verbunden oder angemeldet (dann nichts zu tun). */
 /** Offene Termine ohne Haken (vor dem Verbinden angelegt) gehen nie hinaus; „abgeglichen“ allein täuschte darüber hinweg (Klaus 01.01.2027, 2.28.162). */
-const fehltHinweis = (records: FamilyRecordUnion[]) => { const n = records.filter((r) => istTermin(r) && !["erledigt", "zurückgestellt", "archiviert"].includes(r.status) && r.data.dueAt && kalenderFelder(r).kalenderEintragen === undefined && !erkanntStand(r.data)).length; return n ? ` ${n} ${n === 1 ? "offener Termin steht" : "offene Termine stehen"} noch nicht im Kalender: unter „Kalender verbinden“ auf „Einmal alle offenen eintragen“ tippen.` : ""; };
+const fehltHinweis = (records: FamilyRecordUnion[]) => { const n = records.filter((r) => istTermin(r) && !["erledigt", "zurückgestellt", "archiviert"].includes(r.status) && r.data.dueAt && kalenderFelder(r).kalenderEintragen === undefined && !istPrivat(r) && !erkanntStand(r.data)).length; return n ? ` ${n} ${n === 1 ? "offener Termin steht" : "offene Termine stehen"} noch nicht im Kalender: unter „Kalender verbinden“ auf „Einmal alle offenen eintragen“ tippen.` : ""; };
 const RUHT = "Der Kalender wartet: In der Akte fehlen noch Einträge. Erst „Zurückholen“, dann geht es weiter.";
 export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Promise<{ text: string; fehler?: boolean } | null> {
   const roh = kalenderEinstLesen(); if (!roh || roh.anbieter === "ics") return null;
@@ -310,7 +310,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   const [lauf, setLauf] = useState<Lauf | null>(null);
   const pl = plattform();
   const offen = records.filter((r) => istTermin(r) && !["erledigt", "zurückgestellt", "archiviert"].includes(r.status) && r.data.dueAt);
-  const ohneHaken = offen.filter((r) => kalenderFelder(r).kalenderEintragen === undefined && !erkanntStand(r.data)); // S4: erkannte erst nach „Stimmt“
+  const ohneHaken = offen.filter((r) => kalenderFelder(r).kalenderEintragen === undefined && !istPrivat(r) && !erkanntStand(r.data)); // S4: erkannte erst nach „Stimmt“
   const warten = offeneSchritte(records, relations, einst);
   const verbunden = Boolean(einst);
   const zugangDa = einst ? ANBIETER[einst.anbieter].verbunden() : false;
