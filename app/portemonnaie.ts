@@ -15,8 +15,8 @@ import themaCss from "../portemonnaie/thema.css?inline";
 import { dienstOffen } from "./arbeit-dienst";
 import { pdfLibLaden } from "./stapel";
 import { naeheAnschliessen } from "./portemonnaie-naehe";
-import { vorDenBriefen } from "./portemonnaie-ziel";
-import { GEAENDERT, stand as briefeStand, vomServer } from "./server-abgleich";
+import { vorDenBriefen, zugang, type Zugang } from "./portemonnaie-ziel";
+import { GEAENDERT, stand as briefeStand, treffpunktRuf, vomServer } from "./server-abgleich";
 import { getVaultSummary, rettungAbwarten, rettungLage, type LocalDocument } from "./local-vault";
 import { diktatMoeglich, diktatSitzung, type DiktatSitzung } from "./diktat";
 import { androidAktiv } from "./android-erkennung";
@@ -85,6 +85,7 @@ function bauen(erst: PortemonnaieHuelle, kennung: string, handle: FileSystemDire
     spracheZeigen: () => h.spracheZeigen(), arbeitet, br: brief, arbeitZeichen: () => ARBEIT, hintergrund, PAFrage: frage, vollbildZu, /** Der Weg über den Pro-Tresor folgt; bis dahin geht der Monat als Datei hinaus */ paTresor: () => null, fStadt: () => { if (s.offen) pm.stadtNeu(); else h.zeigen(); }, zeichnen: (merken: (o: Element) => unknown, setzen: (o: Element, m: unknown) => void, ansicht: () => string) => { if (!s.offen || still) return; const ort = $("fensterort")!, m = merken(ort); ort.innerHTML = ansicht(); setzen(ort, m); } });
   if (!erst.demo) { briefStand(); window.addEventListener(GEAENDERT, briefStand, { signal: ende.signal }); }
   const vorher = async () => (await abgleich.lage()).an ? abgleich.jetzt() : null; if (!erst.demo) vorDenBriefen.tun = vorher;
+  const mein: Zugang = { kennung, buchungen: async () => { const l = await haushalt.lesen(); return l.echte.length || (l.buch.start ? 1 : 0); }, buch: () => abgleich.buchKennzeichen(), name: async () => (await abgleich.lage()).name, server: async () => (await abgleich.lage()).server || "", geben: () => abgleich.zugangGeben(), nehmen: (z, name, leeren) => abgleich.zugangNehmen(z, name, leeren), ruf: treffpunktRuf }; if (!erst.demo) zugang.jetzt = mein;
   Object.assign(pm.A, { "br-weiter": () => h.zuBriefen(), "vollbild-zu": vollbildZu });
   baum.addEventListener("click", (ev) => { const z = ev.target as Element; if (z.closest("[data-pm-zu]")) { h.schliessen(); return; } if (z.closest("[data-pm-weiter]")) { h.zuBriefen(); return; } const e = z.closest<HTMLElement>("[data-a]"); if (e) (pm.A as Record<string, ((e: HTMLElement, ev: Event) => void) | undefined>)[e.dataset.a!]?.(e, ev); });
   baum.addEventListener("submit", (ev) => ev.preventDefault());
@@ -99,7 +100,7 @@ function bauen(erst: PortemonnaieHuelle, kennung: string, handle: FileSystemDire
     async weiterZuBriefen() { while (s.offen && !still) { if ((await abgleich.lage().catch(() => null))?.an) { baum.querySelector<HTMLElement>("[data-pm-weiter]")!.hidden = !s.offen; return; } await new Promise((r) => window.setTimeout(r, 700)); } },
     /** Zurück ins Fenster, wenn die Tabulatortaste es verlässt (dahinter liegt die verdeckte Seite) */ fokus() { $("astinhalt")!.parentElement!.focus({ preventScroll: true }); },
     /** Die Akte ist zu oder eine andere: nichts läuft mehr, nichts zeichnet mehr. */
-    stilllegen() { if (still) return; if (vorDenBriefen.tun === vorher) vorDenBriefen.tun = null; pm.zusammen(); still = true; s.offen = null; abgleich.abbrechen(); einkaufsliste.abbrechen(); ende.abort(); uhren.forEach((u) => window.clearInterval(u)); wirt.remove(); },
+    stilllegen() { if (still) return; if (vorDenBriefen.tun === vorher) vorDenBriefen.tun = null; if (zugang.jetzt === mein) zugang.jetzt = null; pm.zusammen(); still = true; s.offen = null; abgleich.abbrechen(); einkaufsliste.abbrechen(); ende.abort(); uhren.forEach((u) => window.clearInterval(u)); wirt.remove(); },
     vollbildZu,
     zu() { baum.querySelector<HTMLElement>("[data-pm-weiter]")!.hidden = true; vollbildZu(); pm.zusammen(); s.offen = null; $("toast")!.textContent = ""; $("fensterort")!.innerHTML = ""; },
     /** Neue Unterlagen durchsehen: Bons zählen, auch wenn das Fenster zu ist */

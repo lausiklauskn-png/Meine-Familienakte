@@ -75,6 +75,11 @@ const SAETZE: Record<string, string> = { voll: "Auf dem Server ist gerade kein P
 const internetAus = () => { const p = (globalThis as unknown as { PBNetwork?: { ready: boolean; offline: boolean } }).PBNetwork; return !!p && (!p.ready || p.offline); };
 /** Mobile Daten (oder „Datensparen“)? Unbekannt zählt als WLAN, z. B. am PC. */
 export const mobileDaten = () => { const c = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection; return !!c && !(globalThis as { __mobilAlt?: boolean }).__mobilAlt /* nur Gegenprobe */ && (c.type === "cellular" || c.saveData === true); };
+/** Der Treffpunkt zweier Geräte (QR-Code, lib/verbinden-qr.ts): derselbe Server, ohne Fach. */
+export async function treffpunktRuf(server: string, pfad: string, o: { method?: string; json?: unknown; ausweis?: string }): Promise<Response> {
+  if (internetAus()) throw new Satz("Das Internet ist in der App ausgeschaltet.", "netz"); const ort = (globalThis as { __paAbgleichServer?: string }).__paAbgleichServer || server || SERVER;
+  return fetch(`${ort}/api/briefkasten${pfad}`, { method: o.method || "GET", cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(30_000), headers: { ...(o.ausweis ? { "x-gast": o.ausweis } : {}), ...(o.json ? { "content-type": "application/json" } : {}) }, body: o.json ? JSON.stringify(o.json) : undefined });
+}
 async function ruf(b: { server: string }, pfad: string, o: { method?: string; json?: unknown; bytes?: Uint8Array; token: string; stand?: number }): Promise<Response> {
   const ende = new AbortController(), uhr = setTimeout(() => ende.abort(), 90000);
   try { const r = await fetch(`${b.server}/api/briefkasten${pfad}`, { method: o.method || "GET", signal: ende.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", headers: { "x-fach-token": o.token, ...(o.json ? { "content-type": "application/json" } : o.bytes ? { "content-type": "application/octet-stream" } : {}), ...(o.stand !== undefined ? { "x-stand": String(o.stand) } : {}) }, body: o.bytes ? (o.bytes as BodyInit) : o.json ? JSON.stringify(o.json) : undefined });

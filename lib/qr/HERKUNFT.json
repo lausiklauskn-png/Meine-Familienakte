@@ -1,0 +1,9 @@
+{
+ "_": "QR-Erzeuger uqr 0.1.3 (MIT, Nayuki/Anthony Fu), dist/index.mjs aus dem npm-Paket, unverändert. Nie von Hand ändern.",
+ "quelle": "npm uqr@0.1.3",
+ "integritaet": "sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==",
+ "dateien": {
+  "uqr.mjs": "7f0e61c2f13bb3724edee7bfb876e13c54ac9ee4fcfa283c9fa93cfb1241c325",
+  "LICENSE": "b39d50e24727f341a0ebdb2ab040c57efaf4076a8ad5b1d0c8c45beb975b4571"
+ }
+}

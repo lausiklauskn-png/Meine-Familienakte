@@ -5274,3 +5274,8 @@ span.mappe-schild { cursor: default; }
   .modal-backdrop.mappe-hinten { place-items: end stretch; align-items: end; padding: 0; }
   .modal.mappe-blatt { width: 100%; max-width: none; border-radius: 16px 16px 0 0; max-height: 88vh; }
 }
+
+/* 2.28.164: Geräte verbinden mit QR-Code */
+.qr-fenster { width: min(430px, 100%); display: grid; gap: .6rem; align-content: start; } .qr-fenster .modal-head { margin: 0; }
+.qr-bild { display: block; width: min(300px, 78vw, 52vh); margin: 0 auto; border-radius: 8px; } .qr-film { display: block; width: 100%; max-height: 46vh; object-fit: cover; border-radius: 10px; background: #111; }
+.qr-scan { display: grid; gap: .5rem; justify-items: start; } .qr-zahl { margin: 0; text-align: center; font-size: 2rem; font-weight: 800; letter-spacing: .25em; font-variant-numeric: tabular-nums; } .qr-wahl { flex-wrap: wrap; }

@@ -1,13 +1,14 @@
 "use client";
 // Briefe und Dokumente über den Server (2.28.154): Schalter und Stand in „Tresor & Backup“, dazu der Anlass (Öffnen, Zurückkommen, Änderung, alle zwei Minuten). Ablauf: app/server-abgleich.ts.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { CircleCheck, RefreshCw } from "lucide-react";
 import { demoActive } from "../lib/demo-workspace";
 import { InfoPopover } from "./ui-controls";
 import { Weglegen } from "./weglegen";
-import { briefeZiel, erstPortemonnaie } from "./portemonnaie-ziel";
+import { briefeZiel, EBEN_VERBUNDEN, erstPortemonnaie, PORTEMONNAIE_NOETIG } from "./portemonnaie-ziel";
 import { abgleichen, beiAenderung, codeVorschlagen, einschalten, mitCodeEinschalten, nichtMeinGeraet, entscheiden, GEAENDERT, hiesigeNehmen, mobilGemerkt, mobilMerken, neuereNehmen, schluesselVon, stand, type Stand } from "./server-abgleich";
 
+const VerbindenQr = lazy(() => import("./verbinden-qr").then((m) => ({ default: m.VerbindenQr })));
 /** Öffnet im Portemonnaie „Mit anderen Geräten abgleichen“ – dort werden die Geräte mit Name und Code verbunden. */
 export const GERAETE_VERBINDEN = "familienakte:geraete-verbinden";
 const runde = async (h: FileSystemDirectoryHandle, o?: { mobil?: boolean; hand?: boolean }) => { if ((await stand(h).catch(() => null))?.an) await erstPortemonnaie(); await abgleichen(h, o); };
@@ -61,7 +62,7 @@ function ServerVerbindung({ s, lesen }: { s: Stand; lesen: () => Promise<void> }
 }
 
 export function ServerAbgleich({ handle }: { handle: FileSystemDirectoryHandle | null }) {
-  const [s, lesen] = useStand(handle), [geht, setGeht] = useState(false), [fragt, setFragt] = useState(false), [codeAuf, setCodeAuf] = useState(false), [eingeben, setEingeben] = useState(false), [mobil, setMobil] = useState(mobilGemerkt), ort = useRef<HTMLElement>(null), da = !!s?.verbunden, schon = !!s?.an, hatCode = !!s?.code;
+  const [s, lesen] = useStand(handle), [geht, setGeht] = useState(false), [fragt, setFragt] = useState(false), [codeAuf, setCodeAuf] = useState(false), [eingeben, setEingeben] = useState(false), [mobil, setMobil] = useState(mobilGemerkt), [qr, setQr] = useState(false), ort = useRef<HTMLElement>(null), da = !!s?.verbunden, schon = !!s?.an, hatCode = !!s?.code;
   /** Erst den Server fragen: hat ein anderes Gerät schon einen Code, würfelt dieses keinen zweiten */
   const beginnen = useCallback(async () => { setGeht(true); await erstPortemonnaie(); await lesen(); setGeht(false); setCodeAuf(true); }, [lesen]);
   useEffect(() => { if (!da || !briefeZiel.offen) return; briefeZiel.offen = false; if (!schon && !hatCode) void beginnen(); ort.current?.scrollIntoView({ block: "center" }); }, [da, schon, hatCode, beginnen]);
@@ -69,8 +70,10 @@ export function ServerAbgleich({ handle }: { handle: FileSystemDirectoryHandle |
   const zeile = s.laeuft && s.text ? s.text : s.fehler ? `${s.fehler} Wird von selbst nachgeholt.` : !s.zuletzt || s.andererCode ? "" : !s.geraete.length ? "Wartet auf das andere Gerät: dort auch einschalten, mit demselben Code." : s.holen || s.geben ? [s.holen ? `${briefe(s.holen)} ${s.holen === 1 ? "kommt" : "kommen"} noch${s.laeuft ? "" : ", sobald das andere Gerät sie hinlegt"}` : "", s.geben ? `${briefe(s.geben)} ${s.geben === 1 ? "geht" : "gehen"} noch hinüber` : ""].filter(Boolean).join(" · ") : s.unvollstaendig ? `„${s.unvollstaendig}“ legt gerade seinen Stand hin.` : s.liegt ? "Alles hingelegt, das andere Gerät holt es noch." : `Abgeglichen ${uhrzeit(s.zuletzt)} mit ${s.geraete.join(", ")}`;
   return <section ref={ort} className="card server-abgleich" data-server-abgleich={!s.verbunden ? "getrennt" : s.an ? "an" : "aus"} data-hilfe-ziel="server-abgleich">
     <div className="server-abgleich-kopf"><span className="ui-heading-help"><strong>Handy, Tablet und PC abgleichen</strong><InfoPopover label="Abgleich über den Server erklären" text={SERVER_HILFE}/></span>
-      {!s.verbunden ? <button type="button" className="button secondary" onClick={() => window.dispatchEvent(new CustomEvent(GERAETE_VERBINDEN))} data-server-verbinden>Geräte verbinden ›</button>
+      {!s.verbunden ? <button type="button" className="button primary" onClick={() => setQr(true)} data-server-verbinden>Geräte verbinden</button>
         : s.an && <button type="button" className="button secondary" aria-busy={s.laeuft || fragt || undefined} onClick={() => { if (s.laeuft || fragt) return; setFragt(true); /* schon beim Portemonnaie davor: der Tipp soll gleich zu sehen sein */ void runde(handle, { hand: true }).finally(() => setFragt(false)); }} data-server-jetzt><RefreshCw size={15}/> Jetzt abgleichen</button>}</div>
+    {s.verbunden && <button type="button" className="text-button" onClick={() => setQr(true)} data-server-qr>Weiteres Gerät mit QR-Code verbinden</button>}
+    {qr && <Suspense fallback={null}><VerbindenQr handle={handle} zu={() => { setQr(false); void lesen(); }} tippen={() => { setQr(false); window.dispatchEvent(new CustomEvent(GERAETE_VERBINDEN)); }}/></Suspense>}
     {s.verbunden && <ServerVerbindung s={s} lesen={lesen}/>}
     {/* Ohne Code gibt es noch nichts zu schalten: ein Knopf statt eines Kästchens, das seinen Haken gleich wieder verlor (Klaus 01.01.2027: „Der Haken lässt sich nicht setzen“) */}
     {s.verbunden && !s.code && !s.an && !codeAuf && <div className="server-abgleich-kopf"><strong className="server-abgleich-titel">Briefe, Termine und Notizen</strong><button type="button" className="button primary" aria-busy={geht || undefined} onClick={() => { if (!geht) void beginnen(); }} data-server-an>{geht ? "Moment …" : "Einschalten"}</button></div>}
@@ -91,10 +94,11 @@ export function ServerAbgleich({ handle }: { handle: FileSystemDirectoryHandle |
 
 /** Ist diese Akte mit anderen Geräten verbunden? Dann läuft das Portemonnaie im Hintergrund mit, auch wenn noch nichts gebucht ist (2.28.162) */
 export function useVerbunden(handle: FileSystemDirectoryHandle | null, geladen: boolean): boolean {
-  const [da, setDa] = useState(false);
+  const [da, setDa] = useState(false), [noetig, setNoetig] = useState(false);
+  useEffect(() => { const h = () => setNoetig(true); window.addEventListener(PORTEMONNAIE_NOETIG, h); return () => window.removeEventListener(PORTEMONNAIE_NOETIG, h); }, []); // „Geräte verbinden“ auf einem neuen Gerät
   useEffect(() => { if (!handle || !geladen || demoActive()) { setDa(false); return; } let weg = false; /* auch gleich nach dem Verbinden, nicht erst nach dem nächsten Start: sonst fragt niemand den Server, und das zweite Gerät würfelt einen eigenen Code (Fund HS-WPP 01.01.2027) */
     const sehen = () => void stand(handle).then((s) => { if (!weg) setDa(s.verbunden); }).catch(() => undefined); sehen(); const aus = beiAenderung(sehen), alt = !!(globalThis as { __verbundenAlt?: boolean }).__verbundenAlt; /* nur Gegenprobe */ if (!alt) window.addEventListener("privateakte:abgeglichen", sehen); return () => { weg = true; aus(); window.removeEventListener("privateakte:abgeglichen", sehen); }; }, [handle, geladen]);
-  return da;
+  return da || noetig;
 }
 
 /** Wann abgeglichen wird. `spur` ändert sich mit jeder Änderung an der Akte. */
@@ -103,9 +107,9 @@ export function useServerAbgleich(handle: FileSystemDirectoryHandle | null, gela
   const an = !!handle && geladen && !demoActive();
   useEffect(() => {
     if (!an) return; const los = () => { if (document.visibilityState === "visible") void runde(handle!); }, neu = () => void laden.current().catch(() => undefined);
-    const start = window.setTimeout(los, 6000), takt = window.setInterval(los, 120_000), netz = () => window.setTimeout(los, 500);
-    document.addEventListener("visibilitychange", los); window.addEventListener("online", los); window.addEventListener("pb:network", netz); window.addEventListener(GEAENDERT, neu);
-    return () => { window.clearTimeout(start); window.clearInterval(takt); document.removeEventListener("visibilitychange", los); window.removeEventListener("online", los); window.removeEventListener("pb:network", netz); window.removeEventListener(GEAENDERT, neu); };
+    const start = window.setTimeout(los, 6000), takt = window.setInterval(los, 120_000), netz = () => window.setTimeout(los, 500), bald: number[] = [], eben = () => { for (const s of [3, 10, 20, 35, 60, 90]) bald.push(window.setTimeout(los, s * 1000)); };
+    document.addEventListener("visibilitychange", los); window.addEventListener("online", los); window.addEventListener("pb:network", netz); window.addEventListener(EBEN_VERBUNDEN, eben); window.addEventListener(GEAENDERT, neu);
+    return () => { window.clearTimeout(start); window.clearInterval(takt); bald.forEach((u) => window.clearTimeout(u)); window.removeEventListener(EBEN_VERBUNDEN, eben); document.removeEventListener("visibilitychange", los); window.removeEventListener("online", los); window.removeEventListener("pb:network", netz); window.removeEventListener(GEAENDERT, neu); };
   }, [an, handle]);
   const erst = useRef<string | null>(null);
   useEffect(() => { if (!an || !spur) return; if (erst.current === null || erst.current === spur) { erst.current = spur; return; } erst.current = spur; const u = window.setTimeout(() => void runde(handle!), 15_000); return () => window.clearTimeout(u); }, [an, handle, spur]);

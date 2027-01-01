@@ -7,5 +7,11 @@ export const erstPortemonnaie = async (): Promise<Antwort> => {
   for (let i = 0; i < 40 && !vorDenBriefen.tun; i++) await new Promise((r) => setTimeout(r, 150));
   return vorDenBriefen.tun ? Promise.race([vorDenBriefen.tun().catch(() => null), new Promise<Antwort>((r) => setTimeout(() => r(null), 20_000))]) : null;
 };
+/** Zugang des Portemonnaies für „Geräte verbinden“ mit QR-Code (app/verbinden-qr.tsx). Auf einem neuen Gerät läuft es noch nicht: `PORTEMONNAIE_NOETIG` lässt es im Hintergrund entstehen. */
+export type Zugang = { kennung: string; /** Buchungen in dieser Akte */ buchungen: () => Promise<number>; buch: () => Promise<string>; name: () => Promise<string>; server: () => Promise<string>; geben: () => Promise<{ geheim: string; server: string }>; nehmen: (z: { geheim: string; server: string }, name: string, leeren: boolean) => Promise<{ fehler?: string }>; ruf: (server: string, pfad: string, o: { method?: string; json?: unknown; ausweis?: string }) => Promise<Response> };
+export const zugang: { jetzt: Zugang | null } = { jetzt: null }, PORTEMONNAIE_NOETIG = "familienakte:portemonnaie-noetig";
+export const zugangHolen = async (): Promise<Zugang> => { for (let i = 0; i < 60; i++) { if (zugang.jetzt) return zugang.jetzt; if (i % 10 === 0) window.dispatchEvent(new Event(PORTEMONNAIE_NOETIG)); await new Promise((r) => setTimeout(r, 150)); } throw new Error("Das Portemonnaie ließ sich nicht öffnen. Bitte noch einmal."); };
+/** Eben mit QR-Code verbunden: beide Geräte sehen in den ersten Minuten öfter nach, sonst kämen die ersten Briefe erst mit der nächsten Runde nach zwei Minuten. */
+export const EBEN_VERBUNDEN = "familienakte:eben-verbunden", ebenVerbunden = () => void window.dispatchEvent(new Event(EBEN_VERBUNDEN));
 /** Nach dem Verbinden der Geräte weiter zu „Auch Briefe und Dokumente“ (2.28.155): die Karte in „Tresor & Backup“ geht gleich mit der Frage nach dem Code auf. */
 export const briefeZiel = { offen: false };
