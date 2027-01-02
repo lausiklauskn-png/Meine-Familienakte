@@ -104,7 +104,7 @@ function echtLesen(text: string): boolean {
   if (ti >= 0 && n >= 1 && monate(z[ti]).length > 0 && z[ti].trim().length <= 70 && z.slice(0, 25).some((x) => /pers(?:onal)?[.\s-]*(?:nr|nummer)/i.test(x))) return true;
   if (ti >= 0) return n >= (/\bihre[rn]?\b/i.test(z[ti]) ? 4 : brief ? 3 : 2) || (n === 1 && !brief && z.slice(0, 40).some((x) => MONAT_ETIKETT.some((r) => r.test(x)) && monate(x, true).length > 0));
   if (n >= 3 && (an[2] || an[3]) && !brief && z.slice(0, 6).some((x) => /(?<![\p{L}])abrechnung\b/iu.test(x) && monate(x).length > 0)) return true; // „Abrechnung 04/2026“, das Lohnwort fehlt
-  return n >= 4 && an[0] && (an[2] || an[3]) && (!brief || n >= 5 && an[1] && an[2] && an[3]) && !ERSATZ_LEISTUNG.test(z.slice(0, 12).join("\n"));
+  return n >= 4 && an[0] && (an[2] || an[3]) && (!brief || n >= 5 && an[1] && an[2] && an[3] && z.some((x) => LOHN_PAPIER.test(x) && monate(x).length > 0)) && !ERSATZ_LEISTUNG.test(z.slice(0, 12).join("\n"));
 }
 /** Zeile der eigenen Überschrift im Kopf („Gehaltsabrechnung März 2026“), -1 = keine – eine Aufzählung oder Anforderung zählt nicht. */
 const lohnUeberschrift = (z: string[]) => z.slice(0, 25).findIndex((x, i) => (titelZeile(x) || /abrechnung\b.*(?:geringfügig|minijob|aushilfe)/i.test(x) && !SATZ.test(x)) && !inAufzaehlung(z, i));
@@ -213,6 +213,8 @@ const falten = (w: string) => w.toLowerCase().replace(/ä/g, "a").replace(/ö/g,
 /** Kommt `wort` in `text` mit höchstens `fehler` falschen, fehlenden oder zusätzlichen Zeichen vor? */
 function etwa(text: string, wort: string, fehler: number): boolean {
   if (text.includes(wort)) return true; if (!fehler) return false;
+  // mit höchstens n Fehlern ist mindestens eines von n + 1 Stücken des Wortes fehlerfrei da – das spart bei 2000 Unterlagen fast alle Rechnungen
+  const teil = Math.floor(wort.length / (fehler + 1)); if (!Array.from({ length: fehler + 1 }, (_, i) => wort.slice(i * teil, i === fehler ? undefined : (i + 1) * teil)).some((x) => text.includes(x))) return false;
   let v = Array.from({ length: wort.length + 1 }, (_, i) => i);
   for (const c of text) { const n = [0]; for (let i = 1; i <= wort.length; i++) n[i] = Math.min(v[i] + 1, n[i - 1] + 1, v[i - 1] + (wort[i - 1] === c ? 0 : 1)); if (n[wort.length] <= fehler) return true; v = n; }
   return false;

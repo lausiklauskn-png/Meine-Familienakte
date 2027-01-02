@@ -1,12 +1,12 @@
 {
   "hinweis": "Byte-gleicher Klon von app/ des Datei-Organizers (ohne Discovery, Service Worker, Pseudonymisierer, eigenen Lesekern). Nur index.html trägt die Abweichung. Nachziehen mit node tools/organizer-app-nachziehen.mjs – nie von Hand. Familienakte-eigen: public/apps/fa-organizer-bruecke.js, public/apps/fa-organizer-thema.css.",
   "quelle": "lausiklauskn-png/Datei-Organizer",
-  "stand": "81ea0c9ed79a2eac8f695b96d83e7122333ec624",
+  "stand": "04f5b872162d961daf72b86f0be9b709cee2f427",
   "ordner": "public/apps/organizer",
-  "bytes": 19177548,
+  "bytes": 19177724,
   "abweichungen": {
     "index.html": {
-      "quelle": "f11f2f26c804b061f4cd09610c68454e3b3d380589cefa348906b9930d85be04",
+      "quelle": "39e0f2d8409982aeaf2ba3db965c76f7bdf2a5498e46edbc9ff0cd81b45148d0",
       "aenderungen": [
         "Brücke der Akte als erstes Skript",
         "Farben der Akte als letztes Stylesheet"
@@ -15,7 +15,7 @@
   },
   "dateien": {
     "assets/index-BrPlWvl2.css": "ec7cfc27dd50fb40629a37ce42300f40bed33fefcfb4d694c23503e27810d108",
-    "assets/index-CwWQ8eC9.js": "0f60f5f0a58f32ab3a2c01b6e6b7186a252c555e64ee08ba71aba17661858b16",
+    "assets/index-CWYLjdYt.js": "b9aeddfbebac30f28e491acfdcc96d1f5265aba1dc121ca7eac6b3736029080b",
     "assets/pdf-CcZYcL52.js": "8890445679c03e3ac6b2c4a42f63b6920a2efab9d76a1974e04fdca2ab86e455",
     "assets/pdf.worker.min-DgRcL-GR.js": "1636904ba68f5eb66103816b367b24254b507531d9f8c9602efb2a20a7247c26",
     "assets/pdf.worker.min-yatZIOMy.mjs": "1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36",
@@ -27,7 +27,7 @@
     "icon-512.png": "8c35f3f8c204cb4db19b9459b38c920800dec86b87552a2377551240d621ca56",
     "icon-maskable-512.png": "ebc08ab3b9e8dc5cb7a57a79afd62ad75795b0811f7d72f19a2412fef89058f3",
     "icon-pro-192.png": "c68f087958332ffa5f0843b06e2713d34e315e5245c0240dddc84ae70d1ae985",
-    "index.html": "bcf5a4915989cc178c2f1edffdfc6dcaeca18f1ea91b1635cca67b7c4e081889",
+    "index.html": "041daa62acf443450d297845e34c0970e73b9eba790d7b1979a25836d9c72191",
     "landkarte.html": "f468951818f6160c5a007afa8cda344cf8e13040a2b81ff33bbae8cef54c2d8d",
     "manifest.webmanifest": "bfa49b72bc8bed1fda2fa2228b6654951b53cd61a90d352ef8545f07403600ca",
     "trennblatt-datei-organizer.pdf": "0679a5d2f9fc4fb0d50e9b204be8cea4ff46b532a99580c960a4d82911c42c76",
