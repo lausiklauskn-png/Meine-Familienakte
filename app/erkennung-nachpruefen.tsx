@@ -6,18 +6,20 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { SammelZeile } from "./sammel-zeile";
-import { erkennungQuelle, erkennungUebernehmen, erkennungZurueck, readLocalVaultData } from "./local-vault";
+import { erkennungLetztenLaufZurueck, erkennungQuelle, erkennungUebernehmen, erkennungZurueck, readLocalVaultData } from "./local-vault";
 import { dokumentTitel } from "../lib/claude-akte";
 import { workspaceStorage } from "../lib/demo-workspace";
 import { ebenGetippt } from "../lib/arbeit";
-import { ERKENNUNG_WORT, erkennungPruefen, type Aenderung, type ErkennungVorschlag } from "../lib/erkennung-nachpruefen";
+import { ERKENNUNG_WORT, erkennungPruefen, letzterLauf, type Aenderung, type ErkennungVorschlag } from "../lib/erkennung-nachpruefen";
 
 const MERKER = "familienakte-erkennung-nachgeprueft-v1";
 const istErledigt = () => { try { return workspaceStorage.getItem(MERKER) === "1"; } catch { return true; } };
 const erledigt = () => { try { workspaceStorage.setItem(MERKER, "1"); } catch { /* dann fragt sie beim nächsten Öffnen noch einmal */ } };
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-type Eintrag = { id: string; titel: string; ab?: boolean; v: ErkennungVorschlag };
-type Ergebnis = { liste: Eintrag[]; geprueft: number; ohneText: number };
+type Eintrag = { id: string; titel: string; zusatz?: string; gruppe?: string; ab?: boolean; v: ErkennungVorschlag };
+type Ergebnis = { liste: Eintrag[]; geprueft: number; ohneText: number; /** das letzte Übernehmen, noch nicht zurückgenommen */ zuletzt: { am: string; n: number } | null };
+/** Eindeutiges, das im Organizer bestätigt ist, steht zusammen: nie von selbst angehakt, aber mit einem Tipp */
+const GRUPPE = "Im Organizer bestätigt";
 
 /** Alle Unterlagen in Stücken von höchstens 8 ms; `nebenbei` wartet, solange du tippst. null = abgebrochen. */
 async function pruefen(handle: FileSystemDirectoryHandle, o: { abbruch: () => boolean; nebenbei: boolean; fortschritt: (n: number, von: number) => void }): Promise<Ergebnis | null> {
@@ -26,14 +28,16 @@ async function pruefen(handle: FileSystemDirectoryHandle, o: { abbruch: () => bo
     if (o.abbruch()) return null;
     if (performance.now() - seit > 8) { if (performance.now() - gesagt > 200) { o.fortschritt(i, docs.length); gesagt = performance.now(); } do { await pause(o.nebenbei && ebenGetippt() ? 250 : 0); if (o.abbruch()) return null; } while (o.nebenbei && ebenGetippt()); seit = performance.now(); }
     const r = erkennungPruefen(quelle(d)); if (d.textAuszug) geprueft++; if (r.ohneText) ohneText++;
-    if (r.vorschlag) liste.push({ id: d.id, titel: dokumentTitel(d), ab: !r.vorschlag.sicher, v: r.vorschlag });
+    if (r.vorschlag) liste.push({ id: d.id, titel: dokumentTitel(d), ab: !r.vorschlag.sicher || !!r.vorschlag.organizer, ...(r.vorschlag.organizer ? r.vorschlag.sicher ? { gruppe: GRUPPE } : { zusatz: "im Organizer bestätigt" } : {}), v: r.vorschlag });
   }
-  return { liste: liste.sort((a, b) => Number(a.ab) - Number(b.ab) || a.v.sorte.localeCompare(b.v.sorte) || a.titel.localeCompare(b.titel, "de")), geprueft, ohneText };
+  const l = letzterLauf(data.auditLog);
+  return { zuletzt: l ? { am: l.am, n: l.eintraege.length } : null, liste: liste.sort((a, b) => Number(a.ab) - Number(b.ab) || a.v.sorte.localeCompare(b.v.sorte) || a.titel.localeCompare(b.titel, "de")), geprueft, ohneText };
 }
 const satz = (l: Eintrag[]) => { const f = l.filter((e) => e.v.sorte === "falsch").length, m = l.length - f;
   return [f && `${f === 1 ? "1 Unterlage steht" : `${f} Unterlagen stehen`} als Gehaltsabrechnung da, ${f === 1 ? "ist" : "sind"} aber wohl keine`, m && `${m === 1 ? "1 Abrechnung hat" : `${m} Abrechnungen haben`} vielleicht ein falsches Datum`].filter(Boolean).join(" · "); };
+const zurueckSatz = (r: { n: number; geaendert: number }) => `${r.n === 1 ? "1 Unterlage ist" : `${r.n} Unterlagen sind`} wie vorher.${r.geaendert ? " Was inzwischen geändert wurde, blieb." : ""}`;
 const ohneTextSatz = (n: number) => `${n === 1 ? "Eine weitere Gehaltsabrechnung hat" : `${n} weitere Gehaltsabrechnungen haben`} keinen gespeicherten Text. Die App kann sie nicht prüfen.`;
-const HILFE = "Früher hielt die App manchen Brief für eine Gehaltsabrechnung, nur weil das Wort darin vorkam, zum Beispiel Briefe der Bank zu einem Darlehen. Auf echten Abrechnungen nahm sie manchmal den Eintritt als Datum.\nDu siehst bisher → neu und die Stelle im Text. Angehakt ist nur, was eindeutig ist.\nGeändert wird erst mit „Übernehmen“, danach geht „Rückgängig“ für alles zusammen. Die Dateien selbst bleiben, wo und wie sie sind.\nWas du selbst geändert hast, bleibt.\nAlles auf diesem Gerät, ohne KI. Später findest du es in der Bibliothek unter „Filter“.";
+const HILFE = "Früher hielt die App manchen Brief für eine Gehaltsabrechnung, nur weil das Wort darin vorkam, zum Beispiel Briefe der Bank zu einem Darlehen. Auf echten Abrechnungen nahm sie manchmal den Eintritt als Datum.\nDu siehst bisher → neu und die Stelle im Text. Angehakt ist nur, was eindeutig ist. Was du im Datei-Organizer bestätigt hast, steht auch hier, aber ohne Haken: Dort bestätigt man oft viele auf einmal, und eine falsche Art geht leicht mit durch.\nGeändert wird erst mit „Übernehmen“, danach geht „Rückgängig“ für alles zusammen, auch später noch hier. Die Dateien selbst bleiben, wo und wie sie sind.\nWas du hier in der Akte selbst geändert hast, bleibt.\nAlles auf diesem Gerät, ohne KI. Später findest du es in der Bibliothek unter „Filter“.";
 const tag = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 const wert = (a: Aenderung, w: string | null) => !w ? (a.feld === "datum" ? "ohne" : "keine") : a.feld === "datum" ? tag(w) : w;
 
@@ -50,7 +54,7 @@ export function ErkennungNachpruefen({ handle, lauf, onGeaendert, onOeffnen, onZ
   }, [handle, lauf]);
   const zu = () => { erledigt(); setWeg(true); setStand(null); onZu(); };
   if (weg) return null;
-  const fuss = stand?.ohneText ? <p className="fine-print" data-erkennung-ohne-text>{ohneTextSatz(stand.ohneText)}</p> : null;
+  const fuss = <>{stand && lauf > 0 && stand.zuletzt && <ZuletztZeile handle={handle} zuletzt={stand.zuletzt} onGeaendert={onGeaendert}/>}{stand?.ohneText ? <p className="fine-print" data-erkennung-ohne-text>{ohneTextSatz(stand.ohneText)}</p> : null}</>;
   if (!stand?.liste.length) return !lauf ? null : <div className="vorbild-zeile" ref={kasten} data-erkennung-lauf={stand ? "leer" : fehler ? "fehler" : "laeuft"}><div className="vorbild-reihe">
     {fehler ? <span className="form-error" role="alert">{fehler}</span> : stand ? <span className="notiz-gespeichert" role="status" data-erledigt>{stand.geprueft ? `✓ ${stand.geprueft} ${stand.geprueft === 1 ? "Unterlage" : "Unterlagen"} geprüft, nichts zu berichtigen` : "Noch keine Unterlage mit erkanntem Text"}</span> : <span className="vorbild-satz" role="status">Unterlagen werden geprüft …{weiter && ` ${weiter}`}</span>}
     <button type="button" className="icon-button" aria-label="Schließen" title="Schließen" onClick={zu} data-erkennung-zu><X size={16}/></button></div>{fuss}</div>;
@@ -60,5 +64,12 @@ export function ErkennungNachpruefen({ handle, lauf, onGeaendert, onOeffnen, onZ
       {v.stelle && <q data-erkennung-stelle title={v.stelle}>{v.stelle}</q>}
       <button type="button" className="text-link" onClick={() => onOeffnen(v.id)}>Ansehen <ChevronRight size={14} aria-hidden="true"/></button></div>}
     uebernehmen={async (l) => { const r = await erkennungUebernehmen(handle, l.map((e) => e.v)); erledigt(); await onGeaendert().catch(() => undefined); return r; }}
-    zurueck={async (rueck) => { const r = await erkennungZurueck(handle, rueck); await onGeaendert().catch(() => undefined); return r.geaendert ? `${r.n === 1 ? "1 Unterlage ist" : `${r.n} Unterlagen sind`} wie vorher. Was inzwischen geändert wurde, blieb.` : undefined; }}/>{fuss}</div>;
+    zurueck={async (rueck) => { const r = await erkennungZurueck(handle, rueck); await onGeaendert().catch(() => undefined); return r.geaendert ? zurueckSatz(r) : undefined; }}/>{fuss}</div>;
+}
+/** „Rückgängig“ für das letzte Übernehmen, auch nach dem Verlassen der Seite und nach einem Neustart (aus dem Protokoll). */
+function ZuletztZeile({ handle, zuletzt, onGeaendert }: { handle: FileSystemDirectoryHandle; zuletzt: { am: string; n: number }; onGeaendert: () => Promise<void> }) {
+  const [laeuft, setLaeuft] = useState(false), [satz, setSatz] = useState(""), [fehler, setFehler] = useState("");
+  const los = () => { if (laeuft) return; setLaeuft(true); setFehler(""); void erkennungLetztenLaufZurueck(handle).then(async (r) => { setSatz(zurueckSatz(r)); await onGeaendert().catch(() => undefined); }).catch((e) => setFehler(e instanceof Error ? e.message : "Nicht zurückgenommen.")).finally(() => setLaeuft(false)); };
+  return <div className="vorbild-reihe" data-erkennung-zuletzt>{satz ? <span role="status">{satz}</span> : <><span>Zuletzt berichtigt: {zuletzt.n} {zuletzt.n === 1 ? "Unterlage" : "Unterlagen"} ({new Date(zuletzt.am).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })})</span>
+    <button type="button" className="button secondary" aria-busy={laeuft || undefined} onClick={los} data-erkennung-zuletzt-zurueck>Rückgängig</button></>}{fehler && <span className="form-error" role="alert">{fehler}</span>}</div>;
 }

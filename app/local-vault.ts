@@ -45,7 +45,7 @@ import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
 import { artBerichtigungen } from "../lib/art-berichtigen.ts";
-import { ERKENNUNG_AKTION, ERKENNUNG_WORT, ERKENNUNG_ZURUECK, VON_HAND_VERKNUEPFT, handJeUnterlage, type ErkennungVorschlag, type PruefUnterlage as ErkennungUnterlage } from "../lib/erkennung-nachpruefen.ts";
+import { ERKENNUNG_AKTION, ERKENNUNG_WORT, ERKENNUNG_ZURUECK, VON_HAND_VERKNUEPFT, handJeUnterlage, letzterLauf, type ErkennungVorschlag, type PruefUnterlage as ErkennungUnterlage } from "../lib/erkennung-nachpruefen.ts";
 import { MARKE_DATEI, markeLesen } from "../lib/zweiter-ort.ts";
 import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
@@ -4074,7 +4074,33 @@ export async function erkennungUebernehmen(handle: FileSystemDirectoryHandle, wa
     }
     if (weg.size) index.relations = index.relations.filter((r) => !weg.has(r.id));
     if (rueck.length) { index.auditLog = [...neu.reverse(), ...index.auditLog]; await writeIndex(handle, index); }
+    if (rueck.length) ERKENNUNG_RUECK = rueck;
     return { n: rueck.length, rueck };
+  });
+}
+/** Der genaue Stand vor dem letzten Lauf, solange die App offen ist – überlebt den Wechsel der Seite */
+let ERKENNUNG_RUECK: ErkennungRueck[] = [];
+/** „Rückgängig“ für den jüngsten Lauf, auch nach dem Verlassen der Seite oder einem Neustart: dann aus dem Protokoll. Was inzwischen geändert wurde, bleibt. */
+export async function erkennungLetztenLaufZurueck(handle: FileSystemDirectoryHandle): Promise<{ n: number; geaendert: number }> {
+  const lauf = letzterLauf((await readIndex(handle)).auditLog), genau = new Map(ERKENNUNG_RUECK.map((r) => [r.protokoll, r])); if (!lauf) return { n: 0, geaendert: 0 };
+  if (lauf.eintraege.every((e) => genau.has(e.protokoll))) return erkennungZurueck(handle, lauf.eintraege.map((e) => genau.get(e.protokoll)!));
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), schon = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])), bezuege = new Set(index.relations.map((r) => r.id)), neu: VaultIndex["auditLog"] = []; let n = 0, geaendert = 0;
+    for (const e of lauf.eintraege) {
+      const d = docs.get(e.id); if (!d || schon.has(e.protokoll)) continue; let anders = false, getan = false;
+      for (const a of e.aenderungen) {
+        const ist = a.feld === "titel" ? d.titel || null : a.feld === "datum" ? d.documentDate || null : a.feld === "art" ? artAusNotiz(d.notes) : a.feld === "bereich" ? dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]) : null;
+        if (a.feld !== "vorgang" && ist !== a.neu) { anders = true; continue; }
+        if (a.feld === "titel") { if (a.alt) d.titel = a.alt; } else if (a.feld === "datum") d.documentDate = a.alt; else if (a.feld === "art") { if (a.alt) d.notes = notizMitFeld(d.notes, "art", a.alt); } else if (a.feld === "bereich") { if (a.alt) { d.notes = notizMitFeld(d.notes, "bereich", a.alt); d.category = a.alt; } }
+        else { const fall = index.records.find((r) => r.recordType === "case" && String((r.data as { title?: string }).title || "") === a.alt), id = e.ersetzt.find((x) => !bezuege.has(x)); if (!fall || !id) { if (e.ersetzt.length) { anders = true; continue; } d.notes = notizSetzen(d.notes, "Vorgang", a.alt); } else { index.relations.push({ id, fromType: "document", fromId: d.id, toType: "case", toId: fall.id, relationType: "gehört zu", createdAt: am, source: "Datei-Organizer", notes: null }); bezuege.add(id); } }
+        getan = true;
+      }
+      if (anders) geaendert++; if (!getan) continue;
+      d.updatedAt = am; n++; neu.push({ id: crypto.randomUUID(), at: am, action: ERKENNUNG_ZURUECK, recordId: e.id, details: anders ? "Wie vorher, außer was inzwischen geändert wurde." : "Alles wie vorher.", zurueckIds: [e.protokoll] });
+    }
+    if (n) { index.auditLog = [...neu.reverse(), ...index.auditLog]; await writeIndex(handle, index); }
+    return { n, geaendert };
   });
 }
 /** „Rückgängig“ für den ganzen Lauf: je Angabe nur, wo noch steht, was der Lauf gesetzt hat. `geaendert`: Unterlagen, an denen etwas bleibt, weil es inzwischen geändert wurde. */

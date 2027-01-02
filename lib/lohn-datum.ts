@@ -6,7 +6,7 @@
  * Tag: der genannte Abrechnungs- oder Zahltag, wenn er in diesem Monat liegt, sonst der letzte Tag des Monats (so speichert es auch der Sortier-Kern; der Titel zeigt nur den Monat).
  * Alles andere als eine Abrechnung liefert null, dort bleibt jedes Datum, wie es war. Ohne Oberfläche, ohne Speicher. Gegenprobe-Schalter `__lohnDatumAlt`.
  */
-import { hatRechnungsMerkmal, istGehaltsabrechnung, istLohnsteuerBeleg, istMeldebescheinigung, nieLohn } from "./sortierkern/gehalt.ts";
+import { hatRechnungsMerkmal, istEchteAbrechnung, istGehaltsabrechnung, istLohnsteuerBeleg, istMeldebescheinigung, nieLohn } from "./sortierkern/gehalt.ts";
 
 export type LohnDatum = { /** JJJJ-MM-TT, null = Abrechnung ohne lesbaren Monat und ohne brauchbares Datum */ datum: string | null; /** JJJJ-MM */ monat: string | null; /** die Zeile, aus der es kommt */ stelle: string };
 
@@ -46,7 +46,7 @@ const TITEL: Array<[string, number]> = ([["gehaltsabrechnung", 2], ["verdienstab
 const SATZ = /\b(?:bitte|anbei|senden|sende|reichen|einreichen|legen|vorlage|vorlegen|prüfung|prüfen|letzten?|erhalten|benötigen|beigefügt|anlagen?|erstellung|pauschale|je|pro|attached|please|guthaben|online)\b/i;
 /** „Rentenbezugsmitteilung“ (jährliche Meldung ans Finanzamt) und die Unterschrift „gez. Muster, Entgeltabrechnung“ sind keine Überschrift einer Abrechnung (Fund beim Datei-Organizer 0.4.69, dort dieselbe Regel) */
 const KEIN_TITEL = /rentenbezugsmitteilung|^\s*(?:gez\b|i\.\s?[AV]\.)/i;
-const titelZeile = (z: string) => { if (z.length > 120 || SATZ.test(z) || (KEIN_TITEL.test(z) && !(globalThis as { __keinTitelAlt?: boolean }).__keinTitelAlt /* nur Gegenprobe */)) return false; const f = falten(z).replace(/[^a-z]/g, ""); return f.length >= 7 && TITEL.some(([w, n]) => etwa(f, w, n)); };
+export const titelZeile = (z: string) => { if (z.length > 120 || SATZ.test(z) || (KEIN_TITEL.test(z) && !(globalThis as { __keinTitelAlt?: boolean }).__keinTitelAlt /* nur Gegenprobe */)) return false; const f = falten(z).replace(/[^a-z]/g, ""); return f.length >= 7 && TITEL.some(([w, n]) => etwa(f, w, n)); };
 const LOHN_WORTE = [/brutto|\bgross\b/i, /netto|\bnet\s+pay\b/i, /auszahlung|überweisung|zahlbetrag|amount\s+paid/i, /lohnsteuer|\bLSt\b|income\s+tax|\bPAYE\b|\btax\b/i, /steuerklasse|st\.?\s?kl|tax\s+code|tax\s+class/i, /rentenvers|krankenvers|sozialvers|\bSV-|\bKV\b|pension|national\s+insurance|social\s+security/i, /pers(?:onal)?\.?[\s-]*(?:nr|nummer)|employee\s+(?:no|number|id)/i, /versorgungsbez|rentenbetrag|monatsrente/i];
 const ART_LOHN = /^(?:lohn|gehalts|entgelt|verdienst|bez(?:ü|ue)ge|besoldungs|versorgungs|renten|pensions|lohn- und gehalts)-?\s?(?:abrechnung|mitteilung)\b/i;
 
@@ -128,7 +128,8 @@ export function lohnDatum(text: string, o: { art?: string | null } = {}): LohnDa
   if (ti < 0 && !artLohn && !(etikettDa() && istGehaltsabrechnung(text))) return null;
   // ein Lohnbüro, das Lohnabrechnungen in Rechnung stellt, ein Darlehen, eine Lohnsteuerbescheinigung: keine Abrechnung
   if (nieLohn(text) || istLohnsteuerBeleg(text) || istMeldebescheinigung(text) || hatRechnungsMerkmal(z.slice(0, 40).join("\n"))) return null;
-  if (!artLohn && nurErwaehnt(text)) return null;
+  // auch eine echte Abrechnung grüßt manchmal („Liebe Kolleginnen“, „An: Anna Erfunden“); ein E-Mail-Kopf bleibt ein Brief
+  if (!artLohn && nurErwaehnt(text) && ((globalThis as { __lohnAnredeAlt?: boolean }).__lohnAnredeAlt /* nur Gegenprobe */ || /^\s*(?:betreff|gesendet)\s*:/im.test(text) || !istEchteAbrechnung(text))) return null;
   if (!artLohn && LOHN_WORTE.filter((r) => r.test(text)).length < 2) return null;
 
   const finden = (): { monat: string; stelle: string } | null => {

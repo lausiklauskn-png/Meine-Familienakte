@@ -7,7 +7,7 @@
  * „Übernehmen“ (app/erkennung-nachpruefen.tsx). Ohne Oberfläche, ohne Speicher. Gegenprobe-Schalter `__erkennungAlt`.
  */
 import { artAusNotiz, notizWert } from "./akte-vorbild.ts";
-import { istEchteAbrechnung } from "./echte-abrechnung.ts";
+import { istEchteAbrechnung, traegtLohnUeberschrift } from "./echte-abrechnung.ts";
 import { lohnDatum, monatWort, tagImText } from "./lohn-datum.ts";
 import { datumVorschlaege } from "./lohn-datum-berichtigen.ts";
 import { schemaTitel } from "./schema-name.ts";
@@ -23,7 +23,7 @@ export const ERKENNUNG_WORT: Record<ErkennungFeld, string> = { art: "Art", titel
 export type Hand = Partial<Record<ErkennungFeld, boolean>>;
 /** `alt`/`neu` wie gespeichert (Datum JJJJ-MM-TT); beim Vorgang ist `alt` sein Name, `ids` die Verknüpfungen, die wegfallen */
 export type Aenderung = { feld: ErkennungFeld; alt: string | null; neu: string | null; ids?: string[] };
-export type ErkennungVorschlag = { id: string; sorte: "falsch" | "monat"; aenderungen: Aenderung[]; /** Textstelle, die es belegt */ stelle: string; /** eindeutig: vorab angehakt */ sicher: boolean };
+export type ErkennungVorschlag = { id: string; sorte: "falsch" | "monat"; aenderungen: Aenderung[]; /** Textstelle, die es belegt */ stelle: string; /** im Datei-Organizer bestätigt, oft viele auf einmal: wird gezeigt, aber nie angehakt */ organizer?: true; /** eindeutig: vorab angehakt */ sicher: boolean };
 export type PruefUnterlage = { id: string; titel: string | null; notes: string | null; /** Bereich, wie ihn die Bibliothek zeigt */ bereich: string; documentDate: string | null; text: string; person?: string | null; hand: Hand;
   /** Vorgänge, in denen die Unterlage liegt; `hand`: von Hand verknüpft */ vorgaenge?: Array<{ name: string; ids: string[]; hand: boolean }> };
 
@@ -37,9 +37,13 @@ export const alsAbrechnung = (u: Pick<PruefUnterlage, "titel" | "notes" | "berei
 const KREDIT = [/darlehen/i, /kredit(?!karte)/i, /tilgung/i, /(?:soll|jahres|verzugs)zins|zinss(?:atz|ätze)|zinsbindung/i, /restschuld/i, /monatsrate|ratenzahlung|\braten\b/i, /finanzierung/i];
 const ANREDE = /^\s*(?:sehr geehrte|guten tag|liebe[rs]?\s|hallo\s)|mit freundlichen grüßen/im, MITTEN = /\b(?:ihre?[rnms]?|zu[mr]?|betreff|betr\.|bezug|unsere?[rnms]?|bitte|wegen|für)\b/i;
 const kurz = (z: string) => { const t = z.replace(/\s+/g, " ").trim(); return t.length > 90 ? `${t.slice(0, 88).trim()} …` : t; };
+/** „Arbeitsvertrag“, „Darlehensvertrag Nr. 4711“ als eigene Zeile oben */
+const VERTRAG_ZEILE = /^\s*(?:[\p{L}-]+\s+){0,2}[\p{L}-]*vertrag(?!\p{L})/iu;
 /** Die Art, wenn das Blatt selbst so überschrieben ist; im Brief zählt ein „Darlehensvertrag Nr. …“ im Betreff nicht. */
 function neueArt(text: string, brief: boolean): { art: string; stelle: string } | null {
-  const ohne = text.replace(LOHN_ALLE, " "), e = erkenneSchriftstueck(ohne.slice(0, 1500)); if (!e.sicher || /^(?:Unklar|Foto|Abrechnung|Brief|Termin|Aufforderung|Angebot\/Werbung|Befund)$/.test(e.wert) || (brief && !/^(?:Mahnung|Kündigung|Rechnung|Bescheid)$/.test(e.wert))) return null;
+  const ohne = text.replace(LOHN_ALLE, " "), vertrag = !brief && ohne.split("\n").filter((x) => x.trim()).slice(0, 12).find((x) => x.trim().length <= 70 && VERTRAG_ZEILE.test(x) && !MITTEN.test(x)); // vor „Kündigung: vier Wochen …“ weiter unten
+  if (vertrag && !(globalThis as { __vertragAlt?: boolean }).__vertragAlt /* nur Gegenprobe */) return { art: "Vertrag", stelle: kurz(vertrag) };
+  const e = erkenneSchriftstueck(ohne.slice(0, 1500)); if (!e.sicher || /^(?:Unklar|Foto|Abrechnung|Brief|Termin|Aufforderung|Angebot\/Werbung|Befund)$/.test(e.wert) || (brief ? !/^(?:Mahnung|Kündigung|Rechnung|Bescheid)$/.test(e.wert) : e.wert === "Kündigung")) return null; // eine Kündigung ist ein Brief
   const wort = new RegExp(`^\\s*(?:[\\p{L}.-]+\\s+){0,2}[\\p{L}-]*${e.wert === "Mahnung" ? "(?:mahnung|zahlungserinnerung)" : e.wert}(?!\\p{L})`, "iu"), z = ohne.split("\n").filter((x) => x.trim()).slice(0, 20).find((x) => x.trim().length <= 70 && wort.test(x) && !MITTEN.test(x));
   return z ? { art: e.wert, stelle: kurz(z) } : null;
 }
@@ -74,14 +78,20 @@ function falschErkannt(u: PruefUnterlage): ErkennungVorschlag | null {
   if (faelle.length || LOHN.test(notiz || "")) aus.push({ feld: "vorgang", alt: faelle[0]?.name || notiz, neu: null, ids: faelle.flatMap((v) => v.ids) });
   // nur ein anderes Datum ist kein Grund für einen Vorschlag: dann steht sie gar nicht (mehr) als Abrechnung da
   if (!aus.some((a) => a.feld !== "datum")) return null;
-  return { id: u.id, sorte: "falsch", aenderungen: aus, stelle: neu && !b.klar ? neu.stelle : b.stelle, sicher: (b.klar || (!!neu && !brief)) && lohnDatum(text) === null };
+  return { id: u.id, sorte: "falsch", aenderungen: aus, stelle: neu && !b.klar ? neu.stelle : b.stelle, sicher: (b.klar || (!!neu && !brief)) && lohnDatum(text) === null && ((globalThis as { __ueberschriftAlt?: boolean }).__ueberschriftAlt /* nur Gegenprobe */ || !traegtLohnUeberschrift(text)) };
 }
+/** Hat jemand diese Angaben im Datei-Organizer bestätigt? „Im Organizer von dir bestätigt: Art, Datum“ nennt sie; direkt Übernommenes war dort ganz bestätigt, ohne dass die Akte weiß, was einzeln. */
+function imOrganizerBestaetigt(notes: string | null, aenderungen: readonly Aenderung[]): boolean {
+  const n = notizWert(notes, "Im Organizer von dir bestätigt"); if (n) { const l = n.toLowerCase(); return aenderungen.some((a) => l.includes(a.feld === "titel" ? "art" : a.feld)); }
+  return /(?:^|· )Im Datei-Organizer eingeordnet:/.test(notes || "");
+}
+const mitOrganizer = (v: ErkennungVorschlag | null, notes: string | null): ErkennungVorschlag | null => v && !(globalThis as { __organizerHandAlt?: boolean }).__organizerHandAlt /* nur Gegenprobe */ && imOrganizerBestaetigt(notes, v.aenderungen) ? { ...v, organizer: true } : v;
 /** Vorschlag zu einer Unterlage; null = nichts. `ohneText`: steht als Gehaltsabrechnung da, aber es ist kein (oder kaum) Text gespeichert. */
 export function erkennungPruefen(u: PruefUnterlage): { vorschlag: ErkennungVorschlag | null; ohneText: boolean } {
   const lohn = alsAbrechnung(u); if (u.text.trim().length < ZU_WENIG) return { vorschlag: null, ohneText: lohn };
-  if (lohn && !(globalThis as { __erkennungAlt?: boolean }).__erkennungAlt && !istEchteAbrechnung(u.text)) return { vorschlag: falschErkannt(u), ohneText: false };
+  if (lohn && !(globalThis as { __erkennungAlt?: boolean }).__erkennungAlt && !istEchteAbrechnung(u.text)) return { vorschlag: mitOrganizer(falschErkannt(u), u.notes), ohneText: false };
   const [d] = datumVorschlaege([{ id: u.id, titel: u.titel, notes: u.notes, documentDate: u.documentDate, text: u.text, hand: u.hand }]);
-  return { ohneText: false, vorschlag: d ? { id: u.id, sorte: "monat", stelle: d.stelle, sicher: d.sicher, aenderungen: [{ feld: "datum", alt: d.alt, neu: d.neu }, ...(d.titelNeu ? [{ feld: "titel" as const, alt: u.titel, neu: d.titelNeu }] : [])] } : null };
+  return { ohneText: false, vorschlag: mitOrganizer(d ? { id: u.id, sorte: "monat", stelle: d.stelle, sicher: d.sicher, aenderungen: [{ feld: "datum", alt: d.alt, neu: d.neu }, ...(d.titelNeu ? [{ feld: "titel" as const, alt: u.titel, neu: d.titelNeu }] : [])] } : null, u.notes) };
 }
 
 // ---------- Was von Hand gesetzt ist ----------
@@ -94,3 +104,13 @@ export function handJeUnterlage(protokoll: readonly Zeile[]): Map<string, Hand> 
 }
 /** Verknüpfungen, die jemand selbst angelegt hat, bleiben; die der Übergabe aus dem Organizer und der Sortierung nicht. */
 export const VON_HAND_VERKNUEPFT = /^(?:Bibliothek|Sammelaktion|Geänderte Kontextverknüpfung|Bestätigte|Vom Benutzer|Vorgänge|Mappen)/;
+
+// ---------- der letzte Lauf, aus dem Protokoll ----------
+export type LetzterLauf = { am: string; eintraege: Array<{ id: string; protokoll: string; aenderungen: Aenderung[]; ersetzt: string[] }> };
+const WORT_FELD = Object.fromEntries(Object.entries(ERKENNUNG_WORT).map(([f, w]) => [w, f])) as Record<string, ErkennungFeld>, EINE = /(?:^| · )(Art|Titel|Bereich|Datum|Vorgang) „(.*?)“ → „(.*?)“(?= · (?:Art|Titel|Bereich|Datum|Vorgang) „| \(aus dem erkannten Text)/g;
+/** Der jüngste Lauf von „Übernehmen“, der noch nicht zurückgenommen ist; null = keiner. So geht „Rückgängig“ auch nach dem Verlassen der Seite und nach einem Neustart. */
+export function letzterLauf(protokoll: readonly (Zeile & { at: string; ersetzt?: string[] })[]): LetzterLauf | null {
+  const weg = new Set(protokoll.flatMap((e) => e.zurueckIds || [])), da = protokoll.filter((e) => e.action === ERKENNUNG_AKTION && e.recordId && e.id), am = da.reduce((a, e) => (e.at > a ? e.at : a), "");
+  const eintraege = da.filter((e) => e.at === am && !weg.has(e.id!)).map((e) => ({ id: e.recordId!, protokoll: e.id!, ersetzt: e.ersetzt || [], aenderungen: [...(e.details || "").matchAll(EINE)].map((m) => ({ feld: WORT_FELD[m[1]], alt: m[2] === "–" ? null : m[2], neu: m[3] === "–" ? null : m[3] })) })).filter((e) => e.aenderungen.length);
+  return eintraege.length ? { am, eintraege } : null;
+}
