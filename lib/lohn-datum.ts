@@ -6,7 +6,7 @@
  * Tag: der genannte Abrechnungs- oder Zahltag, wenn er in diesem Monat liegt, sonst der letzte Tag des Monats (so speichert es auch der Sortier-Kern; der Titel zeigt nur den Monat).
  * Alles andere als eine Abrechnung liefert null, dort bleibt jedes Datum, wie es war. Ohne Oberfläche, ohne Speicher. Gegenprobe-Schalter `__lohnDatumAlt`.
  */
-import { hatRechnungsMerkmal, istEchteAbrechnung, istGehaltsabrechnung, istLohnsteuerBeleg, istMeldebescheinigung, nieLohn } from "./sortierkern/gehalt.ts";
+import { hatRechnungsMerkmal, istEchteAbrechnung, istGehaltsabrechnung, istLohnsteuerBeleg, istMeldebescheinigung, nebenPapier, nieLohn } from "./sortierkern/gehalt.ts";
 
 export type LohnDatum = { /** JJJJ-MM-TT, null = Abrechnung ohne lesbaren Monat und ohne brauchbares Datum */ datum: string | null; /** JJJJ-MM */ monat: string | null; /** die Zeile, aus der es kommt */ stelle: string };
 
@@ -42,6 +42,13 @@ function monatZahl(roh: string): number {
 const TITEL: Array<[string, number]> = ([["gehaltsabrechnung", 2], ["verdienstabrechnung", 2], ["entgeltabrechnung", 2], ["vergütungsabrechnung", 2], ["lohnabrechnung", 1], ["lohnundgehaltsabrechnung", 2], ["bezügeabrechnung", 0], ["besoldungsabrechnung", 1], ["versorgungsabrechnung", 1],
   ["rentenabrechnung", 0], ["pensionsabrechnung", 0], ["betriebsrentenabrechnung", 1], ["bezügemitteilung", 1], ["gehaltsmitteilung", 1], ["entgeltnachweis", 1], ["verdienstnachweis", 1], ["gehaltsnachweis", 1], ["lohnzettel", 0], ["gehaltszettel", 0], ["abrechnungderbruttonettobezüge", 3], ["abrechnungderbezüge", 1],
   ["abrechnungderversorgungsbezüge", 2], ["lohngehaltsabrechnung", 2], ["entgeltberechnung", 0], ["payslip", 0], ["salarystatement", 1], ["earningsstatement", 1], ["paystatement", 0], ["payrollstatement", 1], ["paystub", 0]] as Array<[string, number]>).map(([w, n]) => [falten(w), n]);
+/** Steht die Abrechnung als eigene Zeile mit ihrem Monat oben („Lohnabrechnung 07/2018“)? Nicht in einer Liste verlangter Papiere („es fehlen: … Personalausweis“) und nicht im Satz. */
+export function eigeneUeberschrift(text: string): boolean {
+  const z = zeilenVon(text).slice(0, 25);
+  return z.some((x, i) => titelZeile(x) && !/\b(?:ihre[rnms]?|deine[rnms]?|dank|lt|laut|gemäß)\b/i.test(x) && !/^\s*(?:[-–•*·☐]|\d{1,2}[.)]\s|anlagen?\b)/i.test(x) && x.trim().split(/\s+/).length <= 9 && monate(x, true).length > 0 && !nebenPapier(z, i) && !z.slice(Math.max(0, i - 3), i).some((y) => /:\s*$|(?:fehl|benötig|unterlagen|reichen|anlagen?)\b/i.test(y)));
+}
+/** Eigene Überschrift mit Monat und dazu Beträge: eine Abrechnung, auch wenn der Kern die Lohnzeilen nicht lesen kann (Spalten untereinander, Arbeitgeberdarlehen) */
+export const klarUeberschrieben = (text: string) => (text.match(/\d[.,]\d{2}(?![.\d])/g) || []).length >= 4 && eigeneUeberschrift(text);
 /** Ein Satz über eine Abrechnung („Anbei Ihre Lohnabrechnung …“) ist keine Überschrift, ein Muster oder eine Anforderung auch nicht. */
 const SATZ = /\b(?:bitte|anbei|senden|sende|reichen|einreichen|legen|vorlage|vorlegen|prüfung|prüfen|letzten?|erhalten|benötigen|beigefügt|anlagen?|erstellung|pauschale|je|pro|attached|please|guthaben|online)\b/i;
 /** „Rentenbezugsmitteilung“ (jährliche Meldung ans Finanzamt) und die Unterschrift „gez. Muster, Entgeltabrechnung“ sind keine Überschrift einer Abrechnung (Fund beim Datei-Organizer 0.4.69, dort dieselbe Regel) */
@@ -129,8 +136,8 @@ export function lohnDatum(text: string, o: { art?: string | null } = {}): LohnDa
   // ein Lohnbüro, das Lohnabrechnungen in Rechnung stellt, ein Darlehen, eine Lohnsteuerbescheinigung: keine Abrechnung
   if (nieLohn(text) || istLohnsteuerBeleg(text) || istMeldebescheinigung(text) || hatRechnungsMerkmal(z.slice(0, 40).join("\n"))) return null;
   // auch eine echte Abrechnung grüßt manchmal („Liebe Kolleginnen“, „An: Anna Erfunden“); ein E-Mail-Kopf bleibt ein Brief
-  if (!artLohn && nurErwaehnt(text) && ((globalThis as { __lohnAnredeAlt?: boolean }).__lohnAnredeAlt /* nur Gegenprobe */ || /^\s*(?:betreff|gesendet)\s*:/im.test(text) || !istEchteAbrechnung(text))) return null;
-  if (!artLohn && LOHN_WORTE.filter((r) => r.test(text)).length < 2) return null;
+  if (!artLohn && nurErwaehnt(text) && ((globalThis as { __lohnAnredeAlt?: boolean }).__lohnAnredeAlt /* nur Gegenprobe */ || /^\s*(?:betreff|gesendet)\s*:/im.test(text) || !(istEchteAbrechnung(text) || klarUeberschrieben(text)))) return null;
+  if (!artLohn && LOHN_WORTE.filter((r) => r.test(text)).length < 2 && !istEchteAbrechnung(text)) return null;
 
   const finden = (): { monat: string; stelle: string } | null => {
     const aus = (i: number, kurz: boolean, ab = 0): { monat: string; stelle: string } | null => {

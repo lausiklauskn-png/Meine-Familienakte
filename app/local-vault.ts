@@ -4080,6 +4080,8 @@ export async function erkennungUebernehmen(handle: FileSystemDirectoryHandle, wa
 }
 /** Der genaue Stand vor dem letzten Lauf, solange die App offen ist – überlebt den Wechsel der Seite */
 let ERKENNUNG_RUECK: ErkennungRueck[] = [];
+/** nur Proben: wie nach einem Neustart */
+export const erkennungVergessen = () => { ERKENNUNG_RUECK = []; };
 /** „Rückgängig“ für den jüngsten Lauf, auch nach dem Verlassen der Seite oder einem Neustart: dann aus dem Protokoll. Was inzwischen geändert wurde, bleibt. */
 export async function erkennungLetztenLaufZurueck(handle: FileSystemDirectoryHandle): Promise<{ n: number; geaendert: number }> {
   const lauf = letzterLauf((await readIndex(handle)).auditLog), genau = new Map(ERKENNUNG_RUECK.map((r) => [r.protokoll, r])); if (!lauf) return { n: 0, geaendert: 0 };

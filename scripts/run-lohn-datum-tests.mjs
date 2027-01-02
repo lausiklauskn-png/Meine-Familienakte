@@ -38,6 +38,8 @@ export const ABRECHNUNGEN = [
   ["Ganze Seite in einer Zeile", `Beispielwerk Nord GmbH Musterweg 1 12345 Beispielstadt Abrechnung der Brutto/Netto-Bezüge für März 2024 ${PERSON.replace(/\n/g, " ")} ${WERTE.replace(/\n/g, " ")}`, "2024-03-31"],
   ["Nachberechnung steht in der Überschrift mit", `Gehaltsabrechnung März 2024 mit Nachberechnung Januar 2024\nEintritt 01.04.2015\n${WERTE}`, "2024-03-31"],
   ["Jahreswerte stören nicht", `Lohnabrechnung Mai 2024\nEintritt 01.04.2015\nJahreswerte 01.01.2024 - 31.05.2024 kumuliert\n${WERTE}`, "2024-05-31"],
+  ["Anrede an alle über der echten Abrechnung", `Beispielwerk Nord GmbH\nSehr geehrte Mitarbeiterinnen und Mitarbeiter,\nGehaltsabrechnung März 2024\n${PERSON}\n${WERTE}`, "2024-03-31"],
+  ["„An: …“ und „Liebe Kolleginnen“", `Beispielwerk Nord GmbH\nAn: Anna Erfunden\nLiebe Kolleginnen und Kollegen,\nLohnabrechnung 03/2024\n${PERSON}\n${WERTE}\nViele Grüße\nLohnbüro`, "2024-03-31"],
   ["Ohne Monat: nie der Eintritt, lieber das Datum des Papiers", `Gehaltsabrechnung\nEintrittsdatum: 01.04.2015\nGeburtsdatum: 05.06.1980\nDatum: 28.03.2024\n${WERTE}`, "2024-03-28"],
   ["Ohne Monat und nur Eintritt/Geburt: kein Datum", `Gehaltsabrechnung\nEintrittsdatum: 01.04.2015\nGeburtsdatum: 05.06.1980\n${WERTE}`, null],
 ];

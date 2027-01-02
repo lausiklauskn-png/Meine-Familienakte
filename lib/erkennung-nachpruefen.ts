@@ -8,7 +8,7 @@
  */
 import { artAusNotiz, notizWert } from "./akte-vorbild.ts";
 import { istEchteAbrechnung, traegtLohnUeberschrift } from "./echte-abrechnung.ts";
-import { lohnDatum, monatWort, tagImText } from "./lohn-datum.ts";
+import { klarUeberschrieben, lohnDatum, monatWort, tagImText } from "./lohn-datum.ts";
 import { datumVorschlaege } from "./lohn-datum-berichtigen.ts";
 import { schemaTitel } from "./schema-name.ts";
 import { kernVorschlag } from "./sortier-vorschlag.ts";
@@ -89,7 +89,7 @@ const mitOrganizer = (v: ErkennungVorschlag | null, notes: string | null): Erken
 /** Vorschlag zu einer Unterlage; null = nichts. `ohneText`: steht als Gehaltsabrechnung da, aber es ist kein (oder kaum) Text gespeichert. */
 export function erkennungPruefen(u: PruefUnterlage): { vorschlag: ErkennungVorschlag | null; ohneText: boolean } {
   const lohn = alsAbrechnung(u); if (u.text.trim().length < ZU_WENIG) return { vorschlag: null, ohneText: lohn };
-  if (lohn && !(globalThis as { __erkennungAlt?: boolean }).__erkennungAlt && !istEchteAbrechnung(u.text)) return { vorschlag: mitOrganizer(falschErkannt(u), u.notes), ohneText: false };
+  if (lohn && !(globalThis as { __erkennungAlt?: boolean }).__erkennungAlt && !istEchteAbrechnung(u.text) && !klarUeberschrieben(u.text)) return { vorschlag: mitOrganizer(falschErkannt(u), u.notes), ohneText: false };
   const [d] = datumVorschlaege([{ id: u.id, titel: u.titel, notes: u.notes, documentDate: u.documentDate, text: u.text, hand: u.hand }]);
   return { ohneText: false, vorschlag: mitOrganizer(d ? { id: u.id, sorte: "monat", stelle: d.stelle, sicher: d.sicher, aenderungen: [{ feld: "datum", alt: d.alt, neu: d.neu }, ...(d.titelNeu ? [{ feld: "titel" as const, alt: u.titel, neu: d.titelNeu }] : [])] } : null, u.notes) };
 }
