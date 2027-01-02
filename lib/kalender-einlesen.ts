@@ -11,7 +11,7 @@ import type { FamilyRecordUnion } from "./family-data-model.ts";
 import { fristKennungen, kalenderEintrag, soll, geholterTermin, istTermin, STANDARD_UHRZEIT, kalenderFelder, kennungAus, kurzHash, type KalenderAnbieter, type KalenderQuelle } from "./kalender.ts";
 import { herkunft, mitVermerk } from "./kalender-geraet.ts";
 import { lebenderTermin, schonDa, terminSchluessel } from "./kalender-doppelte.ts";
-import { erledigtTreffer, type ErledigtMerker } from "./kalender-erledigt.ts";
+import { erledigtTreffer, geleert, type ErledigtMerker } from "./kalender-erledigt.ts";
 
 export type FremdTermin = {
   eintragId: string; kalenderId: string; titel: string;
@@ -199,6 +199,7 @@ export function einlesePlan(records: FamilyRecordUnion[], termine: FremdTermin[]
       if (s) geplant.add(s);
       plan.push({ art: "anlegen", termin: t, felder, ...(optionen.geloeschteNeu ? { geloeschteNeu: true } : {}) }); continue;
     }
+    if (geleert(da)) { plan.push({ art: "gleich", recordId: da.id }); continue; } // endgültig gelöscht: nie mehr nachfragen, auch wenn er im Kalender verschoben wird
     const q = kalenderFelder(da).kalenderQuelle!;
     if (t.geloescht) { if (da.status !== "archiviert") plan.push({ art: "archivieren", recordId: da.id, termin: t }); else plan.push({ art: "gleich", recordId: da.id }); continue; }
     const hier = lokaleFelder(da), dort = felderAus(t);

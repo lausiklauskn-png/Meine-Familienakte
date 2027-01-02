@@ -1,14 +1,14 @@
 {
  "quelle": "lausiklauskn-png/Datei-Organizer",
  "pfad": "lib/",
- "commit": "84cfc297220dd3ec5d116b78b91809d26992aa41",
+ "commit": "4e10145158389adbb083b7067a40ed1e1760f94b",
  "stand": "2027-01-02",
  "hinweis": "byte-gleich; nie von Hand ändern, nur über tools/sortierkern-nachziehen.mjs",
  "dateien": {
   "typen.ts": "bd49bffe1875d6120163899a6e38f2d735d1e29049100c9db0cf2a6fc1d01836",
   "kategorien.ts": "b624f0bb129f2f72d27fbea839b392a0a34c9b71c549170baf5e0075a12d2619",
   "erkennen.ts": "773a88d57914c3cd86e6ce08d4ddc3c5f670a92d575b37acd2afaf5df1072f53",
-  "gehalt.ts": "dc1ed6a54cd296c047ac30433d1195f88dd567222af8379b847a304751fe7459",
+  "gehalt.ts": "44ae1e6bc260cb1ac79acb760eb73c67065f17562477d980d03ba9919c371c51",
   "eml.ts": "45ad4ad99f37644bf6532a7c0a8ed6e52f5d6055753cf25bf73ed04bd3f38d03",
   "lernen.ts": "716c09cbd28444f60abed35a9241e5de0260292748c46873d4df7dfc3d745d7b",
   "wortmodell.ts": "b62a07fb5fedd03c863cf7c3a688a374376cd20fed4d36affe6afa3387ab176e",

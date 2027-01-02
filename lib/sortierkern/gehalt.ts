@@ -164,7 +164,7 @@ function monate(z: string, kurz = false): Monat[] {
 function zeitraumMonat(z: string): string | null {
   const teil = z.replace(/(?<!\d)(\d{1,2})\.\s?(?:(\d{1,2})\.)?\s?(-|–|—|bis)\s?(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})(?!\d)/gi, (_, t1, m1, _s, t2, m2, j) => { const jahr = m1 && Number(m1) > Number(m2) ? Number(j) - 1 : j; return `${t1}.${m1 || m2}.${jahr} - ${t2}.${m2}.${j}`; });
   const t = tage(teil);
-  for (let i = 0; i + 1 < t.length; i++) if (/^\s*(?:-|–|—|~|bis(?:\s+zum)?|to|until|through)\s*$/i.test(teil.slice(t[i].bis, t[i + 1].von))) {
+  for (let i = 0; i + 1 < t.length; i++) if (/^\s*(?:-|–|—|~|bis(?:\s+zum)?|to|until|through):?\s*$/i.test(teil.slice(t[i].bis, t[i + 1].von))) {
     let a = t[i].iso, b = t[i + 1].iso; const us = (x: string) => gueltig(Number(x.slice(0, 4)), Number(x.slice(8)), Number(x.slice(5, 7)));
     if (a.slice(8) === "01" && b < a) continue;
     // amerikanische Schreibung „03/01/2024 - 03/31/2024“: das zweite Datum gibt es nur so, dann gilt es auch fürs erste
@@ -206,12 +206,15 @@ export function lohnDatum(text: string, o: { art?: string | null } = {}): LohnDa
 }
 /** dieselbe Abrechnung wird je Lauf mehrmals gefragt (Datum, Gehalt, Name) */
 let zuletzt: { text: string; art: string; w: LohnDatum | null } | null = null;
+/** Ein Brief, der eine Abrechnung nur erwähnt (Jobcenter fordert sie an, Arbeitgeber legt sie bei): Anrede, Gruß oder Betreff, oder kaum Beträge. Er behält sein Briefdatum (Fund HS-WPP 2, 02.01.2027). „Von: 01.03.2024“ ist ein Zeitraum, kein Absender. */
+const nurErwaehnt = (text: string) => !(globalThis as { __lohnBriefAlt?: boolean }).__lohnBriefAlt /* nur Gegenprobe */ && (/sehr geehrte|guten tag|^\s*(?:hallo|liebe[rs]?)\b|mit freundlichen grüßen|viele grüße|^\s*(?:betreff|von|an|gesendet)\s*:(?!\s*\d)/im.test(text) || (text.match(/\d[.,]\d{2}(?![.\d])/g) || []).length < 2);
 function lohnDatumLesen(text: string, art: string): LohnDatum | null {
   const z = zeilenVon(text), kopf = z.slice(0, 25), ti = kopf.findIndex(titelZeile), artLohn = ART_LOHN.test(art.trim());
   const etikettDa = () => z.slice(0, 40).some((x) => MONAT_ETIKETT[0].test(x) || /abrechnungszeitraum/i.test(x));
   if (ti < 0 && !artLohn && !(etikettDa() && istGehaltsabrechnung(text))) return null;
   // ein Lohnbüro, das Lohnabrechnungen in Rechnung stellt, ein Darlehen, eine Lohnsteuerbescheinigung: keine Abrechnung
   if (nieLohn(text) || istLohnsteuerBeleg(text) || istMeldebescheinigung(text) || hatRechnungsMerkmal(z.slice(0, 40).join("\n"))) return null;
+  if (!artLohn && nurErwaehnt(text)) return null;
   if (!artLohn && LOHN_WORTE.filter((r) => r.test(text)).length < 2) return null;
 
   const finden = (): { monat: string; stelle: string } | null => {

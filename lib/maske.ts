@@ -1925,7 +1925,7 @@ function kleineTabellen(text: string, r: MaskeErgebnis, profil: MaskeProfil, wah
   if (!dazu.length) return r;
   let neu = fertig.join("\n");
   // steht ein neu gefundener Name auch im Satz darunter, wird er dort mit verdeckt – sonst hielte der Wächter den ganzen Text zurück
-  for (const f of [...dazu].sort((a, b) => b.value.length - a.value.length)) if (f.type === "NAME" && neu.includes(f.value) && leckSuchen(neu, map)) neu = neu.split("\n").map((z) => ersetzen(z, f.value, "NAME")).join("\n");
+  for (const f of [...dazu].sort((a, b) => b.value.length - a.value.length)) if (((globalThis as { __kleineNummerAlt?: boolean }).__kleineNummerAlt /* nur Gegenprobe */ ? f.type === "NAME" : true) && neu.includes(f.value) && leckSuchen(neu, map)) neu = neu.split("\n").map((z) => ersetzen(z, f.value, f.type)).join("\n"); // auch die Nummer daneben, sonst bliebe der ganze Text zurück
   return { ...r, text: neu, map, funde: [...r.funde, ...dazu], moeglich: r.moeglich.filter((w) => neu.includes(w)), leck: leckSuchen(neu, map) || (HAERTUNG_AUS() ? null : leckAusProfil(neu, profil)) };
 }
 function maskierenKern(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string>, wahl: MaskeWahl): MaskeErgebnis {

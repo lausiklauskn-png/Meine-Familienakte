@@ -31,7 +31,8 @@ const kurz = (s: string) => `#${kurzHash(s)}${kurzHash(`2|${s}`)}`;
 export const geleert = (r: FamilyRecordUnion) => Boolean((r.data as { endgueltig?: string }).endgueltig);
 const BLEIBT = ["geloeschtAm", "kalender", "kalenderQuelle", "kalenderEintragen", "kalenderErledigt", "familie"];
 export function leeren(r: FamilyRecordUnion, am: string): void {
-  const d = r.data as Record<string, unknown>; r.data = { title: "Endgültig gelöscht", ...Object.fromEntries(BLEIBT.filter((k) => d[k] !== undefined).map((k) => [k, d[k]])), endgueltig: am } as unknown as typeof r.data;
+  /* Abdruck von Titel und Tag: daran erkennt ein zweites Gerät, das denselben Termin aus demselben Kalender holt, dass er weg ist. Nicht lesbar; wer Titel und Tag schon weiß, könnte ihn nachrechnen */ const s = (globalThis as { __spurAlt?: boolean }).__spurAlt /* nur Gegenprobe */ ? "" : recordSchluessel(r);
+  const d = r.data as Record<string, unknown>; r.data = { title: "Endgültig gelöscht", ...(s ? { spur: kurz(s) } : {}), ...Object.fromEntries(BLEIBT.filter((k) => d[k] !== undefined).map((k) => [k, d[k]])), endgueltig: am } as unknown as typeof r.data;
   r.notes = null; r.status = "archiviert"; r.updatedAt = am;
 }
 const geloescht = (r: FamilyRecordUnion) => Boolean((r.data as { geloeschtAm?: string }).geloeschtAm);
@@ -61,7 +62,7 @@ export function merkerPflegen(alt: ErledigtMerker[] | undefined, records: Family
     // bekannte Kennungen behalten (der Abgleich löst Zuordnungen beim Löschen), nur dazunehmen
     if (v) for (const k of v.k) if (!m.k.includes(k)) m.k.push(k);
     if (!m.s && v?.s) m.s = v.s;
-    if (geleert(r) && m.s && !m.s.startsWith("#")) m.s = kurz(m.s);
+    if (geleert(r)) m.s = (r.data as { spur?: string }).spur || (m.s && !m.s.startsWith("#") ? kurz(m.s) : m.s);
     neu.push(m);
   }
   for (const v of vorher.values()) if (!da.has(v.id)) neu.push(v); // Datensatz weg (Papierkorb geleert): Merker bleibt
