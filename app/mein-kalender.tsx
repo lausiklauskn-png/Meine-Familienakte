@@ -22,10 +22,10 @@ import { TerminBearbeiten } from "./termin-bearbeiten";
 import { InfoPopover, VoiceInput } from "./ui-controls";
 import { handyBesitzerSetzen, useHandyBesitzer } from "./handy-besitzer";
 import { stammLesen } from "../lib/familie-stamm";
-import { familienFelder, gehoertMir, personFarbe, terminStand, ueberschneidungen } from "../lib/kalender-familie";
+import { familienFelder, gehoertMir, gruppenUeberschneidungen, nurBelegt, personFarbe, terminStand, ueberschneidungen } from "../lib/kalender-familie";
 import { FarbWahl } from "./farb-wahl";
 import { FamilieAntworten, FamilieFrage, FamilieHaken, FamilieVonMir, FamilieWahl, useFamilie } from "./familie-teil";
-import { familieGetippt } from "./familientermine";
+import { familieGetippt, type FamilieStand } from "./familientermine";
 import type { Familientermin } from "../lib/familientermine";
 import { uidVon } from "../lib/kennungen";
 import { DOPPELTE_OEFFNEN, DoppelteTermine, useDoppelte } from "./doppelte-termine";
@@ -278,7 +278,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
       <div className="mk-tag-kopf"><strong data-mk-liste-titel>{alleZeigen ? "Alle offenen" : zeigtTag && nurTag ? datumText(new Date(`${nurTag}T00:00`), { weekday: "long", day: "2-digit", month: "long" }) : ansicht === "tag" ? tagName : "In diesem Zeitraum"}</strong>
         <span className="mk-umfang" role="group" aria-label="Welche Einträge">{nurTag && <button type="button" className={`chip-knopf${zeigtTag ? " aktiv" : ""}`} aria-pressed={zeigtTag} onClick={() => { setAlleZeigen(false); setTagListe(true); }} title={`Nur den ${kurzTag(nurTag)} zeigen`} data-mk-umfang="tag">Tag ({amTag.length})</button>}<button type="button" className={`chip-knopf${!alleZeigen && !zeigtTag ? " aktiv" : ""}`} aria-pressed={!alleZeigen && !zeigtTag} onClick={() => { setAlleZeigen(false); setTagListe(false); }} data-mk-umfang="zeitraum">{ansicht === "tag" ? "Tag" : "Zeitraum"} ({imZeitraum.length})</button><button type="button" className={`chip-knopf${alleZeigen ? " aktiv" : ""}`} aria-pressed={alleZeigen} onClick={() => setAlleZeigen(true)} data-mk-umfang="alle">Alle offenen ({spannen.length})</button></span><button type="button" className="button secondary" onClick={() => setNeu(true)} disabled={!vaultHandle} data-mk-neu><Plus size={16}/> Eintrag</button></div>
       {erledigt && <p className="erledigt-meldung" role="status" data-mk-erledigt-meldung><Check size={16}/><span><strong>Erledigt:</strong> <FlachText text={erledigt.titel}/></span><button type="button" className="button secondary" disabled={busy} onClick={() => void status(erledigt.id, erledigt.titel, "offen")} data-mk-rueckgaengig>Rückgängig</button></p>}
-      {neu && vaultHandle && <NeuerEintrag tag={tag} vaultHandle={vaultHandle} records={records} relations={relations} ich={ichName ? ich : null} personen={personen} onZu={() => setNeu(false)} onGespeichert={async (t) => { await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
+      {neu && vaultHandle && <NeuerEintrag tag={tag} vaultHandle={vaultHandle} records={records} relations={relations} ich={ichName ? ich : null} personen={personen} gruppe={familie} onZu={() => setNeu(false)} onGespeichert={async (t) => { await onRefresh(); onNotice({ kind: "success", text: t }); }}/>}
       {liste.length ? <div className="mk-liste-huelle"><ul ref={listeRef} className="mk-liste mk-zeitraum" data-mk-liste={alleZeigen ? "alle" : zeigtTag ? "tag" : "zeitraum"} style={voll ? undefined : { maxHeight: gezogen || grund }} data-mk-liste-hoehe={voll ? "voll" : gezogen ? "gezogen" : "frei"}>{mitSchluessel(liste).map(([e, k]) => zeile(e, k))}</ul>
         {!voll && <span className="mk-griff" role="separator" aria-orientation="horizontal" aria-label="Liste höher oder niedriger ziehen" title="Ziehen: Liste höher oder niedriger · Doppeltipp: wieder automatisch" onPointerDown={griffZiehen} onDoubleClick={() => { setGezogen(null); listeHoeheMerken(null); }} data-mk-griff><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 4 4 14M14 8.5 8.5 14M14 13 13 14"/></svg></span>}</div>
         : !neu && <p className="muted">{alleZeigen ? "Nichts offen." : zeigtTag || ansicht === "tag" ? "Nichts an diesem Tag." : "Nichts in diesem Zeitraum."}</p>}
@@ -297,7 +297,7 @@ const getippterTag = (ev: React.MouseEvent<HTMLElement>, erster: string, spalte:
   return plusTage(erster, spalte + Math.min(laenge - 1, Math.max(0, Math.floor((ev.clientX - r.left) / r.width * laenge))));
 };
 
-function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZu, onGespeichert }: { tag: string; vaultHandle: FileSystemDirectoryHandle; records: FamilyRecordUnion[]; relations: FamilyRelation[]; ich: string | null; personen: Array<{ id: string; name: string }>; onZu: () => void; onGespeichert: (t: string) => Promise<void> }) {
+function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, gruppe, onZu, onGespeichert }: { tag: string; vaultHandle: FileSystemDirectoryHandle; records: FamilyRecordUnion[]; relations: FamilyRelation[]; ich: string | null; personen: Array<{ id: string; name: string }>; /** Familientermine, wie der Kalender sie zeigt */ gruppe: FamilieStand | null; onZu: () => void; onGespeichert: (t: string) => Promise<void> }) {
   const [vorlaeufig, setVorlaeufig] = useState(false);
   const [privat, setPrivat] = useState(false), /** Fach der Familiengruppe, leer = kein Haken */ [familie, setFamilie] = useState("");
   const [mit, setMit] = useState<string[]>([]);
@@ -310,6 +310,9 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
   const [farbe, setFarbe] = useState<string | null>(null);
   const [wahl, setWahl] = useState<ErinnerungsWahl[]>(["15m"]);
   const kollision = zeit ? ueberschneidungen(records, relations, { tag, zeit, personen: wer }) : [];
+  const kollisionGruppe = zeit ? gruppenUeberschneidungen(gruppe, records, relations, { tag, zeit }, kollision, ich, (p) => personen.find((x) => x.id === p)?.name || "") : [];
+  /** Privates eines anderen steht nirgends mit Titel, auch hier nicht (bis 2.28.169 stand er in der Warnung). */
+  const schonWas = (titel: string | null, um: string) => `hat da schon ${titel === null ? "etwas vor" : `„${titel}“`} (${um}).`;
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState("");
   const speichern = async () => {
@@ -333,7 +336,8 @@ function NeuerEintrag({ tag, vaultHandle, records, relations, ich, personen, onZ
     <span className="mk-wahl" role="group" aria-label="Fest oder vorläufig"><button type="button" className={`chip-knopf${!vorlaeufig ? " aktiv" : ""}`} aria-pressed={!vorlaeufig} onClick={() => setVorlaeufig(false)} data-mk-fest>fest</button><button type="button" className={`chip-knopf${vorlaeufig ? " aktiv" : ""}`} aria-pressed={vorlaeufig} onClick={() => setVorlaeufig(true)} data-mk-vorlaeufig>vorläufig</button><label className="mk-privat"><input type="checkbox" checked={privat} onChange={(e) => setPrivat(e.target.checked)} data-mk-privat/> privat</label></span>
     {!privat && <FamilieHaken handle={vaultHandle} records={records} fach={familie} setFach={setFamilie} name={personen.find((p) => p.id === ich)?.name || ""}/>}
     {personen.filter((p) => p.id !== ich).length > 0 && <span className="mk-wahl" role="group" aria-label="Für wen noch"><small>Für wen noch</small>{personen.filter((p) => p.id !== ich).map((p) => { const an = mit.includes(p.id); return <button type="button" key={p.id} className={`chip-knopf${an ? " aktiv" : ""}`} aria-pressed={an} onClick={() => setMit(an ? mit.filter((x) => x !== p.id) : [...mit, p.id])} data-mk-mit={p.id}><i className="mk-farbe" style={{ background: personFarbe(personen.map((x) => x.id), p.id) }}/>{p.name.split(" ")[0]}</button>; })}</span>}
-    {zeit && kollision.map((k) => <p className="mk-warnung" role="status" key={k.record.id + k.person} data-mk-warnung>{personen.find((p) => p.id === k.person)?.name.split(" ")[0] || "Jemand"} hat da schon „{String((k.record.data as { title?: string }).title || "")}“ ({k.zeit}).</p>)}
+    {kollision.map((k) => <p className="mk-warnung" role="status" key={k.record.id + k.person} data-mk-warnung>{personen.find((p) => p.id === k.person)?.name.split(" ")[0] || "Jemand"} {schonWas(nurBelegt(k.record, relations, ich) && !(globalThis as { __belegtTitelAlt?: boolean }).__belegtTitelAlt /* nur Gegenprobe */ ? null : String((k.record.data as { title?: string }).title || ""), k.zeit)}</p>)}
+    {kollisionGruppe.map((k) => <p className="mk-warnung" role="status" key={k.uid} data-mk-warnung="familie">{k.wer === null ? `Du hast da schon „${k.titel}“ (${k.zeit}).` : `${k.wer} ${schonWas(k.titel, k.zeit)}`}</p>)}
     <small className="muted">{privat ? "Privat: bleibt in der App, die anderen sehen nur „belegt“" : kalender ? `Geht auch in: ${kalenderZiel(kalender)}` : "Nur in der App (kein Kalender verbunden)"}</small>
     {fehler && <p className="form-error" role="alert">{fehler}</p>}
     <div className="button-row"><button type="button" className="button secondary" onClick={onZu} disabled={busy}><X size={16}/> Abbrechen</button><button type="button" className="button primary" onClick={() => void speichern()} disabled={busy || !titel.trim()} data-mk-speichern>{busy ? "Wird gespeichert …" : "Eintragen"}</button></div>

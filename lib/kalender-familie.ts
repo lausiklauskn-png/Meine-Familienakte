@@ -3,6 +3,8 @@
 // Personen gelten, ist fest oder vorläufig und kann privat sein (die anderen sehen dann nur „belegt“). Wer mitgemeint ist, antwortet
 // „passt“ oder „passt nicht“. Reine Rechnung ohne DOM, geprüft in scripts/run-kalender-familie-tests.mjs.
 import type { FamilyRecordUnion, FamilyRelation } from "./family-data-model.ts";
+import type { Familientermin } from "./familientermine.ts";
+import { uidVon } from "./kennungen.ts";
 
 export type Antwort = "passt" | "passt-nicht";
 /** Liegt zusätzlich in den Daten des Termins (deadline/task); alles freiwillig, alte Einträge haben nichts davon. */
@@ -105,6 +107,24 @@ export function ueberschneidungen(records: FamilyRecordUnion[], relations: Famil
     if (m === null || Math.abs(m - start) >= dauer || terminStand(r) === "abgelehnt") continue;
     const wer = personenVon(r, relations).find((p) => neu.personen.includes(p));
     if (wer) treffer.push({ record: r, person: wer, zeit: d.dueTime });
+  }
+  return treffer;
+}
+
+const wort = (s: unknown) => String(s || "").replace(/\s+/g, " ").trim().toLocaleLowerCase("de"), vorname = (s: string) => wort(s).split(" ")[0];
+/** Ein Treffer aus der Familiengruppe. `wer` null = man selbst (in der anderen App eingetragen), `titel` null = nur „etwas vor“ (hier als privat eingetragen). */
+export type GruppenTreffer = { uid: string; wer: string | null; titel: string | null; zeit: string };
+/** Dieselbe Regel für Termine der Familiengruppe (2.28.170, Klaus: wer etwas einträgt, soll sehen, dass ein anderer da schon etwas hat). Gerechnet wird nur mit dem, was der Kalender ohnehin zeigt; es geht nichts hinaus.
+ *  Anders als in der Akte zählt jeder aus der Gruppe, nicht nur „Für wen noch“: Gruppe und Register kennen sich nicht. Auch nach meinem „Passt nicht“, denn die andere Person hat den Termin trotzdem.
+ *  `lokal`: was `ueberschneidungen` schon fand. Derselbe Termin (gleiche Kennung, oder in beiden Apps eingetragen: gleiche Person, Titel und Uhrzeit) steht nur einmal da. */
+export function gruppenUeberschneidungen(s: { termine: Familientermin[]; vonAnderen: Familientermin[]; vonMir: Familientermin[] } | null, records: FamilyRecordUnion[], relations: FamilyRelation[], neu: { tag: string; zeit: string }, lokal: Array<{ record: FamilyRecordUnion; person: string; zeit: string }>, ich: string | null, name: (person: string) => string, dauer = 60): GruppenTreffer[] {
+  const start = minuten(neu.zeit); if (!s || start === null || (globalThis as { __gruppeKollisionAlt?: boolean }).__gruppeKollisionAlt /* nur Gegenprobe */) return [];
+  const hier = new Map(records.map((r) => [uidVon("records", r), r])), schon = new Set(lokal.map((x) => uidVon("records", x.record))), treffer: GruppenTreffer[] = [];
+  for (const t of [...s.termine.filter((x) => !x.meiner), ...s.vonAnderen, ...s.vonMir]) {
+    const m = minuten(t.termin.zeit || ""); if (t.termin.tag !== neu.tag || m === null || Math.abs(m - start) >= dauer || schon.has(t.uid)) continue;
+    const r = hier.get(t.uid); if (r && (["erledigt", "zurückgestellt", "archiviert"].includes(r.status) || terminStand(r) === "abgelehnt")) continue;
+    if (lokal.some((x) => x.zeit === t.termin.zeit && wort((x.record.data as { title?: string }).title) === wort(t.termin.titel) && (t.meiner && ich ? x.person === ich : vorname(name(x.person)) === vorname(t.von)))) continue;
+    schon.add(t.uid); treffer.push({ uid: t.uid, wer: t.meiner ? null : t.von, titel: r && nurBelegt(r, relations, ich) ? null : t.termin.titel, zeit: t.termin.zeit! });
   }
   return treffer;
 }

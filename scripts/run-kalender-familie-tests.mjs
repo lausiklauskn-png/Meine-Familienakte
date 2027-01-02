@@ -34,6 +34,28 @@ assert.equal(k.ueberschneidungen(recs, [], { tag: "2026-11-23", zeit: "19:00", p
 assert.equal(k.ueberschneidungen(recs, [], { tag: "2026-11-22", zeit: "", personen: ["bernd"] }).length, 0);
 gruen("Überschneidung: selbe Person, selber Tag, unter einer Stunde");
 
+// 2.28.170: Termine aus der Familiengruppe zählen mit, nach derselben Regel. GEGEN=gruppe rechnet wie bis 2.28.169.
+if (process.env.GEGEN === "gruppe") globalThis.__gruppeKollisionAlt = true;
+{ const { uidVon } = await import("../lib/kennungen.ts"), T = "2026-11-22", gt = (uid, von, x = {}, meiner = false) => ({ uid, von, meiner, antworten: {}, termin: { titel: `T ${uid}`, tag: T, n: 1, von: "x", ...x } });
+  const namen = { anna: "Anna Beispiel", bernd: "Bernd Beispiel" }, rechne = (s, o = {}) => { const r = o.recs || [], neu = { tag: T, zeit: o.zeit ?? "19:00", personen: o.wer || ["anna"] }; return k.gruppenUeberschneidungen({ termine: [], vonAnderen: [], vonMir: [], ...s }, r, [], neu, k.ueberschneidungen(r, [], neu), "anna", (p) => namen[p] || "").map((x) => [x.wer, x.titel, x.zeit]); };
+  assert.deepEqual(rechne({ termine: [gt("oma1", "Oma", { zeit: "18:30" })] }), [["Oma", "T oma1", "18:30"]]);
+  assert.deepEqual(rechne({ vonMir: [gt("ich1", "Anna", { zeit: "19:30" }, true)] }), [[null, "T ich1", "19:30"]]);
+  gruen("Familiengruppe: Termin eines anderen zählt mit seinem Namen, eigener aus der anderen App als „du“");
+  const weg = { ganztag: gt("a", "Oma"), mehrtag: gt("b", "Oma", { tag: "2026-11-21", bisTag: "2026-11-23", zeit: "19:00" }), stunde: gt("c", "Oma", { zeit: "20:00" }), vortag: gt("d", "Oma", { tag: "2026-11-21", zeit: "19:00" }) };
+  for (const [was, x] of Object.entries(weg)) { assert.deepEqual(rechne({ termine: [x] }), [], was); const r = termin("X", { fuer: ["anna"], dueAt: x.termin.tag, dueTime: x.termin.zeit, bisTag: x.termin.bisTag }); assert.equal(k.ueberschneidungen([r], [], { tag: T, zeit: "19:00", personen: ["anna"] }).length, 0, `Akte: ${was}`); }
+  assert.deepEqual(rechne({ termine: [gt("e", "Oma", { zeit: "00:15" })] }, { zeit: "23:45" }), []); assert.deepEqual(rechne({ termine: [gt("f", "Oma", { zeit: "19:00" })] }, { zeit: "" }), []);
+  assert.equal(rechne({ termine: [gt("g", "Oma", { bisTag: "2026-11-24", zeit: "19:00" })] }).length, 1);
+  gruen("Ganztägig, ohne Uhrzeit, mehrtägig, Mitternacht: genau wie innerhalb der Akte");
+  const hier = termin("TASK-000001", { title: "Zahnarzt", fuer: ["anna"], von: "anna", dueTime: "18:30" }), uid = uidVon("records", hier);
+  assert.deepEqual(rechne({ vonAnderen: [gt(uid, "Anna", { titel: "Zahnarzt", zeit: "18:30" })] }, { recs: [hier] }), []);
+  assert.deepEqual(rechne({ vonMir: [gt("andere-app", "Anna", { titel: "zahnarzt ", zeit: "18:30" }, true)] }, { recs: [hier] }), []);
+  assert.deepEqual(rechne({ termine: [gt("oma2", "Oma", { titel: "Zahnarzt", zeit: "18:30" })] }, { recs: [hier] }), [["Oma", "Zahnarzt", "18:30"]]);
+  gruen("Nicht doppelt: gleiche Kennung oder in beiden Apps eingetragen; gleicher Titel bei jemand anderem bleibt");
+  const ohnePerson = termin("TASK-000002", { title: "Kuchen", dueTime: "18:30" }), u2 = uidVon("records", ohnePerson), g2 = [gt(u2, "Oma", { titel: "Kuchen", zeit: "18:30" })];
+  assert.deepEqual(rechne({ vonAnderen: g2 }, { recs: [ohnePerson] }), [["Oma", "Kuchen", "18:30"]]); assert.deepEqual(rechne({ vonAnderen: g2 }, { recs: [{ ...ohnePerson, status: "erledigt" }] }), []);
+  assert.deepEqual(rechne({ vonAnderen: g2 }, { recs: [{ ...ohnePerson, data: { ...ohnePerson.data, privat: true, von: "bernd" } }] }), [["Oma", null, "18:30"]]);
+  gruen("Steht er auch in dieser Akte: Name aus der Gruppe, Erledigtes zählt nicht, hier Privates ohne Titel"); }
+
 const e = k.familienEingabe({ fuer: ["anna", "anna", ""], vorlaeufig: false, privat: true, antworten: {} });
 assert.deepEqual(e, { fuer: ["anna"], privat: true });
 assert.deepEqual(k.antwortSetzen({ antworten: { x: "passt" } }, "x", null).antworten, {});
