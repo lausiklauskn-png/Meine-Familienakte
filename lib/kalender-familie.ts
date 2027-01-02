@@ -94,37 +94,55 @@ export function nurBelegt(record: FamilyRecordUnion, relations: FamilyRelation[]
 
 const minuten = (zeit: string) => { const m = /^(\d{2}):(\d{2})$/.exec(zeit); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
-/** Überschneidungen beim Anlegen: dieselbe Person am selben Tag, beide mit Uhrzeit, weniger als eine Stunde auseinander. */
-export function ueberschneidungen(records: FamilyRecordUnion[], relations: FamilyRelation[], neu: { tag: string; zeit: string; personen: string[]; ausser?: string }, dauer = 60) {
-  const start = minuten(neu.zeit);
-  if (start === null || !neu.personen.length) return [] as Array<{ record: FamilyRecordUnion; person: string; zeit: string }>;
-  const treffer: Array<{ record: FamilyRecordUnion; person: string; zeit: string }> = [];
+/** Wann ein Termin ist, so weit es für die Überschneidung zählt */
+export type Wann = { tag: string; zeit: string; bisTag?: string | null; endeZeit?: string | null };
+const TAG_MIN = 1440, tagNr = (tag: string) => Date.parse(`${tag}T00:00:00Z`) / 60000;
+/** Beginn und Ende in Minuten. Ohne Endzeit gilt eine Stunde (daher „unter 60 Minuten auseinander“), mehrtägig ohne Endzeit bis zum Ende des letzten Tages; „22:00 bis 02:00“ endet am nächsten Tag. null = ohne Uhrzeit, also ganztägig: das meldet die Regel nie, auch nicht gegen Ganztägiges (Geburtstag, Urlaub). */
+function spanne(w: Wann, dauer: number): { a: number; e: number } | null {
+  const z = minuten(w.zeit), tag = tagNr(w.tag); if (z === null || Number.isNaN(tag)) return null;
+  const a = tag + z, bis = w.bisTag && w.bisTag > w.tag && !Number.isNaN(tagNr(w.bisTag)) ? w.bisTag : "", ende = minuten(w.endeZeit || "");
+  if (bis) return { a, e: tagNr(bis) + (ende === null ? TAG_MIN : ende) };
+  return { a, e: ende === null || ende === z ? a + dauer : tag + ende + (ende < z ? TAG_MIN : 0) };
+}
+/** Überschneiden sich zwei Termine? Mit Endzeit gilt der Zeitraum; 14–15 Uhr und 15 Uhr berühren sich nur. Liegen die Anfänge am selben Tag unter einer Stunde auseinander, wird wie bis 2.28.169 immer gewarnt, auch wenn der erste kurz ist. */
+function trifft(x: Wann, y: Wann, dauer: number): boolean {
+  const p = spanne(x, dauer), q = spanne(y, dauer); if (!p || !q) return false;
+  return (x.tag === y.tag && Math.abs(p.a - q.a) < dauer) || (!(globalThis as { __spanneAlt?: boolean }).__spanneAlt /* nur Gegenprobe */ && p.a < q.e && q.a < p.e);
+}
+/** Was in der Warnung steht: „14:00“, „14:00–17:00“; beginnt er an einem anderen Tag oder geht er über mehrere, mit Datum */
+const kurzTag = (t: string) => `${t.slice(8, 10)}.${t.slice(5, 7)}.`;
+function wannText(w: Wann, tag: string): string {
+  const mehr = !!w.bisTag && w.bisTag > w.tag; if (mehr) return `${kurzTag(w.tag)} ${w.zeit} bis ${kurzTag(w.bisTag!)}${w.endeZeit ? ` ${w.endeZeit}` : ""}`;
+  return `${w.tag === tag ? "" : `${kurzTag(w.tag)} `}${w.zeit}${w.endeZeit && w.endeZeit !== w.zeit ? `–${w.endeZeit}` : ""}`;
+}
+
+/** Überschneidungen beim Anlegen: dieselbe Person, beide mit Uhrzeit, Zeiträume wie in `trifft` (2.28.170; vorher nur der Beginn am selben Tag). */
+export function ueberschneidungen(records: FamilyRecordUnion[], relations: FamilyRelation[], neu: Wann & { personen: string[]; ausser?: string }, dauer = 60) {
+  const treffer: Array<{ record: FamilyRecordUnion; person: string; zeit: string; /** zum Anzeigen */ wann: string }> = []; if (minuten(neu.zeit) === null || !neu.personen.length) return treffer;
   for (const r of records) {
     if (r.id === neu.ausser || (r.recordType !== "deadline" && r.recordType !== "task") || ["erledigt", "zurückgestellt", "archiviert"].includes(r.status)) continue;
-    const d = r.data as { dueAt?: string; dueTime?: string };
-    if (String(d.dueAt || "").slice(0, 10) !== neu.tag || !d.dueTime) continue;
-    const m = minuten(d.dueTime);
-    if (m === null || Math.abs(m - start) >= dauer || terminStand(r) === "abgelehnt") continue;
+    const d = r.data as { dueAt?: string; dueTime?: string; bisTag?: string | null; endeZeit?: string | null }, w: Wann = { tag: String(d.dueAt || "").slice(0, 10), zeit: d.dueTime || "", bisTag: d.bisTag, endeZeit: d.endeZeit };
+    if (!trifft(w, neu, dauer) || terminStand(r) === "abgelehnt") continue;
     const wer = personenVon(r, relations).find((p) => neu.personen.includes(p));
-    if (wer) treffer.push({ record: r, person: wer, zeit: d.dueTime });
+    if (wer) treffer.push({ record: r, person: wer, zeit: w.zeit, wann: wannText(w, neu.tag) });
   }
   return treffer;
 }
 
 const wort = (s: unknown) => String(s || "").replace(/\s+/g, " ").trim().toLocaleLowerCase("de"), vorname = (s: string) => wort(s).split(" ")[0];
 /** Ein Treffer aus der Familiengruppe. `wer` null = man selbst (in der anderen App eingetragen), `titel` null = nur „etwas vor“ (hier als privat eingetragen). */
-export type GruppenTreffer = { uid: string; wer: string | null; titel: string | null; zeit: string };
+export type GruppenTreffer = { uid: string; wer: string | null; titel: string | null; zeit: string; /** zum Anzeigen */ wann: string };
 /** Dieselbe Regel für Termine der Familiengruppe (2.28.170, Klaus: wer etwas einträgt, soll sehen, dass ein anderer da schon etwas hat). Gerechnet wird nur mit dem, was der Kalender ohnehin zeigt; es geht nichts hinaus.
  *  Anders als in der Akte zählt jeder aus der Gruppe, nicht nur „Für wen noch“: Gruppe und Register kennen sich nicht. Auch nach meinem „Passt nicht“, denn die andere Person hat den Termin trotzdem.
  *  `lokal`: was `ueberschneidungen` schon fand. Derselbe Termin (gleiche Kennung, oder in beiden Apps eingetragen: gleiche Person, Titel und Uhrzeit) steht nur einmal da. */
-export function gruppenUeberschneidungen(s: { termine: Familientermin[]; vonAnderen: Familientermin[]; vonMir: Familientermin[] } | null, records: FamilyRecordUnion[], relations: FamilyRelation[], neu: { tag: string; zeit: string }, lokal: Array<{ record: FamilyRecordUnion; person: string; zeit: string }>, ich: string | null, name: (person: string) => string, dauer = 60): GruppenTreffer[] {
-  const start = minuten(neu.zeit); if (!s || start === null || (globalThis as { __gruppeKollisionAlt?: boolean }).__gruppeKollisionAlt /* nur Gegenprobe */) return [];
+export function gruppenUeberschneidungen(s: { termine: Familientermin[]; vonAnderen: Familientermin[]; vonMir: Familientermin[] } | null, records: FamilyRecordUnion[], relations: FamilyRelation[], neu: Wann, lokal: Array<{ record: FamilyRecordUnion; person: string; zeit: string }>, ich: string | null, name: (person: string) => string, dauer = 60): GruppenTreffer[] {
+  if (!s || minuten(neu.zeit) === null || (globalThis as { __gruppeKollisionAlt?: boolean }).__gruppeKollisionAlt /* nur Gegenprobe */) return [];
   const hier = new Map(records.map((r) => [uidVon("records", r), r])), schon = new Set(lokal.map((x) => uidVon("records", x.record))), treffer: GruppenTreffer[] = [];
   for (const t of [...s.termine.filter((x) => !x.meiner), ...s.vonAnderen, ...s.vonMir]) {
-    const m = minuten(t.termin.zeit || ""); if (t.termin.tag !== neu.tag || m === null || Math.abs(m - start) >= dauer || schon.has(t.uid)) continue;
+    const w: Wann = { tag: t.termin.tag, zeit: t.termin.zeit || "", bisTag: t.termin.bisTag, endeZeit: t.termin.endeZeit }; if (schon.has(t.uid) || !trifft(w, neu, dauer)) continue;
     const r = hier.get(t.uid); if (r && (["erledigt", "zurückgestellt", "archiviert"].includes(r.status) || terminStand(r) === "abgelehnt")) continue;
-    if (lokal.some((x) => x.zeit === t.termin.zeit && wort((x.record.data as { title?: string }).title) === wort(t.termin.titel) && (t.meiner && ich ? x.person === ich : vorname(name(x.person)) === vorname(t.von)))) continue;
-    schon.add(t.uid); treffer.push({ uid: t.uid, wer: t.meiner ? null : t.von, titel: r && nurBelegt(r, relations, ich) ? null : t.termin.titel, zeit: t.termin.zeit! });
+    if (lokal.some((x) => x.zeit === w.zeit && String((x.record.data as { dueAt?: string }).dueAt || "").slice(0, 10) === w.tag && wort((x.record.data as { title?: string }).title) === wort(t.termin.titel) && (t.meiner && ich ? x.person === ich : vorname(name(x.person)) === vorname(t.von)))) continue;
+    schon.add(t.uid); treffer.push({ uid: t.uid, wer: t.meiner ? null : t.von, titel: r && nurBelegt(r, relations, ich) ? null : t.termin.titel, zeit: w.zeit, wann: wannText(w, neu.tag) });
   }
   return treffer;
 }
