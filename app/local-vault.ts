@@ -1,4 +1,5 @@
 import { gleichePerson } from "../lib/ich-abgleich.ts";
+import { UNGEWISS } from "../lib/ui-activity.ts";
 import { personAmTermin, terminZurueck, alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
 import { luft, mitArbeit } from "../lib/arbeit.ts";
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
@@ -1285,7 +1286,6 @@ async function registerText(index: VaultIndex): Promise<string> {
   return `{${teile.join(",")}}`;
 }
 
-const UNGEWISS = "Es ist nicht sicher, ob das gespeichert wurde. Bitte sieh nach, bevor du es noch einmal machst.";
 export const ungewiss = (e: unknown) => e instanceof VaultRegisterError && e.code === "REGISTER_UNGEWISS";
 /**
  * Scheitert der letzte Schritt (die Registerdatei ersetzen und prüfen), kann der neue Stand trotzdem schon dastehen. Wer das für „nicht gespeichert“ hielt, legte dieselbe Buchung noch einmal an oder löschte die Datei eines schon
@@ -3802,7 +3802,11 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   try {
     let erneut = false;
     await kurzErneut(async () => { if (erneut) { index = await readIndex(handle); if (!data.allowDuplicate) doppelt(index); } erneut = true; eintragen(); await writeIndex(handle, index); });
-  } catch (error) { if (!ungewiss(error)) await rueckgaengig(); throw error; }
+  } catch (error) {
+    // Ungewiss: mit mehr Geduld nachsehen (noch rund zwölf Sekunden). Steht der Brief drin, ist alles gut, und der Aufrufer trägt Fristen und Verknüpfungen wie sonst ein; steht er nicht drin, war es ein gewöhnlicher Fehlschlag.
+    let da: boolean | null = null; if (ungewiss(error)) for (const ende = Date.now() + 12000; da === null && Date.now() < ende;) { await new Promise((r) => setTimeout(r, 1500)); da = await readIndex(handle).then((x) => x.documents.some((d) => d.id === item.id), () => null); }
+    if (da) return item; if (!ungewiss(error) || da === false) await rueckgaengig(); throw da === false ? (error as Error).cause || error : error;
+  }
   return item;
 }
 

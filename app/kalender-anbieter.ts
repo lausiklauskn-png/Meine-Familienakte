@@ -130,7 +130,7 @@ const geraet: Anbieter = {
   async finden(kalenderId, eintrag) {
     const p = geraetPlugin(); if (!p?.finden || !eintrag.kennungen?.length) return [];
     const r = await p.finden({ kalenderId, kennungen: eintrag.kennungen, beginn: Date.parse(eintrag.beginn) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ eintragId: string; titel?: string; beginn?: number }> } | null;
-    return (r?.termine || []).map((t) => ({ eintragId: String(t.eintragId), gleich: t.titel === eintrag.titel && t.beginn === Date.parse(eintrag.beginn) }));
+    return (r?.termine || []).map((t) => ({ eintragId: String(t.eintragId), gleich: (t.titel || "").trim() === eintrag.titel.trim() && t.beginn === Date.parse(eintrag.beginn) }));
   },
   async wiederaufnehmen() {
     const r = await geraetPlugin()?.zustand().catch(() => null) as { erlaubt?: boolean } | null;

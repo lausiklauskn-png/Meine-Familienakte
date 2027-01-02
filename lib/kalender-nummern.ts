@@ -90,7 +90,9 @@ export function nummernKlaeren(records: FamilyRecordUnion[], da: Map<string, ImK
   return aus;
 }
 
-export type Ueberzaehlig = { eintragId: string; kalenderId: string; titel: string; beginn: string; kennungen: string[]; /** ohne Kennung (Altbestand): kann auch von der anderen Akten-App am selben Kalender stammen */ unsicher: boolean };
+export type Ueberzaehlig = { eintragId: string; kalenderId: string; titel: string; beginn: string; kennungen: string[]; /** ohne Kennung (Altbestand): kann auch von der anderen Akten-App am selben Kalender stammen */ unsicher: boolean; /** trägt die Kennung der Frist, aber einen anderen Titel oder eine andere Zeit: vielleicht hat der Nutzer ihn kopiert oder verschoben, samt Notiz */ anders?: true };
+/** Steht der Eintrag so da, wie die App ihn für diese Frist schreibt? Geschützte heißen dort „Frist“ oder „Aufgabe“. */
+const wieFrist = (r: FamilyRecordUnion, t: { titel: string; beginn: string }) => { const s = kalenderEintrag(r); return !!s && [kern(s.titel), "Frist", "Aufgabe"].includes(kern(t.titel)) && Date.parse(s.beginn) === Date.parse(t.beginn); };
 /** 2.28.158: Einträge der Akte, die im Kalender zu viel sind (Altbestand von zwei Geräten am selben Konto): dieselbe Frist steht dort schon mit einem anderen Eintrag, oder sie ist hier nicht mehr offen.
  *  Erkannt an der Kennung; ohne Kennung nur, wenn Titel und Beginn mit einem zugeordneten Eintrag der Akte gleich sind. Termine des Nutzers und Einträge anderer Fristen oder Apps mit eigener Kennung kommen nie vor. */
 export function ueberzaehlige(records: FamilyRecordUnion[], termine: Array<{ eintragId: string; kalenderId: string; titel: string; beginn: string; beschreibung?: string | null }>): Ueberzaehlig[] {
@@ -99,7 +101,7 @@ export function ueberzaehlige(records: FamilyRecordUnion[], termine: Array<{ ein
   const eigene = termine.filter((t) => eigenOderAlt(t.beschreibung) && !t.eintragId.includes("#")), da = eigene.filter((t) => zugeordnet.has(t.eintragId)), daheim = new Set(da.map((t) => t.eintragId));
   return eigene.filter((t) => !zugeordnet.has(t.eintragId)).flatMap((t) => {
     const k = kennungAus(t.beschreibung || ""), r = k ? nach.get(k) : undefined;
-    const zuViel = k ? !!r && [kern((r.data as { title?: string }).title), "Frist", "Aufgabe" /* so heißt ein geschützter Eintrag dort */].includes(kern(t.titel)) /* anderer Titel: eine Kopie, die der Nutzer für etwas Eigenes nahm */ && (!soll(r) || (kalenderFelder(r).kalender || []).some((z) => daheim.has(z.eintragId))) : da.some((x) => x.kalenderId === t.kalenderId && kern(x.titel) === kern(t.titel) && Date.parse(x.beginn) === Date.parse(t.beginn));
-    return zuViel ? [{ eintragId: t.eintragId, kalenderId: t.kalenderId, titel: t.titel, beginn: t.beginn, kennungen: r ? fristKennungen(r) : [], unsicher: !k }] : [];
+    const zuViel = k ? !!r && (!soll(r) || (kalenderFelder(r).kalender || []).some((z) => daheim.has(z.eintragId))) : da.some((x) => x.kalenderId === t.kalenderId && kern(x.titel) === kern(t.titel) && Date.parse(x.beginn) === Date.parse(t.beginn));
+    return zuViel ? [{ eintragId: t.eintragId, kalenderId: t.kalenderId, titel: t.titel, beginn: t.beginn, kennungen: r ? fristKennungen(r) : [], unsicher: !k, ...(r && !wieFrist(r, t) ? { anders: true as const } : {}) }] : [];
   });
 }

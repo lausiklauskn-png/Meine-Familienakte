@@ -77,6 +77,10 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - Nicht am Gerät, nicht der echte Server.
 
 ## Familientermine (2.28.166, Klaus 01.01.2027: „bau es mit dem Haken Familie“)
+**2.28.168 (02.01.2027, Zweig `claude/fa-168`):** Notizen aus der Durchsicht von 2.28.167: abweichende Einträge im Kalender als Zahl (`KalenderEinst.daneben`, `danebenSatz`, ⓘ-Zeile unter „5 · Stand“), in „Doppelte suchen“ je
+eine eigene Frage (`anders`); „Es ist nicht sicher …“ nie mit „Fehlgeschlagen“ davor (`UNGEWISS` in `lib/ui-activity.ts`); `saveLocalDocument` sieht bei „ungewiss“ noch zwölf Sekunden nach. Offen: nach „Endgültig löschen“
+mit „ungewiss“ können Dateien im Papierkorb-Ordner liegen bleiben.
+
 **2.28.167 (02.01.2027, Zweig `claude/fa-167`, PR #510):** Familientermine: ohne Marke geht ein Termin nur hinaus, wenn er auf diesem Gerät angehakt wurde
 (`eigeneSetzen`; `stumm` und `vonAnderen` in `familieStand`), „Ich bin jemand anderes“ nimmt nur Termine mit eigener Marke mit; `docs/FAMILIENTERMINE.md` letzter Abschnitt.
 `insHeft` schreibt mit dem Kennzeichen des Portemonnaies (`familieSetzen(w, buch)`), Kern aus Private-Akte `claude/pa-0990` @ 0bff796 nachgezogen. `registerErneut`
