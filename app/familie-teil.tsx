@@ -66,7 +66,8 @@ const antwortText = (a: { name: string; wort: string; satz?: string; gilt: boole
 export function FamilieAntworten({ handle, record, s }: { handle: FileSystemDirectoryHandle | null; record: FamilyRecordUnion; s: FamilieStand | null }) {
   const uid = uidVon("records", record), t = s?.termine.find((x) => x.meiner && x.uid === uid); if (!handle || !s?.bereit) return null;
   if (s.haengt.includes(uid)) return <small className="familie-zeile" data-familie-haengt>Auf einem anderen Gerät zurückgenommen · <button type="button" className="text-link" onClick={() => void familieGetippt(handle, uid)}>Wieder zeigen</button></small>;
-  if (familieFrei(record) && familienFelder(record).familie?.fach !== s.fach) return <small className="familie-zeile" data-familie-ungezeigt>Die Familiengruppe sieht ihn nicht · <button type="button" className="text-link" onClick={() => void familieZeigen(handle, record)}>Zeigen</button></small>;
+  const fremd = s.vonAnderen.find((x) => x.uid === uid); if (fremd) { const l = Object.values(fremd.antworten); return <small className="familie-zeile" data-familie-von-anderen>Familie · gezeigt von {fremd.von}{l.length ? ` · ${l.map(antwortText).join(" · ")}` : ""}</small>; }
+  if (s.stumm.includes(uid) || (familieFrei(record) && familienFelder(record).familie?.fach !== s.fach)) return <small className="familie-zeile" data-familie-ungezeigt>Die Familiengruppe sieht ihn nicht · <button type="button" className="text-link" onClick={() => void familieZeigen(handle, record)}>Zeigen</button></small>;
   if (!t) return null; const l = Object.values(t.antworten); return <small className="familie-zeile" data-familie-antworten>Familie · {l.length ? l.map(antwortText).join(" · ") : "noch keine Antwort"}</small>;
 }
 /** Knöpfe am Termin eines anderen. */

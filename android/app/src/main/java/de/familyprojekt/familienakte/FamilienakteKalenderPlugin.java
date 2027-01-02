@@ -210,12 +210,12 @@ public class FamilienakteKalenderPlugin extends Plugin {
         return l;
     }
 
-    /** 2.28.157: Hängen zwei Geräte am selben Konto, legt nur eines den Eintrag an. Sucht genau diese Frist an ihrer Kennung (31 Tage um den Beginn); liest nur und sieht nur Einträge der Akte. */
+    /** 2.28.157: Hängen zwei Geräte am selben Konto, legt nur eines den Eintrag an. Sucht genau diese Frist an ihrer Kennung (400 Tage um den Beginn); liest nur und sieht nur Einträge der Akte. */
     @PluginMethod public void finden(PluginCall call) {
         if (!erlaubt()) { call.reject("FA_KALENDER_KEIN_RECHT"); return; }
         String kalenderId = call.getString("kalenderId", ""); Long beginn = call.getLong("beginn"); java.util.List<String> kennungen = liste(call.getArray("kennungen", new JSArray()));
         if (!kalenderId.matches("\\d{1,18}") || kennungen.isEmpty() || beginn == null) { call.reject("INVALID_INPUT"); return; }
-        Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon(); ContentUris.appendId(b, beginn - 31 * 86400000L); ContentUris.appendId(b, beginn + 31 * 86400000L);
+        Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon(); ContentUris.appendId(b, beginn - 400 * 86400000L); ContentUris.appendId(b, beginn + 400 * 86400000L); // weit: eine Frist kann um Monate verschoben sein, seit ihr Eintrag eine neue Nummer bekam; mit 31 Tagen entstand ein zweiter
         try (Cursor c = getContext().getContentResolver().query(b.build(), new String[] { CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.DESCRIPTION, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN },
                 CalendarContract.Instances.CALENDAR_ID + " = ? AND " + CalendarContract.Instances.DESCRIPTION + " LIKE 'Aus %Kennung %'", new String[] { kalenderId }, CalendarContract.Instances.EVENT_ID)) {
             JSArray termine = new JSArray();
