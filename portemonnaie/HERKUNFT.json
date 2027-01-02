@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "321a6634591c03b63655a6dbaeb412a724097d6e",
+ "commit": "bbafd89b259362834607fb16788240428af36e83",
  "stand": "2027-01-02",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -29,7 +29,7 @@
   "src/text-lesen.ts": "dfa568c3c4077d852c9bc3ce4ed14924478b3c6b4387ffc045dbce14cd332375",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
   "src/merk-db.ts": "9692fd6dccfd19a0dd3b5d9c1cbf2b531b3628bf0616922eb0322274f6809b0c",
-  "src/nachsehen.ts": "0de1a45ab0479f593f9d74a2420680d7f468c472031e9439f91910e7574f6a5b",
+  "src/nachsehen.ts": "9cf40ad199a707dc07edbc22c1747b297be01909a94467c55e8b764df7bcd36e",
   "klone/bookledger/src/domain/money.js": "44d8cd3da2a68010bec34b0c3206ef09ba871a017da7246c593594f1616483a0",
   "klone/bookledger/src/domain/kassenbuch.js": "290307d9a874d259199a34c3771609ba2c76937b6ab79429aa329968708a7554",
   "klone/bookledger/src/domain/bankimport.js": "e95848d166ee508b372595791ad0f0c38bbfecf0fe1c25e0240b3455c0bedd64",
@@ -80,6 +80,6 @@
   "tests/briefkasten/server.mjs": "64e2621912281d4eb853d97d1fe01d6a0df29e946d20bfcf45299aab43dab397",
   "tests/briefkasten/HERKUNFT.json": "f0b2b3a90fbd09b3cba36317079f0432d007e08024440f1a77278fcfd125c881",
   "src/bank.ts": "53b29383bb81338300f3c7cf3b833f66e952f8867cff8d824260270689bf0aa7",
-  "oberflaeche.js": "1a3d119c6c74cf4efb6a3b1297efbf3e9a69653fbc10cea068a1f2912ee53b9f"
+  "oberflaeche.js": "8c0c910186af093dcb3442f5cf638eda39cd5a78479089d637ba135d6f34c9cf"
  }
 }

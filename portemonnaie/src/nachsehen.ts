@@ -18,7 +18,9 @@ export async function akteNachAbgleichSchreiben(h: FileSystemDirectoryHandle, ak
   catch (e) {
     if ((e as { code?: unknown } | null)?.code !== "REGISTER_UNGEWISS" || (globalThis as { __paUngewissAlt?: boolean }).__paUngewissAlt /* nur Gegenprobe */) throw e;
     let stand = revision;
-    const klaeren = async (bis: number): Promise<boolean | null> => { for (;;) { try { const dort = await akteFuerAbgleich(h); stand = dort.revision; return ((dort.akte as unknown as { auditLog?: Array<{ id: string }> }).auditLog || []).some((z) => z.id === kennung) && !(globalThis as { __paKennungAlt?: boolean }).__paKennungAlt /* nur Gegenprobe */; } catch { if (Date.now() >= bis) return null; await new Promise((r) => setTimeout(r, 700)); } } };
+    const klaeren = async (bis: number): Promise<boolean | null> => { for (;;) { try { const dort = await akteFuerAbgleich(h);
+      // ⛔ Ein älterer Stand als der, von dem geschrieben wurde, ist keine Antwort: taucht das Verzeichnis genau zwischen zwei Blicken wieder auf, kommt kurz eine leere Akte (Fund HS-WPP 2, 02.01.2027: „nicht gespeichert“, obwohl es drin war)
+      if (dort.revision < revision && !(globalThis as { __paAelterAlt?: boolean }).__paAelterAlt /* nur Gegenprobe */) throw new Error("zu früh"); stand = dort.revision; return ((dort.akte as unknown as { auditLog?: Array<{ id: string }> }).auditLog || []).some((z) => z.id === kennung) && !(globalThis as { __paKennungAlt?: boolean }).__paKennungAlt /* nur Gegenprobe */; } catch { if (Date.now() >= bis) return null; await new Promise((r) => setTimeout(r, 700)); } } };
     const da = await klaeren(Date.now() + WARTEN); if (da) return stand;
     if (da === false) throw Object.assign(new Error("Das wurde nicht gespeichert. Bitte noch einmal."), { code: NICHT_GESPEICHERT });
     throw new Ungewiss(klaeren(Date.now() + BLEIBEN));

@@ -176,7 +176,9 @@ async function hbLaden(){ hb.l = await H().lesen(); }
 /** Solange nicht geklärt ist, ob der Akte etwas fehlt, wird nichts geschrieben (src/rettung.ts). Was von selbst läuft, holt `wennFrei` nach; was jemand gerade tippt, bleibt stehen. */
 const hbGesperrt = () => { if (H().istFrei()) return false; toast(H().RUHE); return true; };
 /** Von welchem Knopf oder Formular kommt es? Ein zweiter Tipp darauf gilt erst, wenn der erste gespeichert ist, auch solange die App noch nachsieht: auf einem langsamen Gerät stand die Buchung sonst zweimal da (Fund HS-WPP 2, 02.01.2027). */
-const hbWoher = () => { const ev = window.event, e = ev && (ev.type === 'submit' || ev.type === 'click') && !window.__hbEinmalAlt /* nur Gegenprobe */ ? ev.target.closest?.('[data-form],[data-a]') : null; return e ? JSON.stringify({ ...e.dataset, fertig:undefined }) : ''; };
+/* ⛔ Gemerkt an der Wurzel, nicht aus window.event: das ist im Schattenbaum der Familienakte leer, die Sperre griff dort nie. Gilt nur, solange der Tipp verarbeitet wird. */
+let hbTipp = null; for (const t of ['click', 'submit']) document.addEventListener(t, ev => { const z = hbTipp = { e:ev.target }; setTimeout(() => { if (hbTipp === z) hbTipp = null; }, 0); }, true);
+const hbWoher = () => { const e = window.__hbEinmalAlt /* nur Gegenprobe */ ? null : hbTipp?.e?.closest?.('[data-form],[data-a]'); return e ? JSON.stringify({ ...e.dataset, fertig:undefined }) : ''; };
 const hbLaeuft = (k, an) => { if (!k) return; if (an) hb.laeuft.add(k); else hb.laeuft.delete(k); document.body.classList.toggle('hb-speichert', hb.laeuft.size > 0); };
 /* Nach jeder Änderung: neu lesen, neu zeichnen. Eine Meldung mit Knöpfen (Rückgängig, Immer so) steht oben im Portemonnaie, bis die nächste kommt. */
 async function hbTun(arbeit, meldung, knoepfe){
