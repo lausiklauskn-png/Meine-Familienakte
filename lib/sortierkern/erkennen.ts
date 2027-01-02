@@ -1,7 +1,7 @@
 import type { Nummer, Wert } from "./typen.ts";
 import { beschriftung, betragFunde, centAus, ENDSUMME, NIE_HAUPT, rechenprobe, textFunde, ZAHLEN_DANACH, zweiteEndsumme, zweiteLesart, type TextFund } from "./betraege.ts";
 import { KATEGORIE_WOERTER, UNKLAR } from "./kategorien.ts";
-import { darlehenTitel, nieLohn } from "./gehalt.ts";
+import { darlehenTitel, lohnErwaehnungWeg, nebenPapier, nieLohn, ohneListenpapiere } from "./gehalt.ts";
 
 /**
  * Regeln für Sieb 2 bis 5 – schnell, nachvollziehbar, ohne Sprachmodell. Jede Erkennung trägt ihren Grund.
@@ -29,8 +29,40 @@ const ART_REGELN: Array<{ art: string; muster: RegExp; wort: string }> = [
   { art: "Angebot/Werbung", muster: /angebot der woche|nur für kurze zeit|jetzt bestellen|newsletter|rabatt|gutschein/, wort: "Werbung" },
 ];
 
-/** kopf = Anfang des Textes (Betreff steht dort), betreff = E-Mail-Betreff falls vorhanden */
-export function erkenneSchriftstueck(kopf: string, betreff = ""): Wert {
+// ---------- „Kündigung“: kündigt das Schreiben selbst? (0.4.69) ----------
+const KUENDIGUNG = /kündigung(?:en|sschreiben|sbestätigung)?(?![\p{L}])/iu;
+/** Jemand soll eine Kündigung vorlegen oder nachweisen, oder sie steht in einer Liste von Unterlagen. */
+const KUENDIGUNG_ANFORDERN = /anlagen?\b|unterlagen|benötig|brauchen|(?:ein|nach|vor)(?:zu)?reich|reichen sie|beifüg|beigefügt|beileg|beizuleg|vorleg|vorzuleg|vorlage|(?:zu|über|ein|mit)(?:zu)?senden|senden sie|schicken|hochladen|\bkopien?\b|nachweis|arbeitslos|falls|sofern|im fall|checkliste|liegt (?:bei|vor)|beiliegend/iu;
+/** Das Schreiben kündigt selbst oder bestätigt eine Kündigung: Betreff oder Satz. */
+const KUENDIGT_SELBST = [
+  /\b(?:kündige|kündigen)\b[^.]{0,60}\b(?:ich|wir|hiermit)\b|\b(?:ich|wir|hiermit)\b[^.]{0,80}\bkündigen?\b/iu, /\b(?:bestätig\p{L}*|erhalten|eingegangen|eingang|akzeptier\p{L}*|angenommen|wirksam|zurückziehen|rückgängig|bedauern)\b[^.]{0,120}kündigung|kündigung[^.]{0,120}\b(?:bestätig\p{L}*|erhalten|eingegangen|eingang|akzeptier\p{L}*|angenommen|wirksam|bekommen|vom\s+\d|zum\s+\d)/iu,
+  /spr(?:eche|echen)[^.]{0,80}kündigung|kündigung[^.]{0,20}aus(?:sprechen)?\b|\bgekündigt\b/iu, /^\W*(?:(?:betreff|betr\.?|re|aw)\s*:?\s*)*(?:(?:frist\p{L}+|(?:außer)?ordentliche|sonder|fristlose|ihre|deine|meine)[\s-]+){0,2}\p{L}*kündigung(?:sbestätigung|sschreiben)?\b(?!\s+(?:und|oder|bzw))/iu,
+];
+/** „Kündigung“ kommt vor, aber nur in Sätzen und Listen, die eine anfordern – das Schreiben kündigt nichts und bestätigt nichts. Gegenprobe-Schalter `__kuendigungAlt`. */
+export function kuendigungNurErwaehnt(text: string): boolean {
+  if ((globalThis as { __kuendigungAlt?: boolean }).__kuendigungAlt || !KUENDIGUNG.test(text)) return false;
+  // Absätze zu Sätzen: ein umbrochener Satz bleibt zusammen, eine kurze Zeile (Betreff, Listenpunkt) steht für sich
+  const zeilen = text.split("\n").map((x) => x.trim()), voll = zeilen.filter(Boolean), saetze: string[] = []; let liste = false;
+  const punkte = new Set(voll.filter((x, i) => x.length < 60 && KUENDIGUNG.test(x) && nebenPapier(voll, i))); // „Kündigung“ zwischen Personalausweis und Kontoauszügen
+  for (const z of zeilen) { if (!z) { saetze.push(""); continue; } const v = saetze.length ? saetze[saetze.length - 1] : ""; if (v.length > 45 && !/[.:!?]$/.test(v) && !/^[-–•*☐□]|^\d+[.)]/.test(z)) saetze[saetze.length - 1] = `${v} ${z}`; else saetze.push(z); }
+  let angefordert = false;
+  for (const a of saetze) for (const x of a.split(/(?<=[a-zäöüß)]{3}[.!?])\s+(?=[A-ZÄÖÜ])/)) {
+    if (/(?:anlagen?|unterlagen|nachweise|checkliste|folgende\p{L}*|benötigen\p{L}*(?:\s+wir)?|ein(?:zu)?reichen)[^.]{0,60}:?\s*$/iu.test(x) || /:\s*$/.test(x) && (/\bbitte\b/i.test(x) || KUENDIGUNG_ANFORDERN.test(x))) liste = true; else if (/^(?:mit freundlichen|sehr geehrte|hiermit)/i.test(x)) liste = false;
+    if (!KUENDIGUNG.test(x) && !/kündig(?:e|en|t)\b/i.test(x)) continue;
+    const fordert = punkte.has(x) || KUENDIGUNG_ANFORDERN.test(x) || liste && x.length < 90;
+    if (/\bkündige\b|\b(?:hiermit|daher|deshalb)\b[^.]{0,80}kündig/iu.test(x) || (!fordert && KUENDIGT_SELBST.some((r) => r.test(x.replace(/(?:ihnen|arbeitgeber)\b[^.?!]{0,60}gekündigt|gekündigt\s*\?/gi, " "))))) return false;
+    if (fordert && KUENDIGUNG.test(x)) angefordert = true;
+  }
+  return angefordert;
+}
+/** Was nur erwähnt ist, bestimmt die Art nicht: angeforderte Gehaltsabrechnungen und Kündigungen fallen aus dem Text, bevor Regeln und Modell ihn lesen. */
+export function ohneErwaehntes(text: string, ganz = text): string {
+  const t = lohnErwaehnungWeg(text, ganz); return kuendigungNurErwaehnt(ganz) ? ohneListenpapiere(t).replace(/(?<![\p{L}])\p{L}*kündigung(?:en|sschreiben|sbestätigung)?(?![\p{L}])/giu, " ") : t;
+}
+
+/** kopf = Anfang des Textes (Betreff steht dort), betreff = E-Mail-Betreff falls vorhanden, ganz = der ganze Text, wenn er da ist (sonst der Kopf) */
+export function erkenneSchriftstueck(kopf0: string, betreff = "", ganz = kopf0): Wert {
+  const kopf = ohneErwaehntes(kopf0, ganz);
   // 0.4.68: in Darlehen und Bescheiden ist „Gehaltsabrechnung“ nur ein erwähntes Papier
   const ohne = nieLohn(kopf) ? kopf.replace(/(?:gehalts|lohn|entgelt|verdienst)abrechnung(?:en)?/gi, " ") : kopf, vorne = klein(`${betreff}\n${ohne.slice(0, 700)}`);
   const alles = klein(ohne);
@@ -800,7 +832,9 @@ export function istWerbespruch(wert: string): boolean {
      SPRUCH_NEBENSATZ.test(s) || SPRUCH_FUERWORT.test(s) || /^\p{Ll}/u.test(s.slice(SPRUCH_ANFANG.exec(s)?.[0].length ?? s.length)) || SPRUCH_MEHR.test(s) || SATZ_WORT.test(s) || (SPRUCH_ENDE.test(s) && !KEIN_SPRUCH_ENDE.test(s));
 }
 /** Nie ein Absender: Tabellenkopf einer Abrechnung, Werbespruch, Satzstück. */
-export const nieAbsender = (s: string): boolean => istTabellenkopf(s) || istWerbespruch(s);
+/** 0.4.69: ein Lohnpapier aus einer Liste („Gehaltsabrechnungen“, „Gehaltsabrechnung der letzten drei Monate“) ist nie ein Absender. Das Wort allein bleibt: es ist auch eine Art (lib/vorbild.ts fragt hier). */
+const PAPIER_ZEILE = /^\W*(?:gehalts|lohn|entgelt|verdienst)abrechnung(?:en(?![\p{L}]).*|\s+(?:der|des|für|von)\s.*)$/iu;
+export const nieAbsender = (s: string): boolean => istTabellenkopf(s) || istWerbespruch(s) || PAPIER_ZEILE.test(s);
 /** Rolle statt Name („Sehr geehrter Festnetz-Kunde“, „Liebes Mitglied“) – nie eine Person. */
 const ROLLE_STATT_NAME = /(?<!\p{L})(?:\p{L}+-?)?(?:kund(?:e|en|in|innen))$|^(?:mitglied(?:er)?|nutzer(?:in)?|teilnehmer(?:in)?|abonnent(?:in)?|interessent(?:in)?|versicherte[nr]?|verbraucher(?:in)?|vertragspartner(?:in)?)$|-(?:mitglied|nutzer(?:in)?|leser(?:in)?|partner(?:in)?|mieter(?:in)?|teilnehmer(?:in)?|abonnent(?:in)?)$/iu;
 export const istRolle = (name: string): boolean => !(globalThis as { __werbespruchAlt?: boolean }).__werbespruchAlt && name.replace(/^(?:herrn?|frau|familie)\s+/i, "").trim().split(/\s+/).some((x) => ROLLE_STATT_NAME.test(x));

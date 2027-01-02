@@ -33,22 +33,101 @@ export const darlehenTitel = (text: string): string | null => { for (const z of 
  *  Die Überschrift entscheidet; fehlt sie, zählen Wörter, die nur in Darlehen stehen (Zins, Darlehensnehmer) – ein Arbeitgeberdarlehen auf der Abrechnung hat sie nicht. */
 export function nieLohn(text: string): boolean {
   if ((globalThis as { __artLohnAlt?: boolean }).__artLohnAlt) return false;
-  const zeilen = text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12), titel = zeilen.findIndex((z) => LOHN_TITEL.test(z) && !/\b(bitte|letzten?|senden|reichen|legen|vorlage|prüfung)\b/i.test(z));
+  const zeilen = text.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 12), titel = zeilen.findIndex((z, i) => LOHN_TITEL.test(z) && !/\b(bitte|letzten?|senden|reichen|legen|vorlage|prüfung)\b/i.test(z) && !(!echtAlt() && inAufzaehlung(zeilen, i)));
   if (darlehenTitel(text)) return true; if (titel >= 0) return false;
   if (zeilen.some((z) => z.length <= 80 && /^(?:[\p{L}-]+\s+){0,2}[\p{L}-]*bescheid\b/iu.test(z))) return true;
+  if (!echtAlt() && kreditBrief(text)) return true;
   const t = text.toLowerCase(), nurKredit = /(?:effektiver?|gebundener)\s+(?:jahreszins|sollzins)|sollzins|darlehensnehmer|kreditnehmer|nettodarlehen/.test(t);
   return nurKredit && [/darlehen|kredit/, /tilgung/, /\braten?\b|ratenzahlung/, /jahreszins/, /sollzins/, /restschuld/, /(?:darlehens|kredit)(?:nehmer|betrag|summe)/].filter((r) => r.test(t)).length >= 3;
 }
 
+// ---------- Ist das Blatt selbst eine Abrechnung? (0.4.69) ----------
+/** Gegenprobe-Schalter: Stand vor „nur erwähnt“ */
+const echtAlt = () => !!(globalThis as { __echteLohnAlt?: boolean }).__echteLohnAlt;
+const LOHN_PAPIER = /(?:gehalts|lohn|entgelt|verdienst|bezüge|lohn- und gehalts)-?\s?(?:abrechnung(?:en)?|nachweise?|bescheinigung(?:en)?|zettel)/iu;
+/** Andere Papiere, die Banken, Ämter und Vermieter in derselben Liste nennen */
+const ANDERES_PAPIER = /personalausweis|reisepass|kontoausz[uü]g|selbstauskunft|schufa|arbeitsvertrag|mietvertrag|steuerbescheid|lohnsteuerbescheinigung|meldebescheinigung|mietschuldenfreiheit|nachweise?\b|\bkopien?\b|kündigung|geburtsurkunde|vollmacht|grundbuch|exposé|ausweis\b|antrag\b|formular/iu;
+const ANFORDERN = /anlagen?\b|unterlagen|bitte|benötig|brauchen|(?:ein|nach|vor)(?:zu)?reichen|reichen sie|beifügen|beigefügt|beilegen|vorlegen|vorzulegen|(?:zurück|zu|über|ein)?senden|schicken|hochladen|mitbringen|folgende|checkliste|erforderlich|fehl(?:t|en)\b|nachweis|letzten?\b|\bder (?:letzten|vergangenen)/iu;
+/** Steht diese Zeile in einer Liste verlangter oder beigelegter Papiere? Aufzählungszeichen, eine Anforderung in den Zeilen davor oder ein anderes Papier gleich daneben. */
+function inAufzaehlung(z: string[], i: number): boolean {
+  if (/^\s*(?:[-–•*·☐□○▢✓xX]\s|\[\s?[xX]?\s?\]|\d{1,2}[.)]\s|[a-h]\)\s)/.test(z[i]) || ANFORDERN.test(z[i]) || ANDERES_PAPIER.test(z[i].replace(LOHN_PAPIER, " "))) return true;
+  const betrag = (x?: string) => !!x && GELD.test(x);
+  for (let k = i - 1; k >= 0 && k >= i - 5; k--) { if (betrag(z[k])) break; if (/(?:anlagen?|unterlagen|nachweise|checkliste|folgende\w*|benötig\w*|(?:ein|nach)(?:zu)?reichen|beifügen|vorlegen)\b[^.]{0,40}:?\s*$/iu.test(z[k])) return true; }
+  if (/^\s*(?:fehl(?:t|en)|brauchen|benötigen|bitte|liegt|einreichen|vorlegen|nachreichen)\b/i.test(z[i + 1] || "")) return true;
+  if (new RegExp(`(?<![\\p{L}])(?:nach|laut|gemäß|lt\\.?|ihrer|seiner|deiner|einer|jeder|nächsten)\\s+(?:\\p{L}+\\s+)?${LOHN_PAPIER.source}`, "iu").test(z[i])) return true; // „berechnet nach Ihrer Entgeltabrechnung April“
+  return nebenPapier(z, i);
+}
+/** Gleich darüber oder darunter steht ein anderes Papier als eigener Listenpunkt (Personalausweis, Kontoauszüge, Gehaltsabrechnungen …). */
+export function nebenPapier(z: string[], i: number): boolean {
+  for (const k of [i - 1, i + 1, i + 2]) if (z[k] && z[k].length <= 70 && !GELD.test(z[k]) && /^\W*(?:\p{L}+\s+){0,2}(?:(?:gehalts|lohn|entgelt)abrechnungen|personalausweis|reisepass|kontoauszüge|selbstauskunft|schufa|arbeitsvertrag|mietvertrag|steuerbescheid|mietschuldenfreiheit|kündigung)/iu.test(z[k])) return true;
+  return false;
+}
+/** Ein Geldbetrag, kein Prozentsatz: „3.200,00“, „3,200.00“, mit Lesefehlern „2.23O,00“ */
+const GELD = /(?<![\d.,])\d[\dOo]{0,2}(?:[., ]?[\dOo]{3})*\s?[.,]\s?[\dOo]{2}(?![\d])(?!\s?%)(?!\.\d)/;
+const LOHN_ZEILEN: RegExp[] = [
+  /br[uü]tt[o0]|\bbrut\b|gr[o0]ss\s+(?:pay|earnings)|^\s*gross\b/i, /nett[o0]|net\s+pay|^\s*net\b/i, /l[o0]hn\s?-?steuer(?!-?\s?(?:klasse|karte|besch|id))|\bLSt\b|kirchenst|solidarit|steuerrechtl|income\s+tax|federal\s+tax|\bPAYE\b|\btax\b/i,
+  /(?:kranken|renten|pflege|arbeitsl(?:osen)?|sozial)[-.\s]?vers|\b[KRAP]V\b|\bSV\b|SV-?(?:rechtl|beitr|anteil)|national\s+insurance|social\s+security/i, /ausz[ao]hl|[uü]berweis|zahlbetrag|ausgezahlt|amount\s+paid/i,
+  /grund(?:gehalt|lohn|verg)|stundenlohn|monatslohn|monatsgehalt|festlohn|aushilfslohn|tarifgehalt|tabellenentgelt|ausbildungsverg|vergütung|arbeitsentgelt|^\s*(?:\d{3,4}\s+)?(?:gehalt|lohn|entgelt)\b/i,
+];
+/** Wie viele verschiedene Lohnzeilen (Brutto, Netto, Steuer, Sozialversicherung, Auszahlung, Grundlohn) wirklich einen Betrag tragen – in der Zeile oder direkt darunter. */
+function lohnZeilen(z: string[]): boolean[] {
+  return LOHN_ZEILEN.map((r) => z.some((x, i) => { const m = r.exec(x); if (!m) return false; return GELD.test(x) || ( /^\s*[-+]?\d/.test(z[i + 1] || "") && GELD.test(z[i + 1])); }));
+}
+const RECHNUNG_TITEL = /^\s*(?:rechnung|invoice)\b|rechnung\s*(?:nr|nummer|-nr)|rechnungsnummer|rechnungsbetrag|(?<![\p{L}])(?:umsatzsteuer|ust|mwst)\.?\s+\d|\d\s?%\s*(?:umsatzsteuer|ust|mwst)/imu;
+const BRIEF_FORM = /sehr geehrte|^\s*(?:guten tag|hallo|liebe[rs]?)\b|mit freundlichen grüßen|freundliche grüße|viele grüße/im;
+/** Ersatzleistungen und Renten nennen Brutto, Netto und Beiträge, sind aber ein Bescheid oder Brief */
+const ERSATZ_LEISTUNG = /(?:kranken|eltern|mutterschafts|übergangs|arbeitslosen|verletzten|pflegeunterstützungs|kurzarbeiter|insolvenz)geld|rentenanpassung|rentenbescheid|anpassung ihrer rente|regelentgelt|kontoauszug|kontostand|selbstauskunft|bewilligung/i;
+/**
+ * Ist dieses Blatt SELBST eine Lohn-, Gehalts-, Bezüge- oder Entgeltabrechnung? (0.4.69, für alle Apps, die den Kern nutzen)
+ * Ja nur mit Lohnzeilen, die Beträge tragen: unter einer Überschrift mindestens zwei, ohne Überschrift mindestens vier und kein Brief.
+ * Ein Bankbrief, eine Checkliste oder eine Anforderung, die „Gehaltsabrechnung“ nur nennt, ist keine; ebenso Darlehen, Bescheid, Lohnsteuerbescheinigung.
+ */
+export function istEchteAbrechnung(text: string): boolean {
+  if (!text || nieLohn(text) || istLohnsteuerBeleg(text) || istMeldebescheinigung(text)) return false;
+  const z = zeilenVon(text), an = lohnZeilen(z), n = an.filter(Boolean).length;
+  if (RECHNUNG_TITEL.test(text)) return false; // das Lohnbüro stellt Lohnabrechnungen in Rechnung
+  const brief = BRIEF_FORM.test(text), ti = lohnUeberschrift(z);
+  // „Entgeltabrechnung 08.2026“ als eigene Zeile, Personalnummer und ein Lohnbetrag: eine kurze Abrechnung, auch mit Anrede
+  if (ti >= 0 && n >= 1 && monate(z[ti]).length > 0 && z[ti].trim().length <= 70 && z.slice(0, 25).some((x) => /pers(?:onal)?[.\s-]*(?:nr|nummer)/i.test(x))) return true;
+  if (ti >= 0) return n >= (/\bihre[rn]?\b/i.test(z[ti]) ? 4 : brief ? 3 : 2) || (n === 1 && !brief && z.slice(0, 40).some((x) => MONAT_ETIKETT.some((r) => r.test(x)) && monate(x, true).length > 0));
+  if (n >= 3 && (an[2] || an[3]) && !brief && z.slice(0, 6).some((x) => /(?<![\p{L}])abrechnung\b/iu.test(x) && monate(x).length > 0)) return true; // „Abrechnung 04/2026“, das Lohnwort fehlt
+  return n >= 4 && an[0] && (an[2] || an[3]) && !brief && !ERSATZ_LEISTUNG.test(z.slice(0, 12).join("\n"));
+}
+/** Zeile der eigenen Überschrift im Kopf („Gehaltsabrechnung März 2026“), -1 = keine – eine Aufzählung oder Anforderung zählt nicht. */
+const lohnUeberschrift = (z: string[]) => z.slice(0, 25).findIndex((x, i) => (titelZeile(x) || /abrechnung\b.*(?:geringfügig|minijob|aushilfe)/i.test(x) && !SATZ.test(x)) && !inAufzaehlung(z, i));
+/** Nennt ein Brief, eine Liste oder ein Kreditpapier eine „Gehaltsabrechnung“ nur, fällt das Wort weg, damit es die Art nicht bestimmt. Steht es als eigene Überschrift da (auch ohne lesbare Beträge), bleibt alles. */
+export function lohnErwaehnungWeg(text: string, ganz = text): string {
+  if (echtAlt() || !LOHN_PAPIER.test(text) || istEchteAbrechnung(ganz) || RECHNUNG_TITEL.test(ganz) || istLohnsteuerBeleg(ganz)) return text;
+  const z = zeilenVon(ganz); if (!nieLohn(ganz) && lohnUeberschrift(z) >= 0 && (!BRIEF_FORM.test(ganz) || lohnZeilen(z).some(Boolean))) return text;
+  return ohneListenpapiere(text).replace(new RegExp(LOHN_PAPIER.source, "giu"), " ");
+}
+/** In derselben Liste oder Bitte stehen oft Arbeitsvertrag, Kontoauszüge, Steuerbescheid: auch sie sind nicht die Art des Briefes. */
+export function ohneListenpapiere(text: string): string {
+  const z = text.split("\n"), papier = /(?<![\p{L}])(?:kontoausz[uü]ge?n?|arbeitsvertr[aä]ge?s?|mietvertr[aä]ge?s?|kaufvertr[aä]ge?s?|\p{L}*bescheid(?:e[sn]?)?|(?:lohnsteuer|melde|arbeits|mietschuldenfreiheits)bescheinigung(?:en)?|grundbuchauszug|geburtsurkunde)(?![\p{L}])/giu;
+  return z.map((x, i) => (inAufzaehlung(z, i) ? x.replace(papier, " ") : x)).join("\n");
+}
+
+const KREDIT_KOPF = /darlehen|(?<![\p{L}])(?:\p{L}+)?kredit(?!karte|orisch|or)|umschuldung|(?:bau|anschluss|immobilien|auto|kauf)?finanzierung|restschuld|ratenschutz|ratenkauf/iu;
+/** Ein Brief, dessen Kopf von einem Darlehen handelt (Umschuldung, Finanzierung, Ratenkredit) und der Rate, Laufzeit, Zins oder Darlehensbetrag nennt: das Wort aus dem Kopf, sonst null. */
+export function kreditBrief(text: string): string | null {
+  const z = text.split("\n").map((x) => x.trim()).filter(Boolean), m = KREDIT_KOPF.exec(z.slice(0, 14).filter((x) => !LOHN_ZEILEN.some((r) => r.test(x) && GELD.test(x))).join("\n")); if (!m) return null;
+  const an = lohnZeilen(z); if (an[2] && an[3]) return null; // Lohnsteuer und Sozialversicherung mit Beträgen: eine Abrechnung mit Arbeitgeberdarlehen
+  const t = text.toLowerCase(), n = [/darlehens?|kredit(?!karte)/, /\b(?:monats|monatliche\s+|kredit|darlehens)?raten?\b/, /laufzeit/, /tilgung/, /zins/, /restschuld|ablöse/, /(?:darlehens|kredit|finanzierungs)(?:betrag|summe|nehmer|vertrag|antrag)|umschuldung/].filter((r) => r.test(t)).length;
+  return n >= 3 ? m[0].trim() : null;
+}
+
+/** Nennt Brutto, Netto oder Auszahlung und Beiträge – eine Abrechnung oder ein Brief darüber (Krankengeld, Rentenanpassung): dort gilt die Auszahlung als Betrag. */
+export function nenntLohnwerte(text: string): boolean {
+  if (nieLohn(text)) return false;
+  const t = text.toLowerCase(), kopf = t.split("\n").slice(0, 8).join("\n");
+  if (/(kranken|eltern|mutterschafts|übergangs|arbeitslosen)geld/.test(kopf) && /bescheid|bewilligung/.test(kopf) || /\barbeitsvertrag\b|\banstellungsvertrag\b/.test(kopf)) return false;
+  return /(brutto|bezüge|entgelt|bruttolohn)/.test(t) && /(netto|auszahlung)/.test(t) && /(lohnsteuer|rentenversicherung|krankenversicherung|sv-nummer|sozialversicherung)/.test(t);
+}
 /** Ist das eine Gehaltsabrechnung? (Brutto und Netto/Auszahlung und mindestens ein Sozialversicherungs- oder Steuerwort) */
 export function istGehaltsabrechnung(text: string): boolean {
-  if (nieLohn(text)) return false;
-  const t = text.toLowerCase();
   // Prüf-Sitzung 17.12. (Punkt 15): Krankengeld-/Elterngeld-Bescheid und Arbeitsvertrag nennen Brutto/Netto, sind aber keine Abrechnung
-  const kopf = t.split("\n").slice(0, 8).join("\n");
-  if (/(kranken|eltern|mutterschafts|übergangs|arbeitslosen)geld/.test(kopf) && /bescheid|bewilligung/.test(kopf)) return false;
-  if (/\barbeitsvertrag\b|\banstellungsvertrag\b/.test(kopf)) return false;
-  return /(brutto|bezüge|entgelt|bruttolohn)/.test(t) && /(netto|auszahlung)/.test(t) && /(lohnsteuer|rentenversicherung|krankenversicherung|sv-nummer|sozialversicherung)/.test(t);
+  if (echtAlt()) return nenntLohnwerte(text);
+  return istEchteAbrechnung(text) && (nenntLohnwerte(text) || !/renten-?\s?abrechnung|pensionsabrechnung|versorgungs(?:abrechnung|bez(?:ü|ue)ge)/i.test(text.slice(0, 1500))); // 0.4.69: das Blatt selbst, nicht ein Brief, der sie nennt
 }
 
 /** 0.4.45 (Klaus 17.12.2026, Tablet-Test): Lohnsteuerbescheinigung, Lohnsteuerkarte – eindeutig Lohn und Steuer, nie Rechnung. */
@@ -76,7 +155,8 @@ export function arbeitgeberZeile(text: string): string | null {
   const feld = z.map((x) => /\barbeitgeber\s*:\s*(.{3,80}?)(?=\s{2,}|\s*[,;·|]|\s+arbeitnehmer|$)/i.exec(x)?.[1]).find(Boolean);
   const mitForm = feld || z.find((x) => (/\b(gmbh|mbh|gbr)\b/i.test(x) || /\b(AG|KG|OHG|UG|SE|e\.\s?K\.|e\.\s?V\.)(?![\p{L}])/u.test(x)) && !/finanzamt|krankenkasse/i.test(x));
   if (!mitForm) return null;
-  return mitForm.replace(/^.*?\barbeitgeber\s*:\s*/i, "").split(/\s*[,·|;]\s*|\s{2,}|\s+arbeitnehmer\b/i)[0].replace(/\s+/g, " ").trim().slice(0, 80) || null;
+  // 0.4.69: „Muster GmbH - Ort - Amtsgericht …“ und „Entgeltabrechnung 08/2026 Muster GmbH 5“ – nur die Firma
+  return mitForm.replace(/^\W*[\p{L}/-]*abrechnung\s+(?:\d{1,2}[\s/.-]+)?(?:\d{4}\s+)?(?=\p{L})/iu, "").replace(/(\b(?:gmbh|mbh|gbr|AG|KG|OHG|UG|SE|e\.\s?K\.|e\.\s?V\.))\s+[-–—\d].*$/iu, "$1").replace(/^.*?\barbeitgeber\s*:\s*/i, "").split(/\s*[,·|;]\s*|\s{2,}|\s+arbeitnehmer\b/i)[0].replace(/\s+/g, " ").trim().slice(0, 80) || null;
 }
 /** Wörter, die nur auf Lohn- und Gehaltsunterlagen stehen (nicht „brutto/netto“ allein – die hat jede Rechnung mit Mehrwertsteuer). */
 const LOHN_WORT = /\b(lohnsteuer|steuerklasse|sozialversicherung|rentenversicherung|arbeitslosenversicherung|pflegeversicherung|solidarit(ä|ae)tszuschlag|kirchensteuer|arbeitslohn|bruttolohn|nettolohn|bruttoarbeitslohn|monatslohn|stundenlohn|entgelt\w*|gehalt\w*|lohnabrechnung|arbeitgeber\w*|arbeitnehmer\w*|personalnummer|sv-?nummer|kinderfreibetr(a|ä)g\w*)\b/gi;
@@ -128,7 +208,7 @@ function monatZahl(roh: string): number {
 // ---------- Ist es eine Abrechnung? ----------
 /** Überschriften in gefalteter Form, mit erlaubten Lesefehlern. Kurze Wörter nur genau: „Telefonabrechnung“ ist von „Lohnabrechnung“ nur zwei Zeichen entfernt. */
 const TITEL: Array<[string, number]> = ([["gehaltsabrechnung", 2], ["verdienstabrechnung", 2], ["entgeltabrechnung", 2], ["vergütungsabrechnung", 2], ["lohnabrechnung", 1], ["lohnundgehaltsabrechnung", 2], ["bezügeabrechnung", 0], ["besoldungsabrechnung", 1], ["versorgungsabrechnung", 1],
-  ["rentenabrechnung", 0], ["pensionsabrechnung", 0], ["betriebsrentenabrechnung", 1], ["bezügemitteilung", 1], ["gehaltsmitteilung", 1], ["entgeltnachweis", 1], ["verdienstnachweis", 1], ["gehaltsnachweis", 1], ["lohnzettel", 0], ["gehaltszettel", 0], ["abrechnungderbruttonettobezüge", 3], ["abrechnungderbezüge", 1],
+  ["rentenabrechnung", 0], ["pensionsabrechnung", 0], ["betriebsrentenabrechnung", 1], ["bezügemitteilung", 1], ["gehaltsmitteilung", 1], ["entgeltnachweis", 1], ["entgeltmitteilung", 1], ["abrechnungderausbildungsvergütung", 2], ["verdienstnachweis", 1], ["gehaltsnachweis", 1], ["lohnzettel", 0], ["gehaltszettel", 0], ["abrechnungderbruttonettobezüge", 3], ["abrechnungderbezüge", 1],
   ["abrechnungderversorgungsbezüge", 2], ["lohngehaltsabrechnung", 2], ["entgeltberechnung", 0], ["payslip", 0], ["salarystatement", 1], ["earningsstatement", 1], ["paystatement", 0], ["payrollstatement", 1], ["paystub", 0]] as Array<[string, number]>).map(([w, n]) => [falten(w), n]);
 /** Ein Satz über eine Abrechnung („Anbei Ihre Lohnabrechnung …“) ist keine Überschrift, ein Muster oder eine Anforderung auch nicht. */
 const SATZ = /\b(?:bitte|anbei|senden|sende|reichen|einreichen|legen|vorlage|vorlegen|prüfung|prüfen|letzten?|erhalten|benötigen|beigefügt|anlagen?|erstellung|pauschale|je|pro|attached|please|guthaben|online)\b/i;
@@ -250,8 +330,9 @@ function ersterMonat(t: string): RegExpMatchArray | undefined {
   return undefined;
 }
 
-export function gehaltLesen(text: string): Gehalt | null {
-  if (!istGehaltsabrechnung(text)) return null;
+/** `erwaehnt`: auch aus einem Brief, der die Werte nur nennt (für die Auszahlung, nie für die Art) */
+export function gehaltLesen(text: string, erwaehnt = false): Gehalt | null {
+  if (!istGehaltsabrechnung(text) && !(erwaehnt && nenntLohnwerte(text))) return null;
   const t = text.replace(/\r/g, "");
   const g: Gehalt = { bezuege: [] };
   // Zeitraum: der Abrechnungsmonat; ohne Überschrift „… Oktober 2026“ oder „Abrechnungszeitraum 10.2026“ irgendwo im Text
