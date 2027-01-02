@@ -26,7 +26,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.mail.AuthenticationFailedException;
 import javax.mail.MessagingException;
@@ -37,7 +36,7 @@ import org.json.JSONObject;
 /** Named mail operations only. Credentials are collected by Android, never by the page. */
 @CapacitorPlugin(name = "ProMail")
 public class ProMailPlugin extends Plugin {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = StillerFaden.neu();
     private MailEngine engine;
     private EncryptedMailStore storage;
     private Vault vault;

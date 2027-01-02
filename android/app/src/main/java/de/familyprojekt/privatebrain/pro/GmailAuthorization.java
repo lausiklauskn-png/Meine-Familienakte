@@ -23,7 +23,7 @@ final class GmailAuthorization implements MailEngine.OAuthProvider {
     private String expected;
     private final GmailTokenCache tokens = new GmailTokenCache();
     private final GmailUserInfo userInfo = new GmailUserInfo();
-    private final java.util.concurrent.ExecutorService identityWorker = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.ExecutorService identityWorker = StillerFaden.neu();
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     GmailAuthorization(MainActivity activity) {
         client = Identity.getAuthorizationClient(activity);

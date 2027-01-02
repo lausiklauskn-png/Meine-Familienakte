@@ -27,7 +27,6 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -39,7 +38,7 @@ import org.json.JSONObject;
  *  erst dann Androids Installieren-Fenster. Ohne Erlaubnis „Apps installieren“ führt es zuerst in diese Einstellung. */
 @CapacitorPlugin(name = "ProUpdates")
 public class ProUpdatesPlugin extends Plugin {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = StillerFaden.neu();
     private final AtomicBoolean checking = new AtomicBoolean(false);
     private volatile String updateUrl;
     private volatile long updateSize;

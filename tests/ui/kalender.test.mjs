@@ -43,13 +43,14 @@ try {
   // ---------- Browser mit Google ----------
   const context = await browser.newContext({ ...DESKTOP, timezoneId: "Europe/Berlin", acceptDownloads: true });
   await context.addInitScript(anmeldung);
-  const google = { neu: [], geaendert: [], geloescht: [], fehler: false, n: 0, da: {}, fremd: "" };
+  const google = { neu: [], geaendert: [], geloescht: [], fehler: false, n: 0, da: {}, ort: {}, fremd: "" };
   await context.route("https://www.googleapis.com/calendar/v3/**", async (route) => {
     const r = route.request(), url = new URL(r.url());
     if (r.headers().authorization !== "Bearer probe-zugang") return route.fulfill({ status: 401, body: "{}" });
     if (url.pathname.endsWith("/calendarList")) return route.fulfill({ json: { items: [{ id: "primary", summary: "Familie", primary: true }, { id: "arbeit@group", summary: "Arbeit" }] } });
-    if (r.method() === "POST") { if (google.fehler) return route.fulfill({ status: 500, body: "{}" }); const body = r.postDataJSON(); google.neu.push({ kalender: url.pathname.split("/")[4], body }); const id = `ev${++google.n}`; google.da[id] = body; return route.fulfill({ json: { id } }); }
+    if (r.method() === "POST") { if (google.fehler) return route.fulfill({ status: 500, body: "{}" }); const body = r.postDataJSON(); google.neu.push({ kalender: url.pathname.split("/")[4], body }); const id = `ev${++google.n}`; google.da[id] = body; google.ort[id] = decodeURIComponent(url.pathname.split("/")[4]); return route.fulfill({ json: { id } }); }
     if (r.method() === "PATCH") { google.geaendert.push(url.pathname.split("/").pop()); return route.fulfill({ json: { id: url.pathname.split("/").pop() } }); }
+    if (r.method() === "GET" && url.searchParams.get("privateExtendedProperty")) { const uid = url.searchParams.get("privateExtendedProperty").split("=").slice(1).join("="), kal = decodeURIComponent(url.pathname.split("/")[4]); return route.fulfill({ json: { items: Object.entries(google.da).filter(([id, b]) => !google.geloescht.includes(id) && b.extendedProperties?.private?.familienakte === uid && google.ort[id] === kal).map(([id, b]) => ({ ...b, id, status: "confirmed" })) } }); }
     if (r.method() === "GET" && url.pathname.includes("/events/")) return route.fulfill(google.geloescht.includes(url.pathname.split("/").pop()) ? { status: 410, body: "{}" } : { json: { ...(google.fremd === url.pathname.split("/").pop() ? { summary: "Mein eigener Termin", description: "Meine eigene Notiz" } : google.da[url.pathname.split("/").pop()]), id: url.pathname.split("/").pop(), status: "confirmed" } });
     if (r.method() === "DELETE") { google.geloescht.push(url.pathname.split("/").pop()); return route.fulfill({ status: 204 }); }
     return route.fulfill({ status: 404, body: "{}" });
@@ -218,11 +219,13 @@ try {
     await hinweis.locator("[data-kalender-neu-anmelden]").click();
     for (let i = 0; i < 40 && !google.neu.some((x) => x.body.summary === "Nach dem Neuladen (erfunden)"); i++) await page.waitForTimeout(150);
     const url = (await page.evaluate(() => window.__anmeldeUrls || [])).pop() || "";
-    const weg = await hinweis.count() === 0;
+    // Der Hinweis geht, sobald der Eintrag auch in der Akte vermerkt ist; das kommt nach dem Eintragen bei Google
+    const weg = await hinweis.waitFor({ state: "detached", timeout: 15000 }).then(() => true, () => false);
     await aufklappen(karte); // nach dem Neuladen ist die Karte wieder eingeklappt
     const ok = /wartet auf den Google Kalender/.test(text) && google.neu.length > vorher && !/prompt=select_account/.test(url) && weg;
     return ok ? true : (console.log("   ↳", text, google.neu.length, vorher, url.slice(0, 120), weg), false);
   });
+  await step("Jeder Termin steht genau einmal bei Google, auch wenn die App gleich nach dem Eintragen neu lädt und mehrere Läufe aufeinander folgen", async () => { const titel = "Gleich weg (erfunden)", vorher = google.neu.length; await neueFrist(page, titel, "2026-11-29"); for (let i = 0; i < 80 && google.neu.length === vorher; i++) await page.waitForTimeout(25); await page.reload({ waitUntil: "networkidle" }); await ready(page); await footer(page, "Fristen und Aufgaben"); const h = page.locator("[data-kalender-anmelde-hinweis]"); if (await h.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await h.locator("[data-kalender-neu-anmelden]").click(); await h.waitFor({ state: "detached", timeout: 15000 }); } await page.waitForTimeout(1500); await aufklappen(karte); const namen = google.neu.map((x) => `${x.kalender} ${x.body.summary}`), doppelt = namen.filter((x, i) => namen.indexOf(x) !== i); if (doppelt.length || !namen.some((x) => x.includes(titel))) console.log("   ↳", doppelt); return !doppelt.length && namen.some((x) => x.includes(titel)); });
   await step("Trennen ohne Mitlöschen: Einträge bleiben, Anmeldung vergessen, Karte wieder offen", async () => {
     const vorher = google.geloescht.length;
     await karte.locator("[data-kalender-trennen]").click();

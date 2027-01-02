@@ -51,7 +51,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
 
     private void arbeit(PluginCall call, Arbeit a) { arbeit(bahn(call), call, a); }
     private void arbeit(ExecutorService bahn, PluginCall call, Arbeit a) {
-        bahn.execute(() -> {
+        try { bahn.execute(() -> {
             try { call.resolve(a.run()); }
             catch (Exception e) {
                 // „CODE [Grund]“: der Code steuert die Meldung in der App, der Grund wird angehängt (Gerätetest 11.11.).
@@ -61,7 +61,7 @@ public final class FamilienakteOrdnerPlugin extends Plugin {
                 String grund = klammer > 0 && text.endsWith("]") ? text.substring(klammer + 2, text.length() - 1) : "";
                 call.reject(grund.isEmpty() ? "Ordnerzugriff fehlgeschlagen" : grund, code.matches("[A-Z0-9_]+") ? code : "FA_ORDNER_NICHT_ERREICHBAR");
             }
-        });
+        }); } catch (java.util.concurrent.RejectedExecutionException zu) { call.reject("NATIVE_ACTIVITY_CLOSED", "NATIVE_ACTIVITY_CLOSED"); } // das Fenster ist schon zu: abweisen, nicht abstürzen
     }
     private Ablage ablage(PluginCall call) throws IOException {
         Ablage a = ordner.get(call.getString("token", ""));

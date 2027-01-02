@@ -20,7 +20,6 @@ import de.familyprojekt.tresor.*;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Freiwilliger Anschluss an einen Pro-Tresor; keine Migration beim Start. „verbinden“ öffnet nur einen
  * vorhandenen Tresor. „einrichten“ (Klaus 2026-11-04: nur den Speicher wählen) findet den Tresor-Hauptordner
@@ -28,7 +27,7 @@ import java.util.concurrent.Executors;
  * gespeichert werden nur Ort, Hauptordner-Pfad darunter und Kennung. */
 @CapacitorPlugin(name = "FamilienakteTresor")
 public class FamilienakteTresorPlugin extends Plugin {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = StillerFaden.neu();
     private ProTresorAdapter adapter;
     /** 2.28.144: zweiter Platz nur für Übergaben – der gemeinsame Tresor der anderen Pro-Apps, wenn die Akte selbst woanders liegt.
      *  Eigene Merker (u_uri, u_pfad, u_id, u_name); der Arbeitsplatz der Akte (uri, pfad, id) bleibt davon unberührt. */

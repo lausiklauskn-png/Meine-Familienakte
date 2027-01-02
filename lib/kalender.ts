@@ -104,6 +104,14 @@ export type KalenderZuordnung = {
   eintragId: string;
   /** Fingerabdruck des zuletzt geschriebenen Inhalts; ändert er sich, wird der Eintrag aktualisiert. */
   stand: string;
+  /** Titel und Zeit, wie die App sie zuletzt geschrieben oder aus dem Kalender übernommen hat (`zeitStand`, 2.28.166): steht dort etwas anderes, hat es jemand im Kalender geändert */
+  zeit?: string;
+  /** Welche Erinnerungen in der App gewählt waren, als sie zuletzt schrieb (`wahlStand`): daran ist zu sehen, ob hier jemand eine ändert */
+  wahl?: string;
+  /** Die Minuten, die die App zuletzt dorthin schrieb: stehen dort andere, hat der Nutzer sie im Kalender gestellt */
+  erinnert?: number[];
+  /** Gerätekalender: die Kennung, die in der Beschreibung steht. Wurden zwei gleiche Fristen zu einer, muss die neue hinein, sonst erkennt das andere Gerät den Eintrag nicht */
+  kennung?: string;
   /** Der Herkunftssatz, der dort steht (2.28.163); fehlt er, hat eine ältere Fassung geschrieben */
   satz?: string;
   am: string;
@@ -115,7 +123,7 @@ export type KalenderZuordnung = {
  *  Felder in der Akte beim letzten Einlesen; weichen sie ab, hat die jeweilige Seite geändert. */
 export type KalenderQuelle = { anbieter: KalenderAnbieter; kalenderId: string; eintragId: string; stand: string; standLokal: string; am: string; kalenderName?: string | null;
   /** 2.28.137: Titel und Zeit, wie die Akte sie zuletzt hinausgeschrieben hat (`zeitStand`) – kommt genau das zurück, ist es keine fremde Änderung. */
-  geschrieben?: string; /** wie bei der Zuordnung */ geraet?: string };
+  geschrieben?: string; /** 2.28.165: für diesen Stand des Eintrags wurde schon gesagt, dass im Kalender etwas anderes steht und nichts geschrieben wird. Das nächste Holen nimmt es weg. */ gesagt?: string; /** wie bei der Zuordnung */ geraet?: string };
 
 export type KalenderFelder = {
   dueTime?: string;
@@ -153,6 +161,8 @@ export type KalenderEintrag = {
   /** Stufe D: eingelesener Termin, der in der Akte geändert wurde – beim Anbieter nur Titel und Zeit anpassen, nicht
    *  Beschreibung oder Erinnerungen des Nutzers. */
   quelle?: boolean;
+  /** 2.28.166: eigener Eintrag, der schon dort steht: nur das schreiben, was sich geändert hat. Notizen und Erinnerungen, die der Nutzer im Kalender ergänzt hat, bleiben. */
+  teil?: "zeit" | "erinnerungen" | "beides";
   /** Eingelesener Termin ohne Uhrzeit: bleibt ganztägig (erster Tag, Tag nach dem letzten) – vorher wurde daraus 9:00–9:30 Uhr. */
   ganztags?: { von: string; bis: string };
 };
@@ -228,6 +238,12 @@ function verknuepfteErinnerungen(record: Termin, beginn: Date, records: FamilyRe
     .filter((min) => min > 0);
 }
 
+/** Die gewählten Erinnerungen ohne Blick auf die Uhrzeit des Termins: ändert sich das, hat jemand in der App eine Erinnerung geändert. */
+export function wahlStand(record: FamilyRecordUnion, relations: FamilyRelation[] = [], records: FamilyRecordUnion[] = []): string {
+  const e = kalenderFelder(record).erinnerungen, ids = new Set(relations.filter((r) => r.toId === record.id && r.fromType === "reminder" && r.relationType === "erinnert an").map((r) => r.fromId));
+  return kurzHash(JSON.stringify([Array.isArray(e) ? erinnerungenOrdnen(e) : null, records.filter((r) => r.recordType === "reminder" && ids.has(r.id) && r.status !== "erledigt").map((r) => String((r.data as { remindAt?: string }).remindAt || "")).sort()]));
+}
+
 export function kalenderEintrag(record: FamilyRecordUnion, opt: EintragOptionen = {}): KalenderEintrag | null {
   if (!istTermin(record) || !record.data.dueAt || !/^\d{4}-\d{2}-\d{2}/.test(record.data.dueAt)) return null;
   const felder = record.data as KalenderFelder;
@@ -287,7 +303,7 @@ export type AbgleichSchritt =
   | { art: "anlegen"; recordId: string; kalenderId: string; eintrag: KalenderEintrag }
   | { art: "aendern"; recordId: string; kalenderId: string; eintrag: KalenderEintrag; zuordnung: KalenderZuordnung }
   | { art: "entfernen"; recordId: string; kalenderId: string; zuordnung: KalenderZuordnung }
-  | { art: "gleich"; recordId: string; kalenderId: string };
+  | { art: "gleich"; recordId: string; kalenderId: string; /** 2.28.165: dort stand etwas anderes, darum blieb die Änderung nur hier. Der Abgleich sieht jedes Mal nach, ob es inzwischen geht, und meldet es nicht noch einmal. */ nurHier?: Extract<AbgleichSchritt, { art: "aendern" }>; /** 2.28.166: eigener Eintrag aus einer älteren Fassung: merken, was zuletzt geschrieben wurde */ merken?: { zuordnung: KalenderZuordnung; eintrag: KalenderEintrag } };
 
 /** Kalender eines Eintrags: eigene Wahl beim verbundenen Anbieter, sonst der aus den Einstellungen. */
 export function zielKalenderId(record: FamilyRecordUnion, ziel: { anbieter: KalenderAnbieter; kalenderId: string }) {
@@ -315,8 +331,8 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
       const eintrag = lokal !== quelle.standLokal && soll(record) ? kalenderEintrag(record, { vorgabe: opt.vorgabe, relations: opt.relations, records, geschuetzt: opt.geschuetzt?.(record) }) : null;
       // Schon hinausgeschrieben (die Zuordnung trägt den Stand dieses Eintrags): nicht noch einmal. standLokal ändert sich erst
       // beim nächsten Einlesen – ohne diese Prüfung schrieb der Abgleich denselben Termin endlos in Kalender und Register.
-      if (eintrag && zuordnung && zuordnung.stand !== eintrag.stand) plan.push({ art: "aendern", recordId: record.id, kalenderId: quelle.kalenderId, eintrag: { ...eintrag, quelle: true, ...(gueltigeUhrzeit(felder.dueTime) ? {} : { ganztags: ganzeTage(record.data as KalenderFelder & { dueAt?: string }) }) }, zuordnung });
-      else plan.push({ art: "gleich", recordId: record.id, kalenderId: quelle.kalenderId });
+      const neu = eintrag && zuordnung && zuordnung.stand !== eintrag.stand ? { art: "aendern" as const, recordId: record.id, kalenderId: quelle.kalenderId, eintrag: { ...eintrag, quelle: true, ...(gueltigeUhrzeit(felder.dueTime) ? {} : { ganztags: ganzeTage(record.data as KalenderFelder & { dueAt?: string }) }) }, zuordnung } : null;
+      plan.push(neu && quelle.gesagt !== neu.eintrag.stand ? neu : { art: "gleich", recordId: record.id, kalenderId: quelle.kalenderId, ...(neu ? { nurHier: neu } : {}) });
       continue;
     }
     // Auf einem anderen Gerät aus dessen Kalender geholt: er steht dort schon. Hier nie als neuer Eintrag anlegen; findet ihn das Holen hier, bekommt er seine Nummer.
@@ -330,7 +346,7 @@ export function abgleichPlan(records: FamilyRecordUnion[], ziel: { anbieter: Kal
     if (eintrag && !zuordnung) plan.push({ art: "anlegen", recordId: record.id, kalenderId, eintrag });
     else if (eintrag && zuordnung && (zuordnung.stand !== eintrag.stand || (zuordnung.satz || ALT) !== eintrag.satz)) plan.push({ art: "aendern", recordId: record.id, kalenderId, eintrag, zuordnung });
     else if (!eintrag && zuordnung) plan.push({ art: "entfernen", recordId: record.id, kalenderId, zuordnung });
-    else if (eintrag) plan.push({ art: "gleich", recordId: record.id, kalenderId });
+    else if (eintrag) plan.push({ art: "gleich", recordId: record.id, kalenderId, ...(zuordnung && !zuordnung.zeit && ziel.anbieter !== "ics" ? { merken: { zuordnung, eintrag } } : {}) });
   }
   return plan;
 }
@@ -340,6 +356,15 @@ function ganzeTage(d: KalenderFelder & { dueAt?: string }) {
   return { von, bis: new Date(Date.UTC(j, m - 1, t + 1)).toISOString().slice(0, 10) };
 }
 
+/** `stand` nach einer Übernahme aus dem Kalender: passt zu keinem Eintrag, der Abgleich sieht also nach, was noch hinaus muss (`wasFehlt`). */
+export const UEBERNOMMEN = "uebernommen";
+/** Was an einem eigenen Eintrag wirklich zu schreiben ist (Funde HS-WPP 2, 01.01.2027). `dortUnsere`: im Kalender stehen noch genau die Erinnerungen, die die App zuletzt schrieb.
+ *  null = alles (ältere Zuordnung, ein neuer Satz oder eine neue Kennung); "" = nichts. Eine hier geänderte Erinnerung geht immer hinaus; verschiebt sich nur der Abstand („am Tag, 9 Uhr“ nach einer neuen Uhrzeit), nur, wenn der Nutzer dort keine eigenen gestellt hat. */
+export async function wasFehlt(z: KalenderZuordnung, e: KalenderEintrag, zeit: string, wahl: string, dortUnsere: () => Promise<boolean>): Promise<"" | NonNullable<KalenderEintrag["teil"]> | null> {
+  if (!z.zeit || z.wahl === undefined || !z.erinnert || (z.satz || ALT) !== e.satz || (z.kennung || "") !== (e.kennungen?.[0] || "")) return null;
+  const zeitNeu = z.zeit !== zeit, erinnern = z.wahl !== wahl || (JSON.stringify(z.erinnert) !== JSON.stringify(e.erinnerungen) && await dortUnsere());
+  return zeitNeu ? erinnern ? "beides" : "zeit" : erinnern ? "erinnerungen" : "";
+}
 /** Neue Zuordnungsliste eines Datensatzes nach einem Schritt (ersetzt die für denselben Kalender). */
 export function zuordnungSetzen(liste: KalenderZuordnung[] | undefined, neu: KalenderZuordnung | null, ziel: { anbieter: KalenderAnbieter; kalenderId: string }) {
   const rest = (liste || []).filter((z) => !(z.anbieter === ziel.anbieter && z.kalenderId === ziel.kalenderId));
@@ -380,13 +405,15 @@ export function icsDatei(eintraege: KalenderEintrag[], opt: { jetzt?: Date; abge
 
 // ---------- Nutzlast je Anbieter ----------
 
-export function googleEreignis(e: KalenderEintrag) {
+/** `aendern`: der Eintrag steht schon dort und kann inzwischen „ganztägig“ sein; das andere Feld muss dann ausdrücklich weg. */
+export function googleEreignis(e: KalenderEintrag, aendern = false) {
   // Teil-Änderung (PATCH): das jeweils andere Feld ausdrücklich leeren, damit aus „ganztägig“ und „mit Uhrzeit“ nicht beides wird
   if (e.quelle) return e.ganztags ? { summary: e.titel, start: { date: e.ganztags.von, dateTime: null }, end: { date: e.ganztags.bis, dateTime: null } }
     : { summary: e.titel, start: { dateTime: e.beginn, date: null }, end: { dateTime: e.ende, date: null } };
+  if (e.teil) return { ...(e.teil === "erinnerungen" ? {} : { summary: e.titel, start: { dateTime: e.beginn, date: null }, end: { dateTime: e.ende, date: null } }), ...(e.teil === "zeit" ? {} : { reminders: { useDefault: false, overrides: e.erinnerungen.map((minutes) => ({ method: "popup", minutes })) } }) };
   return {
     summary: e.titel, description: e.beschreibung, visibility: "private", transparency: "transparent",
-    start: { dateTime: e.beginn }, end: { dateTime: e.ende },
+    start: { dateTime: e.beginn, ...(aendern ? { date: null } : {}) }, end: { dateTime: e.ende, ...(aendern ? { date: null } : {}) },
     reminders: { useDefault: false, overrides: e.erinnerungen.map((minutes) => ({ method: "popup", minutes })) },
     extendedProperties: { private: { familienakte: e.uid } },
   };
@@ -397,8 +424,9 @@ export function graphEreignis(e: KalenderEintrag) {
   const utc = (iso: string) => iso.replace(/Z$/, "").replace(/\.\d{3}$/, "");
   if (e.quelle && e.ganztags) return { subject: e.titel, isAllDay: true, start: { dateTime: `${e.ganztags.von}T00:00:00`, timeZone: "UTC" }, end: { dateTime: `${e.ganztags.bis}T00:00:00`, timeZone: "UTC" } };
   if (e.quelle) return { subject: e.titel, isAllDay: false, start: { dateTime: utc(e.beginn), timeZone: "UTC" }, end: { dateTime: utc(e.ende), timeZone: "UTC" } };
+  if (e.teil) return { ...(e.teil === "erinnerungen" ? {} : { subject: e.titel, isAllDay: false, start: { dateTime: utc(e.beginn), timeZone: "UTC" }, end: { dateTime: utc(e.ende), timeZone: "UTC" } }), ...(e.teil === "zeit" ? {} : { isReminderOn: e.erinnerungen.length > 0, reminderMinutesBeforeStart: e.erinnerungen[0] ?? 0 }) };
   return {
-    subject: e.titel, body: { contentType: "text", content: e.beschreibung }, sensitivity: "private", showAs: "free",
+    subject: e.titel, body: { contentType: "text", content: e.beschreibung }, sensitivity: "private", showAs: "free", isAllDay: false,
     start: { dateTime: utc(e.beginn), timeZone: "UTC" }, end: { dateTime: utc(e.ende), timeZone: "UTC" },
     isReminderOn: e.erinnerungen.length > 0, reminderMinutesBeforeStart: e.erinnerungen[0] ?? 0,
     transactionId: e.uid.replace(/[^a-z0-9-]/gi, "-").slice(0, 100),
@@ -408,5 +436,7 @@ export function graphEreignis(e: KalenderEintrag) {
 export function geraetEreignis(e: KalenderEintrag, zeitzone: string) {
   if (e.quelle && e.ganztags) return { titel: e.titel, ganztags: true, beginn: Date.parse(`${e.ganztags.von}T00:00:00Z`), ende: Date.parse(`${e.ganztags.bis}T00:00:00Z`), zeitzone: "UTC" };
   if (e.quelle) return { titel: e.titel, ganztags: false, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone };
-  return { titel: e.titel, beschreibung: e.beschreibung, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone, erinnerungen: e.erinnerungen, uid: e.uid, ...(e.kennungen ? { kennungen: e.kennungen } : {}) };
+  if (e.teil) return { titel: e.titel, teil: e.teil, ganztags: false, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone, ...(e.teil === "zeit" ? {} : { erinnerungen: e.erinnerungen }), ...(e.kennungen ? { kennungen: e.kennungen } : {}) };
+  // ganztags ausdrücklich: hat der Nutzer den Eintrag im Kalender auf „ganztägig“ gestellt, schnitte Android die Uhrzeit sonst ab, und die App sähe bei jedem Lauf wieder eine Änderung
+  return { titel: e.titel, beschreibung: e.beschreibung, ganztags: false, beginn: Date.parse(e.beginn), ende: Date.parse(e.ende), zeitzone, erinnerungen: e.erinnerungen, uid: e.uid, ...(e.kennungen ? { kennungen: e.kennungen } : {}) };
 }

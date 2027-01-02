@@ -20,6 +20,11 @@ for (const pinDatei of ["public/pro-verbund/pro-verbund.herkunft.json", "public/
   if (ist === pin.sha256) console.log(`🟢 ${datei} byte-gleich mit ${pin.quelle}/${pin.datei}${pin.commit ? ` @ ${pin.commit.slice(0, 7)}` : ""} (Stand ${pin.stand})`);
   else { rot++; console.log(`🔴 ${datei} weicht ab: ${ist} statt ${pin.sha256}`); }
 }
+// Video-Handbuch (Workflow PDF Pro)
+{
+  const ort = "public/vendor/video-handbuch", pin = JSON.parse(readFileSync(path.join(root, ort, "HERKUNFT.json"), "utf8"));
+  for (const [d, s] of Object.entries(pin.dateien)) { if (!d.startsWith("native/")) continue; /* die eigene Probe des Bausteins läuft in Workflow PDF Pro und Private Brain */ const datei = `${ort}/${path.basename(d)}`, ist = createHash("sha256").update(readFileSync(path.join(root, datei))).digest("hex"); if (ist === s) console.log(`🟢 ${datei} byte-gleich mit ${pin.quelle}/${d} (Fassung ${pin.fassung})`); else { rot++; console.log(`🔴 ${datei} weicht ab: ${ist} statt ${s}`); } }
+}
 // Sortier-Kern des Datei-Organizers (lib/sortierkern/, nachgezogen mit tools/sortierkern-nachziehen.mjs)
 {
   const pin = JSON.parse(readFileSync(path.join(root, "lib/sortierkern/HERKUNFT.json"), "utf8"));

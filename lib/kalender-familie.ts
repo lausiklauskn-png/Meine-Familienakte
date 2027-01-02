@@ -14,7 +14,12 @@ export type FamilienFelder = {
   vorlaeufig?: boolean;
   privat?: boolean;
   antworten?: Record<string, Antwort>;
+  /** Haken „Familie“ (2.28.166): geht an die Familiengruppe hinaus, auch zu Geräten anderer Akten und Apps (docs/FAMILIENTERMINE.md). `marke` schreibt nur der Abgleich. */
+  familie?: FamilienHaken;
 };
+export type FamilienHaken = { frei: boolean; /** Fach der Gruppe, für die der Haken gesetzt wurde; nur dorthin geht er hinaus */ fach?: string; marke?: { von: string; n: number; f: string; weg?: 1 } };
+/** Gilt der Haken „Familie“? Nie für Privates, Archiviertes, Gelöschtes oder aus einem Kalender Geholtes. */
+export const familieFrei = (record: FamilyRecordUnion) => { const d = record.data as { familie?: FamilienHaken; privat?: boolean; kalenderQuelle?: unknown }; return d.familie?.frei === true && d.privat !== true && record.status !== "archiviert" && !/^Kalender: /.test(record.source || ""); };
 export type TerminStand = "fest" | "vorläufig" | "abgelehnt";
 
 const liste = (v: unknown) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
@@ -23,7 +28,7 @@ export function familienFelder(record: FamilyRecordUnion): FamilienFelder {
   const d = (record.data || {}) as Record<string, unknown>;
   const antworten: Record<string, Antwort> = {};
   if (d.antworten && typeof d.antworten === "object") for (const [k, v] of Object.entries(d.antworten as Record<string, unknown>)) if (v === "passt" || v === "passt-nicht") antworten[k] = v;
-  return { fuer: liste(d.fuer), von: typeof d.von === "string" && d.von ? d.von : undefined, vorlaeufig: d.vorlaeufig === true, privat: d.privat === true, antworten };
+  return { fuer: liste(d.fuer), von: typeof d.von === "string" && d.von ? d.von : undefined, vorlaeufig: d.vorlaeufig === true, privat: d.privat === true, antworten, ...(d.familie && typeof d.familie === "object" ? { familie: d.familie as FamilienHaken } : {}) };
 }
 
 /** Säubert die Eingabe für das Speichern: doppelte Personen weg, leere Felder fallen weg. */
@@ -35,6 +40,7 @@ export function familienEingabe(f: FamilienFelder): FamilienFelder {
   if (f.vorlaeufig) out.vorlaeufig = true;
   if (f.privat) out.privat = true;
   if (f.antworten && Object.keys(f.antworten).length) out.antworten = { ...f.antworten };
+  if (f.familie) out.familie = { ...f.familie, frei: f.familie.frei && !f.privat };
   return out;
 }
 

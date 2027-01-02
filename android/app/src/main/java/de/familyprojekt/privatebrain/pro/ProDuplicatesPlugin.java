@@ -14,7 +14,6 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -22,7 +21,7 @@ import org.json.JSONObject;
 /** Explicit, current-folder SAF cleanup; catalog paths never grant filesystem access. */
 @CapacitorPlugin(name="ProDuplicates")
 public class ProDuplicatesPlugin extends Plugin {
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ExecutorService worker=StillerFaden.neu();
     private final AtomicBoolean busy=new AtomicBoolean();
     private DuplicateCleanupStore store;
 

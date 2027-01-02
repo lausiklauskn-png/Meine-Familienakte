@@ -6,12 +6,18 @@ import { demoActive } from "../lib/demo-workspace";
 import { InfoPopover } from "./ui-controls";
 import { Weglegen } from "./weglegen";
 import { briefeZiel, EBEN_VERBUNDEN, erstPortemonnaie, PORTEMONNAIE_NOETIG } from "./portemonnaie-ziel";
-import { abgleichen, beiAenderung, codeVorschlagen, einschalten, mitCodeEinschalten, nichtMeinGeraet, entscheiden, GEAENDERT, hiesigeNehmen, mobilGemerkt, mobilMerken, neuereNehmen, schluesselVon, stand, type Stand } from "./server-abgleich";
+import { FAMILIE_JETZT, familieHinlegen, familieHolen } from "./familientermine";
+import { letzteRunde, abgleichen, beiAenderung, codeVorschlagen, einschalten, mitCodeEinschalten, nichtMeinGeraet, entscheiden, GEAENDERT, hiesigeNehmen, mobilGemerkt, mobilMerken, neuereNehmen, schluesselVon, stand, type Stand } from "./server-abgleich";
 
 const VerbindenQr = lazy(() => import("./verbinden-qr").then((m) => ({ default: m.VerbindenQr })));
 /** Öffnet im Portemonnaie „Mit anderen Geräten abgleichen“ – dort werden die Geräte mit Name und Code verbunden. */
 export const GERAETE_VERBINDEN = "familienakte:geraete-verbinden";
-const runde = async (h: FileSystemDirectoryHandle, o?: { mobil?: boolean; hand?: boolean }) => { if ((await stand(h).catch(() => null))?.an) await erstPortemonnaie(); await abgleichen(h, o); };
+const runde = async (h: FileSystemDirectoryHandle, o?: { mobil?: boolean; hand?: boolean }, mal = 0): Promise<void> => {
+  const an = !!(await stand(h).catch(() => null))?.an; if (an) await erstPortemonnaie();
+  // Familientermine in fester Reihenfolge (docs/FAMILIENTERMINE.md): Zettel holen, eigener Abgleich ganz, dann erst der eigene Zettel. So liegt alles, was die Familie sieht, vorher im eigenen Fach.
+  const da = await familieHolen(h).catch(() => false); await abgleichen(h, o); if (!da) return; const wie = an ? letzteRunde() : "fertig"; if (wie === "gestoert" || (an && wie === "aus")) return;
+  if (await familieHinlegen(h, wie === "fertig", an).catch(() => "fertig") === "nochmal" && mal < 2) await runde(h, o, mal + 1);
+};
 export const SERVER_HILFE = "Überall derselbe Stand, über das Internet\n• Die Geräte verbindest du einmal: Eines zeigt einen QR-Code, das andere scannt ihn, egal welches. Ist es dein eigenes Gerät, wählst du „Mein Gerät: alles“. Ohne Kamera tippst du einen Code ein, den dir die App gibt. Es ist dieselbe Verbindung wie beim Portemonnaie.\n• Mit Code schaltest du danach auf jedem Gerät „Auch Briefe und Dokumente“ ein. Beim ersten Mal gehen alle hinüber, danach nur Neues.\n• Für die Briefe gilt derselbe Code. Hast du die Geräte früher mit Name und eigenem Code verbunden, gibt dir die App hier einen dazu, und du tippst ihn auf den anderen Geräten einmal ein. Er steht nur auf deinen Geräten, nie auf dem Server. Du findest ihn hier unter „Code“.\n• Alle Geräte mit diesem Code bekommen alle Briefe. Verbindest du ein Gerät neu, auch mit dem Portemonnaie eines anderen Menschen, sind die Briefe dort erst aus, und die App fragt.\n• Alles ist verschlüsselt. Der Server kann es nicht lesen und löscht jeden Teil nach höchstens sieben Tagen, auch wenn du ausschaltest.\n• Gelöscht wird auf dem anderen Gerät nie etwas. Hast du dasselbe auf zwei Geräten verschieden geändert, wählst du selbst.\n• Größere Mengen warten auf WLAN, außer du setzt „Auch über mobile Daten“. Fällt das WLAN mittendrin weg, hält der Abgleich an.\n• Holen und Schicken laufen weiter, wenn der Bildschirm ausgeht. In der Mitteilung siehst du, wie viele Briefe noch fehlen.\n• Das andere Gerät muss dafür auch einmal geöffnet sein. Ein Backup ersetzt es nicht.\n• Ohne Internet geht es mit Festplatte, Paket oder im eigenen Netz: „Mehr Möglichkeiten“ › „Abgleichen ohne Server“.";
 
 const uhrzeit = (ms: number) => { const d = new Date(ms), h = new Date(); return `${d.toDateString() === h.toDateString() ? "heute" : d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} ${d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`; };
@@ -108,8 +114,8 @@ export function useServerAbgleich(handle: FileSystemDirectoryHandle | null, gela
   useEffect(() => {
     if (!an) return; const los = () => { if (document.visibilityState === "visible") void runde(handle!); }, neu = () => void laden.current().catch(() => undefined);
     const start = window.setTimeout(los, 6000), takt = window.setInterval(los, 120_000), netz = () => window.setTimeout(los, 500), bald: number[] = [], eben = () => { for (const s of [3, 10, 20, 35, 60, 90]) bald.push(window.setTimeout(los, s * 1000)); };
-    document.addEventListener("visibilitychange", los); window.addEventListener("online", los); window.addEventListener("pb:network", netz); window.addEventListener(EBEN_VERBUNDEN, eben); window.addEventListener(GEAENDERT, neu);
-    return () => { window.clearTimeout(start); window.clearInterval(takt); bald.forEach((u) => window.clearTimeout(u)); window.removeEventListener(EBEN_VERBUNDEN, eben); document.removeEventListener("visibilitychange", los); window.removeEventListener("online", los); window.removeEventListener("pb:network", netz); window.removeEventListener(GEAENDERT, neu); };
+    document.addEventListener("visibilitychange", los); window.addEventListener("online", los); window.addEventListener("pb:network", netz); window.addEventListener(EBEN_VERBUNDEN, eben); window.addEventListener(GEAENDERT, neu); window.addEventListener(FAMILIE_JETZT, netz);
+    return () => { window.clearTimeout(start); window.clearInterval(takt); bald.forEach((u) => window.clearTimeout(u)); window.removeEventListener(EBEN_VERBUNDEN, eben); window.removeEventListener(FAMILIE_JETZT, netz); document.removeEventListener("visibilitychange", los); window.removeEventListener("online", los); window.removeEventListener("pb:network", netz); window.removeEventListener(GEAENDERT, neu); };
   }, [an, handle]);
   const erst = useRef<string | null>(null);
   useEffect(() => { if (!an || !spur) return; if (erst.current === null || erst.current === spur) { erst.current = spur; return; } erst.current = spur; const u = window.setTimeout(() => void runde(handle!), 15_000); return () => window.clearTimeout(u); }, [an, handle, spur]);

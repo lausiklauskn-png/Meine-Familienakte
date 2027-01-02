@@ -6,7 +6,7 @@
  *  - Nummern ohne oder mit fremdem Vermerk (ältere Fassung, eingelesene Sicherung) gelten erst, wenn der Eintrag im Kalender wirklich dieser Termin ist (`nummernKlaeren`), sonst fallen sie weg. Der Kalender wird dabei nie geändert.
  * Google, Microsoft und Kalenderdatei haben Kennungen, die überall gelten; für sie ändert sich nichts. Reine Rechnung ohne Netz und Speicher.
  */
-import { lokalStand } from "./kalender-einlesen.ts";
+import { fremdStand, lokalStand, zeitStand } from "./kalender-einlesen.ts";
 import { fristKennungen, istTermin, kalenderEintrag, kalenderFelder, kennungAus, soll, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
 import { eigeneNummer, eigenOderAlt, geraetFuerNummern, mitVermerk } from "./kalender-geraet.ts";
 import type { FamilyRecordUnion } from "./family-data-model.ts";
@@ -45,7 +45,7 @@ export const WARTEN_MS = 2 * 3600_000;
 export const wartetNoch = (r: FamilyRecordUnion, jetzt = Date.now()) => { const am = Date.parse(kalenderFelder(r).kalenderAnkunft || ""); return am <= jetzt && jetzt - am < WARTEN_MS; };
 
 /** Was der Kalender unter einer Nummer wirklich hat. */
-export type ImKalender = { kalenderId: string; titel: string; beginn: string; ende: string | null; ganztags: boolean; beschreibung: string; uid: string };
+export type ImKalender = { kalenderId: string; titel: string; beginn: string; ende: string | null; ganztags: boolean; beschreibung: string; uid: string; /** Minuten vor dem Beginn; fehlt bei einer älteren Hülle */ erinnerungen?: number[] };
 const ungeklaert = (z: { anbieter?: string; geraet?: string } | null | undefined) => vomGeraet(z) && !eigeneNummer(z as KalenderZuordnung);
 /** Nummern, die noch niemand geprüft hat. Leer = nichts zu tun. */
 export function offeneNummern(records: FamilyRecordUnion[]): string[] {
@@ -67,6 +67,13 @@ function geholtIstDieser(r: FamilyRecordUnion, q: KalenderQuelle, e: ImKalender 
 function eigenerIstDieser(r: FamilyRecordUnion, z: KalenderZuordnung, e: ImKalender | undefined): boolean {
   if (!e || e.kalenderId !== z.kalenderId || !eigenOderAlt(e.beschreibung)) return false; const k = kennungAus(e.beschreibung); if (k) return fristKennungen(r).includes(k);
   const soll = kalenderEintrag(r); return !!soll && kern(e.titel) === kern(soll.titel) && Date.parse(e.beginn) === Date.parse(soll.beginn);
+}
+/** Darf die App einen geholten Termin im Kalender ändern? Nur, wenn dort noch steht, was sie zuletzt schrieb, sonst was sie zuletzt las. Nach einem eigenen Schreiben zählt der gelesene Stand nicht mehr:
+ *  wer den Termin im Kalender auf die alte Zeit zurückstellt, hat ihn geändert (Fund HS-WPP 2, 01.01.2027). Für eine Folge einer Serie gehört die Folge selbst hierher, nicht der Eintrag der Serie. */
+export function geholtSteht(q: KalenderQuelle, e: ImKalender | undefined): boolean {
+  if (!e || e.kalenderId !== q.kalenderId) return false;
+  const t = { eintragId: q.eintragId, kalenderId: e.kalenderId, titel: e.titel, beginn: e.beginn, ende: e.ende, ganztags: e.ganztags };
+  return [t, ...(t.ende ? [] : [{ ...t, ende: t.beginn }])].some((x) => q.geschrieben ? zeitStand(x) === q.geschrieben : fremdStand(x) === q.stand);
 }
 /** Prüft ungeklärte Nummern gegen den Kalender dieses Geräts und trägt sie als eigene ein oder nimmt sie weg. Ändert `records`; gibt an, was geschah. `kalender` = Kalender dieses Geräts (id, name). */
 export function nummernKlaeren(records: FamilyRecordUnion[], da: Map<string, ImKalender>, kalender: Array<{ id: string; name: string }>): { eigen: number; weg: Array<{ id: string; eintragId: string }>; wieder: string[] } {

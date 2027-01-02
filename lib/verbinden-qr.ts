@@ -7,7 +7,7 @@ const FORMAT = "fp-verbinden-1", enc = new TextEncoder(), dec = new TextDecoder(
 /** Wofür das Bild gilt. Akten, eigene Koch-Geräte und die gemeinsame Bibliothek vermischen sich nie. */ export type Art = "akten" | "kueche" | "buecher" | "notizblock";
 const ARTEN: Art[] = ["akten", "kueche", "buecher", "notizblock"];
 export type Bild = { art: Art; /** leer = Family-Projekt */ server: string; k: Uint8Array };
-export type Hallo = { /** So heißt das Gerät */ name: string; app: string; verbunden: boolean; /** Kennzeichen der Verbindung, nur zum Vergleichen */ buch: string; /** Kennzeichen des Codes für die Briefe, leer = aus */ briefe?: string; /** Nach der Regel bei zwei Codes (`andererCodeVon`) gibt dieses Gerät den anderen ein */ andererGilt?: boolean };
+export type Hallo = { /** So heißt das Gerät */ name: string; app: string; verbunden: boolean; /** Kennzeichen der Verbindung, nur zum Vergleichen */ buch: string; /** Kennzeichen des Codes für die Briefe, leer = aus */ briefe?: string; /** Nach der Regel bei zwei Codes (`andererCodeVon`) gibt dieses Gerät den anderen ein */ andererGilt?: boolean; /** kann zu einer Familiengruppe dazuholen (lib/familiengruppe.ts) */ familie?: boolean; /** Fach seiner Familiengruppe, leer = keine; fehlt bei älteren Fassungen */ gruppe?: string };
 export type Rolle = "geben" | "nehmen" | "schon" | "beide-neu" | "verschieden";
 export class Abbruch extends Error { art: string; constructor(art: string, text: string) { super(text); this.art = art; } }
 const SAETZE: Record<string, string> = {
@@ -34,6 +34,8 @@ export function bildLesen(text: string): Bild | null {
 export async function ausBild(b: Bild): Promise<{ name: string; schluessel: CryptoKey }> { return { name: hex(await hkdf(b.k, `${b.art}|name`, 16)), schluessel: await aes(await hkdf(b.k, `${b.art}|inhalt`)) }; }
 /** Schon miteinander verbunden, es geht nur noch um die Briefe: gibt dieses Gerät seinen Code? Beide rechnen dasselbe, und dasselbe wie die Karte. */
 export function gibtBriefe(ich: Hallo, du: Hallo): boolean { if (!ich.briefe || ich.app !== du.app || ich.briefe === du.briefe) return false; if (!du.briefe) return true; return !!ich.andererGilt === !!du.andererGilt ? ich.briefe < du.briefe : !ich.andererGilt; }
+/** Beide Portemonnaies sind verschieden, aber eines kann zu seiner Familiengruppe dazuholen: gibt dieses Gerät? Können es beide, gibt das Gerät, das den QR-Code zeigt (Klaus 01.01.2027: „wo ich den Code generiere, das ist das Ausgangsgerät“); null = nichts zu geben: dieselbe Gruppe, keine oder eine ältere Fassung. */
+export const gibtFamilie = (ich: Hallo, du: Hallo, zeigt: boolean): boolean | null => du.gruppe === undefined || (ich.gruppe || "") === du.gruppe ? null : ich.familie ? !du.familie || zeigt : du.familie ? false : null;
 /** Wer gibt, wer nimmt? Beide Seiten rechnen dasselbe, jede aus ihrer Sicht. */
 export function rolle(ich: Hallo, du: Hallo): Rolle { return ich.verbunden && du.verbunden ? ich.buch && ich.buch === du.buch ? "schon" : "verschieden" : ich.verbunden ? "geben" : du.verbunden ? "nehmen" : "beide-neu"; }
 
@@ -64,6 +66,6 @@ export async function treffen(b: Bild, ich: Hallo, zeigt: boolean, ruf: Ruf, o: 
     const s = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: await crypto.subtle.importKey("raw", unb64(zeigt ? bPk : a) as BufferSource, { name: "ECDH", namedCurve: "P-256" }, false, []) }, paar.privateKey, 256)), beide = new Uint8Array([...s, ...b.k]);
     riegel = await aes(await hkdf(beide, `${b.art}|uebergabe|${a}|${bPk}`)); /* aus dem ganzen Ablauf: Art, Treffpunkt, beide Schlüssel in ihrer Rolle, das gemeinsame Geheimnis */ const zahl = String(parseInt(hex(await hkdf(beide, `${b.art}|pruefzahl|${name}|a:${a}|${z}|b:${bPk}`, 6)), 16) % 10000).padStart(4, "0");
     // Erst grüßt das scannende Gerät, dann das zeigende: so ist klar, wer zuletzt hört
-    let du: Hallo; if (zeigt) { du = await hoeren<Hallo>(); await sagen(ich); } else { await sagen(ich); du = await hoeren<Hallo>(); } return { du: { name: String(du.name || "Gerät").slice(0, 40), app: String(du.app || ""), verbunden: !!du.verbunden, buch: String(du.buch || ""), briefe: String(du.briefe || ""), andererGilt: du.andererGilt === true }, rolle: rolle(ich, du), zahl, sagen, hoeren, ende, zuletzt: !zeigt };
+    let du: Hallo; if (zeigt) { du = await hoeren<Hallo>(); await sagen(ich); } else { await sagen(ich); du = await hoeren<Hallo>(); } return { du: { name: String(du.name || "Gerät").slice(0, 40), app: String(du.app || ""), verbunden: !!du.verbunden, buch: String(du.buch || ""), briefe: String(du.briefe || ""), andererGilt: du.andererGilt === true, familie: du.familie === true, ...(typeof du.gruppe === "string" ? { gruppe: du.gruppe.slice(0, 40) } : {}) }, rolle: rolle(ich, du), zahl, sagen, hoeren, ende, zuletzt: !zeigt };
   } catch (e) { await ende(); throw e; }
 }

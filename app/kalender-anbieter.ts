@@ -6,7 +6,7 @@ import { geraetEreignis, googleEreignis, graphEreignis, type KalenderAnbieter, t
 import type { FremdTermin } from "../lib/kalender-einlesen";
 import type { ImKalender } from "../lib/kalender-nummern";
 import { FARBEN } from "../lib/kalender-ansicht";
-import { kalenderApp, unserEintrag } from "../lib/kalender-geraet";
+import { dieseKalenderApp, unserEintrag } from "../lib/kalender-geraet";
 
 export type KalenderInfo = { id: string; name: string; konto?: string; haupt?: boolean };
 export type AnbieterZustand = { bereit: true } | { bereit: false; grund: string; art: "einrichtung" | "plattform" | "internet" };
@@ -35,9 +35,10 @@ export class KalenderFehler extends Error {
   constructor(public code: string, text: string) { super(text); }
 }
 const fehlerText: Record<string, string> = {
-  get FA_KALENDER_KEIN_RECHT() { return `${kalenderApp() === "private-akte" ? "Die Private Akte" : "Die Familienakte"} darf den Kalender nicht benutzen. In den Android-Einstellungen bei der App „Kalender“ erlauben.`; },
+  get FA_KALENDER_KEIN_RECHT() { return `${dieseKalenderApp()} darf den Kalender nicht benutzen. In den Android-Einstellungen bei der App „Kalender“ erlauben.`; },
   FA_KALENDER_LESEN: "Die Kalender auf dem Gerät konnten nicht gelesen werden.",
   FA_KALENDER_SERIE: "Dieser Termin gehört zu einer Serie. Bitte die einzelne Folge in der Kalender-App ändern.",
+  FA_KALENDER_WEG: "Im Kalender gibt es den Termin nicht mehr. Deine Änderung gilt nur hier, im Kalender wurde nichts geändert.",
   FA_KALENDER_SCHREIBEN: "Der Termin konnte nicht in den Kalender geschrieben werden.",
   KALENDER_ZEIT_ABGELAUFEN: "Die Anmeldung wurde nicht innerhalb von 5 Minuten abgeschlossen.",
   KALENDER_ABGELEHNT: "Die Anmeldung wurde abgelehnt oder abgebrochen.",
@@ -67,6 +68,8 @@ export interface Anbieter {
   nachsehen?(nummern: string[]): Promise<Map<string, ImKalender>>;
   /** Gerätekalender: hat ein anderes Gerät am selben Konto genau DIESE Frist schon eingetragen? Erkannt nur an ihrer Kennung, nie an Titel und Zeit. `gleich` = Titel und Beginn stimmen. */
   finden?(kalenderId: string, eintrag: KalenderEintrag): Promise<Array<{ eintragId: string; gleich: boolean }>>;
+  /** Stehen an diesem eigenen Eintrag noch genau die Erinnerungen, die die App zuletzt schrieb? Ist es nicht zu sehen: nein, dann bleiben sie, wie sie sind. */
+  erinnerungenSind?(kalenderId: string, eintragId: string, minuten: number[]): Promise<boolean>;
   /** Nach dem Neustart: ohne Rückfrage feststellen, ob der Zugang noch gilt (Gerät: Recht noch erteilt). */
   wiederaufnehmen?(): Promise<boolean>;
   /** Stufe D: Termine eines Kalenders lesen. `stand` ist der Merker des letzten Lesens (Google syncToken, Microsoft deltaLink);
@@ -82,6 +85,7 @@ export function leseFenster(jetzt = Date.now()) {
 
 const geraetPlugin = () => cap()?.Plugins?.FamilienakteKalender;
 let geraetErlaubt = false;
+const dieselben = (a: number[], b: number[]) => JSON.stringify([...a].sort((x, y) => x - y)) === JSON.stringify([...b].sort((x, y) => x - y));
 const geraet: Anbieter = {
   art: "geraet",
   zustand: () => plattform() === "android" && geraetPlugin() ? { bereit: true } : { bereit: false, art: "plattform", grund: "Nur in der Android-App. Unter Windows und im Browser Google, Microsoft oder die Kalenderdatei wählen." },
@@ -102,7 +106,9 @@ const geraet: Anbieter = {
   async schreiben(kalenderId, eintrag, eintragId) {
     const p = geraetPlugin(); if (!p) throw new KalenderFehler("plattform", "Nur in der Android-App.");
     const zeitzone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin";
-    const r = await p.schreiben({ kalenderId, eintragId, ...geraetEreignis(eintrag, zeitzone) }).catch((g) => { throw alsFehler(g); }) as { eintragId?: string };
+    const ruf = (e: KalenderEintrag) => p.schreiben({ kalenderId, eintragId, ...geraetEreignis(e, zeitzone) }).catch((g) => { throw alsFehler(g); }) as Promise<{ eintragId?: string }>;
+    // Gehört die gemerkte Nummer nicht mehr zu unserem Eintrag (Kalender geleert, Nummer neu vergeben), wird er ganz neu angelegt; Fremdes bleibt unberührt
+    const r = await ruf(eintrag).catch((g: KalenderFehler) => { if (eintrag.teil && g.code === "FA_KALENDER_WEG" && !(globalThis as { __teilOhneRueckfall?: boolean }).__teilOhneRueckfall /* nur Gegenprobe */) return ruf({ ...eintrag, teil: undefined }); throw g; });
     if (!r?.eintragId) throw new KalenderFehler("FA_KALENDER_SCHREIBEN", fehlerText.FA_KALENDER_SCHREIBEN);
     return r.eintragId;
   },
@@ -112,13 +118,14 @@ const geraet: Anbieter = {
     const p = geraetPlugin(); if (!p?.nachsehen) throw new KalenderFehler("plattform", "Diese Android-App kann den Gerätekalender noch nicht prüfen (Fassung aktualisieren).");
     const aus = new Map<string, ImKalender>();
     for (let i = 0; i < nummern.length; i += 200) {
-      const r = await p.nachsehen({ nummern: nummern.slice(i, i + 200) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ nummer: string; kalenderId: string; titel?: string; beginn: number; ende?: number; ganztags?: boolean; beschreibung?: string; uid?: string }> };
+      const r = await p.nachsehen({ nummern: nummern.slice(i, i + 200) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ nummer: string; kalenderId: string; titel?: string; beginn: number; ende?: number; ganztags?: boolean; beschreibung?: string; uid?: string; erinnerungen?: number[] }> };
       if (!Array.isArray(r?.termine)) throw new KalenderFehler("FA_KALENDER_LESEN", fehlerText.FA_KALENDER_LESEN);
       const wann = (ms: number, ganz?: boolean) => { const s = new Date(ms).toISOString(); return ganz ? s.slice(0, 10) : s; };
-      for (const t of r.termine) aus.set(String(t.nummer), { kalenderId: String(t.kalenderId), titel: t.titel || "", beginn: wann(t.beginn, t.ganztags), ende: t.ende ? wann(t.ende, t.ganztags) : null, ganztags: !!t.ganztags, beschreibung: t.beschreibung || "", uid: t.uid || "" });
+      for (const t of r.termine) aus.set(String(t.nummer), { kalenderId: String(t.kalenderId), titel: t.titel || "", beginn: wann(t.beginn, t.ganztags), ende: t.ende ? wann(t.ende, t.ganztags) : null, ganztags: !!t.ganztags, beschreibung: t.beschreibung || "", uid: t.uid || "", ...(Array.isArray(t.erinnerungen) ? { erinnerungen: t.erinnerungen } : {}) });
     }
     return aus;
   },
+  async erinnerungenSind(_kalenderId, eintragId, minuten) { const t = (await this.nachsehen!([eintragId])).get(eintragId); return !!t?.erinnerungen && dieselben(t.erinnerungen, minuten); },
   async finden(kalenderId, eintrag) {
     const p = geraetPlugin(); if (!p?.finden || !eintrag.kennungen?.length) return [];
     const r = await p.finden({ kalenderId, kennungen: eintrag.kennungen, beginn: Date.parse(eintrag.beginn) }).catch((g) => { throw alsFehler(g, fehlerText.FA_KALENDER_LESEN); }) as { termine?: Array<{ eintragId: string; titel?: string; beginn?: number }> } | null;
@@ -214,7 +221,7 @@ async function anmelden(art: "google" | "microsoft", erneut = false, scopeUeber?
   if (art === "google") {
     const url = `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: k.googleWeb, redirect_uri: ziel, response_type: "token", scope, state, include_granted_scopes: "true", ...(erneut ? {} : { prompt: "select_account" }) })}`;
     const fenster = fensterOeffnen(url);
-    if (!fenster) throw new KalenderFehler("popup", "Das Anmeldefenster wurde blockiert. Bitte Pop-ups für die Familienakte erlauben.");
+    if (!fenster) throw new KalenderFehler("popup", "Das Anmeldefenster wurde blockiert. Bitte Pop-ups für diese App erlauben.");
     const n = await warteAufRueckkehr(state, fenster);
     if (!n.accessToken) throw new KalenderFehler("KALENDER_ABGELEHNT", fehlerText.KALENDER_ABGELEHNT);
     return { token: n.accessToken, bis: Date.now() + (Number(n.expiresIn) || 3600) * 1000 - 60000 };
@@ -222,7 +229,7 @@ async function anmelden(art: "google" | "microsoft", erneut = false, scopeUeber?
   const { verifier, challenge } = await pkce();
   const url = `https://login.microsoftonline.com/common/oauth2/v2.0/authorize?${new URLSearchParams({ client_id: k.microsoft, redirect_uri: ziel, response_type: "code", response_mode: "query", scope, state, code_challenge: challenge, code_challenge_method: "S256", ...(erneut ? {} : { prompt: "select_account" }) })}`;
   const fenster = fensterOeffnen(url);
-  if (!fenster) throw new KalenderFehler("popup", "Das Anmeldefenster wurde blockiert. Bitte Pop-ups für die Familienakte erlauben.");
+  if (!fenster) throw new KalenderFehler("popup", "Das Anmeldefenster wurde blockiert. Bitte Pop-ups für diese App erlauben.");
   const n = await warteAufRueckkehr(state, fenster);
   if (!n.code) throw new KalenderFehler("KALENDER_ABGELEHNT", fehlerText.KALENDER_ABGELEHNT);
   const antwort = await fetch("https://login.microsoftonline.com/common/oauth2/v2.0/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: k.microsoft, grant_type: "authorization_code", code: n.code, redirect_uri: ziel, code_verifier: verifier, scope }) });
@@ -259,6 +266,8 @@ async function apiJson<T>(art: "google" | "microsoft", url: string, init: Reques
   return antwort.status === 204 ? ({} as T) : antwort.json() as Promise<T>;
 }
 
+/** Den Eintrag gibt es dort nicht mehr: nichts zu vergleichen, das Schreiben legt ihn neu an. */
+const endgueltigWeg = (g: unknown): null => { if (g instanceof KalenderFehler && (g.code === "http-404" || g.code === "http-410")) return null; throw g; };
 const loeschtAlles = () => !!(globalThis as { __loeschtAlles?: boolean }).__loeschtAlles; // nur Gegenprobe
 /**
  * Löschen antwortet mit 204 ohne Inhalt. Der Internetschalter (native-network.js, byte-gleich aus Private Brain Pro) baut
@@ -311,11 +320,21 @@ const google: Anbieter = {
   async schreiben(kalenderId, eintrag, eintragId) {
     const basis = `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events`;
     if (eintragId) { // PATCH ändert nur die mitgeschickten Felder; PUT ersetzte den ganzen Termin – Ort, Beschreibung, Teilnehmer des Nutzers wären weg (2.28.137)
-      const r = await api("google", `${basis}/${encodeURIComponent(eintragId)}`, { method: "PATCH", body: JSON.stringify(googleEreignis(eintrag)) });
+      const r = await api("google", `${basis}/${encodeURIComponent(eintragId)}`, { method: "PATCH", body: JSON.stringify(googleEreignis(eintrag, true)) });
       if (r.ok) return ((await r.json()) as { id: string }).id;
       if (r.status !== 404 && r.status !== 410) throw new KalenderFehler(`http-${r.status}`, `Der Kalender hat abgelehnt (${r.status}).`);
     }
-    return (await apiJson<{ id: string }>("google", basis, { method: "POST", body: JSON.stringify(googleEreignis(eintrag)) })).id;
+    return (await apiJson<{ id: string }>("google", basis, { method: "POST", body: JSON.stringify(googleEreignis({ ...eintrag, teil: undefined })) })).id;
+  },
+  async erinnerungenSind(kalenderId, eintragId, minuten) {
+    const r = await apiJson<{ reminders?: { useDefault?: boolean; overrides?: Array<{ method?: string; minutes?: number }> } }>("google", `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events/${encodeURIComponent(eintragId)}?fields=reminders`).catch(endgueltigWeg); if (!r) return false;
+    return !!r.reminders && !r.reminders.useDefault && dieselben((r.reminders.overrides || []).map((o) => o.minutes ?? -1), minuten);
+  },
+  /** Steht der Eintrag schon dort, weil die App zwischen dem Eintragen und dem Vermerk in der Akte endete? Am Merkmal gesucht; es zählt nur der eigene, mit demselben Titel und Beginn (zwei Akten an einem Konto können dieselbe Nummer vergeben). */
+  async finden(kalenderId, eintrag) {
+    const r = await api("google", `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events?maxResults=20&privateExtendedProperty=${encodeURIComponent(`familienakte=${eintrag.uid}`)}`).catch(() => null); if (!r?.ok) return [];
+    const l = ((await r.json().catch(() => ({}))) as { items?: Array<{ id: string; status?: string; summary?: string; description?: string; start?: { dateTime?: string } }> }).items || [];
+    return l.filter((e) => e.status !== "cancelled" && unserEintrag(e.description, null) && e.summary === eintrag.titel && Date.parse(e.start?.dateTime || "") === Date.parse(eintrag.beginn)).map((e) => ({ eintragId: e.id, gleich: true }));
   },
   async entfernen(kalenderId, eintragId) {
     const url = `${GOOGLE}/calendars/${encodeURIComponent(kalenderId)}/events/${encodeURIComponent(eintragId)}`;
@@ -383,7 +402,11 @@ const microsoft: Anbieter = {
       if (r.ok) return ((await r.json()) as { id: string }).id;
       if (r.status !== 404) throw new KalenderFehler(`http-${r.status}`, `Der Kalender hat abgelehnt (${r.status}).`);
     }
-    return (await apiJson<{ id: string }>("microsoft", `${GRAPH}/me/calendars/${encodeURIComponent(kalenderId)}/events`, { method: "POST", body: JSON.stringify(graphEreignis(eintrag)) })).id;
+    return (await apiJson<{ id: string }>("microsoft", `${GRAPH}/me/calendars/${encodeURIComponent(kalenderId)}/events`, { method: "POST", body: JSON.stringify(graphEreignis({ ...eintrag, teil: undefined })) })).id;
+  },
+  async erinnerungenSind(_kalenderId, eintragId, minuten) {
+    const r = await apiJson<{ isReminderOn?: boolean; reminderMinutesBeforeStart?: number }>("microsoft", `${GRAPH}/me/events/${encodeURIComponent(eintragId)}?$select=isReminderOn,reminderMinutesBeforeStart`).catch(endgueltigWeg); if (!r) return false;
+    return minuten.length ? r.isReminderOn === true && r.reminderMinutesBeforeStart === minuten[0] : r.isReminderOn === false;
   },
   async entfernen(_kalenderId, eintragId) {
     const url = `${GRAPH}/me/events/${encodeURIComponent(eintragId)}`;

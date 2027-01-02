@@ -28,15 +28,14 @@ import java.io.FileOutputStream;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /** Explicitly open a selected local file in another Android app. No arbitrary path access. */
 @CapacitorPlugin(name = "ProFiles")
 public class ProFilesPlugin extends Plugin {
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker = StillerFaden.neu();
     // A slow PDF render must not queue a deliberate Open/Share action behind it.
     // The selected original is still verified on this background lane before any URI is granted.
-    private final ExecutorService handoffs = Executors.newSingleThreadExecutor();
+    private final ExecutorService handoffs = java.util.concurrent.Executors.newSingleThreadExecutor();
     private final AtomicBoolean handingOff = new AtomicBoolean();
     private final Object exportLock = new Object();
     private volatile boolean destroyed;

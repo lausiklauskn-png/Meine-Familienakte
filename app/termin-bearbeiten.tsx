@@ -1,5 +1,5 @@
 import { CalendarCheck, CalendarX, X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { ERINNERUNG_VORGABE, KURZ_ERINNERUNGEN, erinnerungenVerschieben, geholterTermin, istPrivat, kalenderFelder, tageZwischen, type ErinnerungsWahl } from "../lib/kalender";
 import { DatumFeld } from "./datum-feld";
@@ -12,6 +12,9 @@ import { FarbWahl } from "./farb-wahl";
 import { useHandyBesitzer } from "./handy-besitzer";
 import { familienFelder } from "../lib/kalender-familie";
 import { plusTage } from "../lib/kalender-ansicht";
+import { FamilieHaken } from "./familie-teil";
+import { familieGetippt } from "./familientermine";
+import { uidVon } from "../lib/kennungen";
 
 /**
  * Termin einer Aufgabe oder Frist an Ort und Stelle ändern (Klaus 2026-11-05: „Erinnerung sehen, bearbeiten, speichern“,
@@ -40,6 +43,7 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
   // U7: Tag verschoben – eigene Erinnerungszeiten ziehen sichtbar mit.
   const tagSetzen = (neu: string) => { if (!nurErinnerung && datum && /^\d{4}-\d{2}-\d{2}$/.test(neu)) { const n = tageZwischen(datum, neu); setWahl((w) => erinnerungenVerschieben(w, n)); if (bisT) setBisT(plusTage(bisT, n)); } setDatum(neu); };
   const ich = useHandyBesitzer(), vonMir = !familienFelder(record).von || familienFelder(record).von === ich, warPrivat = istPrivat(record), [privat, setPrivat] = useState(warPrivat);
+  const warFamilie = familienFelder(record).familie?.frei ? familienFelder(record).familie?.fach || "" : "", [familie, setFamilie] = useState(warFamilie), eins = useMemo(() => [record], [record]);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState("");
   const speichern = async () => {
@@ -54,7 +58,9 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
         ...(gleich(kal, anfang.kal) ? {} : { kalenderWahl: kal }),
         ...(kalenderGetippt && imKalender !== anfang.imKalender ? { kalenderEintragen: imKalender } : {}),
         ...(privat !== warPrivat ? { privat } : {}),
+        ...(familie !== warFamilie || (privat && warFamilie) ? { familie: { frei: !!familie && !privat, ...(familie ? { fach: familie } : {}) } } : {}),
       });
+      if (!nurErinnerung && (privat ? "" : familie) !== warFamilie) await familieGetippt(vaultHandle, uidVon("records", record));
       await onGespeichert(`Gespeichert: ${titel.trim()} – ${new Date(`${datum}T00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" })}${zeit ? `, ${zeit} Uhr` : ""}.`);
       onZu();
     } catch (g) { setFehler(g instanceof Error ? g.message : String(g)); }
@@ -70,7 +76,7 @@ export function TerminBearbeiten({ record, vaultHandle, onZu, onGespeichert, onA
         {!nurErinnerung && <>
         <label><span>Bis Tag (mehrere Tage)</span><DatumFeld value={bisT} min={datum ? plusTage(datum, 1) : undefined} onChange={(e) => setBisT(e.target.value)} data-tb-bis/></label>
         <label><span>Bis Uhrzeit</span><DatumFeld art="time" value={ende} onChange={(e) => setEnde(e.target.value)} data-tb-ende/></label>
-        <div className="memory-erinnern-titel"><span className="muted">Farbe</span><FarbWahl wert={farbe} onChange={(f) => setFarbe(f === farbe ? null : f)}/></div>{vonMir && !geholterTermin(record) && <label className="check-row"><input type="checkbox" checked={privat} onChange={(e) => setPrivat(e.target.checked)} data-tb-privat/><span>Privat (bleibt in der App)</span></label>}{privat ? <p className="muted" data-tb-kalender="privat">Privat: bleibt in der App, geht in keinen Kalender.</p> : <button type="button" className={`memory-erinnern-kalender kalender-ampel ${kalender && imKalender ? "gruen" : "rot"}`} onClick={() => { if (!kalender) { onZu(); window.dispatchEvent(new Event(KALENDER_OEFFNEN)); } else { setKalenderGetippt(true); setImKalender((x) => !x); } }} data-tb-kalender={kalender ? (imKalender ? "an" : "aus") : "keiner"}>
+        <div className="memory-erinnern-titel"><span className="muted">Farbe</span><FarbWahl wert={farbe} onChange={(f) => setFarbe(f === farbe ? null : f)}/></div>{vonMir && !geholterTermin(record) && <label className="check-row"><input type="checkbox" checked={privat} onChange={(e) => setPrivat(e.target.checked)} data-tb-privat/><span>Privat (bleibt in der App)</span></label>}{!privat && !geholterTermin(record) && vonMir && <FamilieHaken handle={vaultHandle} records={eins} fach={familie} setFach={setFamilie} name="" uid={warFamilie ? uidVon("records", record) : undefined}/>}{privat ? <p className="muted" data-tb-kalender="privat">Privat: bleibt in der App, geht in keinen Kalender.</p> : <button type="button" className={`memory-erinnern-kalender kalender-ampel ${kalender && imKalender ? "gruen" : "rot"}`} onClick={() => { if (!kalender) { onZu(); window.dispatchEvent(new Event(KALENDER_OEFFNEN)); } else { setKalenderGetippt(true); setImKalender((x) => !x); } }} data-tb-kalender={kalender ? (imKalender ? "an" : "aus") : "keiner"}>
           {kalender && imKalender ? <CalendarCheck size={18}/> : <CalendarX size={18}/>}<span><strong>{!kalender ? "Kein Kalender verbunden" : imKalender ? "In den Kalender" : "Nicht in den Kalender"}</strong><small>{!kalender ? "tippen zum Verbinden" : imKalender ? `${kalenderZiel(kalender)} – tippen zum Abwählen` : "tippen, um einzutragen"}</small></span>
         </button>}
         {kalender && imKalender && !privat && <KalenderAuswahl einst={kalender} wert={kal} onChange={setKal}/>}
