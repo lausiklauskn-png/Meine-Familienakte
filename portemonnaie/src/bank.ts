@@ -1,7 +1,9 @@
 // @ts-nocheck – Aus lausiklauskn-png/Private-Akte src/tresor.ts (Ausschnitt geld und bank). Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs; Pin: portemonnaie/HERKUNFT.json.
-import { akteFuerAbgleich, akteNachAbgleichSchreiben, browserVault, createLocalFamilyRecord, createLocalFamilyRelation, readLocalVaultData, saveLocalDocument } from "../klone/familienakte/app/local-vault.ts";
+import { akteFuerAbgleich, akteNachAbgleichSchreiben, browserVault, createLocalFamilyRecord, createLocalFamilyRelation, readLocalDocumentFile, readLocalVaultData, saveLocalDocument } from "../klone/familienakte/app/local-vault.ts";
 import { registerErneut } from "../anschluss.ts";
-import { istPdf, textLesen } from "./text-lesen.ts";
+import { auszugVergleichen, type AuszugPruefung } from "./haushalt/auszug-zeilen.ts";
+import { auszugText, schirmWorte, bonAnsicht, bonTeile, bonTexte, fotoKleiner, pdfZeilen, qrCodes, seitenWorte, textLesen, textGemerkt, textMerken, istBild, istPdf, leseLage, leseLageSetzen, pdfSeitenText, LESE_SPRACHEN, type LeseSprache } from "./text-lesen.ts";
+import { aufnahmeTag, schirmeVerbinden, schirmLesen, type SchirmUmsatz } from "./haushalt/schirm.ts";
 import { parseEuroToCents, formatEuro } from "../klone/bookledger/src/domain/money.js";
 import { parseBankauszug, pruefeBankauszug } from "../klone/bookledger/src/domain/bankimport.js";
 import { leseAuszugText } from "../klone/bookledger/src/domain/auszugText.js";
@@ -47,7 +49,7 @@ const geld = {
 // MT940/CAMT `bankimport.js`, CSV/Excel `bankCsv.js` + `xlsxZeilen.js`, PDF `auszugText.js`, Monatsdatei `portemonnaieImport.js`.
 type Konto = { id: string; bank: string; name: string; iban: string; anfangCent: number; anfangAm: string; verfahren: string; csv: Record<string, unknown> | null; karten: string[] };
 type Umsatz = { id: string; konto: string; am: string; cent: number; titel: string; gegen: string; zurKasse: boolean; auszug: string | null };
-type Gelesen = { format: string | null; konto: string; saldoStartCent: number | null; saldoEndeCent: number | null; umsaetze: Array<{ valuta: string; buchung?: string; betragCent: number; richtung: string; zweck: string; gegen: string; unsicher?: boolean }> };
+type Gelesen = { format: string | null; konto: string; saldoStartCent: number | null; saldoEndeCent: number | null; umsaetze: Array<{ valuta: string; buchung?: string; betragCent: number; richtung: string; zweck: string; gegen: string; unsicher?: boolean; grund?: string }>; saldoStimmt?: boolean; /** mehrere Lesarten der Kontostände gehen auf: fragen */ saldoFrage?: Array<{ saldoStartCent: number; saldoEndeCent: number }> | null; /** am Kontostand fehlt das Minus, nur so geht es auf */ saldoHergeleitet?: unknown; /** für die Antwort auf `saldoFrage` */ text?: string };
 const VERFAHREN = ["hand", "csv", "camt", "mt940", "pdf", "excel"] as const;
 async function registerAendern(id: string, aendern: (d: Record<string, unknown>) => void, was: string) {
   const h = await browserVault(); await registerErneut(async () => { const { akte, revision } = await akteFuerAbgleich(h);
@@ -58,8 +60,30 @@ async function registerAendern(id: string, aendern: (d: Record<string, unknown>)
 }
 /** Nur die letzten vier Ziffern, nie eine ganze Kartennummer. */
 const kartenLesen = (v: unknown): string[] => [...new Set((Array.isArray(v) ? v : String(v || "").split(/[,;\s]+/)).map((x) => String(x).replace(/\D/g, "").slice(-4)).filter((x) => x.length === 4))].slice(0, 12);
+/** Kontoauszug als PDF (0.9.92): mit Zeilen und Spalten gelesen; geht die Rechnung so nicht auf, noch einmal wie bis 0.9.91. Es gilt die Lesart, die zu den Kontoständen passt. */
+async function auszugPdf(datei: File): Promise<Gelesen | null> {
+  const lies = (t: string): Gelesen | null => { if (!t) return null; const g = leseAuszugText(t) as unknown as Gelesen; /* beiden Kontoständen fehlt das Minus, nur so geht es auf: nie still sicher */ if (g.saldoHergeleitet && !(globalThis as { __hergeleitetAlt?: boolean }).__hergeleitetAlt /* nur Gegenprobe */) for (const u of g.umsaetze) { u.unsicher = true; u.grund ||= "Vorzeichen: Kontostand ohne Minus gedruckt"; } return { ...g, text: t }; }, wert = (g: Gelesen | null) => !g?.umsaetze.length ? -1 : (g.saldoStimmt ? 1e6 : 0) + g.umsaetze.filter((u) => u.betragCent !== null && u.betragCent !== undefined).length * 10 - g.umsaetze.filter((u) => u.unsicher).length;
+  if ((globalThis as { __auszugAlt?: boolean }).__auszugAlt /* nur Gegenprobe */) return lies((await textLesen(datei)).text);
+  let best = lies(await auszugText(datei)), fehler: unknown = null; if (best?.saldoStimmt) return best;
+  for (const weg of [() => pdfZeilen(datei, 60), async () => (await textLesen(datei)).text]) { const g = await weg().then(lies).catch((e) => { fehler = e; return null; }); if (wert(g) > wert(best)) best = g; }
+  if (!best && fehler) throw fehler; return best;
+}
+type NachrechnenAuszug = { dok: string; name: string; konto: string; von: string; bis: string; saldoEndeCent: number | null; pruefung: AuszugPruefung; umsaetze: Gelesen["umsaetze"] };
 const bank = {
   VERFAHREN,
+  /** Der Nutzer hat gesagt, welcher Kontostand stimmt: mit dieser Antwort noch einmal rechnen. */
+  auszugAntwort(text: string, antwort: { startCent: number; endeCent: number }) { const g = { ...(leseAuszugText(text, antwort) as unknown as Gelesen), text }; return { gelesen: g, pruef: pruefeBankauszug(g) }; },
+  /** „Auszüge nachrechnen“ (0.9.92, Fund von Klaus): schon eingelesene Kontoauszüge mit dem heutigen Leser noch einmal lesen und mit den Umsätzen daraus vergleichen. Ändert nichts. */
+  async auszuegePruefen(stand?: (i: number, n: number) => void, abbruch?: () => boolean): Promise<{ auszuege: NachrechnenAuszug[]; gelesen: number; offen: number }> {
+    const h = await browserVault(), { records, relations, documents } = await readLocalVaultData(h), konten = new Map((await this.konten()).map((k) => [k.id, k])), je = new Map<string, typeof records>();
+    for (const x of relations) { if (x.fromType !== "payment" || x.toType !== "document" || x.relationType !== "Kontoauszug") continue; const r = records.find((y) => y.id === x.fromId); if (r && lebt(r) && (r.data as { bank?: boolean }).bank) je.set(x.toId, [...(je.get(x.toId) || []), r]); }
+    const aus: NachrechnenAuszug[] = []; let gelesen = 0, offen = 0, i = 0;
+    for (const [dok, l] of je) { if (abbruch?.()) break; stand?.(++i, je.size); const d = documents.find((x) => x.id === dok && !x.aussortiert), konto = konten.get(String((l[0].data as { konto?: string }).konto || "")); if (!d || !konto) { offen++; continue; }
+      try { const r = await this.lesen(await readLocalDocumentFile(h, dok), konto), g = r.gelesen || (r.tabelle?.gemerkt ? this.tabelleLesen(r.tabelle.eingabe, r.tabelle.einstellung).gelesen : null); if (!g?.umsaetze.length) { offen++; continue; } gelesen++;
+        const p = auszugVergleichen(l.map((x) => { const e = x.data as Record<string, unknown>; return { id: x.id, am: String(e.gebucht || e.am || ""), cent: (e.richtung === "rein" ? 1 : -1) * (Number(e.amountCents) || 0), titel: String(e.title || ""), gegen: String(e.bankText || e.bankGegen || e.gegen || ""), fest: !!e.paar }; }), g), tage = g.umsaetze.map((u) => u.buchung || u.valuta).filter(Boolean).sort();
+        if (p.vorschlaege.length || p.fehlen) aus.push({ dok, name: d.titel || d.originalName, konto: konto.id, von: tage[0] || "", bis: tage[tage.length - 1] || "", saldoEndeCent: g.saldoEndeCent, pruefung: p, umsaetze: g.umsaetze }); } catch { offen++; } }
+    return { auszuege: aus, gelesen, offen };
+  },
   async konten(): Promise<Konto[]> {
     const { records } = await readLocalVaultData(await browserVault());
     return records.filter((r) => r.recordType === "object" && lebt(r) && (r.data as { bankkonto?: boolean }).bankkonto).map((r) => {
@@ -126,7 +150,7 @@ const bank = {
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) return tabelle((await xlsxZeilen(bytes)).zeilen);
     if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new Error("Alte Excel-Datei (.xls): bitte in Excel als .xlsx oder CSV speichern.");
     if (istPdf(datei)) {
-      const t = await textLesen(datei), g = (t.text ? leseAuszugText(t.text) : null) as Gelesen | null;
+      const g = await auszugPdf(datei);
       if (!g || !g.umsaetze.length) return { art: "leer" };
       return { art: "pdf", gelesen: g, pruef: pruefeBankauszug(g) };
     }
@@ -134,6 +158,12 @@ const bank = {
     if (g.format === "MT940" || g.format === "CAMT") return { art: "auszug", gelesen: g, pruef: pruefeBankauszug(g) };
     if (istCsvText(text)) return tabelle(text);
     return { art: "leer" };
+  },
+  /** Bildschirmfotos der Bank-App (0.9.92): nur ein Vorschlag, gelesen auf dem Gerät. Ein Bild, das sich nicht lesen lässt, hält die anderen nicht auf. */
+  async fotosLesen(dateien: File[], schritt?: (nr: number, von: number) => void): Promise<{ zeilen: SchirmUmsatz[]; leer: number }> {
+    const jetzt = new Date(), heute = `${jetzt.getFullYear()}-${String(jetzt.getMonth() + 1).padStart(2, "0")}-${String(jetzt.getDate()).padStart(2, "0")}`, bilder: SchirmUmsatz[][] = []; let leer = 0;
+    for (const [i, f] of dateien.entries()) { schritt?.(i + 1, dateien.length); const l = await schirmWorte(f).then((b) => schirmLesen({ ...b, ...aufnahmeTag(f.name, f.lastModified, heute) })).catch(() => []); if (l.length) bilder.push(l); else leer++; }
+    return { zeilen: schirmeVerbinden(bilder), leer };
   },
   tabelleLesen(eingabe: string | string[][], einstellung: Record<string, unknown>) {
     const g = leseBankCsv(eingabe, einstellung) as Gelesen & { fehler: string[]; uebersprungen: unknown[] };

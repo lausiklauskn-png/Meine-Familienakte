@@ -14,24 +14,47 @@
 //
 // EHRLICHER HINWEIS: Der Text ist eine Lesung, keine Buchung. Darum rechnet der Leser
 // Anfangssaldo + Umsätze gegen den Endsaldo (und, falls gedruckt, gegen „Summe
-// Belastungen/Gutschriften“). Unleserliche Beträge (Texterkennung) werden nur dann
+// Belastungen/Gutschriften“, gegen Überträge, eine Saldo-Spalte und den nächsten Auszug im
+// selben Text; saldoRechnung.js). Fehlt ein Vorzeichen, wird es nur aus der Rechnung
+// hergeleitet und so gekennzeichnet; gehen zwei Lesarten auf, steht beides in `saldoFrage`. Unleserliche Beträge (Texterkennung) werden nur dann
 // eingesetzt, wenn genau eine Lesart die Gegenrechnung schließt — auch dann bleibt die
 // Zeile „unsicher“. Stimmt die Gegenrechnung nicht, sind ALLE Umsätze unsicher. Keine
 // Zeile wird still verworfen: was wie ein Umsatz aussieht, aber keinen lesbaren Betrag
 // hat, kommt mit betragCent null und Grund zurück.
 
+import { gegenrechnen } from './saldoRechnung.js';
+
 // ---------- kleine Helfer ----------
 
-const BETRAG_KERN = String.raw`(?:\d{1,3}(?:[.']\d{3})+|\d+)[,.]\d{2}`;
+// Nie mitten in einer Zahl anfangen: „1,200.00“ ist 1.200,00 und nicht 200,00; „19,194,48“ ist verlesen (28.12.2026).
+const BETRAG_KERN = String.raw`(?<!\d)(?<!\d[.,':;·’])(?:\d{1,3}(?:[.']\d{3})+|\d{1,3}(?:,\d{3})+(?=\.)|\d+)[,.]\d{2}`;
 // Betrag mit Vorzeichen/Kennzeichen, am Zeilenende (danach höchstens EUR/€).
 const BETRAG_ENDE = new RegExp(String.raw`([+\-])?\s?(${BETRAG_KERN})(?![\d])\s?[.°'"]?\s?([+\-]|S\b|H\b|Soll\b|Haben\b|CR\b|DR\b|Cr\b|Dr\b)?\s*(?:EUR|€)?\s*$`, 'i');
 const BETRAG_ALLE = new RegExp(String.raw`([+\-])?\s?(${BETRAG_KERN})(?![\d])\s?([+\-](?![\d])|S\b|H\b|Soll\b|Haben\b|CR\b|DR\b)?`, 'gi');
+
+// Was am Ende hinter dem Betrag steht (02.01.2027, Klaus: „das Minus hinter der Zahl wurde nicht erkannt“). Ein Minus hinter der Währung, hinter einem Tabellenstrich, mit
+// Abstand in eigener Spalte oder als Klammer gilt als Minus; ein verlesenes Zeichen (_ ~ = ¬ · * ,) ist nur ein Hinweis darauf, das sagt die Rechnung.
+const HINTER_WAEHRUNG = new RegExp(String.raw`(${BETRAG_KERN})\s*(?:EUR|€)\s*([+\-]|S|H|Soll|Haben)\s*$`, 'i');
+const MINUS_MIT_REST = new RegExp(String.raw`(${BETRAG_KERN}\s?[+\-])\s?[.,'’"°|]+\s*$`);
+const MINUS_FERN = new RegExp(String.raw`(${BETRAG_KERN})(\s{2,})([+\-])\s*$`);
+const KLAMMER = new RegExp(String.raw`\(\s?(${BETRAG_KERN})\s?\)\s*(?:EUR|€)?\s*$`, 'i');
+const ZEICHEN_VERLESEN = new RegExp(String.raw`(${BETRAG_KERN})\s?[_~=¬·*,]{1,2}\s*(?:EUR|€)?\s*$`, 'i');
+const AM_BETRAG_DAVOR = new RegExp(String.raw`${BETRAG_KERN}$`);
+/** @returns {{z:string, zeichen:''|'fern'|'verlesen'}} dieselbe Zeile mit dem Zeichen direkt hinter dem Betrag */
+function zeichenHinten(zeile) {
+  let z = zeile.replace(/\s*\|\s*$/, '');
+  z = z.replace(HINTER_WAEHRUNG, '$1$2').replace(MINUS_MIT_REST, '$1');
+  if (MINUS_FERN.test(z)) return { z: z.replace(MINUS_FERN, '$1$3'), zeichen: 'fern' };
+  if (KLAMMER.test(z)) return { z: z.replace(KLAMMER, ' $1-'), zeichen: 'fern' };
+  if (ZEICHEN_VERLESEN.test(z)) return { z: z.replace(ZEICHEN_VERLESEN, '$1'), zeichen: 'verlesen' };
+  return { z, zeichen: '' };
+}
 
 function centAus(kern) {
   // Letztes Trennzeichen vor genau zwei Ziffern ist das Komma; alles davor sind Tausender.
   const m = String(kern).match(/^(.*)[,.](\d{2})$/);
   if (!m) return null;
-  const ganz = m[1].replace(/[.']/g, '');
+  const ganz = m[1].replace(/[.,']/g, '');
   if (!/^\d+$/.test(ganz)) return null;
   return Number(ganz) * 100 + Number(m[2]);
 }
@@ -195,12 +218,25 @@ export function rechnungsnummernAusZweck(zweck, opts = {}) {
  * @returns {{cent:number, vorne:string, hinten:string, start:number, ende:number, zweiter?:object}|{unleserlich:string, start:number}|null}
  */
 function betragHinten(zeile, mitBuchstaben = false) {
+  const { z, zeichen } = zeichenHinten(zeile), b = betragAmEnde(z, mitBuchstaben);
+  return b && zeichen && !b.unleserlich ? { ...b, zeichen } : b;
+}
+function betragAmEnde(zeile, mitBuchstaben) {
+  // „1 409,46 Haben“, „1.409 46 DR“: Wörter hinter der Zahl gelten wie S und H, auch wenn die Zahl verlesen ist (bis 0.1.38 brach das Einlesen daran ab).
   // Leerraum am Komma („1.177, 18H“, „1.142 ,378H“) gehört nicht in den Betrag.
-  const z = zeile.replace(/\s+$/, '').replace(/(\d)\s?([,.])\s?(\d{2}(?:\S{0,3})?)$/, '$1$2$3');
+  // Ein verlesener Tausenderpunkt („8:149,45“, „694-668,79“, „8 .247,06“) gilt wie ein fehlender: Leerraum, beide Lesarten gehen in die Gegenrechnung.
+  const z = zeile.replace(/\s+$/, '').replace(/(\d[\d.,']*)\s?(soll|dr|haben|cr)$/i, (x, n, w) => `${n} ${/^[sd]/i.test(w) ? 'S' : 'H'}`).replace(/(\d)\s?([,.])[,.]{0,2}\s?(\d{2}(?:\S{0,3}|\s[SH+-])?)$/, '$1$2$3').replace(/(?<=\d)[’‘´`](?=\d{3})/g, "'")
+    .replace(/(?<=(?<!\d)\d{1,3})(?:\s?[:;·•*_]\s?|\s[.,]\s?|[.,]{2,}\s?|[.,]\s|-|\s\s)(?=\d{3}(?:[^\dA-Za-z]{1,2}\d{3})*[.,]\d{2}(?!\d)\s?[+\-SH]?\s*(?:EUR|€)?$)/gi, ' ');
   const fix = z.replace(/[0-9OoIl.,']+(?:\s?[SH5$8+\-])?\s*$/, (x) => ziffernFix(x));
   const m = fix.match(BETRAG_ENDE);
+  // „500,00- 1.700,00“: das Minus klebt am Betrag davor und gehört zu ihm, nicht zum Kontostand dahinter (bis 0.1.41 umgekehrt).
+  // Mit Leerraum auf beiden Seiten („603,49 - 1.673,53“) ebenso; „500,00 -1.000,00“ ist ein Kontostand im Minus.
+  if (m && m[1] && (AM_BETRAG_DAVOR.test(fix.slice(0, m.index)) || (/^.\s/.test(m[0]) && AM_BETRAG_DAVOR.test(fix.slice(0, m.index).trimEnd())))) { const rest = m[0].slice(1); m.index += 1; m[0] = rest; m[1] = ''; }
   if (m) {
     const cent = centAus(m[2]);
+    // „1 409,46“: der Punkt fehlt vielleicht. Nicht 409,46 nehmen, sondern beide Lesarten zur Saldo-Gegenrechnung geben.
+    const luecke = /(?:(?<![^\s])([+-])\s?|(?<![\d.,\/+-]))([1-9]\d{0,2}(?: \d{3})*)[ \u00a0\u202f]$/.exec(fix.slice(0, m.index + m[0].length - m[0].replace(/^\s+/, '').length));
+    if (cent != null && luecke && /^\d{3}(?:[.']\d{3})*[,.]\d{2}$/.test(m[2]) && !m[1]) return { unleserlich: `${luecke[1] || ''}${luecke[2]} ${m[2]}${m[3] ? ' ' + m[3] : ''}`, start: luecke.index, luecke: true };
     if (cent != null) {
       const start = m.index + (m[0].length - m[0].replace(/^\s+/, '').length);
       const res = { cent, vorne: m[1] || '', hinten: m[3] || '', start, ende: fix.length };
@@ -230,18 +266,23 @@ function betragHinten(zeile, mitBuchstaben = false) {
 // Mögliche Lesarten eines unleserlichen Betrags (Kosten steigen mit der Gewagtheit).
 function lesarten(roh, mitKennzeichen) {
   const out = [];
+  const vorn = /^[+-]/.test(roh) ? (roh[0] === '-' ? 'ausgabe' : 'einnahme') : null;      // „-1 409,46“
+  if (vorn) return lesarten(roh.slice(1), mitKennzeichen).map((x) => ({ ...x, r: vorn }));
   const s = roh.replace(/\s/g, '');
   const kenn = (rest) => {
     if (!rest) return { r: null, ok: true };
+    if (rest === '-' || rest === '+') return { r: rest === '-' ? 'ausgabe' : 'einnahme', ok: true };
     // Kennzeichen hinten, davor höchstens ein verlesenes Zeichen (Leerraum als „5“, „°“, „.“).
     const m = rest.match(/^[\d°.'"]?([S5$sH8h])$/) || rest.match(/^([S5$s]{2}|[H8h]{2})$/);
     if (!m) return /^[\d°.'"]$/.test(rest) ? { r: null, ok: true, junk: true } : { r: null, ok: false };
     return { r: /[S5$s]/.test(m[1].slice(-1)) ? 'ausgabe' : 'einnahme', ok: mitKennzeichen };
   };
-  if (/[^\d.,'°SHsh$]/.test(s)) return out;      // Buchstaben dazwischen: keine Lesart, nur die Gegenrechnung
+  if (/[^\d.,'°SHsh$+-]/.test(s)) return out;      // Buchstaben dazwischen: keine Lesart, nur die Gegenrechnung
+  const l = /^(\d{1,3}(?: \d{3})*)\s(\d{3}(?:[.']\d{3})*)[,.](\d{2})\s?([+\-SHsh])?$/.exec(roh.trim());
+  if (l) { const k = kenn(l[4] || ''); out.push({ cent: Number(l[2].replace(/\D/g, '')) * 100 + Number(l[3]), r: k.r, kosten: 1 }); }   // die Zahl davor gehört zum Text
   const komma = s.search(/[,.](?=\d{2}[^,.]*$)/);
   if (komma > 0) {
-    const ganz = s.slice(0, komma).replace(/[.']/g, '');
+    const ganz = s.slice(0, komma).replace(/[.,']/g, '');
     const cents = s.slice(komma + 1, komma + 3);
     const rest = s.slice(komma + 3);
     const k = kenn(rest);
@@ -263,23 +304,6 @@ function lesarten(roh, mitKennzeichen) {
   return out;
 }
 
-// Passt ein aus der Gegenrechnung errechneter Betrag zu den gelesenen Ziffern?
-// Gewichteter Abstand: überzählige gelesene Ziffern (Kennzeichen, Leerraum als Ziffer) kosten 0,5,
-// eine falsch gelesene Ziffer 1, eine fehlende 1. Erlaubt höchstens 1,5 (2, wenn die erste Ziffer stimmt).
-function passtZuZiffern(cent, roh) {
-  const a = String(cent);
-  const b = String(roh).replace(/[^\d]/g, '');
-  if (!b) return false;
-  const m = a.length, n = b.length;
-  const d = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
-  for (let i = 1; i <= m; i++) d[i][0] = i;
-  for (let j = 1; j <= n; j++) d[0][j] = j * 0.5;
-  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 0.5, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  }
-  return d[m][n] <= (a[0] === b[0] ? 2 : 1.5) ? d[m][n] : false;
-}
-
 // ---------- Hauptleser ----------
 
 /** Sieht der Text wie ein Kontoauszug aus (und nicht wie MT940/CAMT)? */
@@ -287,11 +311,12 @@ export function istAuszugText(text) {
   const s = String(text || '');
   if (/(^|\n):61:/.test(s) || /<(?:[\w.-]+:)?(?:Ntry|Stmt|BkToCstmrStmt)\b/.test(s)) return false;
   if (!/(kontoauszug|kontostand|saldo|\biban\b|buchungstag|bu-?tag|valuta|wertstellung|umsätze|umsaetze|auszug)/i.test(s)) return false;
-  let n = 0;
+  let n = 0, staende = 0;
   for (const z of s.replace(/\r\n?/g, '\n').split('\n')) {
     const d = datenVorn(z);
     if (d && betragHinten(d.rest)) n++;
-    if (n >= 2) return true;
+    if (!d && SALDO_WORT.test(z) && betragHinten(z)) staende++;
+    if (n >= 2 || (n === 1 && staende >= 2)) return true;      // auch ein Auszug mit einem einzigen Umsatz
   }
   return false;
 }
@@ -300,11 +325,16 @@ export function istAuszugText(text) {
  * Liest den Text eines Kontoauszugs.
  * @returns {{format:'text', konto:string, saldoStartCent:number|null, saldoEndeCent:number|null,
  *   umsaetze:Array<{valuta:string, buchung:string, betragCent:number|null, richtung:'einnahme'|'ausgabe',
- *   zweck:string, gegen:string, rechnungsnummern:string[], unsicher:boolean, grund:string}>,
- *   saldoStimmt:boolean, warnungen:Array<{code:string, [k:string]:any}>}}
+ *   zweck:string, gegen:string, rechnungsnummern:string[], unsicher:boolean, grund:string,
+ *   vorzeichen:'gelesen'|'spalte'|'schreibweise'|'buchungsart'|'rechnung'}>,
+ *   saldoStimmt:boolean, warnungen:Array<{code:string, [k:string]:any}>,
+ *   saldoHergeleitet:{start:boolean, ende:boolean}|null,
+ *   saldoFrage:Array<{saldoStartCent:number, saldoEndeCent:number, umsaetze:Array}>|null}}
+ *   saldoHergeleitet = am Kontostand fehlt das Minus, nur so geht die Rechnung auf (bestätigen lassen); saldoFrage = mehrere Lesarten gehen auf (fragen).
+ * @param {{startCent:number, endeCent:number}} [antwort]  Kontostände mit Vorzeichen, vom Nutzer bestätigt
  */
-export function leseAuszugText(text) {
-  const roh = String(text || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[   ]/g, ' ').replace(/[−–]/g, '-');
+export function leseAuszugText(text, antwort = null) {
+  const roh = String(text || '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/[   ]/g, ' ').replace(/[−–—―‐‑‒﹣－]/g, '-').replace(/(?<=\d[.,]\d{2}\s?)\u00ad/g, '-').replace(/\u00ad/g, '');
   const zeilen = roh.split('\n');
   const warnungen = [];
 
@@ -353,20 +383,35 @@ export function leseAuszugText(text) {
 
   // Durchgang: Zeilen einordnen.
   const roheUmsaetze = [];
-  let saldoStartCent = null, saldoEndeCent = null, summeAus = null, summeEin = null, postenLaut = null;
-  let aktuell = null, ueberspringen = false, einzugBlock = null, saldoVerlesen = false;
-  const saldoAus = (zeile) => {
-    const b = betragHinten(zeile);
+  let summeAus = null, summeEin = null, postenLaut = null;
+  let aktuell = null, ueberspringen = false, einzugBlock = null, saldoVerlesen = false, start = null, ende = null;
+  const staende = [];          // jeder gedruckte Kontostand: { nach: Umsätze davor, art, opts, zeile }
+  // Ein Stand mit allen Lesarten. Ohne Zeichen im Text gilt zuerst Plus, das Minus ist nur eine Möglichkeit für die Rechnung.
+  const standAus = (cents, r) => cents.flatMap((c, i) => {
+    if (r || c === 0) return [{ v: r === 'ausgabe' ? -c : c, kosten: i }];
+    return [{ v: c, kosten: i, ohne: true }, { v: -c, kosten: i + 1, ohne: true }];
+  }).sort((a, b) => a.kosten - b.kosten);
+  const spaltenRichtung = (stelle) => {
+    if (spalteAus == null || spalteEin == null || spalteSaldo != null) return null;
+    const a = Math.abs(stelle - spalteAus), e = Math.abs(stelle - spalteEin);
+    return Math.min(a, e) > 3 ? null : a < e ? 'ausgabe' : 'einnahme';
+  };
+  let plusAmStand = false;
+  const saldoAus = (zeile) => standLesen(betragHinten(zeile));
+  const standLesen = (b) => {
     if (!b) return null;
     if (b.unleserlich) {
+      const alle = lesarten(b.unleserlich, true);
+      // „1 409,46 H“: der Punkt fehlt, beide Lesarten kommen in die Rechnung.
+      if (alle.length && /^[+-]?\d{1,3}(?: \d{3})+(?:[.']\d{3})*[,.]\d{2}/.test(b.unleserlich)) return standAus([...new Set(alle.map((x) => x.cent))].sort((x, y) => y - x), alle[0].r || spaltenRichtung(b.start + b.unleserlich.length));
       // Verlesener Saldo („12.671,734H“): nur wenn genau eine Lesart mit Kennzeichen bleibt.
-      const l = lesarten(b.unleserlich, true).filter((x) => x.r);
+      const l = alle.filter((x) => x.r);
       if (l.length !== 1) return null;
       saldoVerlesen = true;
-      return l[0].r === 'ausgabe' ? -l[0].cent : l[0].cent;
+      return standAus([l[0].cent], l[0].r);
     }
-    const r = kennzeichenRichtung(b.vorne, b.hinten);
-    return r === 'ausgabe' ? -b.cent : b.cent;
+    const gelesen = kennzeichenRichtung(b.vorne, b.hinten); if (gelesen === 'einnahme') plusAmStand = true;
+    return standAus([b.cent], gelesen || spaltenRichtung(b.ende));
   };
   const blockEnde = () => { aktuell = null; einzugBlock = null; };
 
@@ -387,7 +432,11 @@ export function leseAuszugText(text) {
       blockEnde(); continue;
     }
     // Übertrag / Seitenwechsel: kein Umsatz; bis zur nächsten Umsatzzeile überspringen.
-    if (UEBERTRAG.test(t) && !/kontostand|saldo/i.test(t.replace(UEBERTRAG, ''))) { blockEnde(); ueberspringen = true; continue; }
+    if (UEBERTRAG.test(t) && !/kontostand|saldo/i.test(t.replace(UEBERTRAG, ''))) {
+      const o = /zwischensumme/i.test(t) ? null : saldoAus(zeile);
+      if (o && roheUmsaetze.length) staende.push({ nach: roheUmsaetze.length, art: 'uebertrag', opts: o, zeile: i + 1 });
+      blockEnde(); ueberspringen = true; continue;
+    }
     if (SEITE.test(t)) { blockEnde(); ueberspringen = true; continue; }
     // Saldo-Zeile
     if (SALDO_WORT.test(t) && !(aktuell && !betragHinten(zeile))) {
@@ -395,8 +444,9 @@ export function leseAuszugText(text) {
       if (wert != null || /kontostand|saldo/i.test(t)) {
         const alt = SALDO_ALT.test(t), neu = SALDO_NEU.test(t) && !alt;
         if (wert != null) {
-          if (alt || (!neu && !roheUmsaetze.length && saldoStartCent == null)) { if (saldoStartCent == null) saldoStartCent = wert; }
-          else saldoEndeCent = wert;
+          const p = { nach: roheUmsaetze.length, art: alt ? 'alt' : neu ? 'neu' : '', opts: wert, zeile: i + 1 };
+          if (alt || (!neu && !roheUmsaetze.length && !start)) { if (!start) start = p; else staende.push(p); }
+          else { ende = p; staende.push(p); }
         }
         blockEnde();
         if (UEBERTRAG.test(t)) ueberspringen = true;
@@ -406,6 +456,11 @@ export function leseAuszugText(text) {
     if (TRENNER.test(t)) { blockEnde(); continue; }
     if (KOPF.test(t) && !datenVorn(zeile)) { blockEnde(); ueberspringen = false; continue; }
 
+    // Der Betrag steht allein in der nächsten Zeile (manche PDFs trennen ihn ab): er gehört zum Umsatz darüber, der noch keinen hat.
+    if (aktuell && aktuell.betrag.unleserlich === '') {
+      const allein = betragHinten(zeile);
+      if (allein && !allein.unleserlich && !zeile.slice(0, allein.start).trim()) { aktuell.betrag = allein; aktuell.versatz = 0; continue; }
+    }
     // Umsatzzeile: Datum vorn, Betrag hinten.
     const dv = datenVorn(zeile);
     const mitArt = !!dv && (dv.daten.length >= 2 || BUCHUNGSART.test(dv.rest.trim()));
@@ -420,13 +475,22 @@ export function leseAuszugText(text) {
       const [d1, d2] = dv.daten;
       const buchung = wertZuerst && d2 ? d2 : d1;
       const wert = wertZuerst && d2 ? d1 : (d2 || d1);
+      // Saldo-Spalte: die letzte Zahl ist der Stand nach der Zeile, die davor der Betrag.
+      let standDanach = null, doppelt = null;
+      const vor = betragHinten(dv.rest.slice(0, bh.start));
+      if (spalteSaldo == null && vor && !vor.unleserlich && !bh.unleserlich && spalteAus == null) doppelt = { betrag: vor, stand: bh, zeile: i + 1 };      // vielleicht ein laufender Kontostand ohne Überschrift
+      if (spalteSaldo != null) {
+        if (vor && (!vor.unleserlich || /\d[.,]\d{2}(?!\d)/.test(vor.unleserlich))) { standDanach = standLesen(bh); bh = vor; }
+      }
       let vorgang = dv.rest.slice(0, bh.start).trim();
       const u = {
         buchungD: buchung, wertD: wert, vorgang, folge: [],
-        betrag: bh, spalte: zeile.length - dv.rest.length + (bh.unleserlich ? bh.start + bh.unleserlich.length : bh.ende),
-        einzug: null,
+        betrag: bh, versatz: zeile.length - dv.rest.length,
+        einzug: null, doppelt,
       };
       roheUmsaetze.push(u);
+      // Saldo-Spalte: der Stand nach jeder Zeile
+      if (standDanach) staende.push({ nach: roheUmsaetze.length, art: 'spalte', opts: standDanach, zeile: i + 1 });
       aktuell = u;
       continue;
     }
@@ -441,32 +505,61 @@ export function leseAuszugText(text) {
     }
   }
 
+  // Laufender Kontostand hinter jeder Zeile: Unterscheiden sich zwei Nachbarn immer genau um den Betrag daneben, ist die letzte Zahl der Stand, und die Richtung steht fest
+  // („Miete 500,00 500,00 / Gehalt 1.200,00 1.700,00“). Auch mit der jüngsten Zeile oben, dann wird die Reihenfolge gedreht.
+  let kette = false, ohneBeleg = false;
+  {
+    const standVon = (u, k) => { const p = staende.find((q) => q.art === 'spalte' && q.nach === k + 1); return p ? p.opts[0].v : u.doppelt ? standLesen(u.doppelt.stand)[0].v : null; };
+    const werte = roheUmsaetze.map(standVon), cents = roheUmsaetze.map((u) => (u.doppelt ? u.doppelt.betrag.cent : u.betrag.cent)), n = werte.length;
+    const passt = (vor) => n >= 2 && werte.every((v, k) => v != null && (k === 0 || (cents[vor ? k : k - 1] > 0 && Math.abs(v - werte[k - 1]) === cents[vor ? k : k - 1])));
+    const vorwaerts = passt(true), rueckwaerts = !vorwaerts && !start && !ende && passt(false);
+    if (vorwaerts || rueckwaerts) {
+      if (rueckwaerts) { roheUmsaetze.reverse(); werte.reverse(); cents.reverse(); staende.length = 0; }
+      // Fehlt auch an den Kontoständen das Minus (Konto im Minus), wären alle Richtungen verkehrt herum. Darum braucht es ein Zeichen oder eine Buchungsart, die dazu passt, und keine, die widerspricht.
+      const spricht = roheUmsaetze.map((u, k) => { const b = u.doppelt ? u.doppelt.betrag : u.betrag, x = kennzeichenRichtung(b.vorne, b.hinten) || (ART_EIN.test(u.vorgang) ? 'einnahme' : ART_AUS.test(u.vorgang) ? 'ausgabe' : null); return !k || !x ? 0 : (x === 'einnahme') === (werte[k] > werte[k - 1]) ? 1 : -1; });
+      const gezeichnet = roheUmsaetze.some((u) => u.doppelt && kennzeichenRichtung(u.doppelt.stand.vorne, u.doppelt.stand.hinten));
+      kette = !spricht.includes(-1) && (gezeichnet || spricht.includes(1));
+      if (!gezeichnet && !start && spricht.includes(-1) && !spricht.includes(1)) werte.forEach((v, k) => { werte[k] = -v; });      // alles spricht für ein Konto im Minus; als sicher gilt es nicht
+      roheUmsaetze.forEach((u, k) => { if (u.doppelt) { u.betrag = u.doppelt.betrag; u.vorgang = u.vorgang.slice(0, u.betrag.start).trim(); } if (rueckwaerts || u.doppelt) staende.push({ nach: k + 1, art: 'spalte', opts: [{ v: werte[k], kosten: 0 }], zeile: u.doppelt ? u.doppelt.zeile : 0 }); });
+      ohneBeleg = !kette;
+      if (!ende) ende = { nach: n, art: 'neu', opts: [{ v: werte[n - 1], kosten: 0 }] };
+      if (!start) {      // der Stand vor der ersten Zeile steht nirgends: er folgt nur, wenn ihr Zeichen gelesen ist
+        const u = roheUmsaetze[0], r = kennzeichenRichtung(u.betrag.vorne, u.betrag.hinten), vor = (x) => werte[0] - (x === 'einnahme' ? cents[0] : -cents[0]), a = ART_EIN.test(u.vorgang) ? 'einnahme' : ART_AUS.test(u.vorgang) ? 'ausgabe' : null;
+        start = { nach: 0, art: 'alt', opts: r ? [{ v: vor(r), kosten: 0 }] : ['ausgabe', 'einnahme'].map((x) => ({ v: vor(x), kosten: a && a !== x ? 1 : 0 })).sort((x, y) => x.kosten - y.kosten) };
+      }
+    }
+  }
+
   // Schreibweise des Auszugs: Kennzeichen S/H? Vorzeichen? Spalten?
   const klar = roheUmsaetze.filter((u) => !u.betrag.unleserlich);
   const mitSH = klar.filter((u) => /^(s|h|soll|haben)$/i.test(u.betrag.hinten)).length;
   const mitMinus = klar.filter((u) => kennzeichenRichtung(u.betrag.vorne, u.betrag.hinten) === 'ausgabe').length;
   const mitKennzeichen = klar.length > 0 && mitSH * 2 >= klar.length;
   const vorzeichenStil = !mitKennzeichen && mitMinus > 0;
+  // Druckt der Auszug auch das Plus („100,00+“), fehlt bei einer Zahl ohne Zeichen etwas: Plus ist dann nur eine Annahme.
+  const plusGedruckt = klar.some((u) => kennzeichenRichtung(u.betrag.vorne, u.betrag.hinten) === 'einnahme') || plusAmStand;
 
   const umsaetze = roheUmsaetze.map((u, idx) => {
     const b = u.betrag;
     let vorgang = u.vorgang;
     const folge = u.folge.slice();
-    // Laufender Saldo als zweite Zahl: dann ist die vordere Zahl der Betrag.
-    let haupt = b;
-    if (!b.unleserlich && b.zweiter && spalteSaldo != null) haupt = b.zweiter;
     // Richtung
-    let richtung = null, sicherR = 'hoch';
-    if (!b.unleserlich) richtung = kennzeichenRichtung(haupt.vorne, haupt.hinten);
-    if (!richtung && !b.unleserlich && spalteAus != null && spalteEin != null) {
-      const ende = u.spalte;
-      richtung = Math.abs(ende - spalteAus) < Math.abs(ende - spalteEin) ? 'ausgabe' : 'einnahme';
-      sicherR = Math.min(Math.abs(ende - spalteAus), Math.abs(ende - spalteEin)) > 12 ? 'niedrig' : 'mittel';
+    let richtung = null, sicherR = 'hoch', quelle = 'gelesen';
+    if (!b.unleserlich) richtung = kennzeichenRichtung(b.vorne, b.hinten);
+    if (!richtung && (!b.unleserlich || (b.luecke && !/[-+SHsh]/.test(b.unleserlich))) && spalteAus != null && spalteEin != null) {
+      const stelle = u.versatz + (b.luecke ? b.start + b.unleserlich.length : b.ende);
+      richtung = Math.abs(stelle - spalteAus) < Math.abs(stelle - spalteEin) ? 'ausgabe' : 'einnahme';
+      const nah = Math.min(Math.abs(stelle - spalteAus), Math.abs(stelle - spalteEin)), fern = Math.max(Math.abs(stelle - spalteAus), Math.abs(stelle - spalteEin));
+      quelle = 'spalte'; sicherR = nah * 2 > fern ? 'keine' : nah <= 3 ? 'hoch' : nah > 12 ? 'niedrig' : 'mittel';      // genau unter der Spalte: gelesen; zwischen den Spalten: nur geraten
     }
-    if (!richtung && vorzeichenStil && !b.unleserlich) { richtung = 'einnahme'; sicherR = 'mittel'; }
+    if (richtung && b.zeichen === 'fern') sicherR = 'mittel';
+    const verlesen = !richtung && b.zeichen === 'verlesen';      // „500,00_“: da stand ein Zeichen, wahrscheinlich das Minus; nie still als Plus nehmen
+    if (!richtung && vorzeichenStil && !b.unleserlich && !verlesen) { richtung = 'einnahme'; sicherR = 'mittel'; quelle = 'schreibweise'; }
     const artText = `${vorgang} ${folge.slice(0, 1).join(' ')}`;
     const artR = ART_EIN.test(vorgang) ? 'einnahme' : (ART_AUS.test(vorgang) ? 'ausgabe' : (ART_EIN.test(artText) ? 'einnahme' : (ART_AUS.test(artText) ? 'ausgabe' : null)));
-    if (!richtung) { richtung = artR; sicherR = artR ? 'niedrig' : 'keine'; }
+    const angenommen = quelle === 'schreibweise' && (plusGedruckt || artR === 'ausgabe'); if (angenommen) sicherR = 'niedrig';
+    if (verlesen) { richtung = artR === 'einnahme' ? null : 'ausgabe'; sicherR = richtung ? 'niedrig' : 'keine'; quelle = 'rechnung'; }
+    else if (!richtung) { richtung = artR; sicherR = artR ? 'niedrig' : 'keine'; quelle = artR ? 'buchungsart' : 'rechnung'; }
 
     // Gegenpartei und Zweck
     vorgang = vorgang.replace(/^[^A-Za-zÄÖÜäöü]*(?=[A-Za-zÄÖÜäöü])/, '');   // Reste eines verlesenen Datums vorn
@@ -485,23 +578,26 @@ export function leseAuszugText(text) {
     const optionen = [];
     let grund = '';
     if (!b.unleserlich) {
-      optionen.push({ cent: haupt.cent, r: richtung, kosten: 0 });
+      optionen.push({ cent: b.cent, r: richtung, kosten: 0 });
       if (sicherR !== 'hoch') {
         const anders = richtung === 'einnahme' ? 'ausgabe' : 'einnahme';
-        optionen.push({ cent: haupt.cent, r: anders, kosten: sicherR === 'keine' ? 0 : (sicherR === 'niedrig' ? 1 : 2) });
+        optionen.push({ cent: b.cent, r: anders, kosten: sicherR === 'keine' ? 0 : (sicherR === 'niedrig' ? 1 : 2) });
         if (!richtung) optionen[0].r = 'ausgabe';
       }
     } else {
       grund = 'Betrag unleserlich';
-      for (const l of lesarten(b.unleserlich, mitKennzeichen)) {
+      for (const l of lesarten(b.unleserlich, mitKennzeichen || !!b.luecke)) {
         const rs = l.r ? [l.r] : (richtung ? [richtung] : ['ausgabe', 'einnahme']);
-        for (const r of rs) optionen.push({ cent: l.cent, r, kosten: l.kosten + (l.r || sicherR === 'hoch' ? 0 : 1) });
+        for (const r of rs) optionen.push({ cent: l.cent, r, kosten: l.kosten + (l.r || sicherR === 'hoch' ? 0 : 1), gelesen: !!l.r });
       }
       const rs = richtung ? [richtung] : ['ausgabe', 'einnahme'];
-      for (const r of rs) optionen.push({ frei: true, r, kosten: 4, roh: b.unleserlich });
+      // Bei „1 409,46“ sind die Ziffern klar, nur der Punkt fehlt: nie einen anderen Betrag errechnen, sonst verdeckt er den Fehler einer anderen Zeile.
+      if (!b.luecke) for (const r of rs) optionen.push({ frei: true, r, kosten: 4, roh: b.unleserlich });
     }
+    // Nie ohne Lesart: sonst bliebe die Zeile leer (bis 0.1.38 brach das Einlesen hier ab).
+    if (!optionen.length) for (const r of richtung ? [richtung] : ['ausgabe', 'einnahme']) optionen.push({ frei: true, r, kosten: 4, roh: b.unleserlich });
     return {
-      _i: idx, _optionen: optionen, _sicherR: sicherR,
+      _i: idx, _optionen: optionen, _quelle: quelle, zweifel: angenommen, ohneRichtung: sicherR === 'keine',
       valuta: iso(u.wertD, jahrFuer), buchung: iso(u.buchungD, jahrFuer),
       betragCent: optionen[0] && !optionen[0].frei ? optionen[0].cent : null,
       richtung: (optionen[0] && optionen[0].r) || richtung || 'ausgabe',
@@ -511,127 +607,81 @@ export function leseAuszugText(text) {
     };
   });
 
-  // ---------- Gegenrechnung ----------
-  const vorzeichen = (r) => (r === 'einnahme' ? 1 : -1);
-  const bedingungen = [];
-  if (saldoStartCent != null && saldoEndeCent != null) bedingungen.push({ art: 'netto', ziel: saldoEndeCent - saldoStartCent });
-  if (summeAus != null) bedingungen.push({ art: 'ausgabe', ziel: summeAus });
-  if (summeEin != null) bedingungen.push({ art: 'einnahme', ziel: summeEin });
+  // ---------- Gegenrechnung (saldoRechnung.js) ----------
+  // Weitere Auszüge im selben Text: „neuer Stand“ des einen, dann „alter Stand“ des nächsten. Ein „neuer Stand“ vor der ersten Zeile (Kopf) oder ein
+  // „alter Stand“ hinter der letzten (Zusammenfassung) ist kein Zwischenstand.
+  const n = umsaetze.length, letzter = ende;
+  const mitte = staende.filter((p) => p !== letzter && p.nach > 0 && (p.art === 'spalte' || p.art === 'uebertrag' || p.nach < n || p.art === '')
+    && (p.art !== 'alt' || staende.some((q) => q !== p && q.art !== 'alt' && q.nach === p.nach)) && !(p.nach === n && letzter && p.art !== 'spalte'));
+  const folgeAuszug = mitte.some((p) => p.art === 'alt');
+  if (folgeAuszug) { summeAus = null; summeEin = null; }        // die Summen gelten nur für einen Auszug
+  const mitAntwort = (p, cent) => p && p.opts.some((o) => o.v === cent) ? { ...p, opts: [{ v: cent, kosten: 0 }] } : p;      // nur, was der Text hergibt
+  if (antwort) { start = mitAntwort(start, antwort.startCent); ende = mitAntwort(ende, antwort.endeCent); }
+  const g = gegenrechnen(umsaetze, { start, ende, mitte, ausgabe: summeAus, einnahme: summeEin });
+  const bekannt = !!(start && ende) || summeAus != null || summeEin != null, saldoStimmt = g.stimmt;
+  const gewaehlt = g.w || umsaetze.map((u) => u._optionen[0]), saldoStartCent = g.z ? g.z.s.v : start ? start.opts[0].v : null, saldoEndeCent = g.z ? g.z.e.v : ende ? ende.opts[0].v : null;
+  const betragVon = (o) => (o.cent == null ? 0 : o.r === 'einnahme' ? o.cent : -o.cent), euro = (c) => (Math.abs(c) / 100).toFixed(2).replace('.', ',');
+  const diff = saldoStimmt ? 0 : start && ende ? saldoEndeCent - saldoStartCent - gewaehlt.reduce((a, o) => a + betragVon(o), 0) : null;
+  const fraglich = saldoStimmt || g.abschnitte ? g.frage : null;
+  if (!bekannt) warnungen.push({ code: 'saldo-fehlt', detail: 'Anfangs- oder Endsaldo nicht lesbar – keine Gegenrechnung' });
 
-  const pruefe = (wahl) => bedingungen.every((b) => {
-    let s = 0;
-    for (let k = 0; k < umsaetze.length; k++) {
-      const o = wahl[k];
-      if (o.cent == null) return false;
-      if (b.art === 'netto') s += vorzeichen(o.r) * o.cent;
-      else if (o.r === b.art) s += o.cent;
-    }
-    return s === b.ziel;
-  });
-
-  let saldoStimmt = false;
-  let gewaehlt = umsaetze.map((u) => u._optionen[0] || { cent: null, r: u.richtung, kosten: 0 });
-  let geaendert = new Set();
-  let mehrdeutig = false;
-  if (!bedingungen.length) {
-    warnungen.push({ code: 'saldo-fehlt', detail: 'Anfangs- oder Endsaldo nicht lesbar – keine Gegenrechnung' });
-  } else if (umsaetze.length && gewaehlt.every((o) => !o.frei) && pruefe(gewaehlt)) {
-    saldoStimmt = true;
-  } else if (umsaetze.length) {
-    // Suche über die wackligen Zeilen: welche Lesart schließt die Gegenrechnung?
-    const wackel = umsaetze.filter((u) => u._optionen.length > 1 || u._optionen.some((o) => o.frei)).map((u) => u._i);
-    let raum = 1;
-    for (const k of wackel) raum *= umsaetze[k]._optionen.length;
-    if (wackel.length && raum <= 300000) {
-      const loesungen = [];
-      const wahl = gewaehlt.slice();
-      const maxFrei = Math.max(1, bedingungen.filter((b) => b.art !== 'netto').length);
-      const rek = (j, kosten, frei) => {
-        if (j === wackel.length) {
-          const w = wahl.map((o) => ({ ...o }));
-          const freie = w.map((o, k) => (o.frei ? k : -1)).filter((k) => k >= 0);
-          let zusatz = 0;
-          if (freie.length) {
-            // Freie Beträge aus den Bedingungen errechnen (je Richtung eine, sonst netto).
-            for (const k of freie) {
-              const b = bedingungen.find((x) => x.art === w[k].r) || bedingungen.find((x) => x.art === 'netto');
-              let s = 0, offen = 0;
-              for (let q = 0; q < w.length; q++) {
-                if (w[q].frei) { if (b.art === 'netto' || w[q].r === b.art) offen++; continue; }
-                if (b.art === 'netto') s += vorzeichen(w[q].r) * w[q].cent;
-                else if (w[q].r === b.art) s += w[q].cent;
-              }
-              if (offen !== 1) return;
-              const c = b.art === 'netto' ? (b.ziel - s) * vorzeichen(w[k].r) : b.ziel - s;
-              const nah = c > 0 ? passtZuZiffern(c, w[k].roh) : false;
-              if (nah === false) return;
-              zusatz += nah;
-              w[k] = { ...w[k], cent: c, frei: false, errechnet: true };
-            }
-          }
-          if (pruefe(w)) loesungen.push({ w, kosten: kosten + zusatz });
-          return;
-        }
-        const k = wackel[j];
-        for (const o of umsaetze[k]._optionen) {
-          if (o.frei && frei >= maxFrei) continue;
-          wahl[k] = o;
-          rek(j + 1, kosten + o.kosten, frei + (o.frei ? 1 : 0));
-        }
-        wahl[k] = gewaehlt[k];
-      };
-      rek(0, 0, 0);
-      if (loesungen.length) {
-        loesungen.sort((a, b) => a.kosten - b.kosten);
-        const best = loesungen[0];
-        const gleich = loesungen.filter((l) => l.kosten === best.kosten
-          && l.w.some((o, k) => o.cent !== best.w[k].cent || o.r !== best.w[k].r));
-        mehrdeutig = gleich.length > 0;
-        gewaehlt = best.w;
-        geaendert = new Set(wackel.filter((k) => best.w[k] !== umsaetze[k]._optionen[0] || best.w[k].errechnet
-          || best.w[k].cent !== (umsaetze[k]._optionen[0] || {}).cent || best.w[k].r !== (umsaetze[k]._optionen[0] || {}).r));
-        saldoStimmt = true;
-      }
-    }
-  }
-
+  // Ein Kontostand mit zwei Lesarten und dazu ein unleserlicher Betrag: Die Rechnung kann dann mit beiden Lesarten aufgehen und beweist nichts.
+  // Ebenso, wenn am Kontostand das Zeichen fehlt und auch an mehreren Zeilen: Dann stützt sich eine Annahme auf die andere.
+  const ohneZeichen = umsaetze.filter((u, i) => u.zweifel || u.ohneRichtung || u._quelle === 'buchungsart' || gewaehlt[i].r !== u._optionen[0].r).length;
+  const standOffen = (!antwort && !!g.z && (g.z.s.ohne || g.z.e.ohne) && ohneZeichen > 1) || !antwort && umsaetze.some((u, i) => gewaehlt[i].errechnet || (u.grund && u._optionen.length > 1)) && [start, ende].some((p) => p && new Set(p.opts.map((o) => Math.abs(o.v))).size > 1);
+  // Zwei oder mehr Zeichen gegen die Schreibweise umgedreht: Das kann Zufall sein, dann ist keine Zeile sicher.
+  const gewagt = umsaetze.filter((u, i) => gewaehlt[i].r !== u._optionen[0].r && !u.ohneRichtung && u._quelle !== 'buchungsart').length > 1;
+  const herleitung = umsaetze.some((u, i) => u._quelle === 'buchungsart' || u.ohneRichtung || gewaehlt[i].r !== u._optionen[0].r) || !!(g.z && ((g.z.s.ohne && g.z.s.v < 0) || (g.z.e.ohne && g.z.e.v < 0)));
   // Ergebnis je Umsatz
-  const differenz = () => {
-    const b = bedingungen.find((x) => x.art === 'netto');
-    if (!b) return null;
-    const s = gewaehlt.reduce((a, o) => a + (o.cent == null ? 0 : vorzeichen(o.r) * o.cent), 0);
-    return b.ziel - s;
-  };
-  const diff = saldoStimmt ? 0 : differenz();
-  for (const u of umsaetze) {
-    const o = gewaehlt[u._i];
-    if (o && o.cent != null) { u.betragCent = o.cent; u.richtung = o.r || u.richtung; }
-    else u.betragCent = null;
+  umsaetze.forEach((u, i) => {
+    const o = gewaehlt[i], erste = u._optionen[0], teil = g.abschnitte && g.abschnitte.find((x) => i >= x.von && i < x.bis), geht = saldoStimmt || !!(teil && teil.stimmt);
+    u.betragCent = o.cent != null ? o.cent : null;
+    u.richtung = o.r || u.richtung;
+    u.vorzeichen = o.r !== erste.r || (u.ohneRichtung && !o.gelesen) ? 'rechnung' : o.gelesen ? 'gelesen' : u._quelle;
     const gruende = [];
     if (u.grund) gruende.push(u.grund);
-    if (saldoStimmt && geaendert.has(u._i)) {
-      gruende.push(o.errechnet ? 'Betrag aus der Saldo-Gegenrechnung errechnet' : 'Lesart über die Saldo-Gegenrechnung gewählt');
-      if (mehrdeutig) gruende.push('mehrere Lesarten möglich');
+    if (geht && !g.rein) {
+      if (o.errechnet) gruende.push('Betrag aus der Saldo-Gegenrechnung errechnet');
+      else if (o.cent !== erste.cent) gruende.push('Lesart über die Saldo-Gegenrechnung gewählt');
+      if (g.mehrdeutig && !(kette && i > 0) && u._optionen.length > 1) gruende.push('mehrere Lesarten möglich');
     }
+    const ausKette = kette && geht && o.cent === erste.cent && (i > 0 || !fraglich);      // zwei gedruckte Kontostände beweisen die Richtung
+    if (u.vorzeichen === 'rechnung' && !ausKette) gruende.push(geht ? 'Vorzeichen aus der Rechnung hergeleitet' : 'Vorzeichen fehlt im Text');
+    if (u.vorzeichen === 'buchungsart' && !ausKette) gruende.push('Vorzeichen aus der Buchungsart hergeleitet');
+    if (u.vorzeichen === 'schreibweise' && !ausKette && (u.zweifel || herleitung)) gruende.push('Vorzeichen fehlt im Text, Plus nur angenommen');
+    if ((fraglich || standOffen || (ohneBeleg && i > 0)) && !ausKette) gruende.push('Kontostand nicht eindeutig');
+    if (gewagt && !ausKette) gruende.push('mehrere Vorzeichen hergeleitet, bitte den ganzen Auszug prüfen');
     if (!u.valuta) gruende.push('Datum ohne Jahr');
     if (u.betragCent == null) gruende.push('kein Betrag');
-    if (!saldoStimmt) {
-      gruende.push(bedingungen.length
-        ? `Saldo-Gegenrechnung stimmt nicht${diff != null && diff !== 0 ? ` (Differenz ${(Math.abs(diff) / 100).toFixed(2).replace('.', ',')} EUR)` : ''}`
-        : 'keine Saldo-Gegenrechnung möglich');
+    if (!geht) {
+      if (teil) gruende.push(`Fehler in diesem Abschnitt (Differenz ${euro(teil.differenz)} EUR)`);
+    }
+    if (!saldoStimmt) {      // solange der Auszug nicht aufgeht, gilt keine Zeile als sicher; der Abschnitt zeigt nur, wo zu suchen ist
+      gruende.push(bekannt ? `Saldo-Gegenrechnung stimmt nicht${diff ? ` (Differenz ${euro(diff)} EUR)` : ''}` : 'keine Saldo-Gegenrechnung möglich');
     }
     u.rechnungsnummern = rechnungsnummernAusZweck(u._nrText, { richtung: u.richtung });
     u.unsicher = gruende.length > 0;
     u.grund = [...new Set(gruende)].join('; ');
-    delete u._i; delete u._optionen; delete u._sicherR; delete u._nrText;
-  }
+  });
+  for (const u of umsaetze) { delete u._i; delete u._optionen; delete u._quelle; delete u._nrText; delete u.ohneRichtung; delete u.zweifel; }
 
-  if (!saldoStimmt && bedingungen.length && umsaetze.length) warnungen.push({ code: 'saldo-differenz', differenzCent: diff });
+  const hergeleitet = !fraglich && saldoStimmt && g.z && !antwort ? { start: !!g.z.s.ohne && g.z.s.v < 0, ende: !!g.z.e.ohne && g.z.e.v < 0 } : null;
+  const saldoHergeleitet = hergeleitet && (hergeleitet.start || hergeleitet.ende) ? hergeleitet : null;
+  const saldoFrage = fraglich ? fraglich.map((l) => ({ saldoStartCent: l.z.s.v, saldoEndeCent: l.z.e.v,
+    umsaetze: umsaetze.map((u, i) => ({ valuta: u.valuta, betragCent: l.w[i].cent, richtung: l.w[i].r, i })).filter((x) => fraglich.some((m) => m.w[x.i].r !== x.richtung || m.w[x.i].cent !== x.betragCent)).slice(0, 3).map(({ i, ...x }) => x) })) : null;
+  if (saldoFrage) warnungen.push({ code: 'saldo-mehrdeutig' });
+  if (saldoHergeleitet) warnungen.push({ code: 'saldo-hergeleitet', ...saldoHergeleitet });
+  if (!saldoStimmt && bekannt && umsaetze.length) {
+    const alle = (g.abschnitte || []).filter((x) => !x.stimmt), falsch = alle.filter((x) => x.von < x.bis);
+    for (const x of alle) if (x.von === x.bis) warnungen.push({ code: 'auszug-fehlt', differenzCent: x.differenz });   // neuer Stand ≠ nächster alter Stand
+    warnungen.push({ code: 'saldo-differenz', differenzCent: diff, ...(falsch.length ? { abschnitte: falsch.map((x) => ({ von: x.von + 1, bis: x.bis, differenzCent: x.differenz })) } : {}) });
+  }
+  for (const p of g.verfehlt) warnungen.push({ code: 'zwischenstand-abweichend', zeile: p.zeile });
   if (saldoVerlesen) warnungen.push({ code: 'saldo-verlesen', detail: 'Saldo nur aus verlesenem Text gelesen' });
   if (postenLaut != null && postenLaut !== umsaetze.length) warnungen.push({ code: 'anzahl-abweichend', erwartet: postenLaut, gelesen: umsaetze.length });
   const unsicher = umsaetze.filter((u) => u.unsicher).length;
   if (unsicher) warnungen.push({ code: 'unsichere-umsaetze', anzahl: unsicher });
   if (!umsaetze.length) warnungen.push({ code: 'keine-umsaetze' });
 
-  return { format: 'text', konto, saldoStartCent, saldoEndeCent, umsaetze, saldoStimmt, warnungen };
+  return { format: 'text', konto, saldoStartCent, saldoEndeCent, umsaetze, saldoStimmt, warnungen, saldoHergeleitet, saldoFrage };
 }
