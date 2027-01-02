@@ -56,3 +56,5 @@ button:active,.knopf:active{translate:0 1px;filter:brightness(.92)}
 .server-da{color:var(--green,#1e7b46);font-weight:600}
 /* „Auszüge nachrechnen“ (2.28.170): eine Zeile je Vorschlag, Haken links; die übrigen Regeln kommen mit auszug.css aus der Quelle */
 .ordzeile{display:flex;align-items:center;gap:.5rem;min-height:1.75rem;padding:.25rem 0}.ordzeile .mitte{flex:1 1 0;min-width:0}.ordzeile strong,.ordzeile small{display:block;overflow-wrap:anywhere}.ordzeile strong{font-size:.8125rem;font-weight:600}.ordzeile small,.nra-auszug>small{font-size:.75rem}.ordzeile small{color:var(--muted)}.nachr b{font-weight:700}
+/* „Kontoauszug oder Bildschirmfoto“ bleibt auch mit „A··A“ 150 % am schmalen Handy eine ganze Zeile */
+label.knopf[for=pm-auszug]{padding-inline:.25rem;gap:.25rem;font-size:min(var(--knopf-schrift),4.1vw)}
