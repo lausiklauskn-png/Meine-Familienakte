@@ -1,0 +1,53 @@
+{
+  "version": "2.28.167",
+  "source": "0749ab9834e878109c9c8e54bf42247146b9a5aa",
+  "recordedUtc": "2027-01-02T05:42:00Z",
+  "freigabe": "Dauerregel Klaus vom 29.12.2026: was fertig und grün ist, wird ohne Nachfrage veröffentlicht. Unabhängig gelesen, zusammengeführt und veröffentlicht von der Hauptsitzung HS-WPP 2; Nachweis von der Bausitzung eingetragen (Läufe, Größen und Digests gegen GitHub gegengeprüft).",
+  "inhalt": "#510: In einer gemeinsamen Akte geht ein Familientermin nur von dem Gerät hinaus, auf dem er angehakt wurde; gehört er jemand anderem, steht dessen Name da. Kalender: ein vom Nutzer kopierter oder verschobener Eintrag wird nicht mehr überschrieben. Speichern: scheitert das Prüfen der ersetzten Registerdatei, sieht die App nach, ob gespeichert ist; keine doppelte Buchung, keine gelöschte Datei. Portemonnaie-Kern aus Private-Akte 0bff796.",
+  "releases": [
+    {
+      "tag": "android-v2.28.167",
+      "run": 53251813234,
+      "ergebnis": "success",
+      "updateServer": "nach Angabe der veröffentlichenden Sitzung auch auf dem Update-Server"
+    },
+    {
+      "tag": "windows-v2.28.167",
+      "run": 53251815127,
+      "ergebnis": "success"
+    },
+    {
+      "tag": "v2.28.167",
+      "run": 53255095926,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz"
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-android-v2.28.167.apk",
+      "bytes": 128684678,
+      "sha256": "bc8688d7655f4d68d1ffdd9f4535f45b870a9be539b3c9c78316bad0683d79a2",
+      "quelle": "GitHub-Digest des Release-Assets; von HS-WPP 2 ohne Anmeldung geladen und gleich"
+    },
+    {
+      "name": "Familienakte-Einzeldatei-2.28.167.html",
+      "bytes": 8820421,
+      "sha256": "e21ce30487d951fd0d4587335b0ccc58c8bcd20db2a2ae3c94ab17713d200b54",
+      "quelle": "GitHub-Digest des Release-Assets; von HS-WPP 2 ohne Anmeldung geladen und gleich"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.167-x64-setup.exe",
+      "bytes": 118938726,
+      "sha256": "228dc13941de98e228fdd2a35702d42bd779e2c0637a566653d48bee8df01ec4",
+      "quelle": "GitHub-Digest des Release-Assets; von HS-WPP 2 ohne Anmeldung geladen und gleich"
+    }
+  ],
+  "geraet": "am Gerät noch nicht geprüft; keine echten Konten. Kalender und Speicherstörungen waren gestellt.",
+  "vorgemerkt": [
+    "2.28.168 (#511): abweichende Kalendereinträge als Zahl und je einzelne Frage, klare Meldung bei ungewissem Speichern",
+    "Nach „Endgültig löschen“ mit ungewissem Ausgang können Dateien im Papierkorb-Ordner liegen bleiben",
+    "Ein eigener Kalendereintrag, der aus dem gelesenen Zeitraum (30 Tage zurück, ein Jahr voraus) geschoben und zugleich in der App geändert wird: die App gilt ohne Frage"
+  ],
+  "hinweis": "Nicht erneut ausgeben; nächste 2.28.168."
+}
