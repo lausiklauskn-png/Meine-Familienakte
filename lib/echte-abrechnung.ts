@@ -6,5 +6,5 @@
 import * as gehalt from "./sortierkern/gehalt.ts";
 import { lohnDatum } from "./lohn-datum.ts";
 
-const kern = (gehalt as { istEchteAbrechnung?: (text: string) => boolean }).istEchteAbrechnung;
+const NAME: string = "istEchteAbrechnung", kern = (gehalt as Record<string, unknown>)[NAME] as ((text: string) => boolean) | undefined; // über den Namen: sonst warnt der Bau, solange es sie nicht gibt
 export const istEchteAbrechnung: (text: string) => boolean = kern ?? ((text) => lohnDatum(text) !== null);
