@@ -154,6 +154,8 @@ export type VaultAuditEntry = {
   zurueckIds?: string[];
   /** 2.28.147: Kennungen der Verknüpfungen, die diese Änderung ersetzt hat – ein Backup von davor bringt sie nicht zurück */
   ersetzt?: string[];
+  /** 2.28.170 „Erkennung nachprüfen“: was „Übernehmen“ am Vorgang gelöst hat, ganz (mit der festen Kennung des Vorgangs: Nummern können sich beim Zusammenführen ändern), damit „Rückgängig“ auch nach einem Neustart genau das wiederherstellt */
+  geloest?: Geloest;
   /** 2.28.151: Kennungen, die mit „Papierkorb geleert“ endgültig gingen */
   geloescht?: string[];
   /** dasselbe als feste Kennungen (lib/kennungen.ts) */ geloeschtKennungen?: string[];
@@ -4050,7 +4052,21 @@ export function erkennungQuelle(daten: Pick<VaultIndex, "auditLog" | "relations"
     hand: { ...hand.get(d.id), ...(/(?:^| · )Von dir an der Zeile gesetzt(?: · |$)/.test(d.notes || "") ? { bereich: true } : {}) } });
 }
 type ErkennungStand = { titel: string | null; notes: string | null; category: string; datum: string | null };
-export type ErkennungRueck = { id: string; vor: ErkennungStand; nach: ErkennungStand; bezuege: FamilyRelation[]; protokoll: string };
+export type ErkennungRueck = { id: string; vor: ErkennungStand; nach: ErkennungStand; bezuege: GeloesterBezug[]; protokoll: string };
+/** Eine gelöste Verknüpfung; `ziel` = feste Kennung des Eintrags am anderen Ende (lib/kennungen.ts) */
+type GeloesterBezug = FamilyRelation & { ziel?: string };
+type Geloest = { bezuege: GeloesterBezug[]; /** „Vorgang“ in der Notiz, falls er dort stand */ notiz?: string };
+/** Gelöstes wieder verknüpfen, nie doppelt: hängt die Unterlage inzwischen selbst an demselben Eintrag, ist es schon wie vorher. `fehlt` = den Eintrag gibt es nicht mehr, oder die Verknüpfung zeigt inzwischen woandershin. */
+function bezuegeZurueck(index: VaultIndex, docId: string, bezuege: readonly GeloesterBezug[]): { getan: boolean; fehlt: boolean } {
+  let getan = false, fehlt = false; const haengt = (ziel: string) => index.relations.some((r) => (r.fromId === docId && r.toId === ziel) || (r.toId === docId && r.fromId === ziel));
+  for (const { ziel, ...b } of bezuege) {
+    const vom = b.fromType === "document", eintrag = index.records.find((r) => ziel ? uidVon("records", r) === ziel : r.id === (vom ? b.toId : b.fromId)); if (!eintrag) { fehlt = true; continue; }
+    if (haengt(eintrag.id) && !(globalThis as { __bezugDoppeltAlt?: boolean }).__bezugDoppeltAlt /* nur Gegenprobe */) { getan = true; continue; }
+    if (index.relations.some((r) => r.id === b.id)) { fehlt = true; continue; }
+    index.relations.push({ ...b, ...(vom ? { fromId: docId, toId: eintrag.id } : { toId: docId, fromId: eintrag.id }) }); getan = true;
+  }
+  return { getan, fehlt };
+}
 /** „Übernehmen“: nur Angehaktes, je Angabe nur, wo noch der geprüfte Wert steht und niemand von Hand eingegriffen hat. Alles in EINEM Schreiben, nur das Verzeichnis: keine Datei wird verschoben oder umbenannt. */
 export async function erkennungUebernehmen(handle: FileSystemDirectoryHandle, wahl: readonly ErkennungVorschlag[]): Promise<{ n: number; rueck: ErkennungRueck[] }> {
   return kurzErneut(async () => {
@@ -4058,18 +4074,18 @@ export async function erkennungUebernehmen(handle: FileSystemDirectoryHandle, wa
     const index = await readIndex(handle), am = new Date().toISOString(), quelle = erkennungQuelle(index), docs = new Map(index.documents.map((d) => [d.id, d])), rueck: ErkennungRueck[] = [], weg = new Set<string>(), neu: VaultIndex["auditLog"] = [];
     const stand = (d: LocalDocument): ErkennungStand => ({ titel: d.titel || null, notes: d.notes, category: d.category, datum: d.documentDate || null });
     for (const v of wahl) {
-      const d = docs.get(v.id); if (!d || d.aussortiert) continue; const u = quelle(d), vor = stand(d), zeilen: string[] = [], bezuege: FamilyRelation[] = [];
+      const d = docs.get(v.id); if (!d || d.aussortiert) continue; const u = quelle(d), vor = stand(d), zeilen: string[] = [], bezuege: GeloesterBezug[] = []; let notizVorgang = "";
       for (const a of v.aenderungen) {
         if (u.hand[a.feld]) continue;
         if (a.feld === "datum") { if ((vor.datum?.slice(0, 10) || null) !== a.alt || !a.neu) continue; d.documentDate = a.neu; }
         else if (a.feld === "titel") { if (vor.titel !== a.alt || !a.neu) continue; d.titel = a.neu.slice(0, 200); }
         else if (a.feld === "art") { if (artAusNotiz(vor.notes) !== a.alt || !a.neu) continue; d.notes = notizMitFeld(d.notes, "art", a.neu); }
         else if (a.feld === "bereich") { if (u.bereich !== a.alt || !a.neu) continue; d.notes = notizMitFeld(d.notes, "bereich", a.neu); d.category = a.neu; }
-        else { const r = index.relations.filter((x) => a.ids?.includes(x.id) && !weg.has(x.id)), notiz = notizWert(d.notes, "Vorgang") === a.alt; if (!r.length && !notiz) continue; for (const x of r) { weg.add(x.id); bezuege.push({ ...x }); } if (notiz) d.notes = notizSetzen(d.notes, "Vorgang", null); }
+        else { const r = index.relations.filter((x) => a.ids?.includes(x.id) && !weg.has(x.id)), notiz = notizWert(d.notes, "Vorgang") === a.alt; if (!r.length && !notiz) continue; for (const x of r) { const e = index.records.find((y) => y.id === (x.fromType === "document" ? x.toId : x.fromId)); weg.add(x.id); bezuege.push({ ...x, ...(e ? { ziel: uidVon("records", e) } : {}) }); } if (notiz) notizVorgang = a.alt || ""; if (notiz) d.notes = notizSetzen(d.notes, "Vorgang", null); }
         zeilen.push(`${ERKENNUNG_WORT[a.feld]} „${a.alt ?? "–"}“ → „${a.neu ?? "–"}“`);
       }
       if (!zeilen.length) continue;
-      const protokoll = crypto.randomUUID(); d.updatedAt = am; neu.push({ id: protokoll, at: am, action: ERKENNUNG_AKTION, recordId: d.id, details: `${zeilen.join(" · ")} (aus dem erkannten Text, bestätigt).`.slice(0, 900), ...(bezuege.length ? { ersetzt: bezuege.map((x) => x.id) } : {}) });
+      const protokoll = crypto.randomUUID(); d.updatedAt = am; neu.push({ id: protokoll, at: am, action: ERKENNUNG_AKTION, recordId: d.id, details: `${zeilen.join(" · ")} (aus dem erkannten Text, bestätigt).`.slice(0, 900), ...(bezuege.length ? { ersetzt: bezuege.map((x) => x.id) } : {}), ...((bezuege.length || notizVorgang) && !(globalThis as { __geloestAlt?: boolean }).__geloestAlt /* nur Gegenprobe */ ? { geloest: { bezuege, ...(notizVorgang ? { notiz: notizVorgang } : {}) } } : {}) });
       rueck.push({ id: d.id, vor, nach: stand(d), bezuege, protokoll });
     }
     if (weg.size) index.relations = index.relations.filter((r) => !weg.has(r.id));
@@ -4083,40 +4099,48 @@ let ERKENNUNG_RUECK: ErkennungRueck[] = [];
 /** nur Proben: wie nach einem Neustart */
 export const erkennungVergessen = () => { ERKENNUNG_RUECK = []; };
 /** „Rückgängig“ für den jüngsten Lauf, auch nach dem Verlassen der Seite oder einem Neustart: dann aus dem Protokoll. Was inzwischen geändert wurde, bleibt. */
-export async function erkennungLetztenLaufZurueck(handle: FileSystemDirectoryHandle): Promise<{ n: number; geaendert: number }> {
+export async function erkennungLetztenLaufZurueck(handle: FileSystemDirectoryHandle): Promise<{ n: number; geaendert: number; /** Unterlagen, bei denen ein Protokoll von 2.28.169 nicht sagt, welcher Vorgang es war */ unklar?: number }> {
   const lauf = letzterLauf((await readIndex(handle)).auditLog), genau = new Map(ERKENNUNG_RUECK.map((r) => [r.protokoll, r])); if (!lauf) return { n: 0, geaendert: 0 };
   if (lauf.eintraege.every((e) => genau.has(e.protokoll))) return erkennungZurueck(handle, lauf.eintraege.map((e) => genau.get(e.protokoll)!));
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), schon = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])), bezuege = new Set(index.relations.map((r) => r.id)), neu: VaultIndex["auditLog"] = []; let n = 0, geaendert = 0;
+    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), schon = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])), geloest = new Map(index.auditLog.flatMap((e) => e.geloest ? [[e.id, e.geloest] as const] : [])), neu: VaultIndex["auditLog"] = []; let n = 0, geaendert = 0, unklar = 0;
     for (const e of lauf.eintraege) {
-      const d = docs.get(e.id); if (!d || schon.has(e.protokoll)) continue; let anders = false, getan = false;
+      const d = docs.get(e.id); if (!d || schon.has(e.protokoll)) continue; let anders = false, getan = false, offen = false; const g = geloest.get(e.protokoll);
+      if (g) { const b = bezuegeZurueck(index, d.id, g.bezuege); getan = b.getan; anders = b.fehlt; if (g.notiz) { if (!notizWert(d.notes, "Vorgang")) { d.notes = notizSetzen(d.notes, "Vorgang", g.notiz); getan = true; } else anders = true; } }
       for (const a of e.aenderungen) {
+        if (a.feld === "vorgang" && g) continue;
         const ist = a.feld === "titel" ? d.titel || null : a.feld === "datum" ? d.documentDate || null : a.feld === "art" ? artAusNotiz(d.notes) : a.feld === "bereich" ? dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]) : null;
         if (a.feld !== "vorgang" && ist !== a.neu) { anders = true; continue; }
         if (a.feld === "titel") { if (a.alt) d.titel = a.alt; } else if (a.feld === "datum") d.documentDate = a.alt; else if (a.feld === "art") { if (a.alt) d.notes = notizMitFeld(d.notes, "art", a.alt); } else if (a.feld === "bereich") { if (a.alt) { d.notes = notizMitFeld(d.notes, "bereich", a.alt); d.category = a.alt; } }
-        else { const fall = index.records.find((r) => r.recordType === "case" && String((r.data as { title?: string }).title || "") === a.alt), id = e.ersetzt.find((x) => !bezuege.has(x)); if (!fall || !id) { if (e.ersetzt.length) { anders = true; continue; } d.notes = notizSetzen(d.notes, "Vorgang", a.alt); } else { index.relations.push({ id, fromType: "document", fromId: d.id, toType: "case", toId: fall.id, relationType: "gehört zu", createdAt: am, source: "Datei-Organizer", notes: null }); bezuege.add(id); } }
+        else if (!e.ersetzt.length) { const ist = notizWert(d.notes, "Vorgang"); if (ist && ist !== a.alt) { anders = true; continue; } d.notes = notizSetzen(d.notes, "Vorgang", a.alt); }
+        else {
+          // 2.28.169 merkte nur die Kennungen und den Namen des ersten Vorgangs: genau einer mit diesem Namen wird wieder verknüpft. Geraten wird nicht, das sagt dann die Zeile.
+          const weg = e.ersetzt.filter((x) => !index.relations.some((r) => r.id === x)), faelle = index.records.filter((r) => r.recordType === "case" && r.status !== "archiviert" && String((r.data as { title?: string }).title || "") === a.alt); if (!weg.length) continue;
+          if (weg.length > 1 || faelle.length !== 1) offen = true; if (faelle.length !== 1) continue;
+          bezuegeZurueck(index, d.id, [{ id: weg[0], fromType: "document", fromId: d.id, toType: "case", toId: faelle[0].id, relationType: "gehört zu", createdAt: am, source: "Datei-Organizer", notes: null }]);
+        }
         getan = true;
       }
-      if (anders) geaendert++; if (!getan) continue;
-      d.updatedAt = am; n++; neu.push({ id: crypto.randomUUID(), at: am, action: ERKENNUNG_ZURUECK, recordId: e.id, details: anders ? "Wie vorher, außer was inzwischen geändert wurde." : "Alles wie vorher.", zurueckIds: [e.protokoll] });
+      if (anders) geaendert++; if (offen) unklar++; if (!getan) continue;
+      d.updatedAt = am; n++; neu.push({ id: crypto.randomUUID(), at: am, action: ERKENNUNG_ZURUECK, recordId: e.id, details: `${anders ? "Wie vorher, außer was inzwischen geändert wurde." : "Alles wie vorher."}${offen ? " Der Vorgang ließ sich nicht sicher zuordnen." : ""}`, zurueckIds: [e.protokoll] });
     }
     if (n) { index.auditLog = [...neu.reverse(), ...index.auditLog]; await writeIndex(handle, index); }
-    return { n, geaendert };
+    return { n, geaendert, ...(unklar ? { unklar } : {}) };
   });
 }
 /** „Rückgängig“ für den ganzen Lauf: je Angabe nur, wo noch steht, was der Lauf gesetzt hat. `geaendert`: Unterlagen, an denen etwas bleibt, weil es inzwischen geändert wurde. */
 export async function erkennungZurueck(handle: FileSystemDirectoryHandle, rueck: readonly ErkennungRueck[]): Promise<{ n: number; geaendert: number }> {
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), schon = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])), da = new Set(index.relations.map((r) => r.id)), eintraege = new Set(index.records.map((r) => r.id)), neu: VaultIndex["auditLog"] = []; let n = 0, geaendert = 0;
+    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), schon = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])), neu: VaultIndex["auditLog"] = []; let n = 0, geaendert = 0;
     for (const r of rueck) {
       const d = docs.get(r.id); if (!d || schon.has(r.protokoll)) continue; let anders = false, getan = false;
       const feld = (ist: string | null, vor: string | null, nach: string | null, setzen: (w: string | null) => void) => { if (vor === nach) return; if (ist === nach) { setzen(vor); getan = true; } else anders = true; };
       feld(d.titel || null, r.vor.titel, r.nach.titel, (w) => { if (w) d.titel = w; else delete d.titel; }); feld(d.documentDate || null, r.vor.datum, r.nach.datum, (w) => { d.documentDate = w; }); feld(d.category, r.vor.category, r.nach.category, (w) => { d.category = w!; });
       if (d.notes === r.nach.notes) { if (r.vor.notes !== r.nach.notes) { d.notes = r.vor.notes; getan = true; } }
       else for (const m of ["FaWoGa", "Art", "Dokumentart", "Vorgang"]) feld(notizWert(d.notes, m), notizWert(r.vor.notes, m), notizWert(r.nach.notes, m), (w) => { d.notes = notizSetzen(d.notes, m, w); });
-      for (const b of r.bezuege) if (!da.has(b.id) && [b.fromType === "document" ? null : b.fromId, b.toType === "document" ? null : b.toId].every((x) => !x || eintraege.has(x))) { index.relations.push({ ...b }); da.add(b.id); getan = true; }
+      if (r.bezuege.length) { const b = bezuegeZurueck(index, d.id, r.bezuege); getan ||= b.getan; anders ||= b.fehlt; }
       if (anders) geaendert++; if (!getan) continue;
       d.updatedAt = am; n++; neu.push({ id: crypto.randomUUID(), at: am, action: ERKENNUNG_ZURUECK, recordId: r.id, details: anders ? "Wie vorher, außer was inzwischen geändert wurde." : "Alles wie vorher.", zurueckIds: [r.protokoll] });
     }
