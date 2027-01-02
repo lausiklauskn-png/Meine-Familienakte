@@ -62,8 +62,14 @@ function pmKontoForm(k){
     <select class="feld" name="verfahren" aria-label="Kontoauszug als">${T().bank.VERFAHREN.map(x => `<option value="${x}" ${x === v ? 'selected' : ''}>${VERFAHREN_NAME[x]}</option>`).join('')}</select></div></details>
     <div class="reihe" style="margin:0"><button class="knopf pm-knopf" type="submit" style="flex:1">${k ? 'Speichern' : 'Konto anlegen'}</button>${pm.konten.length ? `<button class="knopf hell" type="button" data-a="pm-konto-zu">Abbrechen</button>` : ''}${k ? `<button class="rund klein geist" type="button" data-a="pm-konto-weg" data-id="${esc(k.id)}" aria-label="Konto herausnehmen" title="Konto herausnehmen">${ic('muell')}</button>` : ''}</div></form>`;
 }
+/* Warum eine Zeile gelb ist (0.9.92), in einem kurzen Wort; der lange Grund des Lesers bleibt im Hintergrund. */
+const pmGrund = x => { const t = String(x.grund || ''); return !x.unsicher ? '' : ` · <b>${x.betragCent == null || /unleserlich|kein Betrag/.test(t) ? 'Betrag prüfen' : /Vorzeichen|Plus nur angenommen/.test(t) ? '+/− prüfen' : /Datum/.test(t) ? 'Tag prüfen' : 'prüfen'}</b>`; };
+/* Zeilen einer Tabelle, deren Betrag sich nicht lesen ließ: bis 0.9.91 fielen sie still weg. */
+const pmOhne = l => { const n = (l || []).filter(x => x.grund === 'kein-betrag').length; return n ? ` <b data-pm-ohne>${n} ${n === 1 ? 'Zeile' : 'Zeilen'} ohne lesbaren Betrag</b>` : ''; };
+/* Passen zwei Lesarten zu den Kontoständen, entscheidet der Mensch, nie die App. */
+const pmSaldoFrage = (l, g) => { const f = l.gelesen?.saldoFrage; return f && f.length > 1 && l.gelesen.text ? `<div class="reihe pm-saldofrage" data-pm-saldofrage><span>Kontostand am Anfang?</span>${f.slice(0, 3).map((x, i) => `<button class="knopf hell klein" data-a="pm-saldo-antwort" data-i="${i}">${g.euro(x.saldoStartCent)}</button>`).join('')}</div>` : ''; };
 function pmLesenAnsicht(k){
-  const l = pm.lesen, g = T().geld;
+  const l = pm.lesen, g = T().geld; if (l.art === 'foto') return pmFotoAnsicht(k);
   if (l.art === 'tabelle' && !l.zeilen) {
     const t = l.tabelle, kopf = t.kopf.length ? t.kopf : (t.beispiele[0] || []).map((_, i) => `Spalte ${i + 1}`), z = t.einstellung.zuordnung;
     const r = T().bank.tabelleLesen(t.eingabe, t.einstellung), u = r.gelesen.umsaetze[0];
@@ -72,17 +78,17 @@ function pmLesenAnsicht(k){
       <div class="reihe pm-wahlen">${wahl('datum', 'Datum')}${wahl('betrag', 'Betrag')}${wahl('soll', 'Soll')}${wahl('haben', 'Haben')}${wahl('sh', 'S/H')}${wahl('text', 'Text')}${wahl('gegen', 'Gegenseite')}${wahl('saldo', 'Saldo')}
       <label class="pm-wahl">Datum als <select class="feld" data-pm-feld="datumsform">${T().bank.DATUMSFORMEN.map(x => `<option ${x === t.einstellung.datumsform ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
       <label class="pm-wahl">Komma <select class="feld" data-pm-feld="dezimal"><option ${t.einstellung.dezimal === ',' ? 'selected' : ''}>,</option><option ${t.einstellung.dezimal === '.' ? 'selected' : ''}>.</option></select></label></div>
-      <p class="lesestand">${u ? `${tagText(u.buchung || u.valuta)} · ${u.richtung === 'einnahme' ? '+' : '−'} ${g.euro(u.betragCent)} · ${esc((u.gegen || u.zweck || '').slice(0, 50))} · ${r.gelesen.umsaetze.length} Umsätze` : 'Keine Umsätze erkannt.'}</p>
+      <p class="lesestand">${u ? `${tagText(u.buchung || u.valuta)} · ${u.richtung === 'einnahme' ? '+' : '−'} ${g.euro(u.betragCent)} · ${esc((u.gegen || u.zweck || '').slice(0, 50))} · ${r.gelesen.umsaetze.length} Umsätze` : 'Keine Umsätze erkannt.'}${pmOhne(r.gelesen.uebersprungen)}</p>
       ${r.fehler.length ? `<p class="rot">${r.fehler.includes('datum-fehlt') ? 'Spalte für das Datum fehlt.' : ''} ${r.fehler.includes('betrag-fehlt') ? 'Spalte für den Betrag fehlt.' : ''}</p>` : ''}
       <div class="reihe" style="margin:0"><button class="knopf pm-knopf" style="flex:1" data-a="pm-tabelle-weiter" ${r.fehler.length || !u ? 'disabled' : ''}>Weiter</button><button class="knopf hell" data-a="pm-lesen-zu">Abbrechen</button></div></div>`;
   }
   const an = l.zeilen.filter(x => x.an).length, p = l.pruef, diff = p?.warnungen.find(w => w.code === 'saldo-differenz');
   return `<div class="karte pm-lesen" data-pm-lesen="${l.art}" style="margin:8px 0"><b>${esc(l.datei.name)}</b> <span class="marke2 m-grau">${l.art === 'pdf' ? 'PDF' : l.art === 'tabelle' ? 'Tabelle' : esc(l.gelesen.format || '')}</span>
-    ${diff ? `<p class="rot" data-pm-saldo="falsch">Saldo geht nicht auf: ${g.euro(Math.abs(diff.differenzCent))} Unterschied.</p>` : p && p.saldoEndeCent != null ? `<p class="lesestand" data-pm-saldo="ok">Saldo stimmt: ${g.euro(p.saldoEndeCent)}</p>` : ''}
+    ${l.art === 'pdf' ? pmSaldoFrage(l, g) : ''}${diff ? `<p class="rot" data-pm-saldo="falsch">Saldo geht nicht auf: ${g.euro(Math.abs(diff.differenzCent))} Unterschied.</p>` : p && p.saldoEndeCent != null ? `<p class="lesestand" data-pm-saldo="ok">Saldo stimmt: ${g.euro(p.saldoEndeCent)}</p>` : ''}
     <div class="liste pm-vorschlag">${l.zeilen.map((x, i) => `<label class="zeile ${x.unsicher ? 'pm-unsicher' : ''}"><input type="checkbox" class="haken" data-pm-zeile="${i}" ${x.an ? 'checked' : ''}><span class="mitte">${l.art === 'pdf'
-      ? `<input class="feld" data-pm-text="${i}" value="${esc(x.textNeu ?? (x.zweck || x.gegen || ''))}" aria-label="Text"><small>${tagText(x.buchung || x.valuta)}</small>`
+      ? `<input class="feld" data-pm-text="${i}" value="${esc(x.textNeu ?? (x.zweck || x.gegen || ''))}" aria-label="Text"><small>${tagText(x.buchung || x.valuta)}${pmGrund(x)}</small>`
       : `<strong>${esc((x.zweck || x.gegen || '').slice(0, 80))}</strong><small>${tagText(x.buchung || x.valuta)}${x.gegen && x.zweck ? ' · ' + esc(x.gegen.slice(0, 40)) : ''}</small>`}</span>${l.art === 'pdf'
-      ? `<input class="feld pm-betrag" data-pm-betrag="${i}" inputmode="decimal" value="${esc(x.betragNeu ?? (x.richtung === 'einnahme' ? '' : '-') + g.euro(x.betragCent).replace(' €', ''))}" aria-label="Betrag">`
+      ? `<input class="feld pm-betrag" data-pm-betrag="${i}" inputmode="decimal" value="${esc(x.betragNeu ?? (x.betragCent == null ? '' : (x.richtung === 'einnahme' ? '' : '-') + g.euro(x.betragCent).replace(/\s?€/, '')))}" aria-label="Betrag">`
       : `<span class="${x.richtung === 'einnahme' ? 'plus' : 'minus'}">${x.richtung === 'einnahme' ? '+' : '−'} ${g.euro(x.betragCent)}</span>`}</label>`).join('')}</div>
     <div class="reihe" style="margin:0"><button class="knopf pm-knopf" style="flex:1" data-a="pm-uebernehmen" ${an ? '' : 'disabled'}>Übernehmen (${an})</button><button class="knopf hell" data-a="pm-lesen-zu">Abbrechen</button></div></div>`;
 }
@@ -95,8 +101,26 @@ function pmBank(){
   return `<div class="reiter pm-konten">${pm.konten.map(x => `<button class="chip ${x.id === k.id ? 'an' : ''}" data-a="pm-konto" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}<button class="chip" data-a="pm-konto-neu">${ic('plus')} Konto</button></div>
    <div class="karte" style="margin:8px 0"><small style="color:var(--muted)">${esc(pmKontoName(k))} ${ibanKurz(k.iban)}${k.karten?.length ? ` Karte ${k.karten.map(x => '…' + x).join(', ')}` : ''}</small><div class="geld" id="pm-kontostand">${T().geld.euro(b?.cent || 0)}</div>
     <button class="rund klein geist" style="float:right;margin-top:-28px" data-a="pm-konto-aendern" aria-label="Konto ändern">${ic('stift')}</button></div>
-   ${pm.lesen ? pmLesenAnsicht(k) : `<label class="knopf pm-knopf voll" for="pm-auszug" data-annehmen="${VERFAHREN_ANNEHMEN[k.verfahren] ? VERFAHREN_ANNEHMEN[k.verfahren] + ',' : ''}.csv,.xml,.sta,.940,.txt,.pdf,.xlsx">${ic('runter')} Kontoauszug einlesen${k.verfahren !== 'hand' ? ' · ' + VERFAHREN_NAME[k.verfahren] : ''}</label>`}`;
+   ${pm.nachr ? pmNachrAnsicht() : pm.lesen ? pmLesenAnsicht(k) : `<label class="knopf pm-knopf voll" for="pm-auszug" data-annehmen="${VERFAHREN_ANNEHMEN[k.verfahren] ? VERFAHREN_ANNEHMEN[k.verfahren] + ',' : ''}.csv,.xml,.sta,.940,.txt,.pdf,.xlsx,image/*">${ic('runter')} Kontoauszug oder Bildschirmfoto${k.verfahren !== 'hand' ? ' · ' + VERFAHREN_NAME[k.verfahren] : ''}</label>${hb.l?.echte.some(b => b.auszug) ? '<button class="knopf hell klein nra-knopf" data-a="pm-nachrechnen">Auszüge nachrechnen</button>' : ''}`}`;
 }
+/* ---------- „Auszüge nachrechnen“ (0.9.92) ----------
+   Klaus 02.01.2027: das Minus hinter der Zahl war nicht erkannt worden, obwohl es sich aus altem und neuem Kontostand ergibt. Schon Eingelesenes wird mit dem heutigen Leser noch einmal gelesen und verglichen.
+   Nur Vorschläge; angehakt nur, wenn der Auszug jetzt genau aufgeht und vorher nicht. */
+function pmNachrAnsicht(){ const r = pm.nachr, g = T().geld, geld = c => `<span class="${c > 0 ? 'plus' : 'minus'}">${c > 0 ? '+' : '−'} ${g.euro(Math.abs(c))}</span>`, kopf = `<div class="nra-kopf"><b>Auszüge nachrechnen</b><button class="rund klein geist" data-a="pm-nachr-zu" aria-label="Schließen">${ic('zu')}</button></div>`;
+  if (r.laeuft) return `<div class="karte pm-nachr" data-nra="laeuft">${kopf}<p class="lesestand">Auszug ${r.i || 1}${r.n ? ` von ${r.n}` : ''} …</p></div>`;
+  const mit = r.auszuege.map((a, i) => ({ a, i })).filter(x => x.a.pruefung.vorschlaege.length), fehlen = r.auszuege.reduce((n, a) => n + a.pruefung.fehlen, 0);
+  return `<div class="karte pm-nachr" data-nra="fertig">${kopf}${mit.length ? `<form data-form="auszuege">${mit.map(({ a, i }) => `<div class="nra-auszug" data-nra-auszug="${i}"><strong>${esc(a.name)}</strong><small class="${a.pruefung.geht ? 'nra-ok' : 'nra-offen'}">${a.pruefung.geht ? `Kontostand geht jetzt auf: ${g.euro(a.saldoEndeCent)}` : 'Kontostand geht nicht auf, bitte mit dem Papier vergleichen'}</small>
+      ${a.pruefung.vorschlaege.map((v, n) => `<label class="ordzeile nachr"><input type="checkbox" class="haken" name="v" value="${i}|${n}" ${a.pruefung.sicher ? 'checked' : ''}><span class="mitte"><strong>${esc(v.titel)}</strong><small>${tagText(v.am)} · ${geld(v.alt)} → <b>${geld(v.neu)}</b></small></span></label>`).join('')}</div>`).join('')}
+      <button class="knopf pm-knopf voll" type="submit">Übernehmen</button></form>` : `<p class="lesestand" data-nra-leer>${r.gelesen ? 'Alle Umsätze stimmen mit den Auszügen überein.' : 'Kein Auszug ließ sich lesen.'}</p>`}
+    ${fehlen ? `<p class="lesestand" data-nra-fehlen>${fehlen} ${fehlen === 1 ? 'Umsatz fehlt' : 'Umsätze fehlen'} noch. Lies den Auszug danach noch einmal ein, Vorhandenes zählt nicht doppelt.</p>` : ''}${r.offen ? `<p class="lesestand" data-nra-offen>${r.offen} ${r.offen === 1 ? 'Auszug ließ' : 'Auszüge ließen'} sich nicht lesen.</p>` : ''}</div>`; }
+async function pmNachrechnen(){ if (pm.nachr?.laeuft) return; const r = pm.nachr = { laeuft:true }, da = () => pm.nachr === r; stadtNeu(); const los = hbArbeit('Kontoauszüge werden nachgerechnet', 'Rechnet nach');
+  try { const e = await T().bank.auszuegePruefen((i, n) => { Object.assign(r, { i, n }); los.stand(`${i} von ${n}`); if (da() && s.offen === 'geld') stadtNeu(); }, () => !da()); if (da()) { pm.nachr = e; if (s.offen === 'geld') stadtNeu(); } } catch (e) { if (da()) { pm.nachr = null; stadtNeu(); } toast(fehlerText(e)); } finally { los.ende(); } }
+document.addEventListener('submit', ev => { const f = ev.target; if (f.dataset.form !== 'auszuege') return; ev.preventDefault(); const wahl = new Map(), r0 = pm.nachr;
+  for (const x of f.querySelectorAll('input[name=v]:checked')) { const [i, n] = x.value.split('|').map(Number), a = r0.auszuege[i], v = a.pruefung.vorschlaege[n]; if (!wahl.has(i)) wahl.set(i, { konto:a.konto, bis:a.bis, saldoEndeCent:a.saldoEndeCent, a, wahl:[] }); wahl.get(i).wahl.push({ id:v.id, alt:v.alt, neu:v.neu, umsatz:a.umsaetze[v.zeile] }); }
+  if (!wahl.size) return toast('Nichts angehakt.'); const gegeben = m => { try { return !!(JSON.parse(localStorage.getItem('fa_pm_gegeben') || '{}') || {})[m]; } catch { return false; } };
+  void hbTun(async () => { const r = await H().auszugBerichtigen([...wahl.values()].map(({ a, ...x }) => ({ ...x, ganz:a.pruefung.geht && !a.pruefung.fehlen && x.wahl.length === a.pruefung.vorschlaege.length }))); pm.nachr = null; return r; },
+    r => { const schon = r.monate.filter(gegeben); return `${r.n} ${r.n === 1 ? 'Umsatz' : 'Umsätze'} berichtigt.${r.fragen ? ` ${r.fragen} bitte noch ansehen.` : ''}${schon.length ? ` Schon übergeben war ${schon.map(m => `${m.slice(5)}/${m.slice(0, 4)}`).join(', ')}: bitte noch einmal übergeben.` : ''}`; },
+    r => r.n ? [{ wort:'Rückgängig', tun:() => hbTun(() => H().auszugZurueck(r.rueck), n => n === r.n ? 'Wie vorher.' : `${n} von ${r.n} wie vorher, der Rest wurde inzwischen geändert.`) }] : []); });
 async function pmKontoSpeichern(f){
   const roh = f.anfang.value.trim(), stand = roh ? H().cent(roh) : null, id = f.dataset.id;
   if (roh && stand === null) return toast('Den Kontostand bitte als Betrag, z. B. 1.250,00 oder -80,00.');
@@ -111,7 +135,24 @@ async function pmAuszugWahl(datei){
     pm.lesen = { datei, ...r, zeilen: r.gelesen ? r.gelesen.umsaetze.map(u => ({ ...u, an:true })) : null }; stadtNeu();
   } catch (e) { toast(fehlerText(e)); } finally { los.ende(); }
 }
+/* Bildschirmfotos der Bank-App (0.9.92): ein Vorschlag je Umsatz, nichts zählt ohne „Übernehmen“. Die Fotos selbst kommen nicht in die Akte. */
+async function pmFotosWahl(l){
+  const k = pm.konten.find(x => x.id === pm.konto) || pm.konten[0]; if (!k) return; const los = hbArbeit('Bildschirmfotos werden gelesen', 'Liest');
+  try { const r = await T().bank.fotosLesen(l, (i, n) => los.stand(n > 1 ? `${i} von ${n}` : 'Liest')); if (!r.zeilen.length) { pm.lesen = null; stadtNeu(); return toast('Auf diesen Bildern wurden keine Umsätze erkannt.'); }
+    pm.lesen = { art:'foto', konto:k.id, datei:{ name:l.length === 1 ? 'Bildschirmfoto' : `${l.length} Bildschirmfotos` }, leer:r.leer, zeilen:r.zeilen.map(z => ({ ...z, an:!z.aus })) }; stadtNeu();
+  } catch (e) { toast(fehlerText(e)); } finally { los.ende(); }
+}
+const PM_GRUND = { vorzeichen:'rein oder raus?', tag:'Tag?', betrag:'Betrag?', name:'Name?', doppelt:'auf zwei Bildern', offen:'noch nicht gebucht' };
+function pmFotoAnsicht(k){ const l = pm.lesen, g = T().geld, an = l.zeilen.filter(x => x.an).length, gelb = l.zeilen.filter(x => x.unsicher).length;
+  return `<div class="karte pm-lesen" data-pm-lesen="foto" style="margin:8px 0"><b>${esc(l.datei.name)}</b> ${infoI('Gelesen wird auf deinem Gerät. Gelb ist nicht sicher gelesen, bitte ansehen. Ein Tipp auf + oder − tauscht rein und raus. Übernommen wird nur, was angehakt ist. Kommt später der Kontoauszug, zählt nichts doppelt.', 'foto')}${gelb ? ` <span class="marke2 m-arbeit">${gelb} prüfen</span>` : ''}${l.leer ? ` <small>${l.leer === 1 ? 'Ein Bild war' : `${l.leer} Bilder waren`} nicht zu lesen.</small>` : ''}
+    <div class="liste pm-vorschlag">${l.zeilen.map((x, i) => `<div class="zeile pm-foto ${x.unsicher ? 'pm-unsicher' : ''}"><input type="checkbox" class="haken" data-pm-zeile="${i}" ${x.an ? 'checked' : ''} aria-label="Übernehmen"><span class="mitte"><input class="feld" data-pm-text="${i}" value="${esc(x.textNeu ?? x.titel)}" aria-label="Name"><small>${!x.am || x.gruende.includes('tag') ? `<input type="date" class="feld" data-pm-tag="${i}" value="${esc(x.am)}" aria-label="Tag">` : tagText(x.am)}${x.gruende.length ? ` <b>${x.gruende.map(y => PM_GRUND[y]).join(' · ')}</b>` : x.zusatz ? ` · ${esc(x.zusatz.slice(0, 40))}` : ''}</small></span>
+      <button type="button" class="knopf hell pm-vz ${(x.rein ?? x.cent > 0) ? 'plus' : 'minus'}" data-a="pm-vz" data-i="${i}" aria-label="${(x.rein ?? x.cent > 0) ? 'Geld rein' : 'Geld raus'}, tauschen">${(x.rein ?? x.cent > 0) ? '+' : '−'}</button><input class="feld pm-betrag" data-pm-betrag="${i}" inputmode="decimal" value="${esc(x.betragNeu ?? (x.cent === null ? '' : g.euro(Math.abs(x.cent)).replace(/\s?€/, '')))}" aria-label="Betrag"></div>`).join('')}</div>
+    <div class="reihe" style="margin:0"><button class="knopf pm-knopf" style="flex:1" data-a="pm-uebernehmen" ${an ? '' : 'disabled'}>Übernehmen (${an})</button><button class="knopf hell" data-a="pm-lesen-zu">Abbrechen</button></div></div>`; }
+async function pmFotosUebernehmen(){ const l = pm.lesen, zeilen = []; for (const [i, x] of l.zeilen.entries()) { if (!x.an) continue; const c = x.betragNeu !== undefined ? H().cent(x.betragNeu) : x.cent === null ? null : Math.abs(x.cent), zeig = was => { document.querySelector(`[data-pm-${was}="${i}"]`)?.focus(); }; if (!(c > 0)) { zeig('betrag'); return toast(`„${x.textNeu ?? x.titel}“: bitte den Betrag eintragen.`); } if (!x.am) { zeig('tag'); return toast(`„${x.textNeu ?? x.titel}“: an welchem Tag?`); } if (x.am > H().heute()) { zeig('tag'); return toast('Der Tag liegt in der Zukunft.'); }
+    zeilen.push({ am:x.am, cent:(x.rein ?? x.cent > 0) ? c : -c, titel:(x.textNeu ?? x.titel).trim(), gelesen:x.titel }); }
+  await hbTun(() => H().fotosUebernehmen(l.konto, zeilen), r => { pm.lesen = null; return `${r.neu.length ? `${hbZahlWort(r.neu.length, 'Umsatz', 'Umsätze')} übernommen` : 'Nichts Neues'}${r.schon + r.gehoert ? `, ${r.schon + r.gehoert} ${r.schon + r.gehoert === 1 ? 'war' : 'waren'} schon da` : ''}.${r.fragen ? ` ${r.fragen === 1 ? 'Einer braucht' : `${r.fragen} brauchen`} noch eine Antwort.` : ''}`; }, r => r.neu.length ? [hbRueck(r.neu)] : []); }
 async function pmUebernehmen(){
+  if (pm.lesen?.art === 'foto') return pmFotosUebernehmen();
   const k = pm.konten.find(x => x.id === pm.konto), l = pm.lesen; if (!k || !l) return;
   const g = T().geld, zeilen = [];
   for (const [i, x] of l.zeilen.entries()) {
@@ -124,13 +165,14 @@ async function pmUebernehmen(){
   }
   const los = arbeitet('Speichert'); try { const r = await H().uebernehmen(k, l.datei, zeilen, { einstellung: l.art === 'tabelle' ? l.tabelle.einstellung : undefined, saldoEndeCent: l.pruef?.saldoEndeCent ?? null, saldoStimmt: zeilen.length === l.zeilen.length && !l.pruef?.warnungen.some(w => w.code === 'saldo-differenz') });
     pm.lesen = null; await pmLaden(); if (r.auszug) echtLaden();
-    toast(`${r.neu} ${r.neu === 1 ? 'Umsatz' : 'Umsätze'} übernommen${r.schon ? `, ${r.schon} waren schon da` : ''}${r.bestaetigt ? `, ${r.bestaetigt} davon ${r.bestaetigt === 1 ? 'gehört' : 'gehören'} zu vorhandenen Buchungen` : ''}.${r.drin ? ` ${r.drin === 1 ? 'Einer' : r.drin} vom Tag deines Stands ${r.drin === 1 ? 'steckt' : 'stecken'} schon darin.` : ''}`); } catch (e) { toast(fehlerText(e)); } finally { los(); }
+    toast(`${r.neu} ${r.neu === 1 ? 'Umsatz' : 'Umsätze'} übernommen${r.schon ? `, ${r.schon} ${r.schon === 1 ? 'war' : 'waren'} schon da` : ''}${r.bestaetigt ? `, ${r.bestaetigt} davon ${r.bestaetigt === 1 ? 'gehört' : 'gehören'} zu vorhandenen Buchungen` : ''}.${r.drin ? ` ${r.drin === 1 ? 'Einer' : r.drin} vom Tag deines Stands ${r.drin === 1 ? 'steckt' : 'stecken'} schon darin.` : ''}${r.anders ? ` ${r.anders === 1 ? 'Einer steht' : `${r.anders} stehen`} hier anders als auf dem Auszug: bitte „Auszüge nachrechnen“.` : ''}`); } catch (e) { toast(fehlerText(e)); } finally { los(); }
 }
 document.addEventListener('click', ev => { const l = ev.target.closest && ev.target.closest('label[data-annehmen]'); if (l) $('pm-auszug').accept = l.dataset.annehmen; }, true);
 document.addEventListener('change', ev => { const t = ev.target;
-  if (t.id === 'pm-auszug' && t.files[0]) { const f = t.files[0]; t.value = ''; pmAuszugWahl(f); }
+  if (t.id === 'pm-auszug' && t.files[0]) { const l = [...t.files], bilder = l.filter(f => /^image\//.test(f.type)); t.value = ''; if (bilder.length === l.length) pmFotosWahl(l); else if (l.length > 1) toast('Bitte einen Kontoauszug nach dem anderen. Bildschirmfotos gehen mehrere auf einmal.'); else pmAuszugWahl(l[0]); }
   if (t.dataset.pmFeld && pm.lesen?.tabelle) { const e = pm.lesen.tabelle.einstellung; if (['datumsform', 'dezimal'].includes(t.dataset.pmFeld)) e[t.dataset.pmFeld] = t.value; else e.zuordnung[t.dataset.pmFeld] = +t.value; stadtNeu(); }
   if ((t.dataset.pmText || t.dataset.pmBetrag) && pm.lesen?.zeilen) pmZeileMerken(t);
+  if (t.dataset.pmTag && pm.lesen?.zeilen) { const x = pm.lesen.zeilen[+t.dataset.pmTag]; x.am = t.value; }
   if (t.dataset.pmZeile && pm.lesen?.zeilen) { pm.lesen.zeilen[+t.dataset.pmZeile].an = t.checked; const k = document.querySelector('[data-a="pm-uebernehmen"]'); if (k) { const n = pm.lesen.zeilen.filter(x => x.an).length; k.textContent = `Übernehmen (${n})`; k.disabled = !n; } }
 });
 /* Auszug aus einem PDF: was der Nutzer an einer Zeile berichtigt, steht gleich in pm.lesen (0.9.58) – sonst war es beim nächsten Zeichnen weg. */
@@ -150,7 +192,9 @@ Object.assign(A, {
    try { await T().bank.kontoEntfernen(k.id); pm.konto = null; pm.kontoNeu = false; pm.lesen = null; await pmLaden(); toast('Konto herausgenommen.'); } catch (err) { toast(fehlerText(err)); } },
  'pm-lesen-zu': () => { pm.lesen = null; stadtNeu(); },
  'pm-tabelle-weiter': () => { const l = pm.lesen, r = T().bank.tabelleLesen(l.tabelle.eingabe, l.tabelle.einstellung); l.gelesen = r.gelesen; l.pruef = r.pruef; l.zeilen = r.gelesen.umsaetze.map(u => ({ ...u, an:true })); stadtNeu(); },
- 'pm-uebernehmen': () => pmUebernehmen(),
+ 'pm-vz': e => { const x = pm.lesen.zeilen[+e.dataset.i]; x.rein = !(x.rein ?? x.cent > 0); const y = document.querySelector('.pm-vorschlag')?.scrollTop || 0; stadtNeu(); const n = document.querySelector('.pm-vorschlag'); if (n) n.scrollTop = y; },
+ 'pm-uebernehmen': () => pmUebernehmen(), 'pm-nachrechnen': () => pmNachrechnen(), 'pm-nachr-zu': () => { pm.nachr = null; stadtNeu(); },
+ 'pm-saldo-antwort': b => { const l = pm.lesen, f = l?.gelesen?.saldoFrage?.[+b.dataset.i]; if (!f) return; const r = T().bank.auszugAntwort(l.gelesen.text, { startCent:f.saldoStartCent, endeCent:f.saldoEndeCent }); Object.assign(l, r, { zeilen:r.gelesen.umsaetze.map((u, i) => ({ ...u, an:l.zeilen[i]?.an ?? true })) }); stadtNeu(); },
  'pm-tabelle': () => {
    const zeilen = H().csv(hb.l, pm.monat); geben(new Blob(['\ufeff' + zeilen], {type:'text/csv'}), `portemonnaie-${pm.monat}.csv`).catch(err => toast(fehlerText(err))); },
 });

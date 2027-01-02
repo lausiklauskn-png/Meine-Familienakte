@@ -1,0 +1,52 @@
+{
+  "version": "2.28.169",
+  "source": "0e04d216e344baf3d19526571a226c48f38433b5",
+  "recordedUtc": "2027-01-02T17:05:00Z",
+  "freigabe": "Dauerregel Klaus vom 29.12.2026: was fertig und grün ist, wird ohne Nachfrage veröffentlicht. Unabhängig gelesen, zusammengeführt und veröffentlicht von der Hauptsitzung HS-WPP 2; Nachweis von der Bausitzung eingetragen (Läufe, Größen und Digests gegen GitHub gegengeprüft).",
+  "inhalt": "#513: „Vorgänge“ mit Mehrfachauswahl und Rückgängig, Abstand des Auto-Backups wählbar (ab Werk alle 3 Tage), Abrechnungsmonat statt Eintritt, Bankbriefe sind keine Gehaltsabrechnung, Liste „Erkennung nachprüfen“, Familientermine je Termin, endgültig gelöschte Termine ohne Titel und Tag, Taskleiste am Monitor, Video-Baustein Fassung 3, Workflow PDF 1.2.28, eingebauter Datei-Organizer 0.4.69.",
+  "releases": [
+    {
+      "tag": "android-v2.28.169",
+      "run": 53325470213,
+      "ergebnis": "success",
+      "updateServer": "nach Angabe der veröffentlichenden Sitzung auch auf dem Update-Server"
+    },
+    {
+      "tag": "windows-v2.28.169",
+      "run": 53325472550,
+      "ergebnis": "success"
+    },
+    {
+      "tag": "v2.28.169",
+      "run": 53328839095,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz"
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-Einzeldatei-2.28.169.html",
+      "bytes": 8914151,
+      "sha256": "5ecde9ee25ea030ff073bc613fff9624dc210a77819400cd9258c832a6c9392c",
+      "quelle": "GitHub-Digest des Release-Assets; Android und Windows nach Angabe von HS-WPP 2 nachgerechnet"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.169-x64-setup.exe",
+      "bytes": 118964955,
+      "sha256": "eb1c36396731e73a9b8fcba7408907f7059bcc97b718f2da78d1c705c8cf4c8f",
+      "quelle": "GitHub-Digest des Release-Assets; Android und Windows nach Angabe von HS-WPP 2 nachgerechnet"
+    },
+    {
+      "name": "Familienakte-android-v2.28.169.apk",
+      "bytes": 128725638,
+      "sha256": "57161e700cbb945ebfb5845ee7dcadeac55dd854251b3747e7493398673bb521",
+      "quelle": "GitHub-Digest des Release-Assets; Android und Windows nach Angabe von HS-WPP 2 nachgerechnet"
+    }
+  ],
+  "geraet": "am Gerät noch nicht geprüft; keine echten Konten, kein echter Server.",
+  "vorgemerkt": [
+    "2.28.170: „Nur Familienakte“ beim Verbinden, Termin-Hinweis bei Überschneidung mit der Familiengruppe, Kontoauszüge mit Minus hinter der Zahl",
+    "Ein Klick im Sprungweg hing einmal 30 Sekunden in der CI; Ursache offen"
+  ],
+  "hinweis": "Nicht erneut ausgeben; nächste 2.28.170."
+}

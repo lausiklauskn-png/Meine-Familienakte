@@ -4,6 +4,7 @@
 // Die Texterkennung ist Tesseract aus dem Klon der Familienakte (klone/familienakte/public/apps/workflow-pdf/vendor/tesseract,
 // unverändert, deutsches Sprachpaket) mit denselben Einstellungen wie dort (app/wfpdf-kern.ts); dessen Lader selbst hängt an den
 // Pfaden der Familienakte und kann hier nicht benutzt werden.
+import { auszugZeilen, type AuszugWort } from "./haushalt/auszug-zeilen.ts";
 import { merkOeffnen, merkZugriff } from "./merk-db.ts";
 import { loadPdfJs } from "./pdf-ersatz.ts";
 import { bonSeite, geputzt, geradeZiehen, kopie, ohneRand, randWeiss } from "./bon-bild.ts";
@@ -162,6 +163,19 @@ export async function pdfZeilen(datei: File, seiten = 3): Promise<string> {
     return aus.join("\n");
   } finally { await pdf.destroy(); }
 }
+/** Kontoauszug mit Zeilen, Spalten und Zeichen (0.9.92): Textebene, sonst Texterkennung, auch als Foto. Anders als `woerterLesen` bleibt ein einzelner Strich erhalten: hinter dem Betrag ist er das Minus. */
+export async function auszugText(datei: File, schritt?: (seite: number, von: number) => void): Promise<string> {
+  const aus: string[] = [], dazu = (w: AuszugWort[]) => { const z = auszugZeilen(w); if (z.text) aus.push(z.text); };
+  const erkannt = async (c: HTMLCanvasElement) => { const r = await mitFrist(c, "deu", {}, { blocks: true, text: false }), w: AuszugWort[] = [];
+    for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) for (const x of li.words || []) { const t = String(x.text || "").trim(); if (t) w.push({ t, x: x.bbox.x0, y: (x.bbox.y0 + x.bbox.y1) / 2, b: x.bbox.x1 - x.bbox.x0, h: x.bbox.y1 - x.bbox.y0 }); } c.width = c.height = 0; return w; };
+  if (istBild(datei)) { dazu(await erkannt(await bildLeinwand(datei))); return aus.join("\n"); } if (!istPdf(datei)) return "";
+  const lib = await loadPdfJs(), pdf = await lib.getDocument({ data: new Uint8Array(await datei.arrayBuffer()) }).promise as Pdf;
+  try { const von = Math.min(pdf.numPages, OCR_SEITEN);
+    for (let n = 1; n <= von; n++) { schritt?.(n, von); const seite = await pdf.getPage(n), items = (await seite.getTextContent()).items;
+      if (await brauchtErkennung(seite, zeileFuegen(items))) { const c = await seiteMalen(seite, KANTE); if (!istLeer(c)) dazu(await erkannt(c)); continue; }
+      dazu(items.flatMap((i) => { const m = i.transform; if (!i.str?.trim() || !m) return []; const l = Math.hypot(m[0], m[1]) || 1, ux = m[0] / l, uy = m[1] / l, h = Math.hypot(m[2], m[3]) || 1; return [{ t: i.str.trim(), x: m[4] * ux + m[5] * uy, y: -(m[5] * ux - m[4] * uy) - h * 0.35, b: i.width || h * 0.5 * i.str.length, h }]; })); }
+    return aus.join("\n"); } finally { await pdf.destroy(); }
+}
 export type LageWort = { t: string; x: number; y: number; b: number; h: number };
 async function seiteMalen(seite: Seite, kante: number) {
   const grund = seite.getViewport({ scale: 1 }), viewport = seite.getViewport({ scale: kante / Math.max(grund.width, grund.height) }), c = document.createElement("canvas"); c.width = Math.round(viewport.width); c.height = Math.round(viewport.height);
@@ -179,6 +193,20 @@ export async function seitenWorte(datei: File, schritt?: (seite: number, von: nu
         for (const w of t.matchAll(/\S+/g)) worte.push({ t: w[0], x: x + w.index! * je, y, b: w[0].length * je, h }); }
       const links = Math.min(0, ...worte.map((w) => w.x)); aus.push({ breite: Math.max(seite.getViewport({ scale: 1 }).width, ...worte.map((w) => w.x + w.b - links)), worte }); }
     return aus; } finally { await pdf.destroy(); }
+}
+/** Ein Bildschirmfoto (0.9.92): groß genug gezeichnet, dunkle Ansichten umgekehrt, auch hellgraue Schrift schwarz. Nicht geputzt wie ein Blatt Papier. Ein „-“ für sich allein bleibt dabei: es ist das Vorzeichen. */
+export async function schirmWorte(datei: File): Promise<{ breite: number; worte: LageWort[]; /** die rechte Spalte noch einmal, größer: ein verlorenes Komma oder Minus fällt so auf */ rechts: LageWort[] }> {
+  const bild = await createImageBitmap(datei), f = Math.min(3, Math.max(1, 1700 / bild.width), 9000 / bild.height), c = document.createElement("canvas"); c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
+  const t = c.getContext("2d", { willReadFrequently: true })!; t.imageSmoothingQuality = "high"; t.drawImage(bild, 0, 0, c.width, c.height); bild.close();
+  const d = t.getImageData(0, 0, c.width, c.height), p = d.data, grau = new Uint8Array(c.width * c.height); for (let i = 0; i < grau.length; i++) grau[i] = (p[i * 4] * 299 + p[i * 4 + 1] * 587 + p[i * 4 + 2] * 114) / 1000;
+  // Je Streifen für sich: eine App kann oben dunkel und darunter hell sein. Der häufigste Ton ist der Grund, alles andere wird dunkel
+  const H = Math.max(40, Math.round(c.width / 24)); for (let y0 = 0; y0 < c.height; y0 += H) { const y1 = Math.min(c.height, y0 + H), z = new Uint32Array(32); for (let i = y0 * c.width; i < y1 * c.width; i++) z[grau[i] >> 3]++; const grund = z.indexOf(Math.max(...z)) * 8 + 4;
+    for (let i = y0 * c.width; i < y1 * c.width; i++) { const v = 255 - Math.min(255, Math.max(0, Math.abs(grau[i] - grund) - 14) * (grund < 110 ? 2 : 2.2)); p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v; p[i * 4 + 3] = 255; } }
+  t.putImageData(d, 0, 0); const breite = c.width, ab = Math.round(breite * 0.6), g = Math.min(1.5, 9000 / c.height), k = document.createElement("canvas"); k.width = Math.round((breite - ab) * g); k.height = Math.round(c.height * g); const kt = k.getContext("2d")!; kt.imageSmoothingQuality = "high"; kt.drawImage(c, ab, 0, breite - ab, c.height, 0, 0, k.width, k.height);
+  const lies = async (von: HTMLCanvasElement, f2: number, dx: number) => { const r = await mitFrist(von, "deu", {}, { blocks: true, text: false }), worte: LageWort[] = [];
+    for (const bl of r.data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) for (const w of li.words || []) { const s = String(w.text || "").trim(); if (!s || (!/^[+\-−–€]+$/.test(s) && (!/[\p{L}\p{N}]/u.test(s) || (w.confidence != null && w.confidence < 20)))) continue; worte.push({ t: s, x: w.bbox.x0 / f2 + dx, y: w.bbox.y0 / f2, b: (w.bbox.x1 - w.bbox.x0) / f2, h: (w.bbox.y1 - w.bbox.y0) / f2 }); }
+    von.width = von.height = 0; return worte; };
+  const worte = await lies(c, 1, 0), rechts = (globalThis as { __schirmEinmalAlt?: boolean }).__schirmEinmalAlt /* nur Gegenprobe */ ? [] : await lies(k, g, ab).catch(() => []); return { breite, worte, rechts };
 }
 const BON_SEITEN = 3, BON_KANTE = 4000;
 /** Ein Bon als Foto oder Scan: gerade gezogen und geputzt gelesen (src/bon-bild.ts). Mehrere Lesungen derselben Seite, wenn die erste nicht aufging; bei mehreren Seiten eine Lesung aus allen. */

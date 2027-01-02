@@ -13,7 +13,7 @@
 // Schema-Validierung; exotische Bank-Dialekte können abweichen. Der Zahlungsabgleich
 // (Matching auf offene Posten) folgt separat.
 
-import { parseEuroToCents } from './money.js';
+import { dezimalZuCents } from './money.js';
 import { istAuszugText, leseAuszugText } from './auszugText.js';
 import { vorschauAn } from './vorschau.js';
 
@@ -47,7 +47,7 @@ function gegenName(roh) {
 function mt940SaldoCent(rest) {
   const m = String(rest || '').match(/^(C|D)\d{6}[A-Z]{3}([\d.,]+)/);
   if (!m) return null;
-  const betrag = parseEuroToCents(m[2]);
+  const betrag = dezimalZuCents(m[2]);
   if (betrag == null) return null;
   return m[1] === 'D' ? -betrag : betrag;
 }
@@ -87,7 +87,7 @@ export function parseMT940(text) {
           const einnahme = mark === 'C' || mark === 'RD'; // C = Gutschrift; RD = Storno einer Lastschrift
           umsaetze.push({
             valuta: jahrDatum(valuta),
-            betragCent: parseEuroToCents(betrag),
+            betragCent: dezimalZuCents(betrag),
             richtung: einnahme ? 'einnahme' : 'ausgabe',
             zweck: '',
             gegen: '',
@@ -163,7 +163,7 @@ export function erkenneBankformat(text) {
 
 // CAMT-Saldo: signierte Cent aus einem <Bal>-Block (CdtDbtInd CRDT/DBIT).
 function camtSaldoCent(bal) {
-  const betrag = parseEuroToCents(camtText(bal, 'Amt'));
+  const betrag = dezimalZuCents(camtText(bal, 'Amt'));
   if (betrag == null) return null;
   return camtText(bal, 'CdtDbtInd').toUpperCase() === 'DBIT' ? -betrag : betrag;
 }
@@ -205,7 +205,7 @@ export function parseCAMT(xml) {
       || camtText(camtBlock(parteien, 'Cdtr'), 'Nm') || camtText(camtBlock(parteien, 'Dbtr'), 'Nm');
     umsaetze.push({
       valuta: (valuta || '').slice(0, 10),
-      betragCent: parseEuroToCents(camtText(ntry, 'Amt')),
+      betragCent: dezimalZuCents(camtText(ntry, 'Amt')),
       richtung: einnahme ? 'einnahme' : 'ausgabe',
       zweck,
       gegen: gegen || '',

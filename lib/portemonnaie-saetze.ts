@@ -8,6 +8,9 @@ export const istPortemonnaieSatz = (r: { recordType: string; data: unknown }) =>
   return !!d && (r.recordType === "payment" ? !!d.portemonnaie || d.bank === true : r.recordType === "object" && (!!d.bankkonto || !!d.haushaltsbuch)); };
 export const istHaushaltsbuch = (r: { recordType: string; status: string; data: unknown }) => r.recordType === "object" && r.status !== "archiviert" && !!(r.data as { haushaltsbuch?: unknown } | null)?.haushaltsbuch;
 
+/** Unterlagen von einem Gerät ohne gemeinsames Portemonnaie (2.28.170): hier nur ablegen, nie fragen, nie zählen. Der Kern fragt nach sieben Tagen bei allem, was „dort“ heißt; jeder andere Vermerk gilt ihm als erledigt. Von Hand wählen geht weiter. */
+export const bonsFremd = <R extends { recordType: string; status: string; data?: unknown }>(records: R[], ids: string[]): R[] => !ids.length || (globalThis as { __bonFremdAlt?: boolean }).__bonFremdAlt /* nur Gegenprobe */ ? records : records.map((r) => istHaushaltsbuch(r as never) ? { ...r, data: { ...(r.data as object), gesehen: { ...Object.fromEntries(ids.map((id) => [id, "fremd"])), ...tafel((r.data as { gesehen?: unknown }).gesehen) } } } : r);
+
 /** Was die übrige Akte zu sehen bekommt. Die Unterlagen (Bons, Kontoauszüge) bleiben ganz normal in der Bibliothek. */
 export function ohnePortemonnaie(records: FamilyRecordUnion[], relations: FamilyRelation[]): { records: FamilyRecordUnion[]; relations: FamilyRelation[]; haushaltsbuch: boolean } {
   const weg = new Set(records.filter(istPortemonnaieSatz).map((r) => r.id)); if (!weg.size) return { records, relations, haushaltsbuch: false };

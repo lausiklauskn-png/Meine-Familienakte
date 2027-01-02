@@ -11,7 +11,10 @@ const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? proces
 const sha = (b) => createHash("sha256").update(b).digest("hex"), wo = (d) => /^(?:public|android|tests)\//.test(d) ? path.join(root, d) : path.join(ziel, d);
 /** Die Oberfläche wird aus Stücken von app.js und haushalt.js zusammengesetzt: nennt ein Stück etwas, das nicht mitkam, merkt es sonst erst der Nutzer (serverDa, 2.28.164). */
 async function namenFehlen() { const { ESLint } = await import("eslint"), globals = (await import("globals")).default, e = new ESLint({ cwd: root, overrideConfigFile: true, allowInlineConfig: false, overrideConfig: [{ files: ["**/*.js"], languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.browser }, rules: { "no-undef": "error" } }] });
-  const l = (await e.lintText(readFileSync(path.join(ziel, "oberflaeche.js"), "utf8"), { filePath: "pm-oberflaeche.js" })).flatMap((x) => x.messages); for (const m of l) console.log(`🔴 portemonnaie/oberflaeche.js:${m.line} ${m.message}`); return l.length; }
+  const l = (await e.lintText(readFileSync(path.join(ziel, "oberflaeche.js"), "utf8"), { filePath: "pm-oberflaeche.js" })).flatMap((x) => x.messages); for (const m of l) console.log(`🔴 portemonnaie/oberflaeche.js:${m.line} ${m.message}`);
+  // Auch src/bank.ts ist ein Ausschnitt, und `@ts-nocheck` verschweigt dort fehlende Importe (auszugVergleichen, pdfZeilen, 2.28.170: aufgefallen wäre es erst beim Einlesen eines Auszugs)
+  const ts = (await import("typescript-eslint")).default, typen = Object.fromEntries(["Awaited", "ReturnType", "Parameters", "Record", "Partial", "Pick", "Omit", "Exclude", "NonNullable", "Readonly", "ArrayLike"].map((x) => [x, "readonly"])), b = new ESLint({ cwd: root, overrideConfigFile: true, allowInlineConfig: false, overrideConfig: [{ files: ["**/*.ts"], languageOptions: { parser: ts.parser, globals: { ...globals.browser, ...typen } }, rules: { "no-undef": "error" } }] });
+  const k = (await b.lintText(readFileSync(path.join(ziel, "src/bank.ts"), "utf8"), { filePath: "pm-bank.ts" })).flatMap((x) => x.messages); for (const m of k) console.log(`🔴 portemonnaie/src/bank.ts:${m.line} ${m.message}`); return l.length + k.length; }
 if (process.argv.includes("--pruefen")) {
   const pin = JSON.parse(readFileSync(pinDatei, "utf8")); let rot = 0, gut = 0;
   for (const [d, s] of Object.entries(pin.dateien)) { const ist = existsSync(wo(d)) ? sha(readFileSync(wo(d))) : "fehlt"; if (ist === s) gut++; else { rot++; console.log(`🔴 portemonnaie: ${d} weicht ab: ${ist} statt ${s}`); } }
@@ -53,7 +56,9 @@ const ts = (p) => legen(p, `// @ts-nocheck – ${HINWEIS(p, ERSETZEN[p] ? "bis a
 for (const p of git("ls-tree", "--name-only", commit, "src/haushalt/").toString().trim().split("\n")) ts(p);
 for (const p of ["src/haushalt.ts", "src/rettung.ts", "src/bon-bild.ts", "src/monat-geben.ts", "src/abgleich.ts", "src/einkaufsliste.ts", "src/text-lesen.ts", "src/pdf-ersatz.ts", "src/merk-db.ts", "src/nachsehen.ts"]) ts(p);
 for (const k of ["bookledger", "rezeptbuch"]) for (const d of JSON.parse(text(`klone/${k}.herkunft.json`)).auswahl) legen(`klone/${k}/${d}`, lies(`klone/${k}/${d}`));
-legen("haushalt.css", lies("haushalt.css")); legen("bon-pruefen.css", lies("bon-pruefen.css"));
+legen("haushalt.css", lies("haushalt.css"));
+// In der Quelle stehen diese Regeln in app.css: „Auszüge nachrechnen“, Vorschlag und Umsätze von Bildschirmfotos am schmalen Handy
+{ const c = text("app.css"); legen("auszug.css", `/* ${HINWEIS("app.css", "Ausschnitt, Wortlaut gleich")} */\n${zeile(c, ".nra-knopf{", "app.css Auszüge")}${zeile(c, ".pm-foto{align-items", "app.css Bildschirmfotos")}`); } legen("bon-pruefen.css", lies("bon-pruefen.css"));
 for (const d of ["jsQR.js", "LICENSE"]) legen(`public/vendor/jsqr/${d}`, lies(`vendor/jsqr/${d}`));
 legen("public/vendor/ocr-schrift/native-ocr-schrift.js", lies("vendor/dokument/native-ocr-schrift.js"));
 
@@ -70,10 +75,9 @@ for (const d of ["briefkasten.mjs", "freischalten.mjs", "server.mjs", "HERKUNFT.
 // Konten und Kontoauszug: in der Quelle ein Stück von src/tresor.ts
 { const t = text("src/tresor.ts"), imp = (n) => zeile(t, `import { ${n}`, "tresor.ts Importe");
   legen("src/bank.ts", `// @ts-nocheck – ${HINWEIS("src/tresor.ts", "Ausschnitt geld und bank")}
-import { akteFuerAbgleich, akteNachAbgleichSchreiben, browserVault, createLocalFamilyRecord, createLocalFamilyRelation, readLocalVaultData, saveLocalDocument } from "../klone/familienakte/app/local-vault.ts";
+import { akteFuerAbgleich, akteNachAbgleichSchreiben, browserVault, createLocalFamilyRecord, createLocalFamilyRelation, readLocalDocumentFile, readLocalVaultData, saveLocalDocument } from "../klone/familienakte/app/local-vault.ts";
 import { registerErneut } from "../anschluss.ts";
-import { istPdf, textLesen } from "./text-lesen.ts";
-${imp("parseEuroToCents")}${imp("parseBankauszug")}${imp("leseAuszugText")}${imp("errateCsv")}${imp("xlsxZeilen")}${zeile(t, "type Stand = Awaited<", "tresor.ts Stand")}${zeile(t, "const lebt = (r:", "tresor.ts lebt")}
+${imp("auszugVergleichen")}${imp("auszugText")}${imp("aufnahmeTag")}${imp("parseEuroToCents")}${imp("parseBankauszug")}${imp("leseAuszugText")}${imp("errateCsv")}${imp("xlsxZeilen")}${zeile(t, "type Stand = Awaited<", "tresor.ts Stand")}${zeile(t, "const lebt = (r:", "tresor.ts lebt")}
 ${ausschnitt(t, "type Posten = { id: string; titel", "\n};\n// ", "tresor.ts geld").trimEnd()}
 };
 // ${ausschnitt(t, "Bank im Portemonnaie (0.8.0", "\n};\n", "tresor.ts bank")}
@@ -82,7 +86,7 @@ export { bank, geld };
 `); }
 
 // Oberfläche: haushalt.js und die Teile aus app.js, in einer Funktion. Was dort Fenster und Seite sind, reicht die Familienakte herein (app/portemonnaie-seite.tsx).
-{ const a = text("app.js"), kopf = ausschnitt(a, "/* Portemonnaie, echt (0.7.0)", "function sortierer(){", "app.js Portemonnaie"), tun = ersetzen(ausschnitt(a, " 'pm-monat': e =>", " 'bon-start':", "app.js Knöpfe"), [["'pa_pm_fach'", "'fa_pm_fach'"]], "app.js Knöpfe"), tipp = ausschnitt(a, "const tippKey = f =>", "/* Angefangenes bleibt", "app.js Tipp-Brücke");
+{ const a = text("app.js"), kopf = ersetzen(ausschnitt(a, "/* Portemonnaie, echt (0.7.0)", "function sortierer(){", "app.js Portemonnaie"), [["'pa_pm_gegeben'", "'fa_pm_gegeben'"]], "app.js Portemonnaie"), tun = ersetzen(ausschnitt(a, " 'pm-monat': e =>", " 'bon-start':", "app.js Knöpfe"), [["'pa_pm_fach'", "'fa_pm_fach'"]], "app.js Knöpfe"), tipp = ausschnitt(a, "const tippKey = f =>", "/* Angefangenes bleibt", "app.js Tipp-Brücke");
   legen("oberflaeche.js", `// @ts-nocheck
 /* eslint-disable */
 // ${HINWEIS("app.js und haushalt.js", "zusammengesetzt, Wortlaut bis auf die benannten Ersetzungen gleich")}
