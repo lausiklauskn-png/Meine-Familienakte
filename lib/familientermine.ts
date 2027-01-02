@@ -114,7 +114,7 @@ export function eigeneSetzen(buch: Buch, eigene: ReadonlyMap<string, Eigener>, l
       if (steht && !steht.weg && druck(steht) === druck(i)) { termine[uid] = steht; marke(steht); continue; }
       if (tipp) { raus(); continue; }
       if (steht?.weg) { if (m?.weg && m.n >= steht.n) raus(); else { termine[uid] = steht; haengt.push(uid); } continue; }   // zurückgenommen, und hier weiß man das noch nicht
-      if (!steht) { raus(); continue; }
+      if (!steht) { if (m) raus(); continue; }   // ohne Marke nur nach einem Tipp hier: führen zwei Menschen dieselbe Akte, zeigte sonst das eine Gerät den Termin des anderen als seinen (Fund HS-Notizblock, 01.01.2027)
       if (lage.frisch || (m && (m.f !== f || m.weg))) raus(); else termine[uid] = steht;   // unverändert oder ohne Marke: der Zettel gilt, bis die eigenen Geräte abgeglichen sind
     } else if (steht?.weg) { termine[uid] = steht; if (m) marke(steht); }
     else if (steht && (tipp || lage.frisch || (m && !m.weg))) weg();

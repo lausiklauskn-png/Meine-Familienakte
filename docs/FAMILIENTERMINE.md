@@ -60,3 +60,10 @@ Was gilt, rechnet allein `lib/familientermine.ts`; die Regeln stehen dort oben. 
 
 ## Proben, die es geben muss
 Zwei Personen mit je zwei Geräten: freigeben, antworten, ändern (Antwort verfällt), Haken weg, Ablauf nach acht Tagen (nichts verschwindet), privat (geht nie hinaus, auch nicht nach dem Umschalten), beide ändern zugleich, derselbe Termin im Gerätekalender nur einmal.
+
+## Gemeinsame Akte (2.28.167, Fund HS-Notizblock)
+
+- Ohne Marke geht ein Termin nur hinaus, wenn er **auf diesem Gerät** angehakt wurde. Sonst steht „Die Familiengruppe sieht ihn nicht · Zeigen“ da. Vorher zeigte in einer gemeinsamen Akte das Gerät des einen den Termin des anderen als seinen, und die Antworten kamen nie bei dem an, der ihn eingetragen hat.
+- „Ich bin jemand anderes“ nimmt nur Termine mit, die die eigene Marke tragen.
+- Gehört der Termin in der Gruppe jemand anderem, steht an der Zeile „gezeigt von …“ mit den Antworten. Das gilt auch, wenn jemand trotz gleichem Namen „Nein, jemand anderes“ gewählt hat: Die alten Termine bleiben unter der alten Person. Wer das nicht wollte, verlässt die Gruppe auf diesem Gerät und wählt beim Wiederkommen den alten Namen.
+- Das Feld am Termin ist unverändert; Apps mit und ohne diese Regel vertragen sich.

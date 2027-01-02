@@ -61,7 +61,7 @@ try {
     const { ctx, p, errors } = await seite({ name: "Meine Familienakte" }, format);
     await step(`${bn}: Akte in „Meine Familienakte“ → vor dem Senden kommt die Frage, noch nichts ist übergeben; „Abbrechen“ sendet nichts`, async () => {
       await anProApp(p, "private-akte"); await fenster(p).waitFor(); const vor = await stand(p), t = await fenster(p).innerText();
-      const eng = await fenster(p).getByRole("button").evaluateAll((l) => l.filter((k) => k.scrollWidth > k.clientWidth + 1).map((k) => k.textContent)); const erster = await p.evaluate(() => document.activeElement?.textContent); if (FOTOS) await p.screenshot({ path: `${FOTOS}/gemeinsamer-tresor-${bn}.png` });
+      const eng = await fenster(p).getByRole("button").evaluateAll((l) => l.filter((k) => k.scrollWidth > k.clientWidth + 1).map((k) => k.textContent)); /* der Fokus kommt einen Augenblick nach dem Fenster */ await p.waitForFunction(() => document.activeElement?.closest('[role=alertdialog]')?.querySelector('button') && document.activeElement.tagName === 'BUTTON', null, { timeout: 3000 }).catch(() => undefined); const erster = await p.evaluate(() => document.activeElement?.textContent); if (FOTOS) await p.screenshot({ path: `${FOTOS}/gemeinsamer-tresor-${bn}.png` });
       await fenster(p).getByRole("button", { name: "Abbrechen" }).click(); await p.waitForTimeout(300); const nach = await stand(p);
       return soll(!vor.a.length && !vor.b.length && !nach.a.length && !nach.b.length && !nach.wahl && /Meine Familienakte/.test(t) && /Family_Projekt_de/.test(t) && erster === "Ja, dorthin" && !eng.length, { eng, vor, nach, t, erster });
     });

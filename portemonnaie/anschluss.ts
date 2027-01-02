@@ -21,10 +21,12 @@ export async function akteWechseln(neu: OffeneAkte | null): Promise<boolean> {
   if (ich !== wechsel) return false; akte = neu; return true;
 }
 
-/** Wie in der Quelle: abgewiesen heißt „nichts geschrieben“ – neu lesen und noch einmal, zusammen höchstens rund 9 Sekunden. */
+/** Wie in der Quelle: abgewiesen heißt „nichts geschrieben“ – neu lesen und noch einmal, zusammen höchstens rund 9 Sekunden. Ist das Verzeichnis gerade nicht zu lesen, weil ein anderes Fenster es schreibt
+ *  (REGISTER_FEHLT, 2.28.167), höchstens dreimal: jeder Versuch wartet selbst schon ein, zwei Sekunden. Nie, wenn feststeht, dass wirklich etwas fehlt – dann entscheidet der Mensch auf der Startseite. */
+const fehltGerade = (e: unknown) => (e as { code?: unknown } | null)?.code === "REGISTER_FEHLT" && rettungHier()?.rettungLage() !== "offen" && !(globalThis as { __paFehltAlt?: boolean }).__paFehltAlt /* nur Gegenprobe */;
 const erneutBar = (e: unknown) => /während des Abgleichs verändert|zwischenzeitlich (?:von einem anderen Vorgang )?(?:oder einem zweiten Fenster )?geändert|NotReadableError|could not be read/i.test(e instanceof Error ? `${e.name} ${e.message}` : String(e));
 export async function registerErneut<T>(vorgang: () => Promise<T>): Promise<T> {
-  for (let i = 1; ; i++) try { return await vorgang(); } catch (e) { if (i >= 14 || !erneutBar(e)) throw e; await new Promise((r) => setTimeout(r, Math.min(900, 40 * 2 ** (i - 1)) * (.5 + Math.random() / 2))); }
+  for (let i = 1, fehlt = 0; ; i++) try { return await vorgang(); } catch (e) { if (i >= 14 || !(fehltGerade(e) ? ++fehlt <= 3 : erneutBar(e))) throw e; await new Promise((r) => setTimeout(r, Math.min(900, 40 * 2 ** (i - 1)) * (.5 + Math.random() / 2))); }
 }
 /** Änderungen nacheinander. Derselbe Name wie in der Privaten Akte: im Browser liegen beide Apps auf derselben Adresse und demselben Register. */
 let kette: Promise<unknown> = Promise.resolve();

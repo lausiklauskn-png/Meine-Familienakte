@@ -47,6 +47,8 @@ async function bund(geheim: Uint8Array): Promise<Bund> {
 /** Auf dem Gerät liegt der lange Schlüssel hinter einem zweiten, den der Browser nie herausgibt. */
 async function einschliessen(geheim: Uint8Array): Promise<Pick<Ablage, "schluessel" | "riegel">> { const riegel = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]), iv = zufall(12); return { riegel, schluessel: { iv, ct: await crypto.subtle.encrypt({ name: "AES-GCM", iv }, riegel, geheim as BufferSource) } }; }
 const aufschliessen = async (a: Ablage) => new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.schluessel.iv as BufferSource }, a.riegel, a.schluessel.ct));
+/** Woran zwei Geräte erkennen, dass sie im selben Portemonnaie sind; verrät den Schlüssel nicht. */
+const buchVon = async (a: Ablage) => (await sha(`${FORMAT}|buch|${hex(await aufschliessen(a))}`)).slice(0, 24);
 const teilName = async (b: Bund, teil: string) => hex(await crypto.subtle.sign("HMAC", b.namen, enc.encode(teil))).slice(0, 32);
 const strom = async (b: Uint8Array, s: CompressionStream | DecompressionStream) => new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(s as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)).arrayBuffer());
 async function verpacken(b: Bund, name: string, inhalt: string): Promise<Uint8Array> { const iv = zufall(12), ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv as BufferSource, additionalData: enc.encode(`${FORMAT}|${b.fach}|${name}`) }, b.inhalt, await strom(enc.encode(inhalt), new CompressionStream("gzip")) as BufferSource), aus = new Uint8Array(12 + ct.byteLength); aus.set(iv); aus.set(new Uint8Array(ct), 12); return aus; }
@@ -253,7 +255,7 @@ export function abgleichBauen(haushalt: Haushalt, kennzeichen?: () => Promise<st
     abbrechen() { if (verbindung) verbindung.ende = true; },
     // ---------- Verbinden mit QR-Code: Treffpunkt, Prüfzahl und Verschlüsselung macht lib/verbinden-qr.ts ----------
     /** Welches Buch? Nur zum Vergleichen zweier Geräte, daraus ist nichts zurückzurechnen. Leer = nicht verbunden. */
-    async buchKennzeichen(): Promise<string> { const a = await laden(); return a ? (await sha(`${FORMAT}|buch|${hex(await aufschliessen(a))}`)).slice(0, 24) : ""; },
+    async buchKennzeichen(): Promise<string> { const a = await laden(); return a ? buchVon(a) : ""; },
     /** Gebendes Gerät, erst nach dem Ja des Menschen: vorher einmal alles nachlesen und hinlegen, das neue Gerät holt gleich das ganze Buch. */
     async zugangGeben(): Promise<{ geheim: string; server: string }> { geklaert(); await allein(async () => { const x = await laden(); if (x) { x.teile = {}; await sichern(x); } }); const l = await jetzt(); if (l.fehler) throw new Satz(l.fehler === "beendet" ? "Der Abgleich wurde auf dem anderen Gerät beendet." : l.fehler); const a = await laden(); if (!a) throw new Satz("Der Abgleich ist nicht eingerichtet."); return { geheim: hex(await aufschliessen(a)), server: a.server || "" }; },
     /** Nehmendes Gerät: erst wenn das Buch ganz da ist, ändert sich hier etwas. `leeren` wie bei `beitreten`. */
@@ -262,8 +264,9 @@ export function abgleichBauen(haushalt: Haushalt, kennzeichen?: () => Promise<st
     // ---------- Familientermine: die Gruppe reist im Heft mit, wenn der Nutzer es ausdrücklich will (Familienakte docs/FAMILIENTERMINE.md) ----------
     /** ⛔ Genau EIN Feld: zwei würden beim Mischen aus zwei Gruppen eine machen. Das Heft bekommt jeder, der das Portemonnaie teilt; wer hier schreibt, hat vorher gefragt. Leer = keine Gruppe oder nicht verbunden. */
     async familieLesen(): Promise<string> { const a = await laden(); return a ? String(wert(a.heft["x:familie"], "g") ?? "") : ""; },
-    /** Geht mit der nächsten Runde hinaus; "" nimmt die Gruppe auf allen Geräten weg (wer den Schlüssel schon gelesen hat, behält ihn). */
-    async familieSetzen(w: string): Promise<void> { geklaert(); if (typeof w !== "string" || w.length > 4096) throw new Satz("Das ist zu lang."); await allein(async () => { const a = await laden(); if (!a) throw new Satz("Der Abgleich ist nicht eingerichtet."); const alt = a.heft["x:familie"]?.g; if (String(alt?.[0] ?? "") === w) return; a.heft["x:familie"] = { g: [w || null, Math.max(Date.now(), (alt?.[1] || 0) + 1), a.geraet] }; await sichern(a); }); void jetzt().catch(() => undefined); },
+    /** Geht mit der nächsten Runde hinaus; "" nimmt die Gruppe auf allen Geräten weg (wer den Schlüssel schon gelesen hat, behält ihn).
+     *  ⛔ `buch` ist das Kennzeichen (`buchKennzeichen`) des Portemonnaies, für das der Mensch „Ja“ gesagt hat; verglichen wird unter der Sperre. Ist inzwischen ein anderes oder keines verbunden: nichts geschrieben, false. */
+    async familieSetzen(w: string, buch: string): Promise<boolean> { geklaert(); if (typeof w !== "string" || w.length > 4096) throw new Satz("Das ist zu lang."); const da = await allein(async () => { const a = await laden(); if (!a || !buch || await buchVon(a) !== buch) return false; const alt = a.heft["x:familie"]?.g; if (String(alt?.[0] ?? "") !== w) { a.heft["x:familie"] = { g: [w || null, Math.max(Date.now(), (alt?.[1] || 0) + 1), a.geraet] }; await sichern(a); } return true; }); if (da) void jetzt().catch(() => undefined); return da; },
     /** Nur dieses Gerät abmelden, oder den Abgleich für alle beenden (dann ist auf dem Server nichts mehr). Die Buchungen bleiben überall. */
     beenden: (alle: boolean) => allein(async () => { let a = await laden(); if (!a) return; const b = await bund(await aufschliessen(a));
       if (alle) for (const w of tueren(a)) { const t = await bund(await ausRiegel(a, a[w]!)); await ruf(`/tuer/${t.fach}`, { method: "DELETE", kopf: mitFach(t) }).catch(() => {}); }

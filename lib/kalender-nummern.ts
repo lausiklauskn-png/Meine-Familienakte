@@ -99,7 +99,7 @@ export function ueberzaehlige(records: FamilyRecordUnion[], termine: Array<{ ein
   const eigene = termine.filter((t) => eigenOderAlt(t.beschreibung) && !t.eintragId.includes("#")), da = eigene.filter((t) => zugeordnet.has(t.eintragId)), daheim = new Set(da.map((t) => t.eintragId));
   return eigene.filter((t) => !zugeordnet.has(t.eintragId)).flatMap((t) => {
     const k = kennungAus(t.beschreibung || ""), r = k ? nach.get(k) : undefined;
-    const zuViel = k ? !!r && (!soll(r) || (kalenderFelder(r).kalender || []).some((z) => daheim.has(z.eintragId))) : da.some((x) => x.kalenderId === t.kalenderId && kern(x.titel) === kern(t.titel) && Date.parse(x.beginn) === Date.parse(t.beginn));
+    const zuViel = k ? !!r && [kern((r.data as { title?: string }).title), "Frist", "Aufgabe" /* so heißt ein geschützter Eintrag dort */].includes(kern(t.titel)) /* anderer Titel: eine Kopie, die der Nutzer für etwas Eigenes nahm */ && (!soll(r) || (kalenderFelder(r).kalender || []).some((z) => daheim.has(z.eintragId))) : da.some((x) => x.kalenderId === t.kalenderId && kern(x.titel) === kern(t.titel) && Date.parse(x.beginn) === Date.parse(t.beginn));
     return zuViel ? [{ eintragId: t.eintragId, kalenderId: t.kalenderId, titel: t.titel, beginn: t.beginn, kennungen: r ? fristKennungen(r) : [], unsicher: !k }] : [];
   });
 }

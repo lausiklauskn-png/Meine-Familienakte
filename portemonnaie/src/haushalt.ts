@@ -90,6 +90,8 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
   /** Wörter mit Lage je Seite */ seitenWorte: (f: File, schritt?: (seite: number, von: number) => void) => Promise<Blatt[]>; qrCodes: (f: File, seite?: number, hoechstens?: number) => Promise<string[]>; /** Bon zum Prüfen: Bild und Wörter mit Lage */ bonAnsicht: (f: File, seite?: number, ganz?: boolean, rund?: (t: string) => boolean) => Promise<BonAnsicht>; /** Ein Bon auf mehreren Fotos: zusammengesetzt, dazu ein PDF mit allen Fotos */ bonTeile: (f: File[], rund: (t: string) => boolean) => Promise<BonAnsicht & { datei: File }>; fotoKleiner: (f: File) => Promise<File>; /** Wie nah stehen diese Namen der Frage dem Sinn nach (0.9.83)? null = kein Sprachmodell auf dem Gerät. Lädt nie etwas herunter. */ bedeutung?: (frage: string, texte: string[]) => Promise<Array<number | null> | null>; /** Bon als Bild, gerade gezogen und geputzt: eine oder mehrere Lesungen */ bonTexte: (f: File, fertig: (t: string) => boolean) => Promise<string[]> }) {
   const ansichten = new Map<string, Promise<{ bild: Blob; breite: number; hoehe: number; zeilen: BonZeile[] }>>(), zeilenGemerkt = new Map<string, string>(), keinBon = new Set<string>(); // je Unterlage einmal je Sitzung
   type Hilfe = { akte: Akte; buch: Buch; jetzt: string; neu: (art: FamilyRecordType, data: Record<string, unknown>, source: string) => Satz; satz: (id: string) => Satz; verknuepfen: (von: string, dok: string, wort: string) => void; buchungen: () => Einkauf[] };
+  /** Nur lesen, mit derselben Geduld wie beim Schreiben: entsteht das Verzeichnis gerade, kommt es gleich. */
+  const akteLesen = () => o.registerErneut(async () => akteFuerAbgleich(await browserVault()));
   /** Ein Schreiben für die ganze Änderung: gelingt es nicht, ist nichts geändert. */
   const schreiben = <T>(was: string, tun: (h: Hilfe) => T): Promise<T> => o.sperre(async () => {
     const h = await browserVault();
@@ -480,7 +482,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
       const rechnen = (akte: Akte, buch: Buch, alt: boolean) => { const h = structuredClone(heft), flach = flachAus(akte.records, akte.relations, buch, h, geraet), jetzt = Date.now(), zeit = new Map(akte.records.filter((r) => r.data.gid).map((r) => [`${r.recordType === "payment" ? "z" : "k"}:${r.data.gid}`, Date.parse(r.updatedAt) || jetzt])), buchZeit = Date.parse(akte.records.find((r) => r.id === buch.id)?.updatedAt || "") || jetzt;
         heftMerken(h, alt ? Object.fromEntries(Object.entries(flach).filter(([id]) => !heft[id])) : flach, geraet, (id) => Math.min(jetzt, zeit.get(id) ?? (erst ? 1 : buchZeit))); for (const f of fern) mischen(h, f); zwillinge(h, geraet, jetzt); return { h, flach }; };
       const alt = (a: Akte, nr: number) => nr < stand || spurFehlt(a, spur) || registerFremd(a.records, heft);
-      const { akte: roh, revision } = await akteFuerAbgleich(await browserVault()), akte = roh as unknown as Akte;
+      const { akte: roh, revision } = await akteLesen(), akte = roh as unknown as Akte;
       if (!leeren && !gidFehlt(akte.records)) { const buch = buchAus(akte.records), { h, flach } = rechnen(akte, buch, alt(akte, revision)); if (!aendertHier(akte as never, buch, h, flach)) return { heft: h, neu: 0, anders: false, stand: revision, spur: spurVon(akte) }; }
       const erg = await schreiben(fern.length ? "Mit dem anderen Gerät abgeglichen" : "Für den Abgleich vorbereitet", (x) => {
         const eigenes = leeren ? (gidSetzen(x.akte, x.buch), buchBild(x.akte.records, x.buch)) : null; if (leeren) leerMachen(x); // in demselben Schreiben: das eigene Buch ist nie weg, ohne dass das andere schon dasteht
@@ -490,7 +492,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
         if (eigenes) buchAufheben(x.akte.records, x.buch, eigenes, x.jetzt);
         return { heft: h, neu: frisch.length, anders: true, stand: revision + 1 }; // so steht das Register nach diesem Schreiben
       });
-      return { ...erg, spur: spurVon((await akteFuerAbgleich(await browserVault())).akte) }; // erst das Schreiben setzt seinen Eintrag
+      return { ...erg, spur: spurVon((await akteLesen()).akte) }; // erst das Schreiben setzt seinen Eintrag
     },
     // ---------- Neu anfangen, hinaus ----------
     /** Leert Buchungen, Stände und Regelmäßiges. Fächer und Gelerntes bleiben, Bons und Auszüge bleiben in der Akte. Gibt zurück, was für „Rückgängig“ nötig ist. */
@@ -501,7 +503,7 @@ export function haushaltBauen(o: { sperre: <T>(v: () => Promise<T>) => Promise<T
       const n = buchHolen(x.akte.records, x.buch, v, x.jetzt); buchAufheben(x.akte.records, x.buch, jetziges, x.jetzt); return n; }),
     /** Kennung je Buchung, auf allen Geräten dieselbe. Geschrieben wird nur, wenn eine fehlt. */
     async gids(): Promise<Record<string, string>> {
-      const lies = async () => (await akteFuerAbgleich(await browserVault())).akte as unknown as Akte; let a = await lies(); if (gidFehlt(a.records)) { await schreiben("Kennungen vergeben", ({ akte, buch }) => gidSetzen(akte, buch)); a = await lies(); }
+      const lies = async () => (await akteLesen()).akte as unknown as Akte; let a = await lies(); if (gidFehlt(a.records)) { await schreiben("Kennungen vergeben", ({ akte, buch }) => gidSetzen(akte, buch)); a = await lies(); }
       return Object.fromEntries(a.records.filter((r) => r.recordType === "payment" && lebt(r) && r.data.gid).map((r) => [r.id, String(r.data.gid)]));
     },
     /** Monatsdatei für BookLedgerPro (Fassung 1). Geschätztes geht nie hinaus; ein nachgetragener Stand steht als eigener Posten darin, damit Anfang und Ende aufgehen. */
