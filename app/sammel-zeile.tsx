@@ -20,13 +20,14 @@ function Haken({ ids, wahl, setWahl, children, marke }: { ids: string[]; wahl: S
     onChange={() => { const w = new Set(wahl); for (const i of ids) { if (an === ids.length) w.delete(i); else w.add(i); } setWahl(w); }} data-sz-haken={marke}/>{children}</label>;
 }
 
-export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, satz, hilfe, knopf, wort, fertig, uebernehmen, zurueck, fest, startAuf = false, darunter, onZu }: {
+export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, satz, hilfe, knopf, wort, fertig, uebernehmen, zurueck, fest, startAuf = false, darunter, onZu, hinweis }: {
   /** Kennung der Zeile (Proben, Merker „geschlossen“) */
   marke: string;
   laden: () => Promise<E[]>;
   /** ändert sich, sobald neu gerechnet werden soll */
   stand: unknown;
   satz: (l: E[]) => string; hilfe: string; knopf: string;
+  /** 2.28.169: was die Handlung tut und was bleibt – über der aufgeklappten Liste, am Knopf (title) und nach getaner Handlung */ hinweis?: string;
   /** Wort der Einträge: [Einzahl, Mehrzahl], z. B. ["Brief", "Briefe"] */
   wort: [string, string];
   /** Partizip im Ergebnis: „✓ 12 Briefe zugeordnet“ */
@@ -60,7 +61,7 @@ export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, s
   const menge = (n: number) => `${n} ${n === 1 ? wort[0] : wort[1]}`;
   if (ergebnis) return <div className="vorbild-zeile" data-sammelzeile={marke} data-stand={genommen ? "zurueck" : "fertig"}><div className="vorbild-reihe">
     {genommen ? <span role="status" data-sz-zurueckgenommen>Wie vorher – nichts {fertig}.</span>
-      : <><span className="notiz-gespeichert" role="status" data-erledigt data-sz-fertig>✓ {menge(ergebnis.n)} {fertig}</span>
+      : <><span className="notiz-gespeichert" role="status" data-erledigt data-sz-fertig>✓ {menge(ergebnis.n)} {fertig}{hinweis && <small className="sz-hinweis" data-sz-hinweistext>{hinweis}</small>}</span>
         <button type="button" className="button secondary" aria-busy={laeuft || undefined} onClick={() => void tun(async () => { await zurueck(ergebnis.rueck); setGenommen(true); }, "Nicht zurückgenommen.")} data-sz-zurueck>Rückgängig</button></>}
     <button type="button" className="icon-button" aria-label="Schließen" title="Schließen" onClick={() => { if (onZu) return onZu(); setErgebnis(null); setAnders(new Map()); }} data-sz-schliessen><X size={16}/></button></div>
     {fehler && <p className="form-error" role="alert">{fehler}</p>}</div>;
@@ -74,7 +75,7 @@ export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, s
       {waehlbar.length > 0 && <button type="button" className="button primary" aria-busy={laeuft || undefined} {...sperrKnopf(!wahl.size ? { grund: `Erst auf „Ansehen“ tippen und mindestens ${wort[0] === "Frist" || wort[0] === "Unterlage" ? `eine ${wort[0]}` : `einen ${wort[0]}`} anhaken.`, ziel: () => setAuf(true) } : null, los)} data-sz-los>{knopf}{wahl.size < waehlbar.length || onZu ? ` (${wahl.size})` : ""}</button>}
       <button type="button" className="icon-button" aria-label="Zeile schließen" title="Zeile schließen – für diese Einträge erscheint sie nicht mehr" onClick={schliessen} data-sz-schliessen><X size={16}/></button>
     </div>
-    {auf && <>{waehlbar.length > 0 && <div className="vorbild-reihe">{klar.length > 0 && <Haken ids={klar.map((e) => e.id)} wahl={wahl} setWahl={setWahl} marke="alle">Alle ({wahl.size} gewählt)</Haken>}{einzeln > 0 && <small data-sz-einzeln>{klar.length ? `${einzeln} nicht dabei, bitte einzeln anhaken` : "Bitte einzeln anhaken"}</small>}</div>}
+    {auf && <>{hinweis && <p className="fine-print sz-hinweis" data-sz-hinweistext>{hinweis}</p>}{waehlbar.length > 0 && <div className="vorbild-reihe">{klar.length > 0 && <Haken ids={klar.map((e) => e.id)} wahl={wahl} setWahl={setWahl} marke="alle">Alle ({wahl.size} gewählt)</Haken>}{einzeln > 0 && <small data-sz-einzeln>{klar.length ? `${einzeln} nicht dabei, bitte einzeln anhaken` : "Bitte einzeln anhaken"}</small>}</div>}
       <ul className="vorbild-liste" data-sz-liste>{gruppen.map(([g, l]) => { if (!g) return (darunter ? l.slice(0, gezeigt) : l).map(zeile); const ist = offen.includes(g); return <li key={g} data-sz-gruppe={g}>
         <div className="nachtrag-gruppe"><Haken ids={(l.some((e) => !e.ab) ? l.filter((e) => !e.ab) : l).map((e) => e.id)} wahl={wahl} setWahl={setWahl} marke="gruppe"><span className="vorbild-titel" title={g}>{g}</span></Haken>
           <button type="button" className="text-link" aria-expanded={ist} aria-label={`${ist ? "Zuklappen" : "Aufklappen"}: ${g}`} onClick={() => setOffen(ist ? offen.filter((x) => x !== g) : [...offen, g])} data-sz-auf>{menge(l.length)} {ist ? <ChevronDown size={16} aria-hidden="true"/> : <ChevronRight size={16} aria-hidden="true"/>}</button></div>

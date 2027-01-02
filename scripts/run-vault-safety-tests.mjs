@@ -131,6 +131,44 @@ await test("A3: Löschen und Kalender-Vermerk zur selben Zeit – beide Änderun
   assert.equal(von(c).status, "erledigt", "C ist erledigt");
   assert.equal((index.papierkorb || []).length, 1, "A liegt einmal im Papierkorb");
 });
+// 2.28.169: mehrere Vorgänge auf einmal. Jede Regel mit Gegenprobe (Schalter wie bis 2.28.168 bzw. ohne Schutz).
+const { vorgaengeErledigen, vorgaengeErledigtZurueck, vorgaengeZusammenfuehren, vorgangStatusSetzen, papierkorbWiederherstellen, sammelInPapierkorb } = await import("../app/local-vault.ts"), { aufgehoben } = await import("../lib/aufgehoben.ts");
+const mitVorgaengen = async (n) => { const fs = newFs(), i = await readIndex(fs.root), t = "2026-01-01T00:00:00.000Z", fall = (k) => `VORG-${String(k).padStart(6, "0")}`;
+  for (let k = 1; k <= n; k++) { i.records.push({ id: fall(k), recordType: "case", createdAt: t, updatedAt: t, status: k % 3 ? "aktiv" : "wartet_auf_antwort", source: "Probe", notes: null, data: { title: `Erfunden ${k}` } }); i.documents.push({ id: `DOK-${k}`, originalName: `Brief ${k}.pdf`, storedName: `b${k}`, storedPath: `x/b${k}`, mimeType: "application/pdf", sizeBytes: 9, checksum: `s${k}`, category: "Archiv", documentDate: null, notes: null, addedAt: t });
+    i.relations.push({ id: `V-${k}`, fromType: "document", fromId: `DOK-${k}`, toType: "case", toId: fall(k), relationType: "gehört zu", createdAt: t, source: "Probe", notes: null }); }
+  await writeIndex(fs.root, i); return { fs, fall, lesen: () => readIndex(fs.root) }; };
+const bild = (i) => JSON.stringify([i.records.map((r) => [r.id, r.status, r.data, r.notes]), i.relations.map((r) => r.id).sort(), i.documents]);
+await test("Vorgänge: 175 auf einmal erledigt = EIN Schreiben, Dokumente und Verknüpfungen gleich; „Rückgängig“ holt jeden Stand zurück; eine Sicherung davor gilt als enthalten", async () => {
+  const { fs, fall, lesen } = await mitVorgaengen(175), vor = await lesen(), ids = Array.from({ length: 175 }, (_, k) => fall(k + 1)); await new Promise((g) => setTimeout(g, 5)); const { n, rueck } = await vorgaengeErledigen(fs.root, ids), nach = await lesen();
+  assert.equal(n, 175); assert.equal(nach.revision, vor.revision + 1); assert.ok(nach.records.every((r) => r.status === "erledigt")); assert.deepEqual(nach.relations, vor.relations); assert.deepEqual(nach.documents, vor.documents); assert.ok(aufgehoben(vor, nach), "das Protokoll nennt alle");
+  await new Promise((g) => setTimeout(g, 5)); assert.deepEqual(await vorgaengeErledigtZurueck(fs.root, rueck), { n: 175, geaendert: 0 }); const z = await lesen(); assert.equal(bild(z), bild(vor)); assert.equal(z.revision, vor.revision + 2);
+  await vorgaengeErledigen(fs.root, ids); await assert.rejects(() => vorgaengeErledigen(fs.root, ids), /nichts mehr offen/);
+});
+await test("Vorgänge: „Rückgängig“ lässt inzwischen Geändertes stehen (Stand, Titel, Notiz, Verknüpfung) – Gegenprobe ohne Schutz: der neue Stand ist weg", async () => {
+  const lauf = async (alt) => { const { fs, fall, lesen } = await mitVorgaengen(5), { rueck } = await vorgaengeErledigen(fs.root, [1, 2, 3, 4].map(fall));
+    await vorgangStatusSetzen(fs.root, fall(1), "in_bearbeitung"); await vorgangStatusSetzen(fs.root, fall(2), "offen"); await vorgangStatusSetzen(fs.root, fall(2), "erledigt");
+    const i = await lesen(), r = i.records.find((x) => x.id === fall(3)); r.data.title = "Neu benannt"; r.notes = "neu"; r.updatedAt = new Date().toISOString(); await writeIndex(fs.root, i);
+    globalThis.__vgRueckAlt = alt; try { const e = await vorgaengeErledigtZurueck(fs.root, rueck), d = await lesen(); return { ...e, stand: d.records.map((x) => x.status).join(), titel: d.records[2].data.title, notiz: d.records[2].notes }; } finally { globalThis.__vgRueckAlt = false; } };
+  assert.deepEqual(await lauf(false), { n: 2, geaendert: 2, stand: "in_bearbeitung,erledigt,wartet_auf_antwort,aktiv,aktiv", titel: "Neu benannt", notiz: "neu" });
+  assert.notEqual((await lauf(true)).stand, "in_bearbeitung,erledigt,wartet_auf_antwort,aktiv,aktiv");
+});
+await test("Zusammenführen: alle Dokumente hängen danach am bleibenden; „Rückgängig“ stellt Vorgänge UND Verknüpfungen genau zurück, Neues bleibt – Gegenprobe bis 2.28.168: sie hängen an beiden", async () => {
+  const lauf = async (alt) => { const { fs, fall, lesen } = await mitVorgaengen(4), vor = await lesen(), r = await vorgaengeZusammenfuehren(fs.root, fall(1), [fall(2), fall(3)]), nach = await lesen();
+    assert.equal(nach.relations.filter((x) => x.toId === fall(1)).length, 3); assert.deepEqual(nach.documents, vor.documents); assert.equal(nach.records.filter((x) => x.status === "archiviert").length, 2);
+    nach.relations.push({ ...vor.relations[3], id: "NEU", toId: fall(1) }); await writeIndex(fs.root, nach);
+    await new Promise((g) => setTimeout(g, 5)); globalThis.__vgZusammenAlt = alt; try { await papierkorbWiederherstellen(fs.root, r.rueck); } finally { globalThis.__vgZusammenAlt = false; }
+    const z = await lesen(), enthalten = aufgehoben(nach, z); assert.ok(z.relations.some((x) => x.id === "NEU")); z.relations = z.relations.filter((x) => x.id !== "NEU"); return { gleich: bild(z) === bild(vor), enthalten, korb: (z.papierkorb || []).length }; };
+  assert.deepEqual(await lauf(false), { gleich: true, enthalten: true, korb: 0 }); assert.equal((await lauf(true)).gleich, false);
+});
+await test("Zusammenführen zweimal hintereinander (2→1, 1→3): in jeder Reihenfolge zurückgeholt ist alles wie vorher", async () => {
+  for (const folge of [[0, 1], [1, 0]]) { const { fs, fall, lesen } = await mitVorgaengen(3), vor = bild(await lesen()), r = [(await vorgaengeZusammenfuehren(fs.root, fall(1), [fall(2)])).rueck, (await vorgaengeZusammenfuehren(fs.root, fall(3), [fall(1)])).rueck];
+    for (const k of folge) await papierkorbWiederherstellen(fs.root, r[k]); assert.equal(bild(await lesen()), vor, `Reihenfolge ${folge}`); }
+});
+await test("Wegräumen: die Dokumente bleiben unverändert, auch ihre Mappe; nur die Vorgänge gehen", async () => {
+  const { mappenRechnen } = await import("../lib/mappen.ts"), { fs, fall, lesen } = await mitVorgaengen(3), vor = await lesen(); await sammelInPapierkorb(fs.root, "vorgang", [1, 2, 3].map(fall), "Probe"); const nach = await lesen();
+  assert.deepEqual(nach.documents, vor.documents); assert.ok(nach.records.every((r) => r.status === "archiviert"));
+  const wo = (i) => [...mappenRechnen(i.documents.map((d) => ({ id: d.id, area: d.category, title: d.originalName, date: null, source: d }))).platz].map(([id, p]) => `${id}:${p.mappe}`); assert.deepEqual(wo(nach), wo(vor)); assert.equal(wo(nach).length, 3, "jede Unterlage hat eine Mappe");
+});
 await test("A6: Größengrenzen stehen an einer Stelle", async () => {
   assert.equal(LIMITS.documentBytes, 20 * 1024 * 1024); assert.equal(LIMITS.mediaVideoBytes, 200 * 1024 * 1024);
 });

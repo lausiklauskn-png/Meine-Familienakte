@@ -13,7 +13,7 @@ console.log("🟢 Cockpit-Integrität: vorhandenes Datenmodell wiederverwendet, 
 // Plan HS 07.12.2026 (S2): Startkasten „Neue Unterlagen“ und „Neu in der Akte“ (lib/neue-unterlagen.ts); Name „Vorgänge“ als Konstante.
 const { neueUnterlagenZaehlen, neueUnterlagenText, eingangZeilen, eingangHerkunft } = await import("../lib/neue-unterlagen.ts");
 const { VORGAENGE_NAME, KALENDER_SEITE_NAME } = await import("../lib/vorgaenge-name.ts");
-assert.equal(VORGAENGE_NAME, "Läuft noch"); assert.equal(KALENDER_SEITE_NAME, "Kalender & Fristen");
+assert.equal(VORGAENGE_NAME, "Vorgänge"); assert.equal(KALENDER_SEITE_NAME, "Kalender & Fristen");
 const eingang = [{ status: "Prüfung erforderlich" }, { status: "Übernommen", savedDocumentId: "D1" }, { status: "Nicht übernommen" }, { status: "Neu" }, { status: "Neu", dasselbe: true }];
 const fristOffen = { recordType: "deadline", status: "offen", data: { fristPruefung: { stand: "erkannt" } } };
 const z = neueUnterlagenZaehlen({ eingang, ordnerDateien: 1, tresorUebergaben: 2, records: [fristOffen, { recordType: "deadline", status: "erledigt", data: { fristPruefung: { stand: "erkannt" } } }, { recordType: "task", status: "offen", data: { fristPruefung: { stand: "bestätigt" } } }, { recordType: "deadline", status: "offen", data: {} }] });

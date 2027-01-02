@@ -24,7 +24,7 @@ export type OrdnenMeldungStand = { art: "success" | "info" | "error"; text: stri
 /** „3 Unterlagen: Bereich Auto & Mobilität · Rückgängig“ – bleibt unten im Bild stehen, auch wenn die Liste weit gerollt ist; weg mit ×, der nächsten Handlung oder der nächsten Seite. */
 export function OrdnenMeldung({ stand, onZu }: { stand: NonNullable<OrdnenMeldungStand>; onZu: () => void }) {
   const [ohneMehr, setOhneMehr] = useState<unknown>(null), mehr = stand.mehr && ohneMehr !== stand ? stand.mehr : null;
-  return <div className={`toast ordnen-meldung ${stand.art}${mehr ? " mit-mehr" : ""}`} role="status" data-ordnen-meldung={stand.art}><span>{stand.text}</span>
+  return <div className={`toast ordnen-meldung ${stand.art}${mehr ? " mit-mehr" : ""}${stand.text.length > 60 ? " lang" : ""}`} role="status" data-ordnen-meldung={stand.art}><span>{stand.text}</span>
     {stand.rueck && <button type="button" className="button secondary" onClick={stand.rueck} data-ordnen-zurueck>Rückgängig</button>}
     <button type="button" className="icon-button" onClick={onZu} aria-label="Hinweis schließen" title="Schließen"><X size={16}/></button>
     {mehr && <div className="ordnen-mehr" data-ordnen-mehr><span>{mehr.text}</span><button type="button" className="button secondary" onClick={mehr.los} data-ordnen-mehr-los>{mehr.knopf}</button><button type="button" className="icon-button" onClick={() => setOhneMehr(stand)} aria-label="Nein, nur dieser" title="Nein, nur dieser"><X size={16}/></button></div>}</div>;

@@ -28,7 +28,7 @@ export const UI_HELP: Readonly<Record<string, string>> = {
   "OneDrive auf PC oder USB sichern": "Der Abgleich läuft nur in eine Richtung: vom verbundenen OneDrive-Ordner zur PC-/USB-Sicherung. Es werden nur fehlende registrierte Dokumente kopiert. Keine Datei wird gelöscht oder überschrieben; bei widersprüchlichen Registereinträgen stoppt die Übernahme für diese Datei.",
   "Was ist jetzt wichtig?": "Rot steht für überfällig, Gelb für heute oder bald fällig, Grün für ausreichend Zeit.",
   "To-do-Liste": "Statusänderungen werden erst nach deiner Bestätigung gespeichert.",
-  "Vorgänge": "Hier steht, was du selbst verfolgen willst, zum Beispiel ein Widerspruch: seine Briefe, Mails, Termine und Notizen. Deine übrigen Briefe liegen in den Mappen.\nOben stehen Vorgänge, bei denen etwas wartet: eine Aufgabe oder eine Frist, die dazugehört.",
+  "Vorgänge": "Hier steht, was du selbst verfolgen willst, zum Beispiel ein Widerspruch: seine Briefe, Mails, Termine und Notizen. Deine übrigen Briefe liegen in den Mappen.\nOben stehen Vorgänge, bei denen etwas wartet: eine Aufgabe oder eine Frist, die dazugehört.\nMehrere auf einmal: oben „Alle anhaken“ oder mit Finger oder Maus über die Kästchen ziehen, dann „Erledigt“. Deine Dokumente bleiben dabei immer erhalten.",
   "Objektakten": "Fahrzeuge, Wohnen und Geräte mit ihren vorhandenen Zusammenhängen.",
   "Neu hinzugekommen": "Dieselben Ursprungsdatensätze wie unter „Was gibt’s Neues?“.",
   "Frist oder Aufgabe anlegen": "Aus Dokumenten erkannte Angaben werden hier nicht automatisch übernommen. Medizinische und behördliche Fristen benötigen immer deine Bestätigung. Das Erinnerungsdatum gehört zur Frist; Person, Objekt, Vorgang und Dokument wählst du aus der Liste.",

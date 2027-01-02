@@ -25,7 +25,7 @@ try {
   // 2.28.39: neue Gruppe „Termine & Aufgaben“ an zweiter Stelle (seit S2 07.12.2026: Kalender & Fristen, Vorgänge, Tagebuch); die übrigen rücken eins weiter.
   // 2.28.97: „Bestand prüfen“ steht nur noch im Expertenmodus (Probe bestand-sichtbar).
   // Plan HS 07.12.2026 (S1): ohne Assistenz, „Unterlagen & Quellen“; Systemprüfung und „Was gibt’s Neues?“ ohne Menüeintrag (#systemcheck, #changelog).
-  const seiten = [[0, "Anfragen & Antworten"], [1, "Läuft noch"], [1, "Kalender & Fristen"], [1, "Tagebuch"], [2, "Diagnosen, AU & ICD-Codes"], [3, "Personen"], [4, "Miet- & Vermieterunterlagen"], [7, "Dokumentenbibliothek"], [7, "Eingang"], [7, "Tresor & Backup"], [8, "Hilfe & erste Schritte"], [8, "Einstellungen"], ["#", "systemcheck"], ["#", "changelog"]];
+  const seiten = [[0, "Anfragen & Antworten"], [1, "Vorgänge aktuell"], [1, "Kalender & Fristen"], [1, "Tagebuch"], [2, "Diagnosen, AU & ICD-Codes"], [3, "Personen"], [4, "Miet- & Vermieterunterlagen"], [7, "Dokumentenbibliothek"], [7, "Eingang"], [7, "Tresor & Backup"], [8, "Hilfe & erste Schritte"], [8, "Einstellungen"], ["#", "systemcheck"], ["#", "changelog"]];
   for (const [nav, eintrag] of seiten) {
     await step(`Leere Akte: „${eintrag}“ lädt ohne Fehler`, async () => {
       const vorher = errors.length;

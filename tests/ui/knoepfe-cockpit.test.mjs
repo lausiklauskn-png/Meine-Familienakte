@@ -48,7 +48,7 @@ try {
     if (!(await assist.count())) return `nur ${n} Dossier-Knöpfe, kein „Vorgang klären“`;
     await assist.click(); await page.waitForTimeout(400);
     const feld = await page.locator("[data-ki-wunsch]").first().inputValue().catch(() => "");
-    const ok = (await page.locator(".ki-dialog").count()) > 0 && /^Vorgang „/.test(feld) && (await page.locator(".breadcrumb").innerText()).includes("Läuft noch");
+    const ok = (await page.locator(".ki-dialog").count()) > 0 && /^Vorgang „/.test(feld) && (await page.locator(".breadcrumb").innerText()).includes("Vorgänge aktuell");
     await schliesseDialoge(page);
     await footer(page, "Cockpit"); // wie der frühere Schritt: frisches Cockpit für die nächsten Schritte
     return ok ? feld.slice(0, 60) : false;
@@ -127,7 +127,7 @@ try {
     for (let i = 0; i < Math.min(await augen.count(), 15) && !(await link.count()); i++) { await augen.nth(i).click(); await page.waitForTimeout(100); }
     if (!(await link.count())) return "kein Verweis sichtbar";
     await link.click(); await page.waitForTimeout(300);
-    return (await page.locator(".breadcrumb").innerText()).includes("Läuft noch");
+    return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge aktuell");
   });
 
   // ---------- Tagebuch ----------
