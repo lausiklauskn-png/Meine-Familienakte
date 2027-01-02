@@ -62,7 +62,8 @@ const vonDerApp = (text: string, iso: string) => tagImText(text, iso) || new Dat
 function falschErkannt(u: PruefUnterlage): ErkennungVorschlag | null {
   const text = u.text, aus: Aenderung[] = [], art = artAusNotiz(u.notes), brief = ANREDE.test(text), neu = neueArt(text, brief), b = beleg(text);
   const altDatum = u.documentDate?.slice(0, 10) || null, gelesen = briefDatum(text), datum = !u.hand.datum && gelesen && gelesen !== altDatum && (!altDatum || vonDerApp(text, altDatum)) ? gelesen : null;
-  const kern = kernVorschlag("Brief.pdf", text.replace(LOHN_ALLE, " ")), notizAbsender = notizWert(u.notes, "Absender"), absender = notizAbsender && !absenderUngenau(notizAbsender) ? notizAbsender : kern?.absender || null;
+  let gerechnet: ReturnType<typeof kernVorschlag> | undefined; const kern = () => (gerechnet === undefined ? (gerechnet = kernVorschlag("Brief.pdf", text.replace(LOHN_ALLE, " "))) : gerechnet); // nur, wo er gebraucht wird: er ist der teure Teil
+  const notizAbsender = notizWert(u.notes, "Absender"), absender = notizAbsender && !absenderUngenau(notizAbsender) ? notizAbsender : kern()?.absender || null;
   const falscheArt = LOHN.test(art || "") || (/^abrechnung$/i.test(art || "") && !/(?<!gehalts)(?<!lohn)(?<!entgelt)abrechnung/i.test(text.slice(0, 1500).replace(LOHN_ALLE, "")));
   const artNeu = neu?.art || (brief ? "Brief" : "Dokument"); /* ohne Anrede ist es nicht sicher ein Brief */ if (falscheArt && !u.hand.art && artNeu !== art) aus.push({ feld: "art", alt: art, neu: artNeu });
   if (u.titel && !u.hand.titel && LOHN.test(u.titel)) {
@@ -71,7 +72,7 @@ function falschErkannt(u: PruefUnterlage): ErkennungVorschlag | null {
     const t = titel || rest || name || `${brief ? "Brief" : "Unterlage"}${iso ? ` vom ${tag(iso)}` : ""}`; if (t !== u.titel) aus.push({ feld: "titel", alt: u.titel, neu: t });
   }
   if (!u.hand.bereich && (u.bereich === ARBEIT || LOHN.test(u.bereich))) {
-    const kredit = KREDIT.filter((r) => r.test(text)).length >= 2, ziel = kredit ? "Finanzen & Konten" : kern?.bereichSicher && kern.bereich !== ARBEIT ? kern.bereich : null; if (ziel && ziel !== u.bereich) aus.push({ feld: "bereich", alt: u.bereich, neu: ziel });
+    const kredit = KREDIT.filter((r) => r.test(text)).length >= 2, k = kredit ? null : kern(), ziel = kredit ? "Finanzen & Konten" : k?.bereichSicher && k.bereich !== ARBEIT ? k.bereich : null; if (ziel && ziel !== u.bereich) aus.push({ feld: "bereich", alt: u.bereich, neu: ziel });
   }
   if (datum) aus.push({ feld: "datum", alt: altDatum, neu: datum });
   const faelle = (u.vorgaenge || []).filter((v) => !v.hand && LOHN.test(v.name)), notiz = notizWert(u.notes, "Vorgang");
