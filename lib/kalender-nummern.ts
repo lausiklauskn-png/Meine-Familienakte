@@ -97,9 +97,9 @@ export const eigenerText = (beschreibung: string | null | undefined) => (beschre
 const wieFrist = (r: FamilyRecordUnion, t: { titel: string; beginn: string }) => { const s = kalenderEintrag(r); return !!s && [kern(s.titel), "Frist", "Aufgabe"].includes(kern(t.titel)) && Date.parse(s.beginn) === Date.parse(t.beginn); };
 const dieselben = (a: readonly number[], b: readonly number[]) => [...a].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();
 /** 2.28.169 (Fund einer unabhängigen Prüfung: länger gemacht oder mit eigener Erinnerung stand er unter „Ganz gleich“): weicht Ende oder Erinnerung ab? Nur, soweit der Kalender sie liefert. */
-const abweichung = (r: FamilyRecordUnion, t: { ende?: string | null; erinnerungen?: number[] }, opt: EintragOptionen): string => {
-  const s = (globalThis as { __endeEgalAlt?: boolean }).__endeEgalAlt /* nur Gegenprobe */ ? null : kalenderEintrag(r, opt); if (!s) return ""; const ende = Date.parse(t.ende || "");
-  return [Number.isFinite(ende) && ende !== Date.parse(s.ende) ? "anderes Ende" : "", t.erinnerungen && !dieselben(t.erinnerungen, s.erinnerungen) ? "andere Erinnerung" : ""].filter(Boolean).join(", ");
+const abweichung = (r: FamilyRecordUnion, t: { beginn: string; ende?: string | null; erinnerungen?: number[] }, opt: EintragOptionen): string => {
+  const s = (globalThis as { __endeEgalAlt?: boolean }).__endeEgalAlt /* nur Gegenprobe */ ? null : kalenderEintrag(r, opt); if (!s) return ""; const dauer = Date.parse(t.ende || "") - Date.parse(t.beginn); // verschoben, aber gleich lang: das Ende ist nicht „anders“
+  return [Number.isFinite(dauer) && dauer !== Date.parse(s.ende) - Date.parse(s.beginn) ? "anderes Ende" : "", t.erinnerungen && !dieselben(t.erinnerungen, s.erinnerungen) ? "andere Erinnerung" : ""].filter(Boolean).join(", ");
 };
 /** Steht der Eintrag noch so da wie in der Liste? Erst dann darf er weg. */
 export const nochSo = (t: Ueberzaehlig, da: Pick<ImKalender, "titel" | "beginn" | "ende" | "beschreibung" | "erinnerungen">) => da.titel === t.titel && Date.parse(da.beginn) === Date.parse(t.beginn) && da.beschreibung === t.beschreibung && ((globalThis as { __endeEgalAlt?: boolean }).__endeEgalAlt /* nur Gegenprobe */ || ((!t.ende || !da.ende || Date.parse(da.ende) === Date.parse(t.ende)) && (!t.erinnerungen || !da.erinnerungen || dieselben(t.erinnerungen, da.erinnerungen))));

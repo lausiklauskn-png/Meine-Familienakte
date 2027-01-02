@@ -429,8 +429,8 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
   }));
   const halt = useRef(false), [haelt, setHaelt] = useState(false);
   const doppelteEntfernen = (weg: Ueberzaehlig[]) => { setDoppelte(null); halt.current = false; setHaelt(false); void tun("doppelte", () => exklusiv(async () => {
-    const a = ANBIETER.geraet; let n = 0, geblieben = 0, i = 0, grund = ""; setLauf({ text: "Doppelte werden entfernt", n: 0, gesamt: weg.length });
-    for (; i < weg.length && !halt.current; i++) { const t = weg[i]; setLauf({ text: "Doppelte werden entfernt", n: i, gesamt: weg.length });
+    const a = ANBIETER.geraet; let n = 0, geblieben = 0, i = 0, grund = ""; setLauf({ text: "Doppelte entfernen", n: 0, gesamt: weg.length });
+    for (; i < weg.length && !halt.current; i++) { const t = weg[i]; setLauf({ text: "Doppelte entfernen", n: i, gesamt: weg.length });
       try { // Unmittelbar davor noch einmal lesen: wurde er inzwischen geändert, bleibt er
         const da = (await a.nachsehen!([t.eintragId])).get(t.eintragId); if (!da) continue;
         if (!(globalThis as { __doppelteUngeprueftAlt?: boolean }).__doppelteUngeprueftAlt /* nur Gegenprobe */ && !nochSo(t, da)) { geblieben++; continue; }
