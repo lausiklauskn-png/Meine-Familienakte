@@ -17,6 +17,7 @@ const entries = [];
 let sequence = 0;
 const report = (feedback) => { entries.splice(0, entries.length, ...appendActivity(entries, activityEntry(feedback, ++sequence))); };
 
+check("Ungewiss gespeichert: nie „Fehlgeschlagen“ davor (2.28.168)", () => { const t = "Es ist nicht sicher, ob das gespeichert wurde. Bitte sieh nach, bevor du es noch einmal machst.", e = activityEntry({ kind: "error", text: t }, 1); assert.equal(e.text, t); assert.equal(e.kind, "warning"); assert.match(activityEntry({ kind: "error", text: "Etwas anderes" }, 1).text, /^Fehlgeschlagen: /); });
 check("Leere Meldung verändert die beiden Zeilen nicht", () => assert.equal(appendActivity(entries, activityEntry({ kind: "success", text: "  " }, 0)), entries));
 report({ kind: "success", text: "Erste echte Rückmeldung" });
 report({ kind: "error", text: "Zweite echte Rückmeldung" });

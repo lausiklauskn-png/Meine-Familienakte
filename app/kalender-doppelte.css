@@ -1,0 +1,9 @@
+.kd-fenster { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(560px, 100%); max-height: calc(var(--fenster, 100vh) - 24px); overflow: hidden; }
+.kd-liste { min-height: 0; overflow-y: auto; display: grid; gap: 12px; align-content: start; padding-right: 2px; }
+.kd-teil { display: grid; gap: 4px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.kd-teil > legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-weight: 700; padding: 0; width: 100%; }
+.kd-teil > p { margin: 0; font-size: .86rem; color: var(--muted); }
+.kd-teil .check-row { min-height: 32px; padding: 6px 8px; }
+.kd-teil .check-row input { width: 20px !important; height: 20px; flex: none; margin-top: 1px; }
+.kd-teil .check-row span { min-width: 0; overflow-wrap: anywhere; }
+.kd-fenster .modal-actions { margin-top: 12px; }

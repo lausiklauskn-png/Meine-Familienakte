@@ -77,6 +77,10 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - Nicht am Gerät, nicht der echte Server.
 
 ## Familientermine (2.28.166, Klaus 01.01.2027: „bau es mit dem Haken Familie“)
+**2.28.168 (02.01.2027, Zweig `claude/fa-168`):** Notizen aus der Durchsicht von 2.28.167: abweichende Einträge im Kalender als Zahl (`KalenderEinst.daneben`, `danebenSatz`, ⓘ-Zeile unter „5 · Stand“), „Doppelte suchen“ ist EINE Liste zum
+Ankreuzen (`app/kalender-doppelte-fenster.tsx`; ⛔ nie mehrere Rückfragen nacheinander, wenn eine löscht: Doppeltipp und Enter trafen die nächste, Fund HS-WPP 2; vor dem Entfernen wird jeder Eintrag noch einmal gelesen); „Es ist nicht sicher …“ nie mit „Fehlgeschlagen“ davor (`UNGEWISS` in `lib/ui-activity.ts`); `saveLocalDocument` sieht bei „ungewiss“ noch zwölf Sekunden nach. Portemonnaie-Kern aus Private-Akte 5101f31: `src/nachsehen.ts` klärt „ungewiss“ selbst. Offen: nach „Endgültig löschen“
+mit „ungewiss“ können Dateien im Papierkorb-Ordner liegen bleiben. **Zurückgenommene Familientermine sind leer** (kein Titel, Tag, Satz mehr; `leer`/`geleert` in lib/familientermine.ts, docs/FAMILIENTERMINE.md); `nochEinGeraet`; `akteNachAbgleichSchreiben(…, kennung)` für das Nachsehen des Portemonnaies; saveLocalDocument löscht nie, wenn das Verzeichnis beim Nachsehen unvollständig ist.
+
 **2.28.167 (02.01.2027, Zweig `claude/fa-167`, PR #510):** Familientermine: ohne Marke geht ein Termin nur hinaus, wenn er auf diesem Gerät angehakt wurde
 (`eigeneSetzen`; `stumm` und `vonAnderen` in `familieStand`), „Ich bin jemand anderes“ nimmt nur Termine mit eigener Marke mit; `docs/FAMILIENTERMINE.md` letzter Abschnitt.
 `insHeft` schreibt mit dem Kennzeichen des Portemonnaies (`familieSetzen(w, buch)`), Kern aus Private-Akte `claude/pa-0990` @ 0bff796 nachgezogen. `registerErneut`

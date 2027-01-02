@@ -34,6 +34,8 @@ export type KalenderEinst = {
   erinnerungen: ErinnerungsWahl[];
   letzterAbgleich?: string;
   letzterFehler?: string | null;
+  /** So viele Einträge der App stehen neben einem abweichenden; bleibt stehen, bis jemand „Doppelte im Kalender suchen“ antippt */
+  daneben?: number;
   /** Stufe D: Termine aus dem Kalender holen – welche Kalender, Merker je Kalender, letzter Lauf. */
   einlesen?: { an: boolean; kalender: Array<{ id: string; name: string }>; staende: Record<string, string | null>; /** Nach welcher Regel zuletzt gelesen wurde. Ab 2 kommen Termine der anderen Akten-Apps mit: einmal alles neu lesen, die Merker kennen sie als übersprungen */ regel?: number; zuletzt?: string | null; fehler?: string | null };
 };
@@ -55,7 +57,10 @@ export function kalenderEinstSchreiben(e: KalenderEinst | null) {
   window.dispatchEvent(new Event("familienakte-kalender"));
 }
 
-export type AbgleichErgebnis = { /** nichts getan: im Verzeichnis der Akte fehlt etwas, erst muss zurückgeholt sein (2.28.162: früher still) */ ruht?: true; angelegt: number; geaendert: number; entfernt: number; gleich: number; fehler: string[]; /** Nummern wurden geprüft, das Verzeichnis ist neu */ geprueft?: true };
+export type AbgleichErgebnis = { /** nichts getan: im Verzeichnis der Akte fehlt etwas, erst muss zurückgeholt sein (2.28.162: früher still) */ ruht?: true; angelegt: number; geaendert: number; entfernt: number; gleich: number; fehler: string[]; /** Nummern wurden geprüft, das Verzeichnis ist neu */ geprueft?: true; /** Fristen, zu denen im Kalender schon ein Eintrag mit anderem Titel oder anderer Zeit steht; er blieb, der eigene kam daneben */ daneben?: number };
+/** Ein Satz für alle, mit dem Weg dorthin. Warum er anders ist, weiß die App nicht: kopiert, verschoben, andere Zeitzone. */
+/** Ohne Titel: bei „Zahnarzt“ verdeckte die Meldung sich sonst ganz (lib/ui-activity.ts); sie stehen in der Liste. */
+export const danebenSatz = (n: number) => `${n === 1 ? `Im Kalender steht zu einer Frist schon ein Eintrag mit anderem Titel oder anderer Zeit. Er blieb` : `Im Kalender stehen zu ${n} Fristen schon Einträge mit anderem Titel oder anderer Zeit. Sie blieben`} unverändert, die App hat ihren eigenen daneben eingetragen. Ansehen: im Kalender unter „5 · Stand“ auf „Doppelte im Kalender suchen“ tippen.`;
 
 /** Was im Gerätekalender gerade unter dieser Nummer steht. Eine Folge einer Serie hat dort keinen eigenen Eintrag: sie kommt aus dem Lesen des Kalenders (Fund HS-WPP 2, 01.01.2027: sonst überschrieb die App eine dort geänderte Folge). */
 async function dortJetzt(anbieter: (typeof ANBIETER)[KalenderAnbieter], q: KalenderQuelle): Promise<ImKalender | undefined> {
@@ -67,13 +72,13 @@ async function dortJetzt(anbieter: (typeof ANBIETER)[KalenderAnbieter], q: Kalen
  * sonst der, der noch genau so dasteht, wie die App ihn zuletzt schrieb (`letzte`, zeitStand). Alles andere ist vielleicht eine Kopie des Nutzers oder von ihm verschoben: es bleibt, wie es ist (`anders`), und die App trägt ihren
  * eigenen daneben ein (Fund HS-WPP 2, 02.01.2027; vorher nahm sie den ersten und überschrieb ihn samt Notiz).
  */
-async function eigenerEintrag(anbieter: (typeof ANBIETER)[KalenderAnbieter], kalenderId: string, e: KalenderEintrag, vergeben: Set<string>, letzte?: string): Promise<{ eintragId?: string; gleich?: boolean; /** trägt schon den Satz dieser App */ satz?: string; anders?: string }> {
+async function eigenerEintrag(anbieter: (typeof ANBIETER)[KalenderAnbieter], kalenderId: string, e: KalenderEintrag, vergeben: Set<string>, letzte?: string): Promise<{ eintragId?: string; gleich?: boolean; /** trägt schon den Satz dieser App */ satz?: string; anders?: true }> {
   const l = (await anbieter.finden?.(kalenderId, e) || []).filter((t) => !vergeben.has(t.eintragId)); if (!l.length) return {};
   if ((globalThis as { __ersterTrefferAlt?: boolean }).__ersterTrefferAlt /* nur Gegenprobe */) return l[0];
   const nummern = [...new Set(l.map((t) => t.eintragId))], da = anbieter.nachsehen ? await anbieter.nachsehen(nummern) : new Map<string, ImKalender>(), g = l.find((t) => t.gleich)?.eintragId;
   if (g) return { eintragId: g, gleich: true, ...(e.satz && da.get(g)?.beschreibung.includes(e.satz) ? { satz: e.satz } : {}) };
   const wie = letzte && nummern.find((n) => { const x = da.get(n); return !!x && zeitStand(x) === letzte; }); if (wie) return { eintragId: wie, gleich: false };
-  const x = da.get(nummern[0]); return { anders: x ? `„${x.titel}“ am ${new Date(x.beginn).toLocaleDateString("de-DE")}` : "ein ähnlicher Eintrag" };
+  return { anders: true };
 }
 /**
  * Führt den Plan aus. Jeder Schritt einzeln: ein Fehler bei einer Frist hält die anderen nicht auf und wird mit Grund
@@ -131,7 +136,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
       const eintragId = await anbieter.schreiben(schritt.kalenderId, teil ? { ...schritt.eintrag, teil } : schritt.eintrag, nummer);
       aenderungen.push({ id: schritt.recordId, ziel: hier, zuordnung: { ...hier, eintragId, stand: schritt.eintrag.stand, ...(schritt.eintrag.quelle ? {} : { satz: schritt.eintrag.satz, ...vermerk }), am }, ...(schritt.eintrag.quelle ? { standLokal: lokalStand(lokaleFelder(records.find((r) => r.id === schritt.recordId)!)), geschrieben: zeitStand(schritt.eintrag) } : {}) });
       if (schritt.art === "anlegen") ergebnis.angelegt++; else ergebnis.geaendert++;
-      if (anders) ergebnis.fehler.push(`„${schritt.eintrag.titel}“: Im Kalender steht dazu schon ${anders}, kopiert oder dort verschoben. Der Eintrag bleibt, wie er ist; die App hat ihren eigenen daneben eingetragen.`);
+      if (anders) ergebnis.daneben = (ergebnis.daneben || 0) + 1;
     } catch (grund) {
       ergebnis.fehler.push(`${schritt.recordId}: ${grund instanceof Error ? grund.message : String(grund)}`);
       if (grund instanceof KalenderFehler && (grund.code === "KALENDER_NEU_ANMELDEN" || grund.code === "netz" || grund.code === "FA_KALENDER_KEIN_RECHT")) break;
@@ -139,7 +144,7 @@ export async function kalenderAbgleichen(handle: FileSystemDirectoryHandle, reco
   }
   if (aenderungen.length) await updateLocalScheduleKalender(handle, aenderungen);
   // Gemeldet wird es einmal; auf der Karte steht es, solange es so ist.
-  kalenderStandMerken(einst, (e) => ({ ...e, letzterAbgleich: am, letzterFehler: ergebnis.fehler[0] || (nurHier.length ? `${nurHier.slice(0, 3).join(", ")}${nurHier.length > 3 ? " …" : ""}: Im Kalender steht es anders oder gar nicht mehr. Deine Änderung gilt nur hier.` : null) }));
+  kalenderStandMerken(einst, (e) => ({ ...e, ...(ergebnis.daneben ? { daneben: (e.daneben || 0) + ergebnis.daneben } : {}), letzterAbgleich: am, letzterFehler: ergebnis.fehler[0] || (nurHier.length ? `${nurHier.slice(0, 3).join(", ")}${nurHier.length > 3 ? " …" : ""}: Im Kalender steht es anders oder gar nicht mehr. Deine Änderung gilt nur hier.` : null) }));
   return ergebnis;
 }
 

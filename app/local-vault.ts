@@ -1,4 +1,5 @@
 import { gleichePerson } from "../lib/ich-abgleich.ts";
+import { UNGEWISS } from "../lib/ui-activity.ts";
 import { personAmTermin, terminZurueck, alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
 import { luft, mitArbeit } from "../lib/arbeit.ts";
 import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
@@ -1285,7 +1286,6 @@ async function registerText(index: VaultIndex): Promise<string> {
   return `{${teile.join(",")}}`;
 }
 
-const UNGEWISS = "Es ist nicht sicher, ob das gespeichert wurde. Bitte sieh nach, bevor du es noch einmal machst.";
 export const ungewiss = (e: unknown) => e instanceof VaultRegisterError && e.code === "REGISTER_UNGEWISS";
 /**
  * Scheitert der letzte Schritt (die Registerdatei ersetzen und prüfen), kann der neue Stand trotzdem schon dastehen. Wer das für „nicht gespeichert“ hielt, legte dieselbe Buchung noch einmal an oder löschte die Datei eines schon
@@ -3802,7 +3802,11 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   try {
     let erneut = false;
     await kurzErneut(async () => { if (erneut) { index = await readIndex(handle); if (!data.allowDuplicate) doppelt(index); } erneut = true; eintragen(); await writeIndex(handle, index); });
-  } catch (error) { if (!ungewiss(error)) await rueckgaengig(); throw error; }
+  } catch (error) {
+    // Ungewiss: mit mehr Geduld nachsehen (noch rund zwölf Sekunden). Steht der Brief drin, ist alles gut, und der Aufrufer trägt Fristen und Verknüpfungen wie sonst ein; steht er nicht drin, war es ein gewöhnlicher Fehlschlag.
+    let da: boolean | null = null; if (ungewiss(error)) for (const ende = Date.now() + 12000; da === null && Date.now() < ende;) { await new Promise((r) => setTimeout(r, 1500)); da = await readIndex(handle).then((x) => { const dort = new Set(x.documents.map((d) => d.id)); return dort.has(item.id) ? true : (globalThis as { __kurzeListeAlt?: boolean }).__kurzeListeAlt /* nur Gegenprobe */ || index.documents.every((d) => d.id === item.id || dort.has(d.id)) ? false : null; /* fehlt dort auch anderes, ist das Verzeichnis gerade unvollständig (etwa während „Sicherung einlesen“): dann nichts löschen */ }, () => null); }
+    if (da) return item; if (!ungewiss(error) || da === false) await rueckgaengig(); throw da === false ? (error as Error).cause || error : error;
+  }
   return item;
 }
 
@@ -5475,12 +5479,12 @@ export async function akteFuerAbgleich(handle: FileSystemDirectoryHandle): Promi
   return { akte: structuredClone(akte), revision: index.revision ?? 0, linie: index.linie || "" };
 }
 /** Schreibt das Ergebnis eines Abgleichs; bricht ab, wenn die Akte seit dem Lesen geändert wurde (nichts wird halb geschrieben). */
-export async function akteNachAbgleichSchreiben(handle: FileSystemDirectoryHandle, akte: AbgleichAkte, revisionVorher: number, action: string, details: string) {
+export async function akteNachAbgleichSchreiben(handle: FileSystemDirectoryHandle, akte: AbgleichAkte, revisionVorher: number, action: string, details: string, /** Kennung der Protokollzeile, vom Aufrufer vorher vergeben: daran erkennt er sein eigenes Schreiben wieder */ kennung: string = crypto.randomUUID()) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der Tresor wurde nicht freigegeben.");
   const aktuell = await readIndex(handle);
   if ((aktuell.revision ?? 0) !== revisionVorher) throw new Error("Die Akte wurde während des Abgleichs verändert. Es wurde nichts geschrieben; bitte erneut abgleichen.");
   const neu = { ...aktuell, ...akte } as unknown as VaultIndex;
-  neu.auditLog = [{ id: crypto.randomUUID(), at: new Date().toISOString(), action, details }, ...(neu.auditLog || [])];
+  neu.auditLog = [{ id: kennung, at: new Date().toISOString(), action, details }, ...(neu.auditLog || [])];
   await writeIndex(handle, neu);
   // ⛔ Nach dem Speichern darf hier nichts mehr scheitern (Fund HS-WPP 2, 02.01.2027): das Portemonnaie wiederholt einen abgewiesenen Vorgang, dieselbe Buchung stünde zweimal da. `writeIndex` setzt den neuen Stand an `neu`.
   return (globalThis as { __nachlesenAlt?: boolean }).__nachlesenAlt /* nur Gegenprobe */ ? (await readIndex(handle)).revision ?? 0 : neu.revision ?? 0;

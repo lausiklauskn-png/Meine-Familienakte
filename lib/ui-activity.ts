@@ -11,9 +11,12 @@ export type ActivityFeedback = { kind: ActivityKind; text: string; issue?: strin
 // (Gerätetest 10.11.: „Sicherung läuft“ stand nach dem Fehlschlag als „Prüfung erforderlich“ stehen und sah aus wie eine Aufgabe).
 export type ActivityEntry = { id: number; kind: "success" | "error" | "warning"; text: string; issue?: string; vorlaeufig?: boolean; knoepfe?: MeldungsKnopf[]; info?: string };
 
+/** Beim Speichern ließ sich nicht klären, ob es angekommen ist (app/local-vault.ts REGISTER_UNGEWISS). „Fehlgeschlagen“ davor widerspräche dem Satz und verleitete dazu, es gleich noch einmal zu machen. */
+export const UNGEWISS = "Es ist nicht sicher, ob das gespeichert wurde. Bitte sieh nach, bevor du es noch einmal machst.";
 export function activityEntry(feedback: ActivityFeedback, id: number): ActivityEntry | null {
   const message = feedback.text.trim();
   if (!message) return null;
+  if (feedback.kind === "error" && message.includes(UNGEWISS)) feedback = { ...feedback, kind: "warning", ohneVorsatz: true };
   const kind = feedback.kind === "info" ? "warning" : feedback.kind;
   const prefix = kind === "success" ? "Erfolgreich" : kind === "error" ? "Fehlgeschlagen" : feedback.kind === "info" ? "Hinweis" : "Prüfung erforderlich";
   const safeMessage = isSensitiveHealthText(message)

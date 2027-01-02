@@ -158,7 +158,7 @@ document.addEventListener('submit', ev => { if (ev.target.dataset?.form === 'pm-
 /* Haushaltsbuch im Portemonnaie (0.9.69, Klaus 24.12.2026: „ganz einfach, aber perfekt“). Vier Ansichten: Übersicht (wofür), Buchungen, Einkäufe (was, 0.9.70), Konto.
    Gerechnet und gespeichert wird in `T().haushalt` (src/haushalt.ts, Rechenteil src/haushalt/). Hier nur die Oberfläche; Kontoauszug und Konten
    bleiben in app.js (`pmBank`). Lädt nach app.js und benutzt dessen Bausteine (T, esc, ic, A, toast, stadtNeu, pm). */
-const hb = { l:null, tab:'uebersicht', menue:null, eintragen:false, zu:(() => { try { const w = JSON.parse(localStorage.getItem('fa_hb_zu')); return Array.isArray(w) ? w : ['regel']; } catch { return ['regel']; } })(),
+const hb = { l:null, laeuft:new Set(), tab:'uebersicht', menue:null, eintragen:false, zu:(() => { try { const w = JSON.parse(localStorage.getItem('fa_hb_zu')); return Array.isArray(w) ? w : ['regel']; } catch { return ['regel']; } })(),
   offen:null, fach:null, fachStift:null, form:null, meldung:null, fragen:[], ohneStart:false, prueft:false, bon:null, bonText:'', bonLesung:null, liest:false, frageNr:0, lauf:'', artikel:null, teile:[], weiter:null, ware:null, such:'', sort:'betrag' };
 const H = () => T().haushalt;
 const hbEuro = c => H().euro(c), hbZahl = c => hbEuro(c).replace(/\s?€/, ''), hbVor = c => (c < 0 ? '− ' : '+ ') + hbEuro(Math.abs(c));
@@ -175,11 +175,24 @@ const hbOrtWahl = (an, name = 'wo') => `<select class="feld" name="${name}" aria
 async function hbLaden(){ hb.l = await H().lesen(); }
 /** Solange nicht geklärt ist, ob der Akte etwas fehlt, wird nichts geschrieben (src/rettung.ts). Was von selbst läuft, holt `wennFrei` nach; was jemand gerade tippt, bleibt stehen. */
 const hbGesperrt = () => { if (H().istFrei()) return false; toast(H().RUHE); return true; };
+/** Von welchem Knopf oder Formular kommt es? Ein zweiter Tipp darauf gilt erst, wenn der erste gespeichert ist, auch solange die App noch nachsieht: auf einem langsamen Gerät stand die Buchung sonst zweimal da (Fund HS-WPP 2, 02.01.2027). */
+/* ⛔ Gemerkt an der Wurzel, nicht aus window.event: das ist im Schattenbaum der Familienakte leer, die Sperre griff dort nie. Gilt nur, solange der Tipp verarbeitet wird. */
+let hbTipp = null; for (const t of ['click', 'submit']) document.addEventListener(t, ev => { const z = hbTipp = { e:ev.target }; setTimeout(() => { if (hbTipp === z) hbTipp = null; }, 0); }, true);
+const hbWoher = () => { const e = window.__hbEinmalAlt /* nur Gegenprobe */ ? null : hbTipp?.e?.closest?.('[data-form],[data-a]'); return e ? JSON.stringify({ ...e.dataset, fertig:undefined }) : ''; };
+const hbLaeuft = (k, an) => { if (!k) return; if (an) hb.laeuft.add(k); else hb.laeuft.delete(k); document.body.classList.toggle('hb-speichert', hb.laeuft.size > 0); };
 /* Nach jeder Änderung: neu lesen, neu zeichnen. Eine Meldung mit Knöpfen (Rückgängig, Immer so) steht oben im Portemonnaie, bis die nächste kommt. */
 async function hbTun(arbeit, meldung, knoepfe){
   if (hbGesperrt()) return null;
+  const k = hbWoher(); if (k && hb.laeuft.has(k)) { toast('Einen Augenblick, das wird noch gespeichert.'); return null; } hbLaeuft(k, true); let frei = Promise.resolve();
   const los = arbeitet('Speichert'); try { const r = await arbeit(); hbGleichen(false); await pmLaden(false); hb.meldung = meldung ? { text: typeof meldung === 'function' ? meldung(r) : meldung, knoepfe: (typeof knoepfe === 'function' ? knoepfe(r) : knoepfe) || [] } : null; stadtNeu(); hbInsBild(); if (hb.li?.l?.an) void hbListe(); return r; }
-  catch (e) { toast(fehlerText(e)); return null; } finally { los(); }
+  catch (e) { if (e?.art === 'ungewiss') { hbUngewiss(e); frei = e.klar; } else toast(fehlerText(e)); return null; } finally { los(); void frei.finally(() => hbLaeuft(k, false)); }
+}
+/** Ob es gespeichert ist, ließ sich noch nicht nachsehen (src/nachsehen.ts): die Meldung bleibt stehen, bis die App es weiß. Steht es da, geht auch das Formular zu, sonst trüge man es noch einmal ein. */
+function hbUngewiss(e){
+  const werte = () => { const f = $('fensterort').querySelector('[data-form=posten]'); return f ? [...f.elements].map(x => x.value).join('\n') : ''; }, war = werte(), bon = hb.bonId;
+  hb.meldung = { text:e.message, knoepfe:[] }; stadtNeu(); hbInsBild();
+  void e.klar.then(async da => { const text = da ? 'Steht schon drin.' : da === false ? 'Das wurde nicht gespeichert. Bitte noch einmal.' : 'Die Akte lässt sich nicht lesen. Bitte die App neu öffnen und dann nachsehen.';
+    if (da !== null) await pmLaden(false).catch(() => {}); if (da) { if (werte() === war) { hb.eintragen = false; if (hb.bonId === bon) hbBonWeg(); } /* inzwischen Neues getippt: das bleibt */ hbGleichen(false); } if (s.offen !== 'geld') return toast(text); hb.meldung = { text, knoepfe:[] }; stadtNeu(); hbInsBild(); });
 }
 /** Fragen, die gerade beantwortet wurden: eine Durchsicht, die vorher begann, darf sie nicht noch einmal zeigen. Misslingt das Schreiben, ist die Frage wieder offen. */
 hb.beantwortet = new Set();
