@@ -42,7 +42,9 @@ const TITEL: Array<[string, number]> = ([["gehaltsabrechnung", 2], ["verdienstab
   ["abrechnungderversorgungsbezüge", 2], ["lohngehaltsabrechnung", 2], ["entgeltberechnung", 0], ["payslip", 0], ["salarystatement", 1], ["earningsstatement", 1], ["paystatement", 0], ["payrollstatement", 1], ["paystub", 0]] as Array<[string, number]>).map(([w, n]) => [falten(w), n]);
 /** Ein Satz über eine Abrechnung („Anbei Ihre Lohnabrechnung …“) ist keine Überschrift, ein Muster oder eine Anforderung auch nicht. */
 const SATZ = /\b(?:bitte|anbei|senden|sende|reichen|einreichen|legen|vorlage|vorlegen|prüfung|prüfen|letzten?|erhalten|benötigen|beigefügt|anlagen?|erstellung|pauschale|je|pro|attached|please|guthaben|online)\b/i;
-const titelZeile = (z: string) => { if (z.length > 120 || SATZ.test(z)) return false; const f = falten(z).replace(/[^a-z]/g, ""); return f.length >= 7 && TITEL.some(([w, n]) => etwa(f, w, n)); };
+/** „Rentenbezugsmitteilung“ (jährliche Meldung ans Finanzamt) und die Unterschrift „gez. Muster, Entgeltabrechnung“ sind keine Überschrift einer Abrechnung (Fund beim Datei-Organizer 0.4.69, dort dieselbe Regel) */
+const KEIN_TITEL = /rentenbezugsmitteilung|^\s*(?:gez\b|i\.\s?[AV]\.)/i;
+const titelZeile = (z: string) => { if (z.length > 120 || SATZ.test(z) || (KEIN_TITEL.test(z) && !(globalThis as { __keinTitelAlt?: boolean }).__keinTitelAlt /* nur Gegenprobe */)) return false; const f = falten(z).replace(/[^a-z]/g, ""); return f.length >= 7 && TITEL.some(([w, n]) => etwa(f, w, n)); };
 const LOHN_WORTE = [/brutto|\bgross\b/i, /netto|\bnet\s+pay\b/i, /auszahlung|überweisung|zahlbetrag|amount\s+paid/i, /lohnsteuer|\bLSt\b|income\s+tax|\bPAYE\b|\btax\b/i, /steuerklasse|st\.?\s?kl|tax\s+code|tax\s+class/i, /rentenvers|krankenvers|sozialvers|\bSV-|\bKV\b|pension|national\s+insurance|social\s+security/i, /pers(?:onal)?\.?[\s-]*(?:nr|nummer)|employee\s+(?:no|number|id)/i, /versorgungsbez|rentenbetrag|monatsrente/i];
 const ART_LOHN = /^(?:lohn|gehalts|entgelt|verdienst|bez(?:ü|ue)ge|besoldungs|versorgungs|renten|pensions|lohn- und gehalts)-?\s?(?:abrechnung|mitteilung)\b/i;
 

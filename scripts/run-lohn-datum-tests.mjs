@@ -1,7 +1,7 @@
 // 2.28.169: Gehalts-, Lohn-, Bezüge- und Rentenabrechnungen tragen ihren Abrechnungsmonat, nie Eintritt, Geburt oder „gültig ab“. Andere Dokumentarten bleiben, wie sie waren. Alles erfunden.
 // GEGEN=1: alter Stand (`__lohnDatumAlt`) → muss rot werden. ZAHLEN=1 zeigt alt → neu je Abrechnung.
 import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
-if (process.env.GEGEN === "1") globalThis.__lohnDatumAlt = true;
+if (process.env.GEGEN === "1") globalThis.__lohnDatumAlt = true; if (process.env.GEGEN === "2") globalThis.__keinTitelAlt = true; // 2: Renten-Meldung und Unterschrift gelten als Überschrift → rot
 const { lohnDatum: L, mitLohnKopf, nurNieDatum } = await import("../lib/lohn-datum.ts"), { erkenneDokumentDatum: D } = await import("../lib/central-intake.ts"), { teilVorschlag } = await import("../lib/stapel-vorschlag.ts"), { schemaTitel } = await import("../lib/schema-name.ts"), { briefTitel } = await import("../lib/briefkopf-titel.ts");
 const { datumVorschlaege, titelMitDatum } = await import("../lib/lohn-datum-berichtigen.ts"), { organizerUebernahme } = await import("../lib/organizer-uebernahme.ts");
 let gruen = 0, rot = 0; const probe = async (n, f) => { try { await f(); gruen++; console.log(`🟢 ${n}`); } catch (e) { rot++; console.log(`🔴 ${n}: ${String(e.message).slice(0, 700)}`); } };
@@ -106,4 +106,9 @@ await probe("Titel: nur das alte Datum wird ersetzt, bei Abrechnungen durch den 
   assert.equal(titelMitDatum("Brief von Muster Logistik GmbH, 01.04.2015", "2015-04-01", "2024-03-31"), "Brief von Muster Logistik GmbH, 31.03.2024"); assert.equal(titelMitDatum("Gehaltsabrechnung · Mara Testfeld · April 2015", "2015-04-01", "2024-03-31"), "Gehaltsabrechnung · Mara Testfeld · März 2024"); assert.equal(titelMitDatum("Mein Lohn", "2015-04-01", "2024-03-31"), null);
 });
 await probe("Nur hinter Eintritt, Geburt, „gültig ab“: bewiesen falsch; steht das Datum auch woanders, nicht", () => { const t = ABRECHNUNGEN[0][1]; for (const d of ["2015-04-01", "1980-06-05", "2016-01-01", "2012-02-01", "2023-03-01"]) assert.equal(nurNieDatum(t, d), true, d); assert.equal(nurNieDatum(`${t}\nDatum: 01.04.2015`, "2015-04-01"), false); });
+await probe("Renten-Meldung ans Finanzamt und Unterschrift „gez. …, Entgeltabrechnung“: keine Abrechnung, das Datum des Schreibens bleibt", () => {
+  const l = "Gesamtbrutto 3.000,00\nLohnsteuer 300,00\nKrankenversicherung 90,00\nAuszahlungsbetrag 2.100,00 Steuerklasse 1";
+  assert.equal(L(`Beispielversicherung\nRentenbezugsmitteilung für das Jahr 2025\nMusterstadt, 14.02.2026\nFür Januar 2025 bis Dezember 2025 wurden gemeldet:\n${l}`), null);
+  assert.equal(L(`Muster GmbH\nMusterstadt, 12.03.2026\nanbei die Bescheinigung für Januar 2024.\ngez. Muster, Entgeltabrechnung\n${l}`), null);
+  assert.equal(L(`Muster GmbH\nEntgeltabrechnung März 2024\n${l}`)?.datum, "2024-03-31"); });
 console.log(`${gruen} grün · ${rot} rot`); process.exit(rot ? 1 : 0);
