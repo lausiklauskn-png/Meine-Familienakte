@@ -1,0 +1,52 @@
+{
+  "version": "2.28.168",
+  "source": "ff941dad2456441a5d8004663bcbf9a841e515cf",
+  "recordedUtc": "2027-01-02T12:10:00Z",
+  "freigabe": "Dauerregel Klaus vom 29.12.2026: was fertig und grün ist, wird ohne Nachfrage veröffentlicht. Unabhängig gelesen, zusammengeführt und veröffentlicht von der Hauptsitzung HS-WPP 2; Nachweis von der Bausitzung eingetragen (Läufe, Größen und Digests gegen GitHub gegengeprüft).",
+  "inhalt": "#511: Zurückgenommene Familientermine tragen Titel, Tag und Uhrzeit nicht mehr, auch nicht auf dem Server und bei den anderen. „Doppelte im Kalender“ ist eine Liste zum Ankreuzen. Portemonnaie erkennt sein Schreiben an einer Kennung, ein zweiter Tipp bucht nicht doppelt. Eigene Familientermine aus der anderen App stehen mit „von dir“ da. Datenschutztext genauer. Portemonnaie-Kern aus Private-Akte bbafd89.",
+  "releases": [
+    {
+      "tag": "android-v2.28.168",
+      "run": 53291073099,
+      "ergebnis": "success",
+      "updateServer": "nach Angabe der veröffentlichenden Sitzung auch auf dem Update-Server"
+    },
+    {
+      "tag": "windows-v2.28.168",
+      "run": 53291074827,
+      "ergebnis": "success"
+    },
+    {
+      "tag": "v2.28.168",
+      "run": 53294614016,
+      "ergebnis": "success",
+      "hinweis": "Marktplatz"
+    }
+  ],
+  "downloadProof": [
+    {
+      "name": "Familienakte-Einzeldatei-2.28.168.html",
+      "bytes": 8830564,
+      "sha256": "66d91951ed4d2b8293e9032d490e07532897e772a29920d887fb3f5672d90159",
+      "quelle": "GitHub-Digest des Release-Assets; Android und Windows nach Angabe von HS-WPP 2 nachgerechnet"
+    },
+    {
+      "name": "Familienakte-Windows-2.28.168-x64-setup.exe",
+      "bytes": 118971884,
+      "sha256": "e7ea0ef0349dc4df9587d59f30557d9702b30835ffb8bfbc1df90c9afcb72bd1",
+      "quelle": "GitHub-Digest des Release-Assets; Android und Windows nach Angabe von HS-WPP 2 nachgerechnet"
+    },
+    {
+      "name": "Familienakte-android-v2.28.168.apk",
+      "bytes": 128688774,
+      "sha256": "0157dc676186d9b6faadf8d30f8270224b5eb48ac9b72a32806c9bf7a3bd243a",
+      "quelle": "GitHub-Digest des Release-Assets; Android und Windows nach Angabe von HS-WPP 2 nachgerechnet"
+    }
+  ],
+  "geraet": "am Gerät noch nicht geprüft; keine echten Konten, kein echter Server.",
+  "vorgemerkt": [
+    "2.28.169: Vorgänge, Abstand des Auto-Backups, Datum aus Abrechnungen, Workflow PDF 1.2.28, endgültig gelöschte Termine ohne Titel",
+    "Ein Klick im Sprungweg hing einmal 30 Sekunden in der CI; Ursache offen"
+  ],
+  "hinweis": "Nicht erneut ausgeben; nächste 2.28.169."
+}
