@@ -7,8 +7,8 @@ import { zumOffenenSchritt } from "./gesperrt";
 
 type Handbuch = { kamera: () => HTMLElement; zeigen: () => void; liste: (ort: HTMLElement | null, vorher?: () => void) => HTMLElement; zu: () => boolean };
 type Baustein = { einrichten: (o: { video: string; ansicht: () => string[]; coep?: () => boolean; rahmen?: () => boolean }) => Handbuch };
-/** Ansicht → Kapitel, das wichtigste zuerst. Ohne Kapitel keine Kamera. */
-export const KAPITEL: Partial<Record<SectionId, string[]>> = { overview: ["familie", "ueberblick", "laeuft-noch", "suche"], family: ["personen"], inbox: ["ablegen"], organizer: ["ablegen"], stapel: ["ablegen"], documents: ["suche", "ablegen"], inventory: ["suche"], correspondence: ["zusammenhang"], mappen: ["zusammenhang"], home: ["lebensbereiche"], vehicles: ["lebensbereiche"], purchases: ["lebensbereiche"], health: ["lebensbereiche"], medical: ["lebensbereiche"], benefits: ["lebensbereiche"], work: ["lebensbereiche"], cockpit: ["laeuft-noch"], reminders: ["kalender"], security: ["sicher"], assistant: ["co-pilot"] };
+/** Ansicht → Kapitel, das wichtigste zuerst: ab Fassung 3 spielt ein Tipp gleich dieses. Ohne Kapitel keine Kamera. */
+export const KAPITEL: Partial<Record<SectionId, string[]>> = { overview: ["ueberblick", "familie", "laeuft-noch", "suche"], family: ["personen"], inbox: ["ablegen"], organizer: ["ablegen"], stapel: ["ablegen"], documents: ["suche", "ablegen"], inventory: ["suche"], correspondence: ["zusammenhang"], mappen: ["zusammenhang"], home: ["lebensbereiche"], vehicles: ["lebensbereiche"], purchases: ["lebensbereiche"], health: ["lebensbereiche"], medical: ["lebensbereiche"], benefits: ["lebensbereiche"], work: ["lebensbereiche"], cockpit: ["laeuft-noch"], reminders: ["kalender"], security: ["sicher"], assistant: ["co-pilot"] };
 let ansicht: SectionId = "overview", laedt: Promise<Handbuch | null> | null = null, da: Handbuch | null = null;
 /** Skript und Aussehen liegen in der App; geladen werden sie erst nach dem Aufbau der Seite. */
 const handbuch = () => laedt ||= new Promise<Handbuch | null>((ja) => {
