@@ -102,7 +102,7 @@ export const NEUE_HILFE_THEMEN: HilfeThema[] = [
     "In eine leere Akte wird alles eingelesen. In eine benutzte Akte wird zusammengeführt: Neues kommt dazu, bei Unterschieden wählst du die Fassung (vorgewählt die jüngere), gelöscht wird nichts.",
     "Verschlüsselt (empfohlen): Passwort mit mindestens 10 Zeichen; danach ein Notfallblatt mit einem Schlüssel, der die Sicherung auch ohne Passwort öffnet – ausdrucken, zu den Papieren legen, nie auf dieselbe Festplatte. Ohne Passwort und Blatt sind die Daten unlesbar.",
     "Lesbar bleibt wählbar: dann kann jeder mit dem Ordner alle Unterlagen öffnen – nur für einen Speicher, der zu Hause bleibt.",
-    "Nach 7 Tagen ohne Backup erinnert die App auf der Startseite und unter „Tresor & Backup“.",
+    "Zu lange kein Backup? Die App erinnert auf der Startseite und unter „Tresor & Backup“. Wann, hängt davon ab, wie oft sie von selbst sichern soll: nach 7, 14 oder 45 Tagen.",
     "Sichern und Einlesen brauchen eine Ordnerwahl: in der Android- oder Windows-App oder am PC in Chrome oder Edge. Die Web-App am Handy oder Tablet kann das nicht.",
     "Nur eine einzelne Unterlage? An der Unterlage „Teilen“. Die ganze Akte gleichst du über „Meine Geräte“ ab: Paket, Festplatte oder eigenes Netz.",
     "Zwei benutzte Geräte abgleichen – am einfachsten über eine gemeinsame Festplatte: Sicherheit › „Gemeinsame Festplatte“ › einmal „Festplatte vorbereiten“ (Passwort, Notfallblatt), an jedem anderen Gerät „Vorhandene Festplatte verbinden“. Danach erkennt jedes Gerät die Platte an ihrer Kennung und gleicht beim Anstecken ab; bei Unterschieden fragt die App, gelöscht wird nichts.",

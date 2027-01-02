@@ -21,8 +21,37 @@ export const platzHinweis = (frei: number | null, zuletzt: string | null, heute:
 /** Halbfertige Sicherungen (Marke `fertig: false`) dieser Einrichtung gehen beim nächsten gelungenen Lauf – frühestens nach dieser Zeit, falls ein anderes Gerät gerade schreibt. */
 export const HALBFERTIG_MS = 60 * 60 * 1000;
 export type Ziel = keyof typeof BEHALTEN;
-/** Höchstens einmal am Tag von selbst (Vorschlag im Startbrief), der Knopf „Jetzt sichern“ geht immer. */
-export const AUTO_ABSTAND_MS = 24 * 60 * 60 * 1000;
+/** 2.28.169 (Wunsch: nicht jeden Tag, sondern wählbar): wie oft die App von selbst sichert. Der Knopf „Jetzt sichern“ geht immer. Diese Datei nimmt auch die Private Akte mit: nur Rechnung, keine Oberfläche.
+ *  Rot wird es erst, wenn die fällige Sicherung deutlich überzogen ist (`rot`, Tage): etwa das Doppelte des Abstands, nie unter sieben Tagen wie bisher. „Nur von Hand“ hat sich jemand ausgesucht –
+ *  dort wird das Alter allein nie rot, nach HAND_ERINNERN_TAGE steht es ruhig da. Echte Fehler (Datei beschädigt, Zugriff fehlt) bleiben bei jedem Abstand rot. */
+export type Abstand = "tag" | "drei" | "woche" | "monat" | "hand";
+export const ABSTAENDE: ReadonlyArray<{ wert: Abstand; text: string; /** null = nie von selbst; „monat“ rechnet im Kalender, 30 ist nur die Größenordnung */ tage: number | null; rot: number | null }> = [
+  { wert: "tag", text: "jeden Tag", tage: 1, rot: 7 }, { wert: "drei", text: "alle 3 Tage", tage: 3, rot: 7 }, { wert: "woche", text: "einmal pro Woche", tage: 7, rot: 14 },
+  { wert: "monat", text: "einmal im Monat", tage: 30, rot: 45 }, { wert: "hand", text: "nur von Hand", tage: null, rot: null }];
+export const ABSTAND_VORGABE: Abstand = "drei";
+/** Ohne Angabe (auch bei längst Eingerichteten) oder mit unbekanntem Wert gilt die Vorgabe. */
+export const abstandVon = (z: { abstand?: unknown } | null | undefined): Abstand => ABSTAENDE.find((a) => a.wert === z?.abstand)?.wert || (falsch("taeglich") /* nur Gegenprobe */ ? "tag" : ABSTAND_VORGABE);
+export const abstandText = (a: Abstand) => ABSTAENDE.find((x) => x.wert === a)!.text;
+/** Ab so vielen Tagen ohne Sicherung steht es rot da; null = nie, nur ein ruhiger Hinweis. */
+export const rotNachTagen = (a: Abstand): number | null => falsch("rot7") /* nur Gegenprobe */ ? 7 : ABSTAENDE.find((x) => x.wert === a)!.rot;
+export const HAND_ERINNERN_TAGE = 30;
+/** nur Gegenprobe: stellt je einen früheren oder naheliegend falschen Weg her (scripts/run-abstand-tests.mjs, tests/ui/abstand-169.test.mjs) */
+const falsch = (was: string) => (globalThis as { __abstandAlt?: string }).__abstandAlt === was;
+/** Frühester Zeitpunkt der nächsten selbsttätigen Sicherung (ms); null = nie von selbst. Gerechnet wird im Kalender der Ortszeit: „einmal im Monat“ ist derselbe Tag im nächsten Monat,
+ *  gibt es ihn dort nicht, der letzte (31. Januar → 28. Februar, nicht 3. März); die Umstellung der Uhr verschiebt nichts. */
+export function naechsteAb(zeit: string, a: Abstand): number | null {
+  const tage = ABSTAENDE.find((x) => x.wert === a)!.tage; if (tage === null) return null;
+  const d = new Date(zeit); if (a !== "monat" || falsch("monat30") /* nur Gegenprobe */) { d.setDate(d.getDate() + tage); return d.getTime(); }
+  const tag = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + 1); d.setDate(Math.min(tag, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d.getTime();
+}
+/** Liegt ein gemerkter Zeitpunkt in der Zukunft, ging die Uhr damals oder geht sie jetzt falsch. So ein Datum hält nichts auf (sonst sicherte die App bis dahin nie). Ein paar Minuten sind normal. */
+const UHR_SPIEL_MS = 60 * 60 * 1000;
+export const inDerZukunft = (zeit: string | null | undefined, jetzt: number) => !falsch("zukunft") /* nur Gegenprobe */ && Boolean(zeit) && Date.parse(zeit!) - jetzt > UHR_SPIEL_MS;
+/** Kommt viel auf einmal dazu (Übergabe aus einer anderen App, großer Stapel), wartet die Sicherung nicht auf den Abstand. Bei „nur von Hand“ beginnt auch dann nichts von selbst. */
+export const VIELE_NEU = 20;
+export const gleichSichern = (a: Abstand, neu: number) => (a !== "hand" || falsch("hand20") /* nur Gegenprobe */) && neu >= VIELE_NEU;
+/** Nach einem Fehlschlag wird unabhängig vom Abstand nach höchstens einem Tag neu versucht. */
+export const NACH_FEHLSCHLAG_MS = 24 * 60 * 60 * 1000;
 
 /** Gleiches Muster wie im nativen Teil (Android `FamilienakteOrdnerPlugin.SICHERUNG_NAME`, Windows `FamilyFolders`). */
 export const SICHERUNG_NAME = /^(Familienakte|Private-Akte)_Vollsicherung_[0-9TZ_-]{10,40}(_verschluesselt)?(_[0-9]{1,3})?$/;
@@ -79,15 +108,16 @@ export const bleibtWegenFehlender = (v: Vorhanden, fehlt: string) => !!fehlt && 
 export const gleicheEinrichtung = (a: { kennung: string; ort: string | null; name: string; angelegt: string }, b: typeof a | null | undefined) => Boolean(b && a.kennung === b.kennung && a.ort === b.ort && a.name === b.name && a.angelegt === b.angelegt);
 export type Letzte = { zeit: string; ordner: string; ok: boolean; grund?: string; fingerabdruck: string; nichtErreichbar?: boolean; /** 2.28.144: der Datenträger fiel während der Sicherung weg */ ausgefallen?: boolean; /** 2.28.160: was schon dort liegt, bleibt – der nächste Lauf macht weiter */ weiter?: boolean; /** 2.28.152: nicht der gewählte Speicher, sondern der Pro-Tresor mit den Unterlagen war das Hindernis */ quelle?: Quelle; /** 2.28.144: so viele Dateien wurden zurückgelesen und geprüft */ dateien?: number; /** 2.28.144: so viele Unterlagen des Registers haben keine Datei mehr (und liegen darum nicht in dieser Sicherung) */ fehlen?: number; /** die ersten davon beim Namen */ fehlenNamen?: string[] } | null;
 
-/** Soll jetzt von selbst gesichert werden? Nur mit Daten, nur bei Änderung seit der letzten gelungenen Sicherung,
- *  höchstens einmal je Abstand. Nach einem Fehler wird beim nächsten Anlass erneut versucht (wieder höchstens einmal am Tag). */
-export function jetztFaellig(a: { letzte: Letzte; letzteGelungen: Letzte; fingerabdruck: string; hatDaten: boolean; jetzt: number; abstand?: number }): boolean {
-  if (!a.hatDaten) return false;
-  const abstand = a.abstand ?? AUTO_ABSTAND_MS;
-  if (a.letzteGelungen && a.letzteGelungen.fingerabdruck === a.fingerabdruck) return false;
-  const zuletzt = a.letzte ? Date.parse(a.letzte.zeit) : NaN;
-  if (Number.isFinite(zuletzt) && a.jetzt - zuletzt < abstand) return false;
-  return true;
+/** Soll jetzt von selbst gesichert werden? Nur mit Daten, nur bei Änderung seit der letzten gelungenen Sicherung, höchstens einmal je Abstand – gerechnet ab der letzten GELUNGENEN Sicherung.
+ *  Nach einem Fehlschlag zählt nur die kurze Pause (`pause`, sonst ein Tag): bei „einmal im Monat“ hieße ein Fehlversuch sonst einen Monat lang keine Sicherung. */
+export function jetztFaellig(a: { letzte: Letzte; letzteGelungen: Letzte; fingerabdruck: string; hatDaten: boolean; jetzt: number; abstand?: Abstand; /** Wartezeit nach einem Fehlschlag (ms), siehe abstandNach */ pause?: number; /** neue Unterlagen seit der letzten gelungenen Sicherung */ neu?: number }): boolean {
+  const abstand = a.abstand ?? ABSTAND_VORGABE, g = a.letzteGelungen;
+  if (!a.hatDaten || (abstand === "hand" && !gleichSichern(abstand, a.neu || 0))) return false;
+  if (g && g.fingerabdruck === a.fingerabdruck) return false;
+  if (falsch("versuch") /* nur Gegenprobe: Abstand ab dem letzten Versuch */ && a.letzte) return a.jetzt >= naechsteAb(a.letzte.zeit, abstand)!;
+  if (a.letzte && !a.letzte.ok) { const seit = a.jetzt - Date.parse(a.letzte.zeit); return !(seit < (a.pause ?? NACH_FEHLSCHLAG_MS)) || inDerZukunft(a.letzte.zeit, a.jetzt); }
+  if (!g || !Number.isFinite(Date.parse(g.zeit)) || inDerZukunft(g.zeit, a.jetzt) || gleichSichern(abstand, a.neu || 0)) return true;
+  return a.jetzt >= naechsteAb(g.zeit, abstand)!;
 }
 
 /** 29.12.2026: Abstand nach einem Fehlschlag. Fehlte der Speicher nur, geht es sofort los, sobald er da ist. Brach er aber mitten im Schreiben weg (oder war das Gerät zu langsam),
@@ -144,8 +174,6 @@ export function zustandSatz(a: { eingerichtet: boolean; name?: string; letzte: L
   return `„${a.name}“ · zuletzt gesichert ${wann}.`;
 }
 
-/** Sicherung einfach (Klaus 04.12.2026): rot erst, wenn so lange gar keine Sicherung außerhalb gelungen ist. */
-export const ROT_TAGE = 7;
 /** Brief 2026-12-08 Punkt 10: wie ein Fehlschlag in der Meldung heißt – immer mit Grund. */
 /** 2.28.115 Block H (Klaus 10.12.: erster Versuch vor „Zulassen“ blieb als „nicht gelungen“ stehen): fehlt nur die Freigabe des Ordners,
  *  heißt es „Zugriff auf „…“ fehlt – bitte zulassen“ statt eines Fehlers. */
@@ -175,6 +203,7 @@ export const fehlenSatz = (namen: readonly string[], n: number) => `${n} ${!name
 export const angehalten = (grund?: string) => /^Von dir angehalten/.test(grund || "");
 export const ANGEHALTEN_SATZ = "Sicherung von dir angehalten – sie ist unvollständig und zählt nicht · Jetzt sichern";
 export const ZURUECK_SATZ = "Dateien, die in der letzten Sicherung fehlten, sind wieder in der Akte · Jetzt sichern";
+export const zukunftSatz = (zeit: string) => `Die letzte Sicherung trägt ein Datum in der Zukunft (${new Date(zeit).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" })}). Bitte die Uhr dieses Geräts prüfen · Jetzt sichern`;
 export const nichtGeprueftSatz = (wann: string) => `Zuletzt gesichert ${wann}. Ob seitdem etwas neu ist, konnte nicht geprüft werden.`;
 export const ausgefallenSatz = (name?: string, weiter?: boolean) => `„${(name || "Der Speicher").split(" › ")[0]}“ war während der Sicherung nicht mehr erreichbar – bitte einstecken und noch einmal sichern.${weiter ? " Es geht dort weiter, wo sie stehen blieb." : ""}`;
 export type Ampel = { stufe: "leer" | "gut" | "hinweis" | "rot"; satz: string; /** nächster Klick bei „Beheben“ */ ziel: "waehlen" | "jetzt" | "anderer" | "fehlen" | "tresor"; /** 2.28.160: im Pro-Tresor ist etwas nicht lesbar – kein altes Datum, sondern ein Schaden */ schaden?: true };
@@ -202,32 +231,34 @@ export const BACKUP_IM_BACKUP = (name: string) => `„${name}“ ist selbst ein 
 export function sicherungsAmpel(a: Parameters<typeof ampelRechnen>[0]): Ampel {
   const r = ampelRechnen(a), g = a.letzteGelungen; return r.stufe === "rot" && r.ziel !== "fehlen" && g?.fehlen && !(a.zurueckgelegt && a.zurueckgelegt > g.zeit) ? { ...r, schaden: true } : r;
 }
-function ampelRechnen(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.145: wann fehlende oder beschädigte Dateien zuletzt aus einer Sicherung zurückkamen */ zurueckgelegt?: string | null; /** ein Lauf auf den gewählten Speicher wurde nicht zu Ende gebracht */ unterbrochen?: boolean; /** von selbst wird nicht gesichert: viel weniger Unterlagen als in der letzten Sicherung */ pausiert?: boolean; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
+function ampelRechnen(a: { eingerichtet: boolean; name?: string; letzte: Letzte; letzteGelungen: Letzte; angelegt?: string | null; geraetOk?: string | null; jetzt: number; /** 2.28.145: wann fehlende oder beschädigte Dateien zuletzt aus einer Sicherung zurückkamen */ zurueckgelegt?: string | null; /** 2.28.169: gewählter Abstand, danach richtet sich, ab wann es rot wird (fehlt er: die Vorgabe) */ abstand?: Abstand; /** ein Lauf auf den gewählten Speicher wurde nicht zu Ende gebracht */ unterbrochen?: boolean; /** von selbst wird nicht gesichert: viel weniger Unterlagen als in der letzten Sicherung */ pausiert?: boolean; /** 2.28.144: heutiger Stand der Akte; null = nicht lesbar, dann nie grün. Nur wer die Farbe „gut“ nicht zeigt (Einrichten-Leiste: rot ja/nein), lässt ihn weg. */ stand?: SeitSicherung | null }): Ampel {
   if (!a.eingerichtet) return { stufe: "leer", satz: "Noch kein Speicher für die Sicherung gewählt.", ziel: "waehlen" };
-  a = { ...a, letzte: letzteLesen(a.letzte) };
+  a = { ...a, letzte: letzteLesen(a.letzte) }; const wahl = a.abstand ?? ABSTAND_VORGABE, hand = wahl === "hand", rotAb = rotNachTagen(wahl) ?? Infinity; if (hand && a.pausiert) a = { ...a, pausiert: false }; // von selbst sichert hier ohnehin nichts
   if (a.unterbrochen || a.pausiert) { // ruhig, solange die letzte Sicherung frisch ist; Rot überdeckt es nie
     const { unterbrochen: _u, pausiert: _p, ...sonst } = a; void _u; void _p; const ohne = ampelRechnen(sonst), beginn = Date.parse(a.letzteGelungen?.zeit || a.angelegt || ""), tage = Math.floor((a.jetzt - beginn) / 864e5), satz = a.unterbrochen ? UNTERBROCHEN_SATZ : PAUSIERT_SATZ;
-    if (ohne.stufe === "rot") return ohne; return Number.isFinite(beginn) && tage >= ROT_TAGE ? { stufe: "rot", ziel: "jetzt", satz: `Seit ${tage} Tagen nicht gesichert. ${satz}` } : { stufe: "hinweis", ziel: "jetzt", satz };
+    if (ohne.stufe === "rot") return ohne; return Number.isFinite(beginn) && tage >= rotAb ? { stufe: "rot", ziel: "jetzt", satz: `Seit ${tage} Tagen nicht gesichert. ${satz}` } : { stufe: "hinweis", ziel: "jetzt", satz };
   }
   const seit = Date.parse(a.letzteGelungen?.zeit || a.angelegt || "");
-  const alt = !Number.isFinite(seit) || a.jetzt - seit > ROT_TAGE * 864e5;
+  const alt = !hand && (!Number.isFinite(seit) || a.jetzt - seit > rotAb * 864e5);
   if (a.letzte && !a.letzte.ok) {
-    const tage = Number.isFinite(seit) ? Math.max(1, Math.floor((a.jetzt - seit) / 864e5)) : ROT_TAGE;
+    const tage = Number.isFinite(seit) ? Math.max(1, Math.floor((a.jetzt - seit) / 864e5)) : rotAb;
     if (a.letzte.quelle) return { stufe: alt || a.letzte.quelle === "sonst" ? "rot" : "hinweis", ziel: a.letzte.quelle === "gesperrt" ? "tresor" : "jetzt", ...(a.letzte.quelle === "sonst" ? { schaden: true as const } : {}), satz: `${alt ? `Seit ${tage} Tagen nicht gesichert. ` : ""}${a.letzte.grund || quelleSatz(a.letzte.quelle)}` };
     if (a.letzte.ausgefallen) return { stufe: "rot", ziel: "jetzt", satz: `${ausgefallenSatz(a.name, a.letzte.weiter)}${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
     if (a.letzte.nichtErreichbar) {
-      if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${(a.name || "").split(" › ")[0]}“ nicht eingesteckt – sichert beim nächsten Einstecken.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
+      if (!alt) return { stufe: "hinweis", ziel: "jetzt", satz: `„${(a.name || "").split(" › ")[0]}“ nicht eingesteckt – ${hand ? "bitte einstecken, dann „Jetzt sichern“" : "sichert beim nächsten Einstecken"}.${a.geraetOk ? ` Auf dem Gerät ist gesichert (${wannText(a.geraetOk, a.jetzt)}).` : ""}` };
       return { stufe: "rot", ziel: "jetzt", satz: `Sicherung auf „${a.name}“ ist seit ${tage} Tagen nicht gelungen.` };
     }
     if (angehalten(a.letzte.grund)) return { stufe: alt ? "rot" : "hinweis", ziel: "jetzt", satz: ANGEHALTEN_SATZ };
     if (zugriffFehlt(a.letzte.grund)) return { stufe: "rot", ziel: "jetzt", satz: zugriffSatz(a.name) };
     return { stufe: "rot", ziel: "anderer", satz: `Sicherung auf „${a.name}“ nicht gelungen: ${a.letzte.grund || "unbekannter Grund"}` };
   }
-  const tageOhne = Number.isFinite(seit) ? Math.floor((a.jetzt - seit) / 864e5) : 0; // 2.28.153: beginnt beim Verlassen nie eine Sicherung (Tresor zu, Android lässt den Dienst nicht zu), gibt es keinen gescheiterten Lauf – nach sieben Tagen mit Änderungen steht es trotzdem rot da
-  if (!a.letzteGelungen) return { stufe: tageOhne >= ROT_TAGE ? "rot" : "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – ${tageOhne >= ROT_TAGE ? `seit ${tageOhne} Tagen` : "noch"} keine Sicherung dort.` };
+  const tageOhne = Number.isFinite(seit) ? Math.floor((a.jetzt - seit) / 864e5) : 0; // 2.28.153: beginnt beim Verlassen nie eine Sicherung (Tresor zu, Android lässt den Dienst nicht zu), gibt es keinen gescheiterten Lauf – nach `rotNachTagen` mit Änderungen steht es trotzdem rot da
+  const lange = hand && tageOhne >= HAND_ERINNERN_TAGE; // nur von Hand: nie rot, aber nach einem Monat steht da, wie lange es her ist
+  if (!a.letzteGelungen) return { stufe: tageOhne >= rotAb ? "rot" : "hinweis", ziel: "jetzt", satz: `„${a.name}“ gewählt – ${tageOhne >= rotAb || lange ? `seit ${tageOhne} Tagen` : "noch"} keine Sicherung dort.` };
   if (a.letzteGelungen.fehlen && a.zurueckgelegt && a.zurueckgelegt > a.letzteGelungen.zeit) return { stufe: "hinweis", ziel: "jetzt", satz: ZURUECK_SATZ };
   if (a.letzteGelungen.fehlen) return { stufe: "rot", ziel: "fehlen", satz: `Gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}, aber ${fehlenSatz(a.letzteGelungen.fehlenNamen || [], a.letzteGelungen.fehlen)} Ältere Sicherungen bleiben darum liegen.` };
-  const offen = a.stand && seitSicherungSatz(a.stand, wannText(a.letzteGelungen.zeit, a.jetzt)); if (offen) return tageOhne >= ROT_TAGE ? { stufe: "rot", ziel: "jetzt", satz: `Seit ${tageOhne} Tagen nicht gesichert. ${offen}` } : { stufe: "hinweis", ziel: "jetzt", satz: offen };
+  const offen = a.stand && seitSicherungSatz(a.stand, wannText(a.letzteGelungen.zeit, a.jetzt)); if (inDerZukunft(a.letzteGelungen.zeit, a.jetzt)) return { stufe: "hinweis", ziel: "jetzt", satz: zukunftSatz(a.letzteGelungen.zeit) }; if (offen && lange) return { stufe: "hinweis", ziel: "jetzt", satz: `Seit ${tageOhne} Tagen nicht gesichert. ${offen}` };
+  if (offen) return tageOhne >= rotAb ? { stufe: "rot", ziel: "jetzt", satz: `Seit ${tageOhne} Tagen nicht gesichert. ${offen}` } : { stufe: "hinweis", ziel: "jetzt", satz: offen };
   if (a.stand === null) return { stufe: "hinweis", ziel: "jetzt", satz: nichtGeprueftSatz(wannText(a.letzteGelungen.zeit, a.jetzt)) };
   if (alt) return { stufe: "hinweis", ziel: "jetzt", satz: `Zuletzt gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)} – seitdem nichts geändert oder noch nicht wieder gesichert.` };
   return { stufe: "gut", ziel: "jetzt", satz: `✓ Deine Akte ist sicher – gesichert ${wannText(a.letzteGelungen.zeit, a.jetzt)}${a.letzteGelungen.dateien ? `, ${a.letzteGelungen.dateien} ${a.letzteGelungen.dateien === 1 ? "Datei" : "Dateien"} geprüft` : ""}` };

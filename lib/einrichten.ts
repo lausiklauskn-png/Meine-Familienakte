@@ -5,18 +5,18 @@ export type Schritt = { id: SchrittId; wort: string; stand: Stand; pflicht?: boo
 export const BACKUP_TAGE = 30;
 
 /** Backup nötig = kein Backup der letzten 30 Tage UND seitdem etwas geändert (Klaus 02.12., P11). Ohne Daten nie. */
-export function backupNoetig(letzte: string | null | undefined, zuletztGeaendert: string | null | undefined, jetzt = Date.now()): boolean {
+export function backupNoetig(letzte: string | null | undefined, zuletztGeaendert: string | null | undefined, jetzt = Date.now(), /** 2.28.169: bei eingerichtetem Auto-Backup nie früher als dessen Rot (einmal im Monat: 45 Tage) */ tage = BACKUP_TAGE): boolean {
   if (!zuletztGeaendert) return false;
   const t = letzte ? new Date(letzte).getTime() : NaN;
   if (Number.isNaN(t)) return true;
-  const frisch = jetzt - t < BACKUP_TAGE * 864e5;
+  const frisch = jetzt - t < tage * 864e5;
   return !frisch && zuletztGeaendert > new Date(t).toISOString();
 }
 
 /** 2.28.121 A4: „nicht_lesbar“ = Akte da, aber nicht lesbar (voller Speicher); „ablage“ = Pro-Tresor offen, aber nicht als Ablage gewählt. */
 /** 2.28.158: „umziehen“ = der Tresor ist da, aber es liegen noch Originale außerhalb. */
 export type TresorStand = "offen" | "gesperrt" | "fehlt" | "nicht_lesbar" | "ablage" | "umziehen";
-export type Eingaben = { tresor: TresorStand; /** Umzug in den Tresor läuft: so weit ist er */ umzug?: { n?: number; gesamt?: number } | null; backupMoeglich: boolean; backupNoetig: boolean; /** Sicherung einfach (04.12.2026): Sicherung rot (seit 7 Tagen nicht gelungen oder echter Fehler) */ backupFehler?: boolean; sprache: boolean; ki: boolean; auto: boolean; /** ein anderes, abgeglichenes Gerät hat frisch gesichert */ gesichertDort?: boolean; geraete: boolean; weg: Partial<Record<SchrittId, boolean>> };
+export type Eingaben = { tresor: TresorStand; /** Umzug in den Tresor läuft: so weit ist er */ umzug?: { n?: number; gesamt?: number } | null; backupMoeglich: boolean; backupNoetig: boolean; /** 2.28.169: „nur von Hand“ gewählt – dann mahnt die Pille ruhig (grau), nicht rot */ backupVonHand?: boolean; /** Sicherung einfach (04.12.2026): Sicherung rot (zu lange nicht gelungen oder echter Fehler) */ backupFehler?: boolean; sprache: boolean; ki: boolean; auto: boolean; /** ein anderes, abgeglichenes Gerät hat frisch gesichert */ gesichertDort?: boolean; geraete: boolean; weg: Partial<Record<SchrittId, boolean>> };
 /** Die Pillen mit Stand. pflicht = lässt sich nicht grau schalten. Geräte abgleichen ist grau, bis man es wählt (kein Muss). */
 export function schritte(e: Eingaben): Schritt[] {
   if (e.umzug || e.tresor === "umziehen") return [{ id: "tresor", wort: e.umzug ? `Zieht um${e.umzug.gesamt ? ` · ${e.umzug.n || 0} von ${e.umzug.gesamt}` : " …"}` : "In den Tresor umziehen", stand: "grau", pflicht: true, bleibt: true }, ...schritte({ ...e, tresor: "offen", umzug: null }).slice(1)];
@@ -25,10 +25,10 @@ export function schritte(e: Eingaben): Schritt[] {
     // (Regel „Zustände“), und genau so heißt der rote Knopf am Ziel (Regel „Roter Faden“).
     { id: "tresor", wort: e.tresor === "nicht_lesbar" ? "Akte lesen" : e.tresor === "ablage" ? "Ablage im Pro-Tresor" : e.tresor === "gesperrt" ? "Tresor entsperren" : e.tresor === "fehlt" ? "Tresor einrichten" : "Tresor",
       stand: e.tresor === "offen" ? "gruen" : "rot", pflicht: true },
-    { id: "backup", wort: "Backup", stand: !e.backupMoeglich ? "grau" : e.backupNoetig || e.backupFehler ? "rot" : "gruen", pflicht: true },
+    { id: "backup", wort: e.backupMoeglich && e.backupVonHand && e.backupNoetig && !e.backupFehler ? "Backup machen" : "Backup", stand: !e.backupMoeglich ? "grau" : e.backupFehler ? "rot" : e.backupNoetig ? e.backupVonHand ? "grau" : "rot" : "gruen", pflicht: true, ...(e.backupMoeglich && e.backupVonHand && e.backupNoetig ? { bleibt: true } : {}) },
     { id: "sprache", wort: "Spracherkennung", stand: e.sprache ? "gruen" : "grau" },
     { id: "ki", wort: "KI-Schlüssel", stand: e.ki ? "gruen" : e.weg.ki ? "grau" : "rot" },
-    { id: "auto", wort: "Auto-Backup", stand: !e.backupMoeglich ? "grau" : e.auto ? "gruen" : e.weg.auto || e.gesichertDort ? "grau" : "rot" },
+    { id: "auto", wort: "Auto-Backup", stand: !e.backupMoeglich ? "grau" : e.backupVonHand ? "grau" : e.auto ? "gruen" : e.weg.auto || e.gesichertDort ? "grau" : "rot" },
     { id: "geraete", wort: "Geräte abgleichen", stand: e.geraete ? "gruen" : "grau" },
   ];
 }
