@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "5101f3168b8b30ec4286c062f940aa73feedc8f6",
+ "commit": "321a6634591c03b63655a6dbaeb412a724097d6e",
  "stand": "2027-01-02",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -29,7 +29,7 @@
   "src/text-lesen.ts": "dfa568c3c4077d852c9bc3ce4ed14924478b3c6b4387ffc045dbce14cd332375",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
   "src/merk-db.ts": "9692fd6dccfd19a0dd3b5d9c1cbf2b531b3628bf0616922eb0322274f6809b0c",
-  "src/nachsehen.ts": "c200a9538b558f7d9442da9cf8ac14c734e972d26f149e75f9b4a75a65a1b932",
+  "src/nachsehen.ts": "0de1a45ab0479f593f9d74a2420680d7f468c472031e9439f91910e7574f6a5b",
   "klone/bookledger/src/domain/money.js": "44d8cd3da2a68010bec34b0c3206ef09ba871a017da7246c593594f1616483a0",
   "klone/bookledger/src/domain/kassenbuch.js": "290307d9a874d259199a34c3771609ba2c76937b6ab79429aa329968708a7554",
   "klone/bookledger/src/domain/bankimport.js": "e95848d166ee508b372595791ad0f0c38bbfecf0fe1c25e0240b3455c0bedd64",
@@ -57,7 +57,7 @@
   "klone/rezeptbuch/kern/abgleich/kueche.mjs": "56a54fffc88371455d80706090a8ff721fce2c284c358db13011c720b8629c61",
   "klone/rezeptbuch/kern/modell/einkauf-teile.mjs": "9fad43f5ceed8b7694787dc703ba3db3b1abadac3316546a26af7bf8741b16bc",
   "klone/rezeptbuch/kern/modell/angebot.mjs": "f2c6e57551833e9e03bccf5bbbb9867338ae58e2b5b401e3edd42ae8acd755f4",
-  "haushalt.css": "cf20876c8b0c823cef220caccf1b9c1a51827cdf99ef9179e7b86ce3c5f27698",
+  "haushalt.css": "5579d3d613ad6bc56d710de778311f8c40ee42bcc3f39b99c877d6eea7c147a6",
   "bon-pruefen.css": "6257b189dce56dc5cc8391099b4e62450025da3082d6874d043de7118b69f9f9",
   "public/vendor/jsqr/jsQR.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859",
   "public/vendor/jsqr/LICENSE": "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08",
@@ -80,6 +80,6 @@
   "tests/briefkasten/server.mjs": "64e2621912281d4eb853d97d1fe01d6a0df29e946d20bfcf45299aab43dab397",
   "tests/briefkasten/HERKUNFT.json": "f0b2b3a90fbd09b3cba36317079f0432d007e08024440f1a77278fcfd125c881",
   "src/bank.ts": "53b29383bb81338300f3c7cf3b833f66e952f8867cff8d824260270689bf0aa7",
-  "oberflaeche.js": "5790938b7c4e4c2958f62880ecbb3d547c7f3ada271fc4d31709373a2c0b1f33"
+  "oberflaeche.js": "1a3d119c6c74cf4efb6a3b1297efbf3e9a69653fbc10cea068a1f2912ee53b9f"
  }
 }

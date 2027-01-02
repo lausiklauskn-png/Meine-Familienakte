@@ -80,3 +80,5 @@
 .vq-bild{display:block;width:min(300px,78vw,52vh);margin:0 auto 10px;border-radius:8px}.vq-film{display:block;width:100%;max-height:46vh;min-height:120px;object-fit:cover;border-radius:12px;background:#111;margin:0 0 10px}.vq-film[hidden]{display:none}
 .vq-zahl{font-size:2.125rem;font-weight:700;letter-spacing:.22em;text-align:center;font-variant-numeric:tabular-nums;color:var(--ink)}#verbinden .vq-feld{display:block;width:9rem;margin-top:6px;font-size:1.5rem;font-weight:700;letter-spacing:.2em;text-align:center}
 .vq-wort{min-height:36px;padding:0;font-size:.875rem;font-weight:600;text-decoration:underline;text-underline-offset:2px;color:var(--navy)}.vq-foto{display:inline-flex;align-items:center;cursor:pointer}
+/* Solange gespeichert oder nachgesehen wird, sind die Knöpfe der Formulare blass (haushalt.js, hbLaeuft). Erst nach einem Augenblick, sonst blinkt es bei jedem Speichern. */
+.hb-speichert #fensterort form:is([data-form=posten],[data-form^=hb-]) button:not([type=button]){opacity:.55;transition:opacity .2s .4s}

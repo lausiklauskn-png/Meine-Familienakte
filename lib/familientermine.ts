@@ -7,6 +7,7 @@
  *  - Einen Termin ändert nur die Person, von der er ist; eine Antwort gibt nur, wer sie gibt. Was ein Zettel über andere behauptet, zählt nicht.
  *  - Fehlt etwas, ist es nicht gelöscht: Zettel verfallen auf dem Server nach sieben Tagen, hier bleibt der letzte bekannte stehen. Nur `weg` nimmt einen Termin weg.
  *  - Hinaus geht nur, was in FELDER steht. Nie Notizen, Orte, Dokumente, Verknüpfungen.
+ *  - Zurückgenommen heißt leer (2.28.168, Fund HS-WPP 2): es bleiben Kennung, Nummer und `weg`, dazu als Ablauf nur das Jahresende. Titel, Tag, Uhrzeit und der Satz in Antworten gehen auch aus dem, was die anderen schon gespeichert haben.
  * ⛔ FORMAT und die Bedeutung der Felder nie ändern, Neues nur als neue Nummer: ältere Apps lesen mit.
  */
 export const FORMAT = "familientermine-1";
@@ -33,6 +34,9 @@ export function inhaltVon(x: unknown): Inhalt | null {
   const zeit = typeof q.zeit === "string" && ZEIT.test(q.zeit) ? q.zeit : "", bisTag = typeof q.bisTag === "string" && TAG.test(q.bisTag) && q.bisTag > tag ? q.bisTag : "", endeZeit = zeit && typeof q.endeZeit === "string" && ZEIT.test(q.endeZeit) ? q.endeZeit : "";
   return { titel, tag, ...(zeit ? { zeit } : {}), ...(bisTag ? { bisTag } : {}), ...(endeZeit ? { endeZeit } : {}) };
 }
+/** Ein zurückgenommener Termin: nichts mehr, woran man ihn erkennt. Ältere Fassungen verlangen Titel und Tag; „!“ gewinnt dort bei gleicher Nummer gegen den alten Titel (`druck`), und der Tag ist nur der Ablauf: Jahresende, damit er so lange gilt, wie irgendwo noch ein alter Zettel mit dem Termin liegt. */
+const leer = (t: Inhalt & { n: number; von: string }): Termin => (globalThis as { __wegMitTitelAlt?: boolean }).__wegMitTitelAlt /* nur Gegenprobe */ ? { ...t, weg: 1 } : { titel: "!", tag: `${(t.bisTag || t.tag).slice(0, 4)}-12-31`, n: t.n, von: t.von, weg: 1 };
+const ohneSatz = (a: Antwort): Antwort => (a.satz ? { zu: a.zu, m: a.m, wort: a.wort } : a);
 const druck = (t: Inhalt) => JSON.stringify([t.titel, t.tag, t.zeit || "", t.bisTag || "", t.endeZeit || ""]);
 /** Kurzer Abdruck des Inhalts für die Marke (53 Bit, kein Geheimnis). */
 function abdruck(i: Inhalt) { let a = 0xdeadbeef, b = 0x41c6ce57; for (const c of druck(i)) { const k = c.codePointAt(0)!; a = Math.imul(a ^ k, 2654435761); b = Math.imul(b ^ k, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
@@ -44,7 +48,7 @@ export function zettelLesen(x: unknown, geraet: string): Zettel | null {
   const z: Zettel = { v: 1, geraet, pid, name, app: kurz(q.app, 30), z: q.z, termine: {}, antworten: {} };
   for (const [uid, t] of Object.entries((q.termine && typeof q.termine === "object" ? q.termine : {}) as Record<string, unknown>).slice(0, VIELE)) {
     const r = (t && typeof t === "object" ? t : {}) as Record<string, unknown>; if (!KENNUNG.test(uid) || !zahl(r.n) || r.von !== pid) continue;   // nur eigene Termine
-    const i = inhaltVon(r); if (i) z.termine[uid] = { ...i, n: r.n, von: pid, ...(r.weg === 1 ? { weg: 1 as const } : {}) };
+    const i = inhaltVon(r); if (i) z.termine[uid] = r.weg === 1 ? leer({ ...i, n: r.n, von: pid }) : { ...i, n: r.n, von: pid };
   }
   for (const [k, a] of Object.entries((q.antworten && typeof q.antworten === "object" ? q.antworten : {}) as Record<string, unknown>).slice(0, VIELE)) {
     const r = (a && typeof a === "object" ? a : {}) as Record<string, unknown>; if (!KENNUNG.test(k) || !zahl(r.zu) || !zahl(r.m) || (r.wort !== "passt" && r.wort !== "passt-nicht")) continue;
@@ -69,6 +73,14 @@ function gilt(buch: Buch): { termine: Map<string, Termin>; antworten: Map<string
   return { termine, antworten };
 }
 
+/** Was in der Gruppe zurückgenommen ist, steht in keinem Zettel mehr mit Inhalt, auch nicht in älteren eines anderen Geräts derselben Person; ebenso der Satz in Antworten darauf. */
+function geleert(z: Pick<Zettel, "termine" | "antworten">, g: Map<string, Termin>): Pick<Zettel, "termine" | "antworten"> {
+  const termine = Object.fromEntries(Object.entries(z.termine).map(([uid, t]) => { const s = g.get(uid); return [uid, t.weg ? leer(t) : s?.weg && s.von === t.von && terminVor(s, t) ? leer(s) : t]; }));
+  return { termine, antworten: Object.fromEntries(Object.entries(z.antworten).map(([uid, a]) => [uid, g.get(uid)?.weg ? ohneSatz(a) : a])) };
+}
+/** Hat dieselbe Person noch ein anderes Gerät mit eigenem Zettel? Ohne Briefe-Abgleich weiß dieses Gerät dann nicht, was dort gilt, und darf nicht `frisch` rechnen: sonst setzten sich beide in jeder Runde gegenseitig zurück (Fund HS-WPP 2). */
+export const nochEinGeraet = (buch: Buch) => Object.values(buch.andere).some((z) => z.pid === buch.ich.pid);
+
 /** Zettel der anderen dazunehmen. Ein älterer oder fehlender ändert nichts. Der eigene vom Server zählt mit: nach einer zurückgeholten Sicherung steht dort mehr als hier. */
 export function dazunehmen(buch: Buch, zettel: Zettel[]): Buch {
   const andere = { ...buch.andere }; let ich = buch.ich;
@@ -81,7 +93,8 @@ export function dazunehmen(buch: Buch, zettel: Zettel[]): Buch {
     for (const [uid, a] of Object.entries(z.antworten)) if (!antworten[uid] || antwortVor(a, antworten[uid])) antworten[uid] = a;
     ich = { ...ich, z: z.z, termine, antworten };
   }
-  return { ...buch, ich, andere };
+  const neu = { ...buch, ich, andere }, { termine: g } = gilt(neu); for (const [k, z] of Object.entries(andere)) andere[k] = { ...z, ...geleert(z, g) };
+  return neu;
 }
 
 const gleich = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -103,12 +116,12 @@ export function eigeneSetzen(buch: Buch, eigene: ReadonlyMap<string, Eigener>, l
   const ich = buch.ich.pid, { termine: g, antworten: aw } = gilt(buch), termine = { ...buch.ich.termine }, marken = new Map<string, Marke>(), haengt: string[] = [], alt = grenze(lage.heute), zu = new Map<string, number>();
   for (const { uid, a } of aw.values()) zu.set(uid, Math.max(zu.get(uid) || 0, a.zu));
   for (const [uid, e] of eigene) {
-    const steht = g.get(uid); if (!e.fach || !lage.fach || e.fach !== lage.fach) { /* gilt einer anderen Gruppe: hier nie hinaus; stand er hier, zeigte ihn jemand ausdrücklich der anderen, und hier verschwindet er */ if (e.fach && lage.fach && lage.frisch && steht && steht.von === ich && !steht.weg) termine[uid] = { ...steht, n: Math.max(steht.n, zu.get(uid) || 0) + 1, weg: 1 }; continue; }
+    const steht = g.get(uid); if (!e.fach || !lage.fach || e.fach !== lage.fach) { /* gilt einer anderen Gruppe: hier nie hinaus; stand er hier, zeigte ihn jemand ausdrücklich der anderen, und hier verschwindet er */ if (e.fach && lage.fach && lage.frisch && steht && steht.von === ich && !steht.weg) termine[uid] = leer({ ...steht, n: Math.max(steht.n, zu.get(uid) || 0) + 1 }); continue; }
     const i = inhaltVon(e.inhalt), m = e.marke || null, tipp = !!lage.getippt?.has(uid); if (!KENNUNG.test(uid) || (steht && steht.von !== ich) || (m && m.von !== ich && !tipp)) continue;   // der Termin eines anderen, auch wenn beide dieselbe Akte führen
-    if (!i) { if (steht && !steht.weg) termine[uid] = { ...steht, n: steht.n + 1, weg: 1 }; continue; }
+    if (!i) { if (steht && !steht.weg) termine[uid] = leer({ ...steht, n: steht.n + 1 }); continue; }
     /* Nummer über allem, was je zu diesem Termin gesagt wurde: sonst gälte eine uralte Antwort für eine neue Fassung */
     const f = abdruck(i), eigenN = m?.von === ich ? m.n : 0, naechste = Math.max(steht?.n || 0, eigenN, zu.get(uid) || 0) + 1, marke = (x: Termin) => { const neu: Marke = { von: ich, n: x.n, f: abdruck(x), ...(x.weg ? { weg: 1 as const } : {}) }; if (!gleich(neu, m)) marken.set(uid, neu); };
-    const raus = () => { termine[uid] = { ...i, n: naechste, von: ich }; marke(termine[uid]); }, weg = () => { termine[uid] = { ...(steht || { ...i, von: ich, n: 0 }), n: naechste, weg: 1 }; marke(termine[uid]); };
+    const raus = () => { termine[uid] = { ...i, n: naechste, von: ich }; marke(termine[uid]); }, weg = () => { termine[uid] = leer({ ...(steht || i), von: ich, n: naechste }); marke(termine[uid]); };
     if (e.frei) {
       if ((i.bisTag || i.tag) < alt) { if (!steht) continue; }
       if (steht && !steht.weg && druck(steht) === druck(i)) { termine[uid] = steht; marke(steht); continue; }
@@ -119,10 +132,10 @@ export function eigeneSetzen(buch: Buch, eigene: ReadonlyMap<string, Eigener>, l
     } else if (steht?.weg) { termine[uid] = steht; if (m) marke(steht); }
     else if (steht && (tipp || lage.frisch || (m && !m.weg))) weg();
   }
-  for (const uid of lage.geloescht || []) { const steht = g.get(uid); if (steht && steht.von === ich && !eigene.has(uid)) termine[uid] = steht.weg ? steht : { ...steht, n: steht.n + 1, weg: 1 }; }
+  for (const uid of lage.geloescht || []) { const steht = g.get(uid); if (steht && steht.von === ich && !eigene.has(uid)) termine[uid] = steht.weg ? steht : leer({ ...steht, n: steht.n + 1 }); }
   for (const [uid, t] of Object.entries(termine)) if ((t.bisTag || t.tag) < alt) delete termine[uid];
-  const antworten = Object.fromEntries(Object.entries(buch.ich.antworten).filter(([uid]) => { const t = g.get(uid); return !t || (t.bisTag || t.tag) >= alt; }));
-  return { buch: geschrieben(buch, termine, antworten), marken, haengt };
+  const antworten = Object.fromEntries(Object.entries(buch.ich.antworten).filter(([uid]) => { const t = g.get(uid); return !t || (t.bisTag || t.tag) >= alt; })), rein = geleert({ termine, antworten }, g);
+  return { buch: geschrieben(buch, rein.termine, rein.antworten), marken, haengt };
 }
 /** „Ich bin doch jemand anderes“: der Zettel dieses Geräts fängt neu an, nichts bleibt unter der falschen Person stehen. Danach `eigeneSetzen` mit allen angehakten als `getippt`. */
 export const personWechseln = (buch: Buch, pid: string, name: string): Buch => (pid === buch.ich.pid ? { ...buch, ich: { ...buch.ich, name: kurz(name, 60) || buch.ich.name, z: buch.ich.z + 1 } } : { ...buch, ich: { ...buch.ich, pid, name: kurz(name, 60) || "jemand", z: buch.ich.z + 1, termine: {}, antworten: {} } });

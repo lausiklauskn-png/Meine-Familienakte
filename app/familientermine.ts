@@ -6,7 +6,7 @@
 import { familienFachSetzen, familienMarkenSchreiben, getVaultSummary, readLocalVaultData } from "./local-vault";
 import { zugang, zugangHolen } from "./portemonnaie-ziel";
 import { fachRuf, familie, familieDort, GEAENDERT, hauptFach } from "./server-abgleich";
-import { antwortGeben, buchNeu, dazunehmen, eigeneSetzen, familientermine, gruppe as gruppeVon, personWechseln, type Antwort, type Buch, type Eigener, type Familientermin } from "../lib/familientermine";
+import { antwortGeben, buchNeu, dazunehmen, eigeneSetzen, familientermine, nochEinGeraet, gruppe as gruppeVon, personWechseln, type Antwort, type Buch, type Eigener, type Familientermin } from "../lib/familientermine";
 import { fachAnlegen, gruppeLesen, gruppeNeu, gruppeText, hinlegen, holen, leuteDazu, merkNeu, type Gruppe, type Merk, type Person } from "../lib/familiengruppe";
 import { familieFrei, type FamilienFelder } from "../lib/kalender-familie";
 import { kalenderApp } from "../lib/kalender-geraet";
@@ -100,11 +100,11 @@ export async function familieHolen(h: FileSystemDirectoryHandle): Promise<boolea
     if ((e as { art?: string }).art === "beendet") { await aendern(k, (x) => meine(x) ? { ...x, gruppe: "", fach: "", merk: null, heft: "", beendet: true, tot: [...new Set([...x.tot, fach])].slice(-50), getippt: [], haengt: [], fehler: "" } : { ...x, tot: [...new Set([...x.tot, fach])].slice(-50) }); melden(); return null; }
     if ((e as { art?: string }).art !== "aus") { await aendern(k, (x) => !meine(x) ? x : ({ ...x, fehler: e instanceof Error ? e.message : "Der Server hat nicht geantwortet." })); melden(); } return false; }
 }
-/** Schritte 3 und 4, nach dem eigenen Abgleich. `frisch`: der lief ohne Störung zu Ende. `andere`: es gibt eigene andere Geräte; dann gehen neue Marken erst dorthin, der Zettel kommt in der nächsten Runde („nochmal“). */
+/** Schritte 3 und 4, nach dem eigenen Abgleich. `frisch`: der lief ohne Störung zu Ende; ohne Briefe-Abgleich gilt es nur, wenn diese Person kein weiteres Gerät hat. `andere`: es gibt eigene andere Geräte; dann gehen neue Marken erst dorthin, der Zettel kommt in der nächsten Runde („nochmal“). */
 export async function familieHinlegen(h: FileSystemDirectoryHandle, frisch: boolean, andere: boolean): Promise<"fertig" | "nochmal"> {
   const k = await id(h), records = (await readLocalVaultData(h)).records.filter((r) => (r.recordType === "deadline" || r.recordType === "task") && (r.data as FamilienFelder).familie), je = new Map<string, FamilyRecordUnion>(), eigene = new Map<string, Eigener>();
   for (const r of records) { const d = r.data as FamilienFelder & { title?: string; dueAt?: string; dueTime?: string; bisTag?: string; endeZeit?: string }, uid = uidVon("records", r); je.set(uid, r); eigene.set(uid, { inhalt: { titel: d.title, tag: String(d.dueAt || "").slice(0, 10), zeit: d.dueTime, bisTag: d.bisTag, endeZeit: d.endeZeit }, frei: familieFrei(r), fach: d.familie!.fach || "", marke: d.familie!.marke || null }); }
-  let marken: ReturnType<typeof eigeneSetzen>["marken"] = new Map(); const s = await aendern(k, (x) => { if (!x.buch) return x; const r = eigeneSetzen(x.buch, eigene, { heute: heute(), fach: x.fach, frisch, getippt: new Set(x.getippt) }); marken = r.marken; return { ...x, buch: r.buch, haengt: r.haengt, getippt: x.getippt.filter((u) => eigene.get(u)?.fach !== x.fach) }; });
+  let marken: ReturnType<typeof eigeneSetzen>["marken"] = new Map(); const s = await aendern(k, (x) => { if (!x.buch) return x; const r = eigeneSetzen(x.buch, eigene, { heute: heute(), fach: x.fach, frisch: frisch && (andere || (globalThis as { __frischAlt?: boolean }).__frischAlt /* nur Gegenprobe */ === true || !nochEinGeraet(x.buch)), getippt: new Set(x.getippt) }); marken = r.marken; return { ...x, buch: r.buch, haengt: r.haengt, getippt: x.getippt.filter((u) => eigene.get(u)?.fach !== x.fach) }; });
   if (!s.buch) return "fertig"; melden();
   if (marken.size) { const n = await familienMarkenSchreiben(h, [...marken].map(([uid, marke]) => ({ id: je.get(uid)!.id, stand: JSON.stringify(je.get(uid)), marke }))); if (n) window.dispatchEvent(new CustomEvent(GEAENDERT)); if (andere || n < marken.size) return "nochmal"; }
   const g = await gruppeLesen(s.gruppe); if (!g || !s.merk || s.merk.fach !== g.fach) return "fertig";
