@@ -94,14 +94,167 @@ export function rechnungIstLohn(text: string): boolean {
   return lohnWoerter(text) >= 2 && /\b(lohnsteuer|steuerklasse|monatslohn|stundenlohn|bruttolohn|nettolohn|gehalt\b|gehaltsabrechnung|lohnabrechnung|entgeltabrechnung)\b/i.test(text);
 }
 
+// ---------- Datum einer Abrechnung (0.4.69) ----------
+/** 0.4.69 (Abrechnungen verschiedener Monate trugen dasselbe alte Datum): bei Lohn-, Gehalts-, Bezüge- und Rentenabrechnungen zählt der Abrechnungsmonat.
+ *  Ursache: gelesen wurden nur „März 2024“ und „Abrechnungszeitraum 03.2024“, sonst der erste Monat bzw. das erste Datum im Text – der Eintritt, die Geburt, „gültig ab“.
+ *  Tag: der genannte Zahl- oder Abrechnungstag, wenn er in diesem Monat liegt, sonst der letzte Tag des Monats. Keine Abrechnung = null, dann gilt alles wie bisher.
+ *  Regel zuerst in der Familienakte gebaut (lib/lohn-datum.ts, 2.28.169); ab hier ist dieser Kern die Quelle. Gegenprobe-Schalter `__lohnDatumAlt`. */
+export type LohnDatum = { /** JJJJ-MM-TT, null = Abrechnung ohne lesbaren Monat und ohne brauchbares Datum */ datum: string | null; /** JJJJ-MM */ monat: string | null; /** die Zeile, aus der es kommt */ stelle: string };
+const lohnDatumAlt = () => !!(globalThis as { __lohnDatumAlt?: boolean }).__lohnDatumAlt;
+const zwei = (n: number) => String(n).padStart(2, "0");
+/** Letzter Tag eines Monats („2024-02“ → „2024-02-29“). */
+export const monatsLetzter = (m: string) => `${m}-${zwei(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate())}`;
+const jahrVoll = (r: string) => { const n = Number(r); return r.length === 4 ? n : (n <= (new Date().getFullYear() % 100) + 1 ? 2000 : 1900) + n; };
+
+// ---------- Schreibfehler der Texterkennung ----------
+/** Ziffern, die in einer Zahl als Buchstabe gelesen wurden: „O3/2O24“, „0l.03.2024“ */
+const ziffernGerade = (z: string) => z.replace(/(?<![\p{L}])[\dOoIl|S]+(?:[./-][\dOoIl|S]+)+(?![\p{L}])|(?<![\p{L}\d])[12][\dOo]{3}(?![\p{L}\d])/gu, (t) => (/\d/.test(t) ? t.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1").replace(/S/g, "5") : t));
+/** Buchstaben auf eine Form: ohne Akzente, 0→o, 1/l/|→i, 5→s, 8→b */
+const falten = (w: string) => w.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/0/g, "o").replace(/[1l|!]/g, "i").replace(/5/g, "s").replace(/8/g, "b");
+/** Kommt `wort` in `text` mit höchstens `fehler` falschen, fehlenden oder zusätzlichen Zeichen vor? */
+function etwa(text: string, wort: string, fehler: number): boolean {
+  if (text.includes(wort)) return true; if (!fehler) return false;
+  let v = Array.from({ length: wort.length + 1 }, (_, i) => i);
+  for (const c of text) { const n = [0]; for (let i = 1; i <= wort.length; i++) n[i] = Math.min(v[i] + 1, n[i - 1] + 1, v[i - 1] + (wort[i - 1] === c ? 0 : 1)); if (n[wort.length] <= fehler) return true; v = n; }
+  return false;
+}
+const MONAT_FORMEN: Array<[string, number]> = ([["januar", 1], ["jan", 1], ["janner", 1], ["january", 1], ["februar", 2], ["feb", 2], ["februari", 2], ["february", 2], ["marz", 3], ["maerz", 3], ["mrz", 3], ["mar", 3], ["march", 3], ["april", 4], ["apr", 4], ["mai", 5], ["may", 5], ["juni", 6], ["jun", 6], ["june", 6],
+  ["juli", 7], ["jul", 7], ["july", 7], ["august", 8], ["aug", 8], ["september", 9], ["sept", 9], ["sep", 9], ["oktober", 10], ["okt", 10], ["october", 10], ["oct", 10], ["november", 11], ["nov", 11], ["dezember", 12], ["dez", 12], ["december", 12], ["dec", 12]] as Array<[string, number]>).map(([w, n]) => [falten(w), n]);
+function monatZahl(roh: string): number {
+  const w = falten(roh.replace(/\.$/, "")); const g = MONAT_FORMEN.find(([f]) => f === w || f === w.replace(/rn/g, "m")); if (g) return g[1];
+  return w.length < 6 ? 0 : MONAT_FORMEN.find(([f]) => f.length >= 6 && Math.abs(f.length - w.length) <= 1 && etwa(w, f, 1))?.[1] || 0;
+}
+
+// ---------- Ist es eine Abrechnung? ----------
+/** Überschriften in gefalteter Form, mit erlaubten Lesefehlern. Kurze Wörter nur genau: „Telefonabrechnung“ ist von „Lohnabrechnung“ nur zwei Zeichen entfernt. */
+const TITEL: Array<[string, number]> = ([["gehaltsabrechnung", 2], ["verdienstabrechnung", 2], ["entgeltabrechnung", 2], ["vergütungsabrechnung", 2], ["lohnabrechnung", 1], ["lohnundgehaltsabrechnung", 2], ["bezügeabrechnung", 0], ["besoldungsabrechnung", 1], ["versorgungsabrechnung", 1],
+  ["rentenabrechnung", 0], ["pensionsabrechnung", 0], ["betriebsrentenabrechnung", 1], ["bezügemitteilung", 1], ["gehaltsmitteilung", 1], ["entgeltnachweis", 1], ["verdienstnachweis", 1], ["gehaltsnachweis", 1], ["lohnzettel", 0], ["gehaltszettel", 0], ["abrechnungderbruttonettobezüge", 3], ["abrechnungderbezüge", 1],
+  ["abrechnungderversorgungsbezüge", 2], ["lohngehaltsabrechnung", 2], ["entgeltberechnung", 0], ["payslip", 0], ["salarystatement", 1], ["earningsstatement", 1], ["paystatement", 0], ["payrollstatement", 1], ["paystub", 0]] as Array<[string, number]>).map(([w, n]) => [falten(w), n]);
+/** Ein Satz über eine Abrechnung („Anbei Ihre Lohnabrechnung …“) ist keine Überschrift, ein Muster oder eine Anforderung auch nicht. */
+const SATZ = /\b(?:bitte|anbei|senden|sende|reichen|einreichen|legen|vorlage|vorlegen|prüfung|prüfen|letzten?|erhalten|benötigen|beigefügt|anlagen?|erstellung|pauschale|je|pro|attached|please|guthaben|online)\b/i;
+/** „Rentenbezugsmitteilung“ (Meldung ans Finanzamt) und die Unterschrift „gez. Muster, Entgeltabrechnung“ sind auch keine. */
+const KEIN_TITEL = /rentenbezugsmitteilung|^\s*(?:gez\b|i\.\s?[AV]\.)/i;
+const titelZeile = (z: string) => { if (z.length > 120 || SATZ.test(z) || KEIN_TITEL.test(z)) return false; const f = falten(z).replace(/[^a-z]/g, ""); return f.length >= 7 && TITEL.some(([w, n]) => etwa(f, w, n)); };
+const LOHN_WORTE = [/brutto|\bgross\b/i, /netto|\bnet\s+pay\b/i, /auszahlung|überweisung|zahlbetrag|amount\s+paid/i, /lohnsteuer|\bLSt\b|income\s+tax|\bPAYE\b|\btax\b/i, /steuerklasse|st\.?\s?kl|tax\s+code|tax\s+class/i, /rentenvers|krankenvers|sozialvers|\bSV-|\bKV\b|pension|national\s+insurance|social\s+security/i, /pers(?:onal)?\.?[\s-]*(?:nr|nummer)|employee\s+(?:no|number|id)/i, /versorgungsbez|rentenbetrag|monatsrente/i];
+const ART_LOHN = /^(?:lohn|gehalts|entgelt|verdienst|bez(?:ü|ue)ge|besoldungs|versorgungs|renten|pensions|lohn- und gehalts)-?\s?(?:abrechnung|mitteilung)\b/i;
+
+// ---------- Daten und Monate in einer Zeile ----------
+type Tag = { iso: string; von: number; bis: number };
+const gueltig = (j: number, m: number, t: number) => (j >= 1950 && j <= 2100 && m >= 1 && m <= 12 && t >= 1 && t <= new Date(Date.UTC(j, m, 0)).getUTCDate() ? `${j}-${zwei(m)}-${zwei(t)}` : null);
+function tage(z: string): Tag[] {
+  const aus: Tag[] = [], dazu = (iso: string | null, m: RegExpMatchArray) => { const von = m.index!, bis = von + m[0].length; if (iso && !aus.some((x) => von < x.bis && bis > x.von)) aus.push({ iso, von, bis }); };
+  for (const m of z.matchAll(/(?<![\d./-])(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/g)) dazu(gueltig(Number(m[1]), Number(m[2]), Number(m[3])), m);
+  for (const m of z.matchAll(/(?<![\d])(\d{1,2})\s?([./-])\s?(\d{1,2})\s?\2\s?(\d{4}|\d{2})(?!\d)/g)) { const j = jahrVoll(m[4]); dazu(gueltig(j, Number(m[3]), Number(m[1])) || (m[2] === "/" ? gueltig(j, Number(m[1]), Number(m[3])) : null), m); }
+  for (const m of z.matchAll(/(?<!\d)(\d{1,2})(?:\.|st|nd|rd|th)?\s?([\p{L}|01]{3,10})\.?,?\s(\d{4})(?!\d)/gu)) dazu(gueltig(Number(m[3]), monatZahl(m[2]), Number(m[1])), m);
+  return aus.sort((a, b) => a.von - b.von);
+}
+type Monat = { monat: string; von: number; bis: number };
+const monatOk = (j: number, m: number) => (m >= 1 && m <= 12 && j >= 1950 && j <= 2100 ? `${j}-${zwei(m)}` : null);
+/** Monatsangaben einer Zeile, die nicht Teil eines ganzen Datums sind: „März 2024“, „03/2024“, „2024-03“, „202403“; `kurz`: auch „März 24“ und „03/24“. */
+function monate(z: string, kurz = false): Monat[] {
+  const belegt = tage(z), aus: Monat[] = [], dazu = (w: string | null, von: number, lang: number) => { const bis = von + lang; if (w && !belegt.some((x) => von < x.bis && bis > x.von) && !aus.some((x) => von < x.bis && bis > x.von)) aus.push({ monat: w, von, bis }); };
+  for (const m of z.matchAll(kurz ? /(?<![\p{L}\d])([\p{L}][\p{L}01|]{2,9})\.?\s*[-/']?\s*((?:19|20)\d{2}|\d{2})(?![\d.,/-]\d|\d)/gu : /(?<![\p{L}\d])([\p{L}][\p{L}01|]{2,9})\.?\s*[-/]?\s*((?:19|20)\d{2})(?![\d.,/-]\d|\d)/gu)) { const n = monatZahl(m[1]); if (n) dazu(monatOk(jahrVoll(m[2]), n), m.index!, m[0].length); }
+  for (const m of z.matchAll(/(?<![\d.,/-])(\d{1,2})\s?[./-]\s?((?:19|20)\d{2})(?![\d]|[./,-]\d)/g)) dazu(monatOk(Number(m[2]), Number(m[1])), m.index!, m[0].length);
+  for (const m of z.matchAll(/(?<![\d.,/-])((?:19|20)\d{2})\s?[./-]\s?(\d{1,2})(?![\d]|[./,-]\d)/g)) dazu(monatOk(Number(m[1]), Number(m[2])), m.index!, m[0].length);
+  if (kurz) for (const m of z.matchAll(/(?<![\d.,/-])(\d{1,2})\s?[/]\s?(\d{2})(?![\d]|[./,-]\d)/g)) dazu(monatOk(jahrVoll(m[2]), Number(m[1])), m.index!, m[0].length);
+  if (kurz) for (const m of z.matchAll(/(?<![\d.,/-])((?:19|20)\d{2})(0[1-9]|1[0-2])(?![\d]|[./,-]\d)/g)) dazu(monatOk(Number(m[1]), Number(m[2])), m.index!, m[0].length);
+  return aus.sort((a, b) => a.von - b.von);
+}
+/** Zeitraum „01.03.2024–31.03.2024“, „01.03.–31.03.2024“, „01.-31.03.2024“: der Monat, in dem er endet. Länger als ein Monat (Jahreswerte, Quartal) zählt nicht. */
+function zeitraumMonat(z: string): string | null {
+  const teil = z.replace(/(?<!\d)(\d{1,2})\.\s?(?:(\d{1,2})\.)?\s?(-|–|—|bis)\s?(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4})(?!\d)/gi, (_, t1, m1, _s, t2, m2, j) => { const jahr = m1 && Number(m1) > Number(m2) ? Number(j) - 1 : j; return `${t1}.${m1 || m2}.${jahr} - ${t2}.${m2}.${j}`; });
+  const t = tage(teil);
+  for (let i = 0; i + 1 < t.length; i++) if (/^\s*(?:-|–|—|~|bis(?:\s+zum)?|to|until|through)\s*$/i.test(teil.slice(t[i].bis, t[i + 1].von))) {
+    let a = t[i].iso, b = t[i + 1].iso; const us = (x: string) => gueltig(Number(x.slice(0, 4)), Number(x.slice(8)), Number(x.slice(5, 7)));
+    if (a.slice(8) === "01" && b < a) continue;
+    // amerikanische Schreibung „03/01/2024 - 03/31/2024“: das zweite Datum gibt es nur so, dann gilt es auch fürs erste
+    if (/\//.test(teil.slice(t[i].von, t[i].bis)) && a.slice(0, 7) !== b.slice(0, 7) && us(a)?.slice(0, 7) === b.slice(0, 7)) a = us(a)!;
+    const tageLang = (Date.parse(b) - Date.parse(a)) / 864e5; if (tageLang >= 0 && tageLang <= 31) return b.slice(0, 7); b = "";
+  }
+  return null;
+}
+
+// ---------- Was nie das Datum der Abrechnung ist ----------
+const NIE_WORT = String.raw`(?:ein|aus)[\s./-]*(?:und\s+)?(?:aus)?tritts?(?:s?datum)?|eintr\.?|austr\.?|geb(?:urts?)?[\s.-]*(?:datum|tag|dat\.?)?|geboren(?:\s+am)?|g[üu]ltig(?:\s+(?:ab|seit|bis|von))?|tarif(?:lich)?(?:\s+(?:ab|seit|vom))?|(?:steuer|lohn|tarif|gehalts|entgelt)[\s-]?(?:klasse|gruppe|stufe)[^\d]{0,20}(?:ab|seit)|betriebszugeh[öo]rigkeit|besch[äa]ftigt\s+(?:ab|seit)|befristet|probezeit|jubil[äa]um\w*|st(?:eu)?er\s?karte|freibetrag|vertragsbeginn|rentenbeginn|beginn|stufenaufstieg|hire\s+date|start\s+date|date\s+of\s+(?:birth|joining|hire)|d\.?o\.?b\.?|joined|(?:ab|seit|since|from)`;
+const NIE_DAVOR = new RegExp(String.raw`(?:^|[^\p{L}])(?:${NIE_WORT})[\s.:;|/*()-]*(?:am|dem|den|zum|vom|on)?[\s.:|]*$`, "iu"), NIE_KOPF = new RegExp(String.raw`(?:^|[^\p{L}])(?:eintritts?(?:datum)?|konzerneintritt|austritt(?:sdatum)?|geburts?[\s.-]*(?:datum|tag|dat\.?)|geb\.?[\s-]*dat\w*|g[üu]ltig\s+ab|tarif\s+ab|date\s+of\s+birth|hire\s+date|start\s+date)(?![\p{L}])`, "iu");
+/** Zeilen über einen anderen Monat als den abgerechneten */
+const ANDERER_MONAT = /r[üu]ckrechnung|nachberechnung|nachzahlung|nachverrechnung|korrektur|vormonat|aus\s+abrechnung|kumuliert|kumul|jahressumme|jahreswerte|resturlaub|urlaubsanspruch|lstb|lohnsteuer-?bescheinigung|year\s+to\s+date|\bytd\b/i;
+/** Davor nennt der Monat das Formular oder den Druck („Druckdatum“, „Version 03/2020“), nicht die Abrechnung */
+const NEBEN = /(?:druck\w*|version|stand|formular\w*|erstellt(?:\s+am)?|(?<![\p{L}])datum|ausgabe)[\s.:/-]*$/iu;
+/** Steht dieses Datum/dieser Monat hinter „Eintritt“, „geb.“, „gültig ab“ … – oder in der Tabelle darunter? */
+function nie(zeilen: string[], i: number, von: number, /** Monatsangabe, kein ganzes Datum */ monat = false): boolean {
+  const davor = zeilen[i].slice(Math.max(0, von - 48), von); if (NIE_DAVOR.test(davor) || /konzerneintritt\w*[\s.:|]*$/i.test(davor)) return true;
+  // Tabelle: „Personal-Nr.  Geburtsdatum  Eintritt“ und darunter nur Werte
+  const kopf = zeilen[i - 1] || ""; return !/[\p{L}]{4,}[\s.:]*$/u.test(davor.trim()) && NIE_KOPF.test(kopf) && !tage(kopf).length && !monate(kopf).length && !/\b(?:abrechnungs(?:tag|datum)|zahl|auszahlungs)/i.test(kopf) && !(monat && MONAT_ETIKETT.some((r) => r.test(kopf)));
+}
+/** Manche PDF liefern die ganze Seite als eine Zeile: dann vor den Wörtern trennen, die auf dem Blatt eine eigene Zeile beginnen – nicht mitten im Satz („… Ihre Gehaltsabrechnung für …“). */
+const LANGE = /(?<!\b(?:die|der|den|dem|das|[Ii]hre[rnms]?|[Dd]eine[rnms]?|meine[rnms]?|eine[rnms]?|zur|diese[rnms]?|letzte[rnms]?|und|von|mit|für|je|pro|als)\s)(?<=\s)(?=(?:Abrechnung der|Gehaltsabr|Lohnabr|Lohn- und|Entgeltabr|Verdienstabr|Bezügemitt|Personal|Pers\.|Eintritt|Geburts|Geb\.|Steuerklasse|Abrechnungs(?:monat|zeitraum)|Zeitraum|Zahltag|Lohnsteuer|Gesamt-?[Bb]rutto|Payslip|Pay (?:Slip|Period|Date)|Employee|Hire Date)\b|(?:Gehalts|Lohn|Entgelt|Verdienst)abrechnung\b)/g;
+const zeilenVon = (text: string) => text.replace(/\r/g, "").split("\n").flatMap((z) => (z.length > 120 ? z.split(LANGE) : [z])).map((z) => ziffernGerade(z.replace(/[\t\u00a0]+/g, " "))).filter((z) => z.trim());
+
+const MONAT_ETIKETT = [
+  /(?:abr(?:echnungs|\.|echn\.)?|lohn|gehalts|entgelt|verdienst|bez(?:ü|u|ue)ge|zahl|auszahlungs)[\s-]*mon(?:at)?\b\.?(?:\s*\/\s*jahr)?|pay(?:roll)?\s+month/i,
+  /(?:abrechnungs|entgelt|lohn|bezugs|verdienst)[\s-]*(?:zeitraum|periode)|pay(?:roll)?\s+period|period\s+(?:covered|ending)|(?:^|[^\p{L}])zeitraum/iu,
+  /(?:^|[^\p{L}])(?:für\s+(?:den\s+)?monat|monat(?:\s*\/\s*jahr)?|periode|month|period)(?![\p{L}])/iu,
+];
+const ZAHLTAG = /(?:zahl(?:ungs)?tag|auszahlungs?(?:tag|datum)|ausgezahlt\s+am|auszahlung\s+(?:am|zum)|überweisung\s+(?:am|zum)|überwiesen\s+am|abrechnungs(?:tag|datum)|abrechnung\s+vom|valuta|wertstellung|pay(?:ment)?\s+date)[^\d]{0,24}$/i;
+
+/** Datum einer Lohn-, Gehalts-, Bezüge- oder Rentenabrechnung; null = keine Abrechnung (dann gilt alles wie bisher). `art`: die Dokumentart, falls schon bekannt. */
+export function lohnDatum(text: string, o: { art?: string | null } = {}): LohnDatum | null {
+  if (lohnDatumAlt() || !text || !/\d/.test(text)) return null;
+  const art = o.art || ""; if (zuletzt?.text !== text || zuletzt.art !== art) zuletzt = { text, art, w: lohnDatumLesen(text, art) };
+  return zuletzt.w;
+}
+/** dieselbe Abrechnung wird je Lauf mehrmals gefragt (Datum, Gehalt, Name) */
+let zuletzt: { text: string; art: string; w: LohnDatum | null } | null = null;
+function lohnDatumLesen(text: string, art: string): LohnDatum | null {
+  const z = zeilenVon(text), kopf = z.slice(0, 25), ti = kopf.findIndex(titelZeile), artLohn = ART_LOHN.test(art.trim());
+  const etikettDa = () => z.slice(0, 40).some((x) => MONAT_ETIKETT[0].test(x) || /abrechnungszeitraum/i.test(x));
+  if (ti < 0 && !artLohn && !(etikettDa() && istGehaltsabrechnung(text))) return null;
+  // ein Lohnbüro, das Lohnabrechnungen in Rechnung stellt, ein Darlehen, eine Lohnsteuerbescheinigung: keine Abrechnung
+  if (nieLohn(text) || istLohnsteuerBeleg(text) || istMeldebescheinigung(text) || hatRechnungsMerkmal(z.slice(0, 40).join("\n"))) return null;
+  if (!artLohn && LOHN_WORTE.filter((r) => r.test(text)).length < 2) return null;
+
+  const finden = (): { monat: string; stelle: string } | null => {
+    const aus = (i: number, kurz: boolean, ab = 0): { monat: string; stelle: string } | null => {
+      if (i !== ti && ANDERER_MONAT.test(z[i])) return null;
+      const r = zeitraumMonat(z[i].slice(ab)); if (r) return { monat: r, stelle: z[i].trim() };
+      const m = monate(z[i], kurz).find((x) => x.von >= ab && !nie(z, i, x.von, true) && !NEBEN.test(z[i].slice(0, x.von))); return m ? { monat: m.monat, stelle: z[i].trim() } : null;
+    };
+    const hoechstens = Math.min(z.length, 40);
+    /** Etikett, der Wert dahinter oder in der Zeile darunter */
+    const etikett = (r: RegExp) => { for (let i = 0; i < hoechstens; i++) { const m = r.exec(z[i]); if (!m || ANDERER_MONAT.test(z[i])) continue;
+      const ab = m.index + m[0].length, hier = aus(i, true, ab); if (hier && monateNah(z[i], ab)) return hier;
+      if (!/\d/.test(z[i].slice(ab)) && i + 1 < z.length) { const u = aus(i + 1, true); if (u && !ohneMonat(z[i + 1])) return u; } } return null; };
+    const monateNah = (x: string, ab: number) => /^[^\d]{0,40}\d/.test(x.slice(ab));
+    const ohneMonat = (x: string) => x.length > 160;
+    const e = etikett(MONAT_ETIKETT[0]); if (e) return e;
+    if (ti >= 0) for (const i of [ti, ti + 1, ti + 2, ti - 1]) if (i >= 0 && i < z.length) { const r = aus(i, i === ti); if (r) return r; }
+    for (const r of MONAT_ETIKETT.slice(1)) { const x = etikett(r); if (x) return x; }
+    // „für März 2024“ vor jedem anderen einzeln stehenden Monat im Kopf
+    for (const nur of [/(?:^|[^\p{L}])(?:für|for)\s+(?:den\s+)?(?:monat\s+)?$/iu, null]) for (let i = 0; i < hoechstens; i++) { if (ANDERER_MONAT.test(z[i])) continue; const m = monate(z[i]).find((x) => !nie(z, i, x.von, true) && !NEBEN.test(z[i].slice(0, x.von)) && (!nur || nur.test(z[i].slice(0, x.von)))); if (m) return { monat: m.monat, stelle: z[i].trim() }; }
+    return null;
+  };
+  const f = finden(), zahltage = z.flatMap((x, i) => tage(x).filter((t) => ZAHLTAG.test(x.slice(0, t.von)) && !nie(z, i, t.von)).map((t) => ({ iso: t.iso, stelle: x.trim() })));
+  if (f) return { monat: f.monat, datum: zahltage.find((t) => t.iso.slice(0, 7) === f.monat)?.iso || monatsLetzter(f.monat), stelle: f.stelle.replace(/\s+/g, " ").slice(0, 90) };
+  // kein Monat lesbar: Zahltag, sonst ein Datum, das als solches beschriftet ist, sonst das erste im Kopf – nie Eintritt, Geburt, „gültig ab“
+  const rest = z.slice(0, 40).flatMap((x, i) => tage(x).filter((t) => !nie(z, i, t.von)).map((t) => ({ iso: t.iso, stelle: x.trim(), beschriftet: /(?<![\p{L}])(?:datum|erstellt\s+am|druckdatum|date)[\s.:]*$/iu.test(x.slice(0, t.von)) })));
+  const w = zahltage[0] || rest.find((t) => t.beschriftet) || rest[0]; return { monat: null, datum: w?.iso || null, stelle: (w?.stelle || "").replace(/\s+/g, " ").slice(0, 90) };
+}
+/** Aufbau einer Abrechnung ohne Überschrift und ohne Monatsfeld: der erste ausgeschriebene Monat wie bisher, aber nie der hinter „Eintritt“, „geb.“, „gültig ab“. */
+function ersterMonat(t: string): RegExpMatchArray | undefined {
+  const z = t.split("\n"), re = new RegExp(`(${MON.join("|")})\\s+(20\\d{2})`, "gi");
+  for (let i = 0; i < z.length; i++) for (const m of z[i].matchAll(re)) if (lohnDatumAlt() || !nie(z, i, m.index!, true)) return m;
+  return undefined;
+}
+
 export function gehaltLesen(text: string): Gehalt | null {
   if (!istGehaltsabrechnung(text)) return null;
   const t = text.replace(/\r/g, "");
   const g: Gehalt = { bezuege: [] };
-  // Zeitraum: „für Oktober 2026“, „Gehaltsabrechnung Oktober 2026“, „Abrechnungszeitraum 10.2026“
-  const m1 = t.match(new RegExp(`(${MON.join("|")})\\s+(20\\d{2})`, "i"));
-  const m2 = t.match(/abrechnungszeitraum\s*:?\s*(\d{2})\.(20\d{2})/i);
-  if (m1) g.zeitraum = `${m1[2]}-${String(MON.indexOf(m1[1].toLowerCase()) + 1).padStart(2, "0")}`;
+  // Zeitraum: der Abrechnungsmonat; ohne Überschrift „… Oktober 2026“ oder „Abrechnungszeitraum 10.2026“ irgendwo im Text
+  const ld = lohnDatum(t), m1 = ld ? undefined : ersterMonat(t), m2 = ld ? null : t.match(/abrechnungszeitraum\s*:?\s*(\d{2})\.(20\d{2})/i);
+  if (ld?.monat) g.zeitraum = ld.monat;
+  else if (m1) g.zeitraum = `${m1[2]}-${zwei(MON.indexOf(m1[1].toLowerCase()) + 1)}`;
   else if (m2) g.zeitraum = `${m2[2]}-${m2[1]}`;
   g.brutto = zeile(t, "(?:gesamt-brutto|bruttolohn gesamt|gesamtbrutto|brutto gesamt|bruttobezüge)");
   g.netto = zeile(t, "(?:nettobezüge|nettolohn|nettoverdienst|netto)");

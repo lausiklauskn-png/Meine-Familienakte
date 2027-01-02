@@ -1,4 +1,4 @@
-import { arbeitgeberZeile, darlehenTitel, nieLohn, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
+import { arbeitgeberZeile, darlehenTitel, nieLohn, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnDatum, lohnWoerter, meldeAbsender, monatsLetzter, rechnungIstLohn } from "./gehalt.ts";
 import { anzeigeName, personZuordnen, schreibweisenAkte, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
 import { istArbeitsagentur, absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istRolle, nieAbsender, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
@@ -63,10 +63,13 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       setze(d, "schriftstueck", art?.wert === "Rechnung" && rechnungIstLohn(voll) ? { wert: "Abrechnung", sicher: true, grund: `Gehaltsabrechnung erkannt (${lohnWoerter(voll)} Lohnwörter wie Lohnsteuer, Steuerklasse, Entgelt – keine Rechnung)`, quelle: "regel" } : art);
       // 2.28.124 (Klaus): bei Gehaltsabrechnungen ist das Datum der Abrechnungsmonat aus der Überschrift („November 2002“) – vor dem Druckdatum;
       // Eintritt/Austritt/Geburtsdatum nie. Gespeichert als letzter Tag des Monats, im Titel steht nur der Monat (Grund „Abrechnungsmonat …“).
-      const zr = !d.email && istGehaltsabrechnung(voll) ? gehaltLesen(voll)?.zeitraum : undefined;
-      const monat = zr ? { wert: `${zr}-${String(new Date(Date.UTC(Number(zr.slice(0, 4)), Number(zr.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`, sicher: true,
-        grund: `Abrechnungsmonat ${MONATE_NAME[Number(zr.slice(5, 7)) - 1]} ${zr.slice(0, 4)}`, quelle: "regel" as const } : undefined;
-      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" as const } : monat || erkenneDatum(kopf);
+      // 0.4.69: liegt der genannte Zahltag in diesem Monat, gilt er als Tag; ohne lesbaren Monat ein anderes Datum der Abrechnung, nie Eintritt, Geburt, „gültig ab“.
+      const artJetzt = d.felder.schriftstueck, lohnArt = !artJetzt?.wert || /abrechnung/i.test(artJetzt.wert) || !artJetzt.sicher && /^(?:brief|termin)$/i.test(artJetzt.wert); // Bescheid, Bescheinigung, Vertrag … behalten ihr Datum
+      const ld = d.email || !lohnArt ? null : lohnDatum(voll), zr = ld ? ld.monat : !d.email && istGehaltsabrechnung(voll) ? gehaltLesen(voll)?.zeitraum : undefined;
+      const rente = !istGehaltsabrechnung(voll) && /renten-?\s?abrechnung|pensionsabrechnung|versorgungs(?:abrechnung|bez(?:ü|ue)ge)/i.test(kopf); // „Abrechnungsmonat …“ macht daraus im Namen eine Gehaltsabrechnung (lib/namen.ts)
+      const monat = zr ? { wert: ld?.datum || monatsLetzter(zr), sicher: true, grund: `${rente ? "Monat der Abrechnung" : "Abrechnungsmonat"} ${MONATE_NAME[Number(zr.slice(5, 7)) - 1]} ${zr.slice(0, 4)}`, quelle: "regel" as const } : undefined;
+      const gelesen = erkenneDatum(kopf), ohneMonat = ld && !zr ? (ld.datum ? (gelesen?.wert === ld.datum ? gelesen : { wert: ld.datum, sicher: false, grund: `Abrechnung ohne lesbaren Monat: „${ld.stelle}“`, quelle: "regel" as const }) : undefined) : gelesen;
+      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" as const } : monat || ohneMonat;
       setze(d, "datum", datum || (d.geaendert ? { wert: new Date(d.geaendert).toISOString().slice(0, 10), sicher: false, grund: "kein Datum im Text – Änderungsdatum der Datei", quelle: "regel" } : undefined));
     }
   }
@@ -285,7 +288,8 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
  *  „Stimmt“, KI) darf eine neue Regel bzw. ein neuer KI-Plan überschreiben. */
 export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
- *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
+ *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt.
+ *  0.4.69 (Abrechnungsmonat) bewusst NICHT erhöht: das hätte schon sortierte Abrechnungen ohne Rückfrage umbenannt. Sie gehen über „Neu auswerten“ (Vorschau alt → neu). */
 const lohnRollenAlt = () => !!(globalThis as { __lohnRollenAlt?: boolean }).__lohnRollenAlt;
 const tabellenkopfAltS = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
 export const KERN_STAND = "2.28.143"; // 0.4.61: Werbespruch und Satzstück nie Absender, „…-Kunde“ nie Person; Konto ohne „BIC“; Kontoauszug und Gehaltsabrechnung ohne Frist · 0.4.59: Konto als Feld · 0.4.58: Agentur für Arbeit nie „Gesundheit“, Logo-Rest vor Behörden weg · 0.4.57: „Pers.-Nr.“ ist eine Personalnummer · 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
@@ -313,7 +317,7 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
       const [j, m, t] = a.wert.split("-"), roh = `${t}\\.${m}\\.(?:${j}|${j.slice(2)})`;
       if (new RegExp(`(?:eintritt|austritt|geburt\\w*|geb\\.|geboren)[^\\n]{0,20}?${roh}`, "i").test(text)) return true;
       if (d.geaendert && a.wert === new Date(d.geaendert).toISOString().slice(0, 10) && !new RegExp(roh).test(text)) return true; // Übergabe-/Lesetag
-      return gehalt && /^Abrechnungsmonat/.test(n.grund || "");
+      return gehalt && /^Abrechnungsmonat/.test(n.grund || "") && (n.wert.slice(0, 7) !== a.wert.slice(0, 7) || n.wert === monatsLetzter(n.wert.slice(0, 7))); // 0.4.69: ein Zahltag ersetzt kein bestätigtes Datum desselben Monats
     }
     if (k === "betrag") return gehalt && n.sicher && !!frisch.gehalt?.auszahlung && n.wert.replace(/\s*€$/, "") === frisch.gehalt.auszahlung;
     return false;
