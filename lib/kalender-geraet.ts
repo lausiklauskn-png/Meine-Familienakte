@@ -12,6 +12,8 @@ export const andereKalenderApp = () => app === "private-akte" ? "die Familienakt
 /** So heißt diese App in Meldungen, am Satzanfang. */
 export const dieseKalenderApp = () => app === "private-akte" ? "Die Private Akte" : app === "private-brain" ? "Private Brain" : "Die Familienakte";
 export const kalenderApp = () => app;
+/** So heißt die Akte dieser App am Bildschirm („Nur Familienakte“, „Nur Privatakte“) */
+export const akteName = () => app === "private-akte" ? "Privatakte" : "Familienakte";
 /** So nennt sich jede App im Kalendereintrag (2.28.163). Bis dahin schrieben alle drei „Aus der Familienakte“: jede hielt die Termine der anderen für eigene und holte sie nie (Klaus 01.01.2027).
  *  Der alte Satz bleibt VORN stehen, der neue kommt dahinter: ältere Fassungen auf dem zweiten Gerät finden ihre Einträge nur an ihm, sonst trügen sie alles noch einmal ein (Fund HS-WPP).
  *  ⛔ Die Sätze nie ändern: daran erkennen sich die Apps (auch der Notizblock und das Android-Plugin). Ihre Einträge schreibt jede App nach dem Update einmal neu. */
