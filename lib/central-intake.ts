@@ -1,3 +1,4 @@
+import { lohnDatum } from "./lohn-datum.ts";
 import type { Betrag } from "./betraege";
 import type { KiAblage } from "./ki-sortieren-eingang";
 import type { ProUebergabe } from "./pro-verbund-vertrag";
@@ -404,6 +405,8 @@ export function ausgestelltDatum(text: string, heute: Date = new Date()): string
   return `${j}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 export function erkenneDokumentDatum(value: string): string | null {
+  // 2.28.169: auf einer Gehaltsabrechnung zählt der Abrechnungsmonat; „Eintrittsdatum 01.04.2015“ traf sonst die Regel „datum“ (lib/lohn-datum.ts)
+  const lohn = lohnDatum(value); if (lohn) return lohn.datum;
   const ausgestellt = ausgestelltDatum(value); if (ausgestellt) return ausgestellt;
   const text = value.replace(/\s+/g, " ");
   const benannt = text.match(new RegExp(String.raw`(?:kaufdatum|rechnungsdatum|belegdatum|ausstellungsdatum|datum|vom)\s*:?\s*` + DATUM, "i"));

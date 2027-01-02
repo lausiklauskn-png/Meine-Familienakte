@@ -7,9 +7,11 @@ import { organizerAktualisierenAlt } from "../lib/organizer-aktualisieren";
 import { betraegeGleich, betragText, euro, hauptBetrag, type Betrag } from "../lib/betraege";
 import { BetraegeFeld, betraegeAusZeilen, betraegeGeaendert, betraegeVon, betragZeilen, type BetragZeile } from "./betraege-feld";
 import { BetraegeNachrechnen } from "./betraege-nachrechnen";
+import { DatumBerichtigen } from "./datum-berichtigen";
 import { GegenlesenFenster, GegenlesenZeile } from "./gegenlesen";
 import { gegenlesenAnbinden, gegenlesenSteuern, gegenZustand } from "./gegenlesen-dienst";
 import { titelReparieren } from "../lib/titel-reparatur";
+import { mitLohnKopf } from "../lib/lohn-datum";
 import { neuesteGewinnt } from "../lib/neueste-gewinnt";
 import { genauLauf, genauStand, genauSteuernAnbinden, genauVormerken, mitTextschicht, restUngelesen, textLesbar } from "./genau-hintergrund";
 import { SchriftKnopf } from "./schrift-knopf";
@@ -2494,7 +2496,8 @@ function HealthPortalContent() {
     uebernehmen={async (liste) => { const r = await verknuepfungenNachtragen(vaultHandle, liste); await refreshLocal(vaultHandle).catch(() => undefined); return r; }}
     zurueck={async (rueck) => { await verknuepfungenNachtragZurueck(vaultHandle, rueck); await refreshLocal(vaultHandle).catch(() => undefined); }}/> : null;
   // 2.28.145: einmal nach dem Update still prüfen, danach nur auf Tipp (Bibliothek › Filter)
-  const [betraegeLauf, setBetraegeLauf] = useState(0);
+  const [betraegeLauf, setBetraegeLauf] = useState(0), [datumLauf, setDatumLauf] = useState(0);
+  const datumZeile = vaultHandle && localDocuments.length > 0 && !demoActive() ? <DatumBerichtigen key="datum" handle={vaultHandle} lauf={datumLauf} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)} onOeffnen={(id) => void openDocument(id)} onZu={() => setDatumLauf(0)}/> : null;
   const betraegeZeile = vaultHandle && localDocuments.length > 0 && !demoActive() ? <BetraegeNachrechnen key="betraege" handle={vaultHandle} lauf={betraegeLauf} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)} onOeffnen={(id) => void openDocument(id)} onSteuer={() => go("steuer")} onZu={() => setBetraegeLauf(0)}/> : null;
   // 2.28.147 „Gegenlesen mit KI“: Einstellen im Fenster, Stand und Liste über der Bibliothek; ein laufender Lauf geht nach einem Neustart weiter
   const [gegenAuf, setGegenAuf] = useState(0), [gegenFenster, setGegenFenster] = useState(false);
@@ -2942,7 +2945,7 @@ function HealthPortalContent() {
         {gegenFenster && vaultHandle && <GegenlesenFenster handle={vaultHandle} onZu={() => setGegenFenster(false)} onNachrechnen={() => setBetraegeLauf((n) => n + 1)} onListe={() => setGegenAuf((n) => n + 1)} onGeaendert={() => refreshLocal(vaultHandle).then(() => undefined)}/>}
         {seitenFenster && seitenAnschluss && (seitenFenster.art === "eins" ? <SeitenOrdnenFenster unterlage={seitenFenster.liste[0]} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/> : <SeitenFolgeFenster modus={seitenFenster.art} unterlagen={seitenFenster.liste} anschluss={seitenAnschluss} onZu={() => setSeitenFenster(null)}/>)}
         {ordnenMeldung && <OrdnenMeldung stand={ordnenMeldung} onZu={() => setOrdnenMeldung(null)}/>}
-        {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} ordnen={ordnenTun} onFalschHerum={vaultHandle && localDocuments.some(istPdfDok) ? () => setSeitenFenster({ art: "suchen", liste: seitenListe() }) : undefined} nachtrag={<>{ohnePersonZeile}{nachtrag}{gegenZeile}{betraegeZeile}</>} onGegenlesen={gegenlesenOeffnen} onBetraegeNachrechnen={vaultHandle && !demoActive() ? () => setBetraegeLauf((n) => n + 1) : undefined} navigation={navigation}
+        {!query && active === "documents" && <DocumentLibrary key={`library-${navigation.visitKey}`} ordnen={ordnenTun} onFalschHerum={vaultHandle && localDocuments.some(istPdfDok) ? () => setSeitenFenster({ art: "suchen", liste: seitenListe() }) : undefined} nachtrag={<>{ohnePersonZeile}{nachtrag}{gegenZeile}{betraegeZeile}{datumZeile}</>} onGegenlesen={gegenlesenOeffnen} onBetraegeNachrechnen={vaultHandle && !demoActive() ? () => setBetraegeLauf((n) => n + 1) : undefined} onDatumBerichtigen={vaultHandle && !demoActive() ? () => setDatumLauf((n) => n + 1) : undefined} navigation={navigation}
           steuerKnopf={vaultHandle ? (id) => { const d = localDocuments.find((x) => x.id === id); return d ? <SteuerKnopf dokument={d} personen={steuerPersonen} onSpeichern={async (m: SteuerMerkmal | null) => { await dokumentSteuerSetzen(vaultHandle, [{ id, steuer: m }]); await refreshLocal(vaultHandle); }}/> : null; } : undefined}
           documents={bibliothekDokumente} records={familyRecords} relations={familyRelations}
           initialFocusId={documentLibraryFocusId} initialArea={documentLibraryRequest.area} initialQuery={documentLibraryRequest.query} initialArt={documentLibraryRequest.art} initialPerson={documentLibraryRequest.person}
@@ -5416,14 +5419,14 @@ const SUCHE_HILFE = {
 /** Zeilen je aufgeklapptem Bereich; mehr über „Alle n ansehen ›“. */
 const BEREICH_ZEILEN = 20;
 
-function DocumentLibrary({ onGegenlesen, onFalschHerum, ordnen = null, nachtrag = null, onBetraegeNachrechnen, documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onOriginal, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
+function DocumentLibrary({ onGegenlesen, onFalschHerum, ordnen = null, nachtrag = null, onBetraegeNachrechnen, onDatumBerichtigen, documents, records, relations, initialFocusId, initialArea, initialQuery, initialArt = "", initialPerson = "", navigation, fillStates, onFill, onWfpdf, onPro, onUebergabe, onOriginal, onTeilen, onDrucken, onKi, onKiMehrere, proKandidaten, onOpenDocument, onGo, onUpload, onUnlink, onChange, mails, lokaleIds = new Set<string>(), aussortiert = [], bereichsWahl = [], sammel, steuerKnopf }: {
   /** 2.28.146: falsch herum liegende Seiten suchen */
   onFalschHerum?: () => void;
   /** 2.28.146: verschieben, löschen, öffnen aus Menü und beim Ziehen */
   ordnen?: OrdnenTun | null;
   mails?: Map<string, MailHerkunft>;
   /** 2.28.145: „Beträge nachrechnen“ starten; die Zeile erscheint dort, wo auch `nachtrag` steht */
-  onBetraegeNachrechnen?: () => void; /** 2.28.147 */ onGegenlesen?: () => void;
+  onBetraegeNachrechnen?: () => void; /** 2.28.169 „Abrechnungsmonat prüfen“ */ onDatumBerichtigen?: () => void; /** 2.28.147 */ onGegenlesen?: () => void;
   /** 2.28.143: Zeile „n Briefe sind noch keinem Vorgang zugeordnet“ – nur da, wenn etwas fehlt */
   nachtrag?: ReactNode;
   navigation: PortalNavigation;
@@ -5717,6 +5720,7 @@ function DocumentLibrary({ onGegenlesen, onFalschHerum, ordnen = null, nachtrag 
         {onFalschHerum && <button type="button" className="button secondary" data-bibliothek-falsch-herum onClick={onFalschHerum}>Falsch herum liegende suchen</button>}
         {schemaListe.length > 0 && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-schema-titel onClick={() => void schemaOeffnen()}>Titel anpassen ({schemaListe.length})</button><InfoPopover label="Titel anpassen erklären" text="Unterlagen aus dem Datei-Organizer, deren Titel noch nicht „Art · Absender · Datum“ heißt. Du siehst alt → neu und hakst an, was gelten soll. Die Datei selbst bleibt, wie sie ist; beim Teilen und Drucken heißt sie wie der Titel."/></span>}
         {onBetraegeNachrechnen && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-betraege-nachrechnen onClick={onBetraegeNachrechnen}>Beträge nachrechnen</button><InfoPopover label="Beträge nachrechnen erklären" text="Vergleicht die gespeicherten Beträge mit dem Text, den die App schon aus deinen Briefen gelesen hat. Alles auf diesem Gerät, ohne KI. Du siehst vorher → nachher mit der Stelle im Text. Geändert wird nur, was du anhakst und übernimmst."/></span>}
+        {onDatumBerichtigen && <span className="schema-titel-zeile"><button type="button" className="button secondary" data-bibliothek-datum-berichtigen onClick={onDatumBerichtigen}>Abrechnungsmonat prüfen</button><InfoPopover label="Abrechnungsmonat prüfen erklären" text="Sucht Gehalts-, Lohn- und Rentenabrechnungen, die das Eintrittsdatum oder den Geburtstag als Datum tragen statt des Monats, für den abgerechnet wird. Alles auf diesem Gerät, ohne KI. Du siehst bisher → neu mit der Stelle im Text. Geändert wird nur, was du anhakst und übernimmst."/></span>}
         {onGegenlesen && <button type="button" className="button secondary" data-bibliothek-gegenlesen onClick={onGegenlesen}>✦ Mit KI gegenlesen</button>}</div>}
     </section>
     {initialFocusId && !selected && <section className="card library-fehlt" data-bibliothek-fehlt>{fokusAussortiert ? <><strong>„{visibleDocumentTitle(fokusAussortiert)}“ ist aus der Akte genommen.</strong><p>Es steht unten unter „Aussortiert“ und lässt sich dort zurückholen.</p><button type="button" className="button secondary" onClick={() => document.getElementById("aussortiert")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Zu „Aussortiert“</button></> : <><strong>Dieses Dokument ist nicht in der Akte.</strong><p>{items.length ? "Der Eingang hatte es übernommen, in der Bibliothek steht es nicht (mehr) – etwa nach einem Wechsel des Arbeitsplatzes oder nach endgültigem Löschen. Im Eingang lässt es sich neu ablegen oder die Zeile löschen." : "Die Akte zeigt gerade keine Dokumente – ist der Tresor verbunden und entsperrt?"}</p></>}</section>}
@@ -6574,7 +6578,7 @@ function UploadDialog({ initialFile, betraegeStart, uebergabeVorschlag, source, 
   onAnsehen: (id: string) => void;
   /** „Ist dasselbe“: nichts neu ablegen, den Eingang mit dem vorhandenen Dokument abschließen. */
   onDasselbe: (id: string) => void;
-  onSave: (file: File, data: { category: string; documentDate: string | null; notes: string | null; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordUnion["recordType"]; toId: string; relationType: string }>; newCaseTitle?: string; /** jede abgelehnte Verbindung dieser Unterlage */ rejectedContexts?: ContextLinkSuggestion[]; resolveOpenPointEventId?: string; titel?: string | null; textAuszug?: string | null; volltext?: { text: string; quelle: VolltextQuelle } | null; fristen?: IntakeFristWahl[]; steuer?: SteuerMerkmal | null; betraege?: Betrag[] }) => Promise<LocalDocument>;
+  onSave: (file: File, data: { category: string; documentDate: string | null; datumVonHand?: boolean; notes: string | null; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordUnion["recordType"]; toId: string; relationType: string }>; newCaseTitle?: string; /** jede abgelehnte Verbindung dieser Unterlage */ rejectedContexts?: ContextLinkSuggestion[]; resolveOpenPointEventId?: string; titel?: string | null; textAuszug?: string | null; volltext?: { text: string; quelle: VolltextQuelle } | null; fristen?: IntakeFristWahl[]; steuer?: SteuerMerkmal | null; betraege?: Betrag[] }) => Promise<LocalDocument>;
 }) {
   const reportActivity = useActivity();
   const initialPlan = initialFile ? buildDocumentIntakePlan({ file: initialFile, source, documents: knownDocuments, records }) : null;
@@ -6594,7 +6598,7 @@ function UploadDialog({ initialFile, betraegeStart, uebergabeVorschlag, source, 
   const [steuer, setSteuer] = useState<SteuerMerkmal | null>(null);
   useEffect(() => { setSteuer(null); }, [file]);
   const [category, setCategory] = useState(initialPlan?.category || "Ärztliche Unterlage / Befund");
-  const [documentDate, setDocumentDate] = useState("");
+  const [documentDate, setDocumentDate] = useState(""), datumAuto = useRef(""); // 2.28.169: was die App selbst las – weicht das Feld ab, ist es von Hand
   const [notes, setNotes] = useState("");
   const [dictationHint, setDictationHint] = useState("");
   const [allowDuplicate, setAllowDuplicate] = useState(false);
@@ -6610,14 +6614,14 @@ function UploadDialog({ initialFile, betraegeStart, uebergabeVorschlag, source, 
         if (aus) return;
         if (m.titel) setBriefTitelHint(m.titel);
         if (!briefHandRef.current) { setBrief(m.brief); setBriefNummern(""); }
-        if (m.brief.datum) setDocumentDate((d) => d || m.brief.datum);
+        if (m.brief.datum) { datumAuto.current = m.brief.datum; setDocumentDate((d) => d || m.brief.datum); }
         return;
       }
       const { briefkopfLesen } = await import("./wfpdf-kern");
       const { mitKernAbsender } = await import("../lib/sortier-vorschlag");
       // Titel „Brief von …“ nur, wenn der Briefkopf-Baustein selbst einen Briefkopf fand (wie bis 2.28.66) – ein Kassenbon oder
       // Garantiebeleg ist kein Brief und behält den Namen der Datei. Der Absender (Feld) kommt aus dem Sortier-Kern.
-      const kopfRoh = await briefkopfLesen(textHint.split(/\r?\n/));
+      const kopfRoh = mitLohnKopf(await briefkopfLesen(textHint.split(/\r?\n/)), textHint); // 2.28.169: bei Abrechnungen der Abrechnungsmonat
       const kopf = mitKernAbsender(kopfRoh, textHint);
       const t = briefTitel(kopfRoh);
       if (!aus && t) setBriefTitelHint(t);
@@ -6626,8 +6630,8 @@ function UploadDialog({ initialFile, betraegeStart, uebergabeVorschlag, source, 
       if (!aus && a && !briefHandRef.current) { setBrief(a); setBriefNummern(nummernText(a.nummern)); }
       // Dokumentdatum: Briefkopf zuerst, sonst „Kaufdatum“, „Datum“, „vom“ … aus dem gelesenen Text (Prüfbericht H5).
       const datum = a?.datum || erkenneDokumentDatum(textHint);
-      if (!aus && datum) setDocumentDate((d) => d || datum);
-    })().catch(() => { const datum = erkenneDokumentDatum(textHint); if (!aus && datum) setDocumentDate((d) => d || datum); });
+      if (!aus && datum) { datumAuto.current = datum; setDocumentDate((d) => d || datum); }
+    })().catch(() => { const datum = erkenneDokumentDatum(textHint); if (!aus && datum) { datumAuto.current = datum; setDocumentDate((d) => d || datum); } });
     return () => { aus = true; };
     // briefHand absichtlich nicht als Abhängigkeit: von Hand Geändertes soll nicht neu gelesen werden
   }, [textHint]);
@@ -6834,7 +6838,7 @@ function UploadDialog({ initialFile, betraegeStart, uebergabeVorschlag, source, 
     let betraege: Betrag[] | null = null;
     try { betraege = betraegeGeaendert(startBetraege, betragWerte) || startBetraege; } catch (reason) { setSubmitting(false); return setError(reason instanceof Error ? reason.message : "Betrag bitte als Zahl eintragen."); }
     // Titel und kurzer Textauszug für die Suche – auch bei Gesundheit (keine Abdeckung in der App, Klaus 30.11.; Brief 2026-12-08 Punkt 17).
-    try { await onSave(file, { category: category || "Sonstiges", documentDate: String(form.get("documentDate") || "") || null, notes: [userNotes, kleinNotiz, intakeNotes].filter(Boolean).join(" · ") || null, allowDuplicate, assignmentLinks, newCaseTitle: newCaseTitle.trim() || undefined, rejectedContexts: abgelehnt, resolveOpenPointEventId: resolveOpenPointEventId || undefined,
+    try { await onSave(file, { category: category || "Sonstiges", documentDate: String(form.get("documentDate") || "") || null, ...(documentDate !== datumAuto.current ? { datumVonHand: true } : {}), notes: [userNotes, kleinNotiz, intakeNotes].filter(Boolean).join(" · ") || null, allowDuplicate, assignmentLinks, newCaseTitle: newCaseTitle.trim() || undefined, rejectedContexts: abgelehnt, resolveOpenPointEventId: resolveOpenPointEventId || undefined,
       titel: titel.trim() || null, textAuszug: textHint.slice(0, TEXTAUSZUG_MAX) || null, steuer, ...(betraege?.length ? { betraege } : {}),
       volltext: textHint.trim() ? { text: textHint, quelle: "eingang" } : null,
       // angehakt mit Textstelle vor Augen = bestätigt (S4); Erinnerung mit Vorlauf und Postweg

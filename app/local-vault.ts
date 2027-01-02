@@ -45,6 +45,7 @@ import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
 import { artBerichtigungen } from "../lib/art-berichtigen.ts";
+import { DATUM_BERICHTIGT, DATUM_TITEL, DATUM_ZURUECK, datumVonHand, titelMitDatum, type DatumVorschlag } from "../lib/lohn-datum-berichtigen.ts";
 import { MARKE_DATEI, markeLesen } from "../lib/zweiter-ort.ts";
 import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
@@ -3709,7 +3710,7 @@ export async function sammelInPapierkorb(handle: FileSystemDirectoryHandle, art:
   });
 }
 
-export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; /** 2.28.142: gleicher Name und gleiche Größe erlaubt (Organizer: schon als anderer Inhalt erkannt); gleicher Inhalt bleibt eine Dublette */ andereDatei?: boolean; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; /** 2.28.136: Prüfsumme des ursprünglichen Briefs, wenn eine bereinigte Kopie kommt */ bereinigtVon?: string; organizerHerkunft?: OrganizerHerkunft | null; /** 2.28.143: Absender, Personen, Vorgang – im selben Register-Schreiben wie das Dokument */ verknuepfung?: Verknuepfung }) {
+export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; /** 2.28.169: Datum im Prüf-Fenster von Hand gesetzt – wird nie als falsch vorgeschlagen */ datumVonHand?: boolean; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; /** 2.28.142: gleicher Name und gleiche Größe erlaubt (Organizer: schon als anderer Inhalt erkannt); gleicher Inhalt bleibt eine Dublette */ andereDatei?: boolean; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; /** 2.28.136: Prüfsumme des ursprünglichen Briefs, wenn eine bereinigte Kopie kommt */ bereinigtVon?: string; organizerHerkunft?: OrganizerHerkunft | null; /** 2.28.143: Absender, Personen, Vorgang – im selben Register-Schreiben wie das Dokument */ verknuepfung?: Verknuepfung }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   let index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
@@ -3786,6 +3787,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: item.id, toType: link.toType, toId: link.toId, relationType: link.relationType, createdAt: addedAt, source: "Bestätigter Dokumenteneingang", notes: null });
   }
   if (data.verknuepfung) verknuepfungEintragen(index, item.id, data.verknuepfung, addedAt);
+  if (data.datumVonHand) index.auditLog.unshift({ id: crypto.randomUUID(), at: addedAt, action: "Datum geändert", recordId: item.id, details: `Datum „${data.documentDate || "–"}“ beim Ablegen von Hand gesetzt.` });
   index.auditLog.unshift({ id: crypto.randomUUID(), at: addedAt, action: "Dokument erfasst", recordId: item.id, details: `${item.originalName} wurde nach Benutzerbestätigung registriert; ${data.assignmentLinks?.length || 0} vorhandene Zuordnung${data.assignmentLinks?.length === 1 ? "" : "en"} verknüpft.${data.scanPageCount ? ` PDF aus ${data.scanPageCount} Scan-Seite${data.scanPageCount === 1 ? "" : "n"}; ${scanOriginals.length ? "Originalaufnahmen als Anlagen behalten" : "keine zusätzlichen Scan-Fotos gespeichert"}.` : ""}` }); };
   // A5: Schlägt das Registerschreiben fehl, bleibt keine Dateileiche zurück.
   const rueckgaengig = async () => {
@@ -4013,6 +4015,37 @@ export async function dokumenteArtBerichtigen(handle: FileSystemDirectoryHandle)
     for (const x of liste) { const d = index.documents.find((y) => y.id === x.id)!, zeilen = [`Art „${artAusNotiz(d.notes)}“ → „${x.art}“`]; d.notes = notizMitFeld(d.notes, "art", x.art); if (x.bereich) { zeilen.push(`Bereich „${d.category}“ → „${x.bereich}“`); d.notes = notizMitFeld(d.notes, "bereich", x.bereich); d.category = x.bereich; } if (x.titel) { zeilen.push(`Titel „${d.titel}“ → „${x.titel}“`); d.titel = x.titel; } d.updatedAt = am;
       index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Art berichtigt", recordId: d.id, details: `${zeilen.join(" · ")} (${x.grund}).`.slice(0, 900) }); }
     await writeIndex(handle, index); return liste.length;
+  });
+}
+export type DatumRueck = { id: string; vor: { datum: string | null; titel: string | null }; nach: { datum: string; titel: string | null }; protokoll: string[] };
+/** 2.28.169 „Abrechnungsmonat prüfen“ › Übernehmen: nur Angehaktes, nur wo noch das geprüfte Datum steht und niemand von Hand eingegriffen hat. Der Titel zieht mit, wenn er noch derselbe ist. */
+export async function dokumenteDatumBerichtigen(handle: FileSystemDirectoryHandle, wahl: readonly DatumVorschlag[]): Promise<{ n: number; rueck: DatumRueck[] }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), hand = datumVonHand(index.auditLog), titelHand = new Set(index.auditLog.filter((e) => e.action === "Titel geändert").map((e) => e.recordId)), docs = new Map(index.documents.map((d) => [d.id, d])), rueck: DatumRueck[] = [];
+    for (const v of wahl) {
+      const d = docs.get(v.id); if (!d || hand.has(v.id) || (d.documentDate?.slice(0, 10) || null) !== v.alt || !/^\d{4}-\d{2}-\d{2}$/.test(v.neu)) continue;
+      const vor = { datum: d.documentDate || null, titel: d.titel || null }, neuerTitel = v.titelNeu && !titelHand.has(v.id) && v.alt && titelMitDatum(d.titel || "", v.alt, v.neu) === v.titelNeu ? v.titelNeu : null, protokoll = [crypto.randomUUID()];
+      d.documentDate = v.neu; d.updatedAt = am; index.auditLog.unshift({ id: protokoll[0], at: am, action: DATUM_BERICHTIGT, recordId: d.id, details: `Datum: „${v.alt || "–"}“ → „${v.neu}“ (Abrechnungsmonat aus dem erkannten Text, bestätigt).` });
+      if (neuerTitel) { protokoll.push(crypto.randomUUID()); index.auditLog.unshift({ id: protokoll[1], at: am, action: DATUM_TITEL, recordId: d.id, details: `„${d.titel}“ → „${neuerTitel}“.` }); d.titel = neuerTitel; }
+      rueck.push({ id: d.id, vor, nach: { datum: v.neu, titel: d.titel || null }, protokoll });
+    }
+    if (rueck.length) await writeIndex(handle, index);
+    return { n: rueck.length, rueck };
+  });
+}
+/** „Rückgängig“: Datum und Titel wie vorher, je nur, wo noch steht, was der Lauf gesetzt hat. */
+export async function dokumenteDatumZurueck(handle: FileSystemDirectoryHandle, rueck: readonly DatumRueck[]): Promise<number> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])); let n = 0;
+    for (const r of rueck) {
+      const d = docs.get(r.id); if (!d || d.documentDate !== r.nach.datum) continue;
+      d.documentDate = r.vor.datum; if (r.vor.titel !== r.nach.titel && (d.titel || null) === r.nach.titel && r.vor.titel) d.titel = r.vor.titel; d.updatedAt = am; n++;
+      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: DATUM_ZURUECK, recordId: r.id, details: `Datum wieder „${r.vor.datum || "–"}“.`, zurueckIds: r.protokoll });
+    }
+    if (n) await writeIndex(handle, index);
+    return n;
   });
 }
 export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
