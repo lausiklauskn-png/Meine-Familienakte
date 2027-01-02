@@ -5,7 +5,7 @@ Klaus, 01.01.2027: „Ich möchte gern, dass das synchron läuft, dass die nicht
 
 | Träger | Was | Weg | Stand | Probe des Falls |
 |---|---|---|---|---|
-| Familienakte | alles | Quelle | 2.28.166 | `tests/ui/kalender-fremd-165`, `kalender-eigene-166` |
+| Familienakte | alles | Quelle | 2.28.167 (Suche nach dem eigenen Eintrag 400 statt 31 Tage; die anderen tragen es nach) | `tests/ui/kalender-fremd-165`, `kalender-eigene-166` |
 | Private Brain Pro | Ansicht, Abgleich, Android-Baustein | `tools/kalender-rahmen-bauen.mjs`, `tools/native/geraetekalender-nachziehen.mjs` | 1.0.88 | `tools/test-kalender.mjs` |
 | Private Akte | Ansicht, Abgleich, Android-Baustein | Klon | 0.9.89 | Kalender-Proben dort |
 | Private Brain in der Privaten Akte | Klon von Private Brain Pro | Klon | mit 0.9.89 | dieselben |
