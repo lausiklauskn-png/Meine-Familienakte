@@ -518,7 +518,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
         {einst!.anbieter === "geraet" && <button type="button" className="button secondary" aria-busy={busy === "doppelte" || undefined} onClick={() => { if (!busy) void doppelteSuchen(); }} data-kalender-doppelte-suchen>Doppelte im Kalender suchen</button>}
       </div>}
       {doppelte && <DoppelteFenster liste={doppelte} andereApp={andereKalenderApp()} zu={() => setDoppelte(null)} entfernen={doppelteEntfernen}/>}
-      {busy && <LaufAnzeige lauf={lauf || { text: busy === "abgleich" ? "Kalender wird abgeglichen" : "Bitte warten" }} aktion={busy === "doppelte" && lauf?.gesamt ? <button type="button" className="text-link" disabled={haelt} onClick={() => { halt.current = true; setHaelt(true); }} data-kalender-doppelte-anhalten>{haelt ? "Hält an …" : "Anhalten"}</button> : undefined}/>}
+      {busy && <LaufAnzeige lauf={lauf || { text: busy === "abgleich" ? "Kalender wird abgeglichen" : "Bitte warten" }} aktion={busy === "doppelte" && lauf?.gesamt ? <button type="button" className="text-link" {...(haelt ? { "aria-disabled": true } : {})} onClick={() => { halt.current = true; setHaelt(true); }} data-kalender-doppelte-anhalten>{haelt ? "Hält an …" : "Anhalten"}</button> : undefined}/>}
     </div>
   </details>;
 }
