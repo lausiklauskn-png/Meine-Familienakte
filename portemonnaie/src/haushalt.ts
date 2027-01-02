@@ -4,7 +4,8 @@
 //    `fach`, `stand` (vorgemerkt/bestaetigt), `regel`, `vielleicht`, `gebucht` (Buchungstag der Bank), `paar` (beide Hälften einer Abhebung). Alles aus älteren Fassungen gilt unverändert weiter.
 //  - Fächer, Gelerntes, Regelmäßiges, eingegebene Stände: EIN Datensatz `object` mit Merkmal `haushaltsbuch` – damit im Backup.
 //  - Jede Änderung ist ein einziges Schreiben des Registers (ganz oder gar nicht), nacheinander unter der Sperre der Hülle.
-import { akteFuerAbgleich, akteNachAbgleichSchreiben, browserVault, fileChecksum, listLocalDocuments, readLocalDocumentFile, readLocalVaultData, saveLocalDocument } from "../klone/familienakte/app/local-vault.ts";
+import { akteFuerAbgleich, browserVault, fileChecksum, listLocalDocuments, readLocalDocumentFile, readLocalVaultData, saveLocalDocument } from "../klone/familienakte/app/local-vault.ts";
+import { akteNachAbgleichSchreiben } from "./nachsehen.ts";
 import { createFamilyRecord, nextFamilyRecordId, type FamilyRecordType } from "../klone/familienakte/lib/family-data-model.ts";
 import { formatEuro } from "../klone/bookledger/src/domain/money.js";
 import { baueMonatsdatei, monatsdateiName } from "../klone/bookledger/src/domain/portemonnaieImport.js";

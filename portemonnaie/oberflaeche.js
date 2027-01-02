@@ -179,7 +179,14 @@ const hbGesperrt = () => { if (H().istFrei()) return false; toast(H().RUHE); ret
 async function hbTun(arbeit, meldung, knoepfe){
   if (hbGesperrt()) return null;
   const los = arbeitet('Speichert'); try { const r = await arbeit(); hbGleichen(false); await pmLaden(false); hb.meldung = meldung ? { text: typeof meldung === 'function' ? meldung(r) : meldung, knoepfe: (typeof knoepfe === 'function' ? knoepfe(r) : knoepfe) || [] } : null; stadtNeu(); hbInsBild(); if (hb.li?.l?.an) void hbListe(); return r; }
-  catch (e) { toast(fehlerText(e)); return null; } finally { los(); }
+  catch (e) { if (e?.art === 'ungewiss') hbUngewiss(e); else toast(fehlerText(e)); return null; } finally { los(); }
+}
+/** Ob es gespeichert ist, ließ sich noch nicht nachsehen (src/nachsehen.ts): die Meldung bleibt stehen, bis die App es weiß. Steht es da, geht auch das Formular zu, sonst trüge man es noch einmal ein. */
+function hbUngewiss(e){
+  const werte = () => { const f = $('fensterort').querySelector('[data-form=posten]'); return f ? [...f.elements].map(x => x.value).join('\n') : ''; }, war = werte(), bon = hb.bonId;
+  hb.meldung = { text:e.message, knoepfe:[] }; stadtNeu(); hbInsBild();
+  void e.klar.then(async da => { const text = da ? 'Steht schon drin.' : da === false ? 'Das wurde nicht gespeichert. Bitte noch einmal.' : 'Die Akte lässt sich nicht lesen. Bitte die App neu öffnen und dann nachsehen.';
+    if (da !== null) await pmLaden(false).catch(() => {}); if (da) { if (werte() === war) { hb.eintragen = false; if (hb.bonId === bon) hbBonWeg(); } /* inzwischen Neues getippt: das bleibt */ hbGleichen(false); } if (s.offen !== 'geld') return toast(text); hb.meldung = { text, knoepfe:[] }; stadtNeu(); hbInsBild(); });
 }
 /** Fragen, die gerade beantwortet wurden: eine Durchsicht, die vorher begann, darf sie nicht noch einmal zeigen. Misslingt das Schreiben, ist die Frage wieder offen. */
 hb.beantwortet = new Set();

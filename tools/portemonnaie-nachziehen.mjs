@@ -51,7 +51,7 @@ const aus = {}, legen = (p, b) => { aus[p] = Buffer.isBuffer(b) ? b : Buffer.fro
 const ts = (p) => legen(p, `// @ts-nocheck – ${HINWEIS(p, ERSETZEN[p] ? "bis auf die benannten Ersetzungen gleich" : "Wortlaut gleich")}\n${ersetzen(text(p), ERSETZEN[p] || [], p)}`);
 
 for (const p of git("ls-tree", "--name-only", commit, "src/haushalt/").toString().trim().split("\n")) ts(p);
-for (const p of ["src/haushalt.ts", "src/rettung.ts", "src/bon-bild.ts", "src/monat-geben.ts", "src/abgleich.ts", "src/einkaufsliste.ts", "src/text-lesen.ts", "src/pdf-ersatz.ts", "src/merk-db.ts"]) ts(p);
+for (const p of ["src/haushalt.ts", "src/rettung.ts", "src/bon-bild.ts", "src/monat-geben.ts", "src/abgleich.ts", "src/einkaufsliste.ts", "src/text-lesen.ts", "src/pdf-ersatz.ts", "src/merk-db.ts", "src/nachsehen.ts"]) ts(p);
 for (const k of ["bookledger", "rezeptbuch"]) for (const d of JSON.parse(text(`klone/${k}.herkunft.json`)).auswahl) legen(`klone/${k}/${d}`, lies(`klone/${k}/${d}`));
 legen("haushalt.css", lies("haushalt.css")); legen("bon-pruefen.css", lies("bon-pruefen.css"));
 for (const d of ["jsQR.js", "LICENSE"]) legen(`public/vendor/jsqr/${d}`, lies(`vendor/jsqr/${d}`));

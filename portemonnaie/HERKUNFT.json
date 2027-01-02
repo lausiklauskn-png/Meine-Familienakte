@@ -1,6 +1,6 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "0bff7960a73e4f058b358bdc4e50981d7f17a685",
+ "commit": "5101f3168b8b30ec4286c062f940aa73feedc8f6",
  "stand": "2027-01-02",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
@@ -20,7 +20,7 @@
   "src/haushalt/naht.ts": "93b108a566b1b6402783e0350942d2655e4213c8e9d71147ab5ca6ec39fbb18b",
   "src/haushalt/rechnen.ts": "29e662998b45ca1b90548325c45b0cc1a3b7f7ac57c772d964d25b2b9c72d630",
   "src/haushalt/regeln.ts": "dc5d13be6bd690c36e05e5743d2b0a6c96d3214e4f7a9b275e544b6d0dc3049b",
-  "src/haushalt.ts": "4a26b47a87fc082ad867b267bf8a145b49f2843ef0f56ed2305b77e4f2f87078",
+  "src/haushalt.ts": "59fd15f26dcfd58795b84d6d3652605b1801e1a8cb3fcf4d5f41815eb2b4b756",
   "src/rettung.ts": "84def9bcae56c9e586b69462c57425128ec6e1b15114a0e714ab42b1ed8696cd",
   "src/bon-bild.ts": "1c41d05a1f8627e94ed3dd1bf13f4a4850cc1f05bc2260d7d71b5d9a04811946",
   "src/monat-geben.ts": "93bf6b6d2d32aa4cb1fcfff5b7343c27ca77f5c4d79477561c029384200430dc",
@@ -29,6 +29,7 @@
   "src/text-lesen.ts": "dfa568c3c4077d852c9bc3ce4ed14924478b3c6b4387ffc045dbce14cd332375",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
   "src/merk-db.ts": "9692fd6dccfd19a0dd3b5d9c1cbf2b531b3628bf0616922eb0322274f6809b0c",
+  "src/nachsehen.ts": "c200a9538b558f7d9442da9cf8ac14c734e972d26f149e75f9b4a75a65a1b932",
   "klone/bookledger/src/domain/money.js": "44d8cd3da2a68010bec34b0c3206ef09ba871a017da7246c593594f1616483a0",
   "klone/bookledger/src/domain/kassenbuch.js": "290307d9a874d259199a34c3771609ba2c76937b6ab79429aa329968708a7554",
   "klone/bookledger/src/domain/bankimport.js": "e95848d166ee508b372595791ad0f0c38bbfecf0fe1c25e0240b3455c0bedd64",
@@ -79,6 +80,6 @@
   "tests/briefkasten/server.mjs": "64e2621912281d4eb853d97d1fe01d6a0df29e946d20bfcf45299aab43dab397",
   "tests/briefkasten/HERKUNFT.json": "f0b2b3a90fbd09b3cba36317079f0432d007e08024440f1a77278fcfd125c881",
   "src/bank.ts": "53b29383bb81338300f3c7cf3b833f66e952f8867cff8d824260270689bf0aa7",
-  "oberflaeche.js": "46b105d35927c98e351266821e5a96362d408e958aa50c403a9b98fb55c02cf8"
+  "oberflaeche.js": "5790938b7c4e4c2958f62880ecbb3d547c7f3ada271fc4d31709373a2c0b1f33"
  }
 }
