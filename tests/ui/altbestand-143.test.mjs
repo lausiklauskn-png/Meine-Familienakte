@@ -56,7 +56,7 @@ try {
   });
   await step("Vorgänge: Zeile zählt die überflüssigen, „Wegräumen“ in EINEM Schreiben, Briefe bleiben, „Rückgängig“ stellt alles wieder her", async () => {
     await seite(page, "#cockpit"); const z = page.locator("[data-sammelzeile=vorgaenge]"); await z.waitFor(); const satz = await z.locator("[data-sz-satz]").innerText(); await z.locator("[data-sz-ansehen]").click(); await eng(page, "vorgaenge");
-    soll(/^5 alte Vorgänge aus dem Datei-Organizer/.test(satz) && await z.locator("[data-sz-eintrag]").count() === 5, satz);
+    soll(/^Deine Dokumente liegen schon in ihren Mappen\. Unter „Vorgänge“ stehen noch 5 alte Überschriften dazu/.test(satz) && await z.locator("[data-sz-eintrag]").count() === 5, satz);
     const vor = await stand(page, "Gegen"); await z.locator("[data-sz-los]").click(); await z.locator("[data-sz-fertig]").waitFor(); const nach = await stand(page, "Gegen");
     soll(!nach.faelle.length && nach.docs === 6 && nach.revision - vor.revision === 1, { vor, nach });
     await z.locator("[data-sz-zurueck]").click(); await z.locator("[data-sz-zurueckgenommen]").waitFor(); const z2 = await stand(page, "Gegen");

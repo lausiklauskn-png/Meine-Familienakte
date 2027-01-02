@@ -14,6 +14,8 @@ import { AktenDateien, type OrdnenTun } from "./akten-ansicht";
 import { vorschauMappeSetzen } from "./file-viewer";
 import { BaumListe, useOffen } from "./unterlagen-ordnen";
 import { fmtDate } from "./portal-format";
+import { NameMitZusatz } from "./name-zusatz";
+import { VORGAENGE_NAME } from "../lib/vorgaenge-name";
 
 export type MappenAenderung = { mappe?: MappenZiel; person?: string; art?: string };
 export type MappenTun = { /** ändert die Unterlagen in einem Schreiben; Meldung mit „Rückgängig“ kommt von dort */ setzen: (ids: string[], a: MappenAenderung) => Promise<void>; umbenennen: (m: Mappe, name: string) => Promise<void> };
@@ -86,7 +88,7 @@ export function MappenSeite({ kopf, wert, itemsListe, records, eigene, ordnen, l
   return <>{kopf}
     <div className="mappen" data-mappen data-hier={hier ? "" : undefined}>
       <div className="mappen-oben"><label className="mappe-suche"><Search size={16} aria-hidden="true"/><input type="search" value={suche} onChange={(e) => { setSuche(e.target.value); setKnoten(""); }} placeholder="Brief, Firma, Betrag …" aria-label="In den Mappen suchen" data-mappen-suche/></label>
-        <button type="button" className="mappe-wahl" onClick={onLaeuftNoch} data-mappen-laeuft><span>Läuft noch</span>{laeuftNoch > 0 && <small>{laeuftNoch}</small>}</button></div>
+        <button type="button" className="mappe-wahl" onClick={onLaeuftNoch} data-mappen-laeuft><NameMitZusatz text={VORGAENGE_NAME}/>{laeuftNoch > 0 && <small>{laeuftNoch}</small>}</button></div>
       {personen.length > 1 && <div className="mappe-reihe mappen-personen" role="group" aria-label="Nur eine Person">{[{ id: "", name: "Alle" }, ...personen].map((p) => <button type="button" key={p.id} className={`mappe-wahl${person === p.id ? " an" : ""}`} aria-pressed={person === p.id} onClick={() => { setPerson(p.id); setKnoten(""); }} data-mappen-person={p.id || "alle"}><span>{p.name}</span></button>)}</div>}
       {umstellung}
       {neue.length > 0 && <div className="mappen-neue" data-mappen-neue={neue.length}><button type="button" className="mappen-neue-kopf" aria-expanded={neueAuf} onClick={() => setNeueAuf(!neueAuf)}><span><b>{neue.length === 1 ? "1 neuer Brief" : `${neue.length} neue Briefe`}</b> {neue.length === 1 ? "braucht" : "brauchen"} dich</span><span className="mappen-knopf">{neueAuf ? "Zu" : "Ansehen"}</span></button>

@@ -7193,9 +7193,38 @@ export async function vorgangStatusSetzen(handle: FileSystemDirectoryHandle, id:
     return vorher;
   });
 }
+const VORGAENGE_ERLEDIGT = "Vorgänge erledigt: Stand geändert";
+/** 2.28.169: was „Rückgängig“ nach „Erledigt“ für mehrere braucht – der Stand jedes Vorgangs davor und das Protokoll, ab dem „inzwischen geändert“ zählt. */
+export type VorgaengeRueck = { protokoll: string; am: string; vorher: Record<string, string> };
+/** 2.28.169: mehrere Vorgänge in EINEM Schreiben erledigen. Unterlagen und Verknüpfungen bleiben unberührt; schon Erledigtes wird übergangen. */
+export async function vorgaengeErledigen(handle: FileSystemDirectoryHandle, ids: readonly string[]): Promise<{ n: number; rueck: VorgaengeRueck }> {
+  return beiKonfliktErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), gewaehlt = new Set(ids), vorher: Record<string, string> = {}, protokoll = crypto.randomUUID();
+    for (const r of index.records) if (gewaehlt.has(r.id) && r.recordType === "case" && !["erledigt", "archiviert"].includes(String(r.status))) { vorher[r.id] = r.status; r.status = "erledigt"; r.updatedAt = am; }
+    const n = Object.keys(vorher).length; if (!n) throw new Error("Davon ist nichts mehr offen – bitte neu ansehen.");
+    // alle Kennungen ungekürzt: daran erkennen „Rückgängig“ und der Vergleich mit einer älteren Sicherung (lib/aufgehoben.ts), was hier von Hand geändert wurde
+    index.auditLog.unshift({ id: protokoll, at: am, action: VORGAENGE_ERLEDIGT, recordId: null, details: `${n}: ${Object.keys(vorher).join(", ")}` });
+    await writeIndex(handle, index);
+    return { n, rueck: { protokoll, am, vorher } };
+  });
+}
+/** „Rückgängig“ dazu: jeder Vorgang bekommt genau seinen Stand von davor – außer jemand hat den Stand inzwischen selbst geändert. `updatedAt` ist von jetzt: mit dem
+ *  alten Zeitpunkt gewönne beim Abgleich ein anderes Gerät, auf dem er schon erledigt ist. Titel, Notizen und neue
+ *  Verknüpfungen bleiben, wie sie jetzt sind. `geaendert` = so viele blieben deshalb stehen. */
+export async function vorgaengeErledigtZurueck(handle: FileSystemDirectoryHandle, rueck: VorgaengeRueck): Promise<{ n: number; geaendert: number }> {
+  return beiKonfliktErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), jetzt = new Date().toISOString(), zurueck: string[] = [], seither = new Set<string>(), alt = (globalThis as { __vgRueckAlt?: boolean }).__vgRueckAlt; /* nur Gegenprobe */
+    for (const e of index.auditLog) if (e.id !== rueck.protokoll && e.at >= rueck.am && /Stand geändert/.test(e.action)) for (const id of [e.recordId || "", ...(e.details || "").split(/[\s,:;]+/)]) seither.add(id);
+    for (const r of index.records) { const v = rueck.vorher[r.id]; if (!v || (!alt && (r.status !== "erledigt" || seither.has(r.id)))) continue; r.status = v as typeof r.status; r.updatedAt = jetzt; zurueck.push(r.id); }
+    if (zurueck.length) { index.auditLog.unshift({ id: crypto.randomUUID(), at: jetzt, action: "Vorgänge wieder offen: Stand geändert", recordId: null, details: `${zurueck.length}: ${zurueck.join(", ")}`, zurueckIds: [rueck.protokoll] }); await writeIndex(handle, index); }
+    return { n: zurueck.length, geaendert: Object.keys(rueck.vorher).length - zurueck.length };
+  });
+}
 
-/** Mehrere Vorgänge zu einem zusammenführen: Verknüpfungen der alten zeigen auf den bleibenden, die alten liegen im Papierkorb
- *  (archiviert, mit ihren alten Verknüpfungen – „Wiederherstellen“ holt sie zurück; die Verknüpfungen am bleibenden Vorgang bleiben). */
+/** Mehrere Vorgänge zu einem zusammenführen: Verknüpfungen der alten zeigen auf den bleibenden, die alten liegen archiviert im Papierkorb. Seit 2.28.169 merkt
+ *  sich der Eintrag auch die neuen Verknüpfungen am bleibenden: `papierkorbWiederherstellen(rueck)` stellt alles so zurück, wie es davor war. */
 export async function vorgaengeZusammenfuehren(handle: FileSystemDirectoryHandle, zielId: string, quellIds: string[]) {
   return beiKonfliktErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
@@ -7206,15 +7235,16 @@ export async function vorgaengeZusammenfuehren(handle: FileSystemDirectoryHandle
     const plan = zusammenfuehrenPlan(zielId, quellen.map((q) => q.id), index.relations);
     const now = new Date().toISOString();
     const weg = new Set(plan.alt.map((r) => r.id));
-    index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: "Vorgänge zusammengeführt" }))];
+    const neu = plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: "Vorgänge zusammengeführt" })), rueck = crypto.randomUUID();
+    index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...neu];
     const statusVorher: Record<string, string> = {};
     for (const q of quellen) { statusVorher[q.id] = q.status; q.status = "archiviert"; q.updatedAt = now; (q.data as Record<string, unknown>).geloeschtAm = now; (q.data as Record<string, unknown>).zusammengefuehrtIn = zielId; }
     const titel = (r: FamilyRecordUnion) => String((r.data as { title?: string }).title || r.id);
-    papierkorbAblegen(index, { id: crypto.randomUUID(), art: "vorgang", titel: `${quellen.map(titel).join(", ")} → ${titel(ziel)}`, recordType: "case", geloeschtAm: now, recordIds: quellen.map((q) => q.id), statusVorher, records: [], relations: plan.alt, linkDecisions: [] });
+    papierkorbAblegen(index, { id: rueck, art: "vorgang", titel: `${quellen.map(titel).join(", ")} → ${titel(ziel)}`, recordType: "case", geloeschtAm: now, recordIds: quellen.map((q) => q.id), statusVorher, records: [], relations: plan.alt, linkDecisions: [], zusammen: { ziel: zielId, neu: neu.map((r) => r.id) } });
     ziel.updatedAt = now;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Vorgänge zusammengeführt", recordId: zielId, details: `${quellen.map((q) => q.id).join(", ")} in ${zielId} zusammengeführt; ${plan.neu.length} Verknüpfungen übernommen. Die alten Vorgänge liegen im Papierkorb.` });
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Vorgänge zusammengeführt", recordId: zielId, details: `${quellen.map((q) => q.id).join(", ")} in ${zielId} zusammengeführt; ${plan.neu.length} Verknüpfungen übernommen. Alle Dokumente bleiben erhalten; die alten Vorgänge lassen sich zurückholen.` });
     await writeIndex(handle, index);
-    return { ziel: titel(ziel), anzahl: quellen.length, verknuepfungen: plan.neu.length };
+    return { ziel: titel(ziel), anzahl: quellen.length, verknuepfungen: plan.neu.length, rueck };
   });
 }
 
@@ -7281,6 +7311,8 @@ export type PapierkorbEintrag = {
   recordIds: string[]; statusVorher: Record<string, string>; records: FamilyRecordUnion[]; relations: FamilyRelation[]; linkDecisions: ContextLinkDecision[]; medienId?: string;
   /** 2.28.144: Angaben der bleibenden Person vor dem Zusammenlegen; Zurückholen setzt sie wieder ein und löst die übernommenen Verknüpfungen */
   vorher?: { id: string; data: Record<string, unknown>; verknuepfungen: string[]; notes: string | null; /** Termine und Unterlagen, an denen die Person selbst steht (für wen, von wem, Steuer) */ umgehaengt?: { ids: string[]; von: string; nach: string; /** seit 2.28.145; ältere Einträge hängen nur um */ termine?: Record<string, TerminVorher> } };
+  /** 2.28.169: Vorgänge zusammengeführt – die Verknüpfungen, die dabei am bleibenden entstanden; Zurückholen löst genau diese. Ältere Einträge haben das nicht: dort bleiben sie. */
+  zusammen?: { ziel: string; neu: string[] };
 };
 export const PAPIERKORB_MAX = 200;
 function papierkorbListe(index: VaultIndex): PapierkorbEintrag[] { return Array.isArray(index.papierkorb) ? index.papierkorb as PapierkorbEintrag[] : []; }
@@ -7318,6 +7350,14 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
       personUmhaengen(index, nach, von, now, new Set(ids.filter((id) => !termine[id])));
     }
     index.relations = index.relations.filter((v) => !weg.has(v.id));
+  }
+  if (e.zusammen && !(globalThis as { __vgZusammenAlt?: boolean }).__vgZusammenAlt /* nur Gegenprobe */) {
+    const weg = new Set(e.zusammen.neu);
+    index.relations = index.relations.filter((v) => !weg.has(v.id));
+    // wurde der bleibende danach selbst zusammengeführt, brächte sein Zurückholen die übernommenen Verknüpfungen sonst doppelt
+    for (const x of liste) if (x !== e) x.relations = x.relations.filter((v) => !weg.has(v.id));
+    // `ersetzt`: ein älterer Stand vom anderen Gerät bringt sie nicht wieder (lib/abgleich.ts)
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenführen rückgängig", recordId: e.zusammen.ziel, details: `${e.recordIds.join(", ")} wieder eigene Vorgänge.`, ersetzt: [...weg] });
   }
   // 2.28.143: auch Unterlagen zählen als Endpunkt – vorher kam ein Termin oder Vorgang ohne seine Verknüpfung zum Brief zurück
   const da = new Set([...index.records.map((r) => r.id), ...index.documents.map((d) => d.id)]);

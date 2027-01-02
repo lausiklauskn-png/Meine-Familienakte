@@ -137,7 +137,7 @@ export function DatenmodellKarte({ onGo }: { onGo: Geh }) {
   const knoten: KartenKnoten[] = [
     { id: "d-personen", titel: "Personen", wo: "Familie & Personen", spalte: 0, ...z("family") },
     { id: "d-objekte", titel: "Objekte", wo: "Wohnung, Auto, Geräte", spalte: 0, ...z("home") },
-    { id: "d-vorgaenge", titel: "Vorgänge", wo: VORGAENGE_NAME, spalte: 0, ...z("cockpit") },
+    { id: "d-vorgaenge", titel: VORGAENGE_NAME, wo: "Termine & Aufgaben", spalte: 0, ...z("cockpit") },
     { id: "d-modell", titel: "Gemeinsames Datenmodell", wo: "Grundlage im Hintergrund", spalte: 1, mitte: true },
     { id: "d-dokumente", titel: "Dokumente", wo: "Dokumentenbibliothek", spalte: 2, ...z("documents") },
     { id: "d-fristen", titel: "Fristen und Aufgaben", wo: "Fristen und Aufgaben", spalte: 2, ...z("reminders") },

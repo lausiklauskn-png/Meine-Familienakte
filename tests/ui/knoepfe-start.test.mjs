@@ -55,7 +55,7 @@ try {
     await suche.fill("Waschmaschine"); await page.waitForSelector(".search-results");
     const link = page.locator(".context-open-link").first();
     if (!(await link.count())) return "kein Treffer mit Zusammenhang";
-    await link.click(); return (await page.locator(".breadcrumb").innerText()).includes("Läuft noch");
+    await link.click(); return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge aktuell");
   });
   await step("Suche: Unsinn ergibt ehrliche Leermeldung", async () => { await suche.fill("xyzqq-nichts"); await page.waitForSelector(".search-results"); return (await page.locator(".search-results .empty-state").count()) === 1; });
   await step("Suche löschen (✕) leert das Feld", async () => { await page.locator(".search-clear").click(); return (await suche.inputValue()) === "" && (await page.locator(".search-results").count()) === 0; });
@@ -109,7 +109,7 @@ try {
   });
 
   await page.locator(".site-brand").click();
-  await step("Überfälliger Termin auf der Startseite öffnet das Cockpit", async () => { await page.locator("button", { hasText: "Antrag auf Teilzeit" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Läuft noch"); });
+  await step("Überfälliger Termin auf der Startseite öffnet das Cockpit", async () => { await page.locator("button", { hasText: "Antrag auf Teilzeit" }).first().click(); return (await page.locator(".breadcrumb").innerText()).includes("Vorgänge aktuell"); });
   await page.locator(".site-brand").click();
   // Plan 02.12.2026 P5/P9: kein Kasten „Tresor & Sicherung“ mehr – „Ablegen“ steht im Kopf.
   await step("„Ablegen“ im Kopf öffnet die Auswahl Fotografieren / Dateien", async () => {

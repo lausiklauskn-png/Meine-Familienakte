@@ -116,4 +116,18 @@ test("2.28.143 Aufräumen: alle Vorgänge aus der Übergabe (2.28.153: ihre Brie
     auditLog: [{ action: "Datensatz angelegt", recordId: "VORG-000101" }, { action: "Verknüpfung angelegt", recordId: "x", details: "a → VORG-000101 wurde verknüpft" }, { action: "Vorgang geändert", recordId: "VORG-000106" }] }, "2026-12-24", [Q]);
   assert.deepEqual(l.map((x) => [x.titel, x.zusatz, x.bearbeitet]), [["Alt", "2 Briefe · 2015", false], ["Einzeln", "1 Brief · 2026", false], ["Mit Aufgabe", "1 Brief · 2014", true], ["Mit Notiz", "1 Brief · 2014", true], ["Passt", "2 Briefe · 2026", false], ["Umbenannt", "1 Brief · 2014", true], ["Zwei Absender", "2 Briefe · 2026", true]]);
 });
+test("2.28.169 Aufräumen: „Erledigt“ und gleich „Rückgängig“ zählt nicht als Bearbeitung – Gegenprobe ohne „Rückgängig“: nicht vorgewählt", () => {
+  const f = { ...rec("VORG-000101", "case", { title: "Einzeln" }, "aktiv"), source: "Datei-Organizer", notes: null }, e = { id: "p1", action: "Vorgänge erledigt: Stand geändert", details: "1: VORG-000101" }, z = { id: "p2", action: "Vorgänge wieder offen: Stand geändert", details: "1: VORG-000101", zurueckIds: ["p1"] };
+  const von = (auditLog) => uebergabeVorgaenge({ records: [f], relations: [], documents: [], auditLog }, "2027-01-02", ["Datei-Organizer"])[0].bearbeitet; assert.equal(von([z, e]), false); assert.equal(von([e]), true);
+});
+const T = await import("../lib/vorgang-texte.ts");
+test("2.28.169 Hinweise: bestätigter Wortlaut, zuerst die Dokumente, nie „Papierkorb“ – Gegenprobe: die Sätze bis 2.28.168 fallen durch", () => {
+  assert.equal(T.zusammenText("Nebenkosten"), "Alle Dokumente bleiben erhalten. Sie liegen danach gemeinsam unter ‚Nebenkosten‘. Die anderen gewählten Namen verschwinden aus der Liste. Mit ‚Rückgängig‘ holst du sie zurück.");
+  assert.equal(T.WEGRAEUMEN_TEXT, "Alle Dokumente bleiben in ihren Mappen. Nur die Einträge in dieser Liste verschwinden.");
+  assert.equal(T.erledigtText(1), "Alle Dokumente bleiben erhalten. Der Vorgang gilt als fertig und steht nicht mehr unter ‚aktuell‘.");
+  assert.equal(T.erledigtText(3), "Alle Dokumente bleiben erhalten. Die 3 Vorgänge gelten als fertig und stehen nicht mehr unter ‚aktuell‘.");
+  const gut = (x) => /^(Alle|Deine) Dokumente (bleiben|liegen)/.test(x) && !/Papierkorb/.test(x);
+  for (const x of [T.zusammenText("A"), T.zusammenFertigText("A"), T.WEGRAEUMEN_TEXT, T.ALTE_EINTRAEGE_HILFE, T.erledigtText(1), T.erledigtText(9), T.alteEintraegeText(1), T.alteEintraegeText(175)]) assert.ok(gut(x), x);
+  for (const x of ["175 alte Vorgänge aus dem Datei-Organizer – ihre Briefe liegen in Mappen", "„A“ in „B“ zusammenführen? Alles, was daran hängt, hängt danach an „B“. Die anderen liegen im Papierkorb und lassen sich zurückholen."]) assert.ok(!gut(x), x);
+});
 console.log(`Vorgang (Bausitzung G): ${count} Proben grün`);
