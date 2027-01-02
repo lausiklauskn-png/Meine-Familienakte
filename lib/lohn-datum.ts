@@ -24,6 +24,8 @@ const falten = (w: string) => w.toLowerCase().replace(/ä/g, "a").replace(/ö/g,
 /** Kommt `wort` in `text` mit höchstens `fehler` falschen, fehlenden oder zusätzlichen Zeichen vor? */
 function etwa(text: string, wort: string, fehler: number): boolean {
   if (text.includes(wort)) return true; if (!fehler) return false;
+  // mit höchstens n Fehlern ist mindestens eines von n + 1 Stücken des Wortes fehlerfrei da – das spart bei 2000 Unterlagen fast alle Rechnungen
+  const teil = Math.floor(wort.length / (fehler + 1)); if (!Array.from({ length: fehler + 1 }, (_, i) => wort.slice(i * teil, i === fehler ? undefined : (i + 1) * teil)).some((x) => text.includes(x))) return false;
   let v = Array.from({ length: wort.length + 1 }, (_, i) => i);
   for (const c of text) { const n = [0]; for (let i = 1; i <= wort.length; i++) n[i] = Math.min(v[i] + 1, n[i - 1] + 1, v[i - 1] + (wort[i - 1] === c ? 0 : 1)); if (n[wort.length] <= fehler) return true; v = n; }
   return false;
