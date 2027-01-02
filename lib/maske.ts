@@ -1880,12 +1880,14 @@ export const maskieren = (p: Pseudonymisierer, text: string, profil: MaskeProfil
 //    **Reihenfolge nie ändern:** läuft ganz am Ende am fertig verdeckten Text und ersetzt dort nur, was noch lesbar ist. So kommt nur etwas dazu, keine andere Regel verliert ihren
 //    Zusammenhang. Firmen der Akte und „nie verdecken“ bleiben lesbar. Schalter `__kleineTabellenAlt` = alter Stand. ──
 const KT_SATZ = /^(?:alle[rns]?|bitte|danke|vielen|der|die|das|den|dem|des|ein|eine[rnms]?|mit|bei|für|wir|sie|es|ich|du|er|in|im|ins|am|an|auf|aus|nach|vor|vom|zu|zum|zur|wenn|falls|weitere[rns]?|keine?|seite|blatt|summe|gesamt|zwischensumme|übertrag|sehr|ihre?|unsere?|hier|dies|diese[rsmn]?|ab|bis|seit|und|oder|auch|nur|noch|siehe|hinweis|anmerkung|wie|was|wer|als|ohne|über|unter|gemäß|laut|the|please|all|for|see|page|total)$/i;
+/** Steht unter „Name“ oft statt einer Person, heißt aber niemand so */
+const KT_DING = /(?:projekt|ausflug|training|urlaub|termin|antrag|widerspruch|abgabe|drucker|feier|sommerfest|schulfest|treffen|unterricht|mathematik|yoga|reparatur|schlüssel|vertrag|rechnung)$/i;
 /** Zeilen kleiner Tabellen und was in ihnen persönlich ist */
 function kleineTabellenLesen(text: string): Map<string, Array<{ art: string; wert: string }>> {
   const aus = new Map<string, Array<{ art: string; wert: string }>>(), zeilen = text.split("\n"), wort = (x: string) => x.replace(/^["'„“(]+|["'”“),.]+$/g, ""), gross = (x: string) => /^["'„“(]?\p{Lu}[\p{L}\p{M}.'’-]+[,"'”“)]?$/u.test(x), kopfVon = (x: string) => kopfSpalten(x.replace(/(?<!\S)Nummer(?!\S)/g, "Kundennummer")); // „Nummer“ neben einer Person ist ihre Nummer
   for (let i = 0; i + 1 < zeilen.length; i++) {
     if (zeilen[i].length > 120) continue; const kopf = kopfVon(zeilen[i]); if (!kopf || kopf.length > 8) continue; const person = (x: TSpalte) => x === "N" || x === "V", erste = kopf.findIndex(person); if (erste < 0) continue;
-    const kopfWorte = zeilen[i].trim().split(/[ \t]+/), nurName = !kopf.some((x) => "VGOATZ".includes(x)); if (nurName && kopfWorte.some((x) => T_WARE.test(x))) continue; // „Name Preis“ ist eine Warenliste
+    if (zeilen[i].trim().split(/[ \t]+/).some((x) => T_WARE.test(x))) continue; // „Name Preis“ ist eine Warenliste; „Kunde Artikel Menge“ liest `tabelleOhneTrenner`, „Stuhl 4“ bleibt lesbar
     for (let j = i + 1, leer = 0, fremd = 0, da = 0; j < zeilen.length && fremd < 2; j++) {
       const z = zeilen[j].trim(); if (!z) { if (da || ++leer > 1) break; continue; } if (/^[|:+=–—-]+$/.test(z)) continue; if (/[\t|;:]| {2}/.test(z) || kopfVon(z)) break; // andere Trennzeichen lesen die übrigen Regeln
       const w = z.split(" "), klein = w.filter((x) => /^\p{Ll}/u.test(x) && !N_PARTIKEL.test(x)).length;
@@ -1901,7 +1903,7 @@ function kleineTabellenLesen(text: string): Map<string, Array<{ art: string; wer
           if (!gross(w[b]) || FELD_KEIN_NAME.test(x) || (sachwort(x) && (eng || !(vorname || (b === a + 1 && alltagsName(x)))))) break; // „Ole Mai offen“ unter zwei Spalten: ein Wort zu viel, also der Nachname
           namen.push(w[b]); }
         // ein Wort allein („Tagert ja“) nur, wenn höchstens zwei kleine Wörter folgen und es keine Sache sein kann („Abholung nur durch …“)
-        if (namen.length > 1 || (klein <= 2 && !HAUPTWORT_ENDE.test(wort(namen[0])) && !alsHauptwort(text, wort(namen[0])))) funde.push({ art: "NAME", wert: namen.join(" ").replace(/^["'„“(]+|["'”“),]+$/g, "") });
+        if (namen.length > 1 || (klein <= 2 && !HAUPTWORT_ENDE.test(wort(namen[0])) && !KT_DING.test(wort(namen[0])) && !alsHauptwort(text, wort(namen[0])))) funde.push({ art: "NAME", wert: namen.join(" ").replace(/^["'„“(]+|["'”“),]+$/g, "") });
       }
       if (kopf.includes("Z") || kopf.includes("T")) w.forEach((x, k) => { if (/^[A-Z]{0,3}\d{4,14}$/.test(x) && (!/^(?:19|20)\d{2}$/.test(x) || (k < erste && kopf[k] === "Z"))) funde.push({ art: kopf.includes("Z") ? "NUMMER" : "TELEFON", wert: x }); });
       if (funde.length) { da++; fremd = 0; aus.set(zeilen[j], [...(aus.get(zeilen[j]) || []), ...funde]); } else fremd++;
