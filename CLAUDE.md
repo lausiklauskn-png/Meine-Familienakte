@@ -77,6 +77,12 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 - Nicht am Gerät, nicht der echte Server.
 
 ## Familientermine (2.28.166, Klaus 01.01.2027: „bau es mit dem Haken Familie“)
+**2.28.167 (02.01.2027, Zweig `claude/fa-167`, PR #510):** Familientermine: ohne Marke geht ein Termin nur hinaus, wenn er auf diesem Gerät angehakt wurde
+(`eigeneSetzen`; `stumm` und `vonAnderen` in `familieStand`), „Ich bin jemand anderes“ nimmt nur Termine mit eigener Marke mit; `docs/FAMILIENTERMINE.md` letzter Abschnitt.
+`insHeft` schreibt mit dem Kennzeichen des Portemonnaies (`familieSetzen(w, buch)`), Kern aus Private-Akte `claude/pa-0990` @ 0bff796 nachgezogen. `registerErneut`
+(`portemonnaie/anschluss.ts`) wartet bei REGISTER_FEHLT höchstens dreimal, nie bei `rettungLage() === "offen"`. Android-Plugin `finden` sucht 400 statt 31 Tage um den Beginn
+(Private Akte und Private Brain tragen es nach). Bekannt und gelassen: eigener Eintrag mehr als 30 Tage zurück oder ein Jahr voraus geschoben und zugleich in der App geändert → die App gilt.
+
 - Regeln `docs/FAMILIENTERMINE.md`; Rechnung `lib/familientermine.ts`, Schlüssel und Netz `lib/familiengruppe.ts` (beide für Private Akte und Notizblock unverändert), Speicher und Ablauf `app/familientermine.ts` (eigene Datenbank `FamilienakteFamilie1`, nie in der Sicherung; andere Apps: `familieFuer`), Oberfläche `app/familie-teil.tsx`.
 - **⛔ Feste Reihenfolge jeder Runde** (`app/server-abgleich-karte.tsx`): Zettel holen → eigener Abgleich ganz → eigene Termine auf den Zettel → hinlegen. Neue Marken gehen erst auf die eigenen Geräte, der Zettel kommt in der nächsten Runde.
 - Am Termin steht `familie: { frei, marke }`; ob er hinausgeht, sagt allein `familieFrei` (nie privat, archiviert oder aus einem Kalender geholt). Fremde Termine sind nur Anzeige, nie ein Eintrag der Akte, nie im Gerätekalender.

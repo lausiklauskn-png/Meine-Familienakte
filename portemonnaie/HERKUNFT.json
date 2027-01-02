@@ -1,7 +1,7 @@
 {
  "quelle": "lausiklauskn-png/Private-Akte",
- "commit": "e52fe419328b3f48ea4b5eacd1c0a14cf8b07c26",
- "stand": "2027-01-01",
+ "commit": "0bff7960a73e4f058b358bdc4e50981d7f17a685",
+ "stand": "2027-01-02",
  "hinweis": "Nie von Hand ändern, nur über tools/portemonnaie-nachziehen.mjs. Prüfsummen der fertigen Dateien; Abweichungen vom Wortlaut stehen dort unter ERSETZEN.",
  "dateien": {
   "src/haushalt/artikel.ts": "6cebf287d1192ab07f31199799bcf45f2f56f730339cb0364b6a72e19d698f69",
@@ -20,11 +20,11 @@
   "src/haushalt/naht.ts": "93b108a566b1b6402783e0350942d2655e4213c8e9d71147ab5ca6ec39fbb18b",
   "src/haushalt/rechnen.ts": "29e662998b45ca1b90548325c45b0cc1a3b7f7ac57c772d964d25b2b9c72d630",
   "src/haushalt/regeln.ts": "dc5d13be6bd690c36e05e5743d2b0a6c96d3214e4f7a9b275e544b6d0dc3049b",
-  "src/haushalt.ts": "408db983f3035c8b1712cb64b1fba305fa6685a25707f43f94dc9dc0c826052b",
+  "src/haushalt.ts": "4a26b47a87fc082ad867b267bf8a145b49f2843ef0f56ed2305b77e4f2f87078",
   "src/rettung.ts": "84def9bcae56c9e586b69462c57425128ec6e1b15114a0e714ab42b1ed8696cd",
   "src/bon-bild.ts": "1c41d05a1f8627e94ed3dd1bf13f4a4850cc1f05bc2260d7d71b5d9a04811946",
   "src/monat-geben.ts": "93bf6b6d2d32aa4cb1fcfff5b7343c27ca77f5c4d79477561c029384200430dc",
-  "src/abgleich.ts": "ea378fc0478dd0e82c4f4c116c9a0b322fcb136e220e430e9e86dd188b821baa",
+  "src/abgleich.ts": "7f24b9fb75670b9714b52279f1fcd0add853b4f0434e9a11d5a68f729e2dfd58",
   "src/einkaufsliste.ts": "fb5c1e0817c8f3a4c252ba7119da7535f943fe59862ac9e6cf78e7cc3a9dd989",
   "src/text-lesen.ts": "dfa568c3c4077d852c9bc3ce4ed14924478b3c6b4387ffc045dbce14cd332375",
   "src/pdf-ersatz.ts": "db337827c572707d7ab1d3501645aba54795e1f15196a8b232d0e86f290a5d89",
