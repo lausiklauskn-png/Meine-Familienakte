@@ -1,7 +1,7 @@
 // 2.28.157 (Befund 31.12.2026): Nummern des Gerätekalenders gelten nur auf ihrem Gerät. Reine Rechnung; der ganze Weg mit zwei Geräten steht in tests/ui/kalender-zwei-geraete-157.test.mjs. Alles erfunden.
 // GEGEN=1 Nummern reisen wie bis 2.28.156 mit · GEGEN=2 Kalenderangaben zählen wieder als Unterschied · GEGEN=3 zusammengeratene Paare bleiben eins  → rot
 import assert from "node:assert/strict";
-const G = process.env.GEGEN || ""; if (G === "1") globalThis.__nummernAlt = true; if (G === "2") globalThis.__kalenderFrageAlt = true; if (G === "3") globalThis.__paareAlt = true;
+const G = process.env.GEGEN || ""; if (G === "1") globalThis.__nummernAlt = true; if (G === "2") globalThis.__kalenderFrageAlt = true; if (G === "3") globalThis.__paareAlt = true; if (G === "4") globalThis.__spurAlt = true; /* 4: endgültig Gelöschtes ohne Abdruck → kommt auf dem zweiten Gerät wieder */
 const S = await import("../lib/server-abgleich.ts"), N = await import("../lib/kalender-nummern.ts"), K = await import("../lib/kalender.ts"), E = await import("../lib/kalender-einlesen.ts"), D = await import("../lib/kalender-geraet.ts"), A = await import("../lib/abgleich.ts"), M = await import("../lib/kalender-erledigt.ts");
 let gruen = 0, rot = 0; const probe = async (name, tun) => { D.kalenderGeraetSetzen(null); try { await tun(); gruen++; console.log(`🟢 ${name}`); } catch (e) { rot++; console.log(`🔴 ${name}: ${String(e.message).split("\n").slice(0, 14).join(" ").slice(0, 700)}`); } };
 const kopie = (x) => JSON.parse(JSON.stringify(x)); let uhr = Date.parse("2026-12-01T08:00:00Z"); const zeit = () => new Date(uhr += 60000).toISOString();
@@ -102,4 +102,9 @@ await probe("Abgleich über Festplatte und Paket: Nummern sind kein Unterschied,
   const a = geholt("FRIST-000001", fremd("7", "Zahnarzt", "2027-01-05"), "T"), b = kopie(a); b.data.kalenderQuelle.eintragId = "9"; b.data.kalender[0].eintragId = "9"; assert.equal(A.abgleichPlanen(akte([a]), akte([b])).konflikte.length, 0);
   const alt = { "records:FRIST-000001": A.fingerabdruck(a) }, c = kopie(b); c.data.title = "Zahnarzt neu"; const p = A.abgleichPlanen(akte([a]), akte([c]), alt); assert.equal(p.konflikte.length, 0); const r = A.abgleichAnwenden(p, {}, alt).akte.records[0]; assert.equal(r.data.title, "Zahnarzt neu"); assert.equal(r.data.kalenderQuelle.eintragId, "7");
 });
+await probe("Endgültig gelöscht, bevor das zweite Gerät abglich: dort wird derselbe geholte Termin nicht neu angelegt; Titel und Tag stehen nirgends; später verschoben fragt niemand nach (2.28.169)", () => {
+  const a = geholt("FRIST-000001", fremd("7", "Zahnarzt", "2027-01-05"), "T"), b = kopie(a); b.data.kalenderQuelle.eintragId = "9"; b.data.kalender = []; a.data.geloeschtAm = "2026-12-20T10:00:00.000Z"; const vorher = M.merkerPflegen([], [a]); M.leeren(a, "2026-12-20T11:00:00.000Z"); const merker = M.merkerPflegen(vorher, [a]);
+  const x = N.mitNummern(kopie(a), b), ohne = kopie(x); delete ohne.data.kalenderQuelle; const plan = (r, d) => E.einlesePlan([r], [d], "geraet", { heute: "2026-12-20", erledigt: M.merkerPflegen([], [r]) }).map((s) => s.art);
+  for (const r of [x, ohne]) assert.ok(!plan(r, fremd("9", "Zahnarzt", "2027-01-05")).includes("anlegen"), JSON.stringify([plan(r, fremd("9", "Zahnarzt", "2027-01-05")), r]));
+  assert.ok(!/Zahnarzt|2027-01-05/.test(JSON.stringify([a, merker])), JSON.stringify([a, merker])); const q = kopie(a); assert.deepEqual(plan(q, fremd("7", "Zahnarzt", "2027-01-15")), ["gleich"]); });
 console.log(`Kalender auf zwei Geräten: ${gruen} grün · ${rot} rot`); process.exit(rot ? 1 : 0);

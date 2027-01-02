@@ -67,7 +67,7 @@ jobs:
       - name: 2.28.136 Maske auf allen KI-Wegen (fremde Platzhalter, Copilot, Ausfüllen) – Gegenprobe muss ROT sein
         run: "! node scripts/run-maske-wege-tests.mjs --gegenprobe && ! node scripts/run-maske-listen-147-tests.mjs --gegenprobe"
       - name: Gegenprobe Zufallsbriefe gegen die Maske
-        run: "! node scripts/run-maske-zufall-tests.mjs --gegenprobe"
+        run: "! node scripts/run-maske-zufall-tests.mjs --gegenprobe && ! node scripts/run-maske-kleine-tabellen-tests.mjs --gegenprobe --anzahl 200 && ! GEGEN=1 node scripts/run-lohn-datum-tests.mjs && ! GEGEN=1 node scripts/run-erkennung-nachpruefen-tests.mjs"
       - name: 2.28.138 Text in einer anderen Sprache nur nach Rückfrage – Gegenprobe muss ROT sein
         run: "! node scripts/run-fremdsprache-tests.mjs --gegenprobe"
       - name: Gegenprobe Wiedererkennung (Stand 2.28.143 verschluckt ähnliche Briefe – muss rot werden)

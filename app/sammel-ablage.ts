@@ -4,6 +4,7 @@
 import type { VolltextQuelle } from "../lib/volltext";
 import { briefAngaben, briefTitel, briefZeile, type BriefAngaben, type BriefkopfRoh } from "../lib/briefkopf-titel";
 import { erkenneDokumentDatum, erkenneFristen, type CentralIntakeQueueItem } from "../lib/central-intake";
+import { mitLohnKopf } from "../lib/lohn-datum";
 import { buildDocumentIntakePlan, type DocumentIntakeSource, type IntakeDocumentReference } from "../lib/document-intake";
 import type { FamilyRecordUnion } from "../lib/family-data-model";
 import { notizTeil } from "../lib/notiz-teil.ts";
@@ -70,7 +71,7 @@ export async function briefkopfAusText(text: string): Promise<{ titel: string; b
   try {
     const { briefkopfLesen } = await import("./wfpdf-kern");
     const { mitKernAbsender } = await import("../lib/sortier-vorschlag");
-    const kopfRoh = await briefkopfLesen(text.split(/\r?\n/));
+    const kopfRoh = mitLohnKopf(await briefkopfLesen(text.split(/\r?\n/)), text); // 2.28.169: bei Abrechnungen der Abrechnungsmonat
     const kopf = mitKernAbsender(kopfRoh, text);
     // Titel nur aus dem Briefkopf-Baustein (wie bis 2.28.66); der Absender kommt aus dem Sortier-Kern.
     return { titel: briefTitel(kopfRoh) || "", brief: briefAngaben(kopf as BriefkopfRoh) };

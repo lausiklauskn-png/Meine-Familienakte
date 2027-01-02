@@ -177,12 +177,12 @@ export async function ruhig(page, maxMs = 2000) {
 // Plan HS 07.12.2026 (S1, Klaus): der Fuß ist weg. footer() heißt aus Gewohnheit so (rund 100 Proben rufen es) und geht jetzt
 // über die blaue Menüleiste (am Handy über den Menü-Knopf). Alte Fuß-Wörter ohne gleichnamigen Menüeintrag stehen in MENUE_ALIAS.
 // S2 (07.12.2026): „Cockpit“ heißt „Vorgänge“; Kalender und „Fristen und Aufgaben“ sind ein Menüpunkt „Kalender & Fristen“.
-const MENUE_ALIAS = { "Hilfe": "Hilfe & erste Schritte", "Kalender": "Kalender & Fristen", "Mein Kalender": "Kalender & Fristen", "Fristen und Aufgaben": "Kalender & Fristen", "Cockpit": "Läuft noch", /* 2.28.153 */ "Vorgänge": "Läuft noch" };
+const MENUE_ALIAS = { "Hilfe": "Hilfe & erste Schritte", "Kalender": "Kalender & Fristen", "Mein Kalender": "Kalender & Fristen", "Fristen und Aufgaben": "Kalender & Fristen", "Cockpit": "Vorgänge aktuell", /* 2.28.153 */ "Vorgänge": "Vorgänge aktuell" };
 // Wo ein Eintrag steht (zuerst dort suchen, dann in allen Gruppen) – nur Abkürzung, keine Bedingung.
 const MENUE_GRUPPE = { "Eingang": "Dokumente", "Dokumentenbibliothek": "Dokumente", "Steuermappe": "Dokumente", "Tresor & Backup": "Dokumente", "Bestand prüfen": "Dokumente",
   "Anfragen & Antworten": "Dokumente", "Workflow PDF": "Dokumente", "Stapel scannen": "Dokumente",
   "Hilfe & erste Schritte": "Hilfe", "Einstellungen": "Hilfe", "Systemprüfung": "Hilfe",
-  "Läuft noch": "Termine & Aufgaben", "Mappen": "Dokumente", "Kalender & Fristen": "Termine & Aufgaben", "Tagebuch": "Termine & Aufgaben" };
+  "Vorgänge aktuell": "Termine & Aufgaben", "Mappen": "Dokumente", "Kalender & Fristen": "Termine & Aufgaben", "Tagebuch": "Termine & Aufgaben" };
 const regexGenau = (text) => new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`);
 async function menueBereit(page) {
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -223,6 +223,10 @@ export async function zuSeite(page, seite) {
   await page.reload({ waitUntil: "networkidle" });
   await page.locator(".site-main h1").first().waitFor({ timeout: 20000 });
   await page.waitForTimeout(300);
+}
+/** 2.28.169: in einer schmalen Spalte (Handy, Tablet neben den Objektakten) stehen „Zusammen ansehen“ und „Zusammenführen …“ unter „⋯“ der Auswahl-Leiste. */
+export async function vorgangLeiste(page, marke) {
+  const knopf = page.locator(`[${marke}]`); if (!await knopf.count()) await page.locator(".vg-leiste [data-aktion-mehr]").click(); await knopf.click();
 }
 /** Sammelt Konsolen-Fehler und Seitenfehler. */
 export function collectErrors(page) {

@@ -2,6 +2,7 @@
  *  seit dem gemeinsamen Stapel-Werkzeug (stapel-werkzeug/) liegt hier, was nur die Akte weiß. */
 import { buildDocumentIntakePlan } from "./document-intake.ts";
 import { erkenneDokumentDatum } from "./central-intake.ts";
+import { lohnDatum } from "./lohn-datum.ts";
 import { ankunftsFristen } from "./fristen-ankunft.ts";
 import { heuteOrt } from "./fristen-sicher.ts";
 import type { BriefAngaben } from "./briefkopf-titel.ts";
@@ -25,8 +26,8 @@ export async function teilVorschlag(text: string, o: { name?: string; briefkopf?
   const kopfAbs = kopf.brief?.absender || "";
   const inBankzeile = (a: string) => !!a && text.split("\n").some((z) => NIE_ABSENDER.test(z) && z.toLowerCase().includes(a.toLowerCase()));
   const absender = kernAbs || (kopfAbs && !NIE_ABSENDER.test(kopfAbs) && !inBankzeile(kopfAbs) ? kopfAbs : "");
-  const kontext = briefDatum(text, heuteD);
-  let datum = kontext || kopf.brief?.datum || erkenneDokumentDatum(text) || null;
+  const lohn = lohnDatum(text), kontext = lohn ? lohn.datum : briefDatum(text, heuteD); // 2.28.169: Abrechnungen nach ihrem Monat, nie nach Eintritt oder Druck
+  let datum = lohn ? lohn.datum : kontext || kopf.brief?.datum || erkenneDokumentDatum(text) || null;
   if (datum && !kontext && istNurFrist(text, datum, heuteD)) datum = null; // „Kündigung zum 31.10.1998“ ist kein Briefdatum
   const planTitel = plan.title.trim();
   const titel = bn.art || bn.gegenpartei ? bn.titel : planTitel && !titelSchlecht(planTitel, name) && !/^Brief\b/i.test(planTitel) ? planTitel : "Name?";

@@ -7,6 +7,7 @@
  */
 import { schemaTitel, type SchemaAngaben } from "./schema-name.ts";
 import { bereinigtVonLesen, fassungAlt, fassungVonLesen, herkunftLesen, organizerHerkunftAlt } from "./organizer-aktualisieren.ts";
+import { lohnDatum, monatWort, nurNieDatum, titelMitDatum } from "./lohn-datum.ts";
 import type { UebergabeVorschlag } from "./uebergabe-vorschlaege";
 import type { KiAblage } from "./ki-sortieren-eingang";
 import { titelSchlecht } from "../stapel-werkzeug/kern/lesbar.ts";
@@ -73,6 +74,17 @@ export function briefDatum(r: Record<string, unknown>, heute: string): string {
   const sicherheit = r.sicherheit && typeof r.sicherheit === "object" ? r.sicherheit as Record<string, unknown> : {};
   return tag !== heute || sicherheit.datum === "von dir" ? tag : "";
 }
+/** 2.28.169: bei einer Gehalts-, Lohn- oder Rentenabrechnung zählt der Abrechnungsmonat auf dem Blatt. Der Organizer nimmt manchmal das Eintrittsdatum (er kennt nicht jeden Aufbau);
+ *  hier wird es beim Übernehmen berichtigt, auch im Titel. Ein Datum, das du dort bestätigt hast, und ein von Hand vergebener Name bleiben. */
+function lohnBerichtigt(r: Record<string, unknown>): Record<string, unknown> {
+  const text = organizerText(r.text), alt = isoTag(r.datum), sicherheit = r.sicherheit && typeof r.sicherheit === "object" ? r.sicherheit as Record<string, unknown> : {};
+  const l = text && sicherheit.datum !== "von dir" ? lohnDatum(text, { art: plain(r.schriftstueck, 100) }) : null; if (!l) return r;
+  const gruende = r.gruende && typeof r.gruende === "object" ? r.gruende as Record<string, unknown> : {};
+  if (!l.monat) return alt && nurNieDatum(text, alt) ? { ...r, datum: l.datum || "" } : r;
+  if (alt.slice(0, 7) === l.monat) return r;
+  const name = plain(r.titel, 200) || (plain(r.name, 255).split(/[\\/]/).pop() || "").replace(/\.[a-z0-9]{2,5}$/i, ""), titel = alt && r.titelVonHand !== true ? titelMitDatum(name, alt, l.datum!) : null;
+  return { ...r, datum: l.datum, gruende: { ...gruende, datum: `Abrechnungsmonat ${monatWort(l.datum!)}` }, ...(titel ? { titel } : {}) };
+}
 /** Angaben des Index für den Namensbaustein; ein Datum „bitte prüfen“ steht nie im Namen. */
 function schemaAngaben(r: Record<string, unknown>, art: string, absender: string, brief: string): SchemaAngaben {
   const sicher = (r.sicherheit || {}) as Record<string, unknown>, grund = (r.gruende || {}) as Record<string, unknown>, z = (r.zeitraum || {}) as Record<string, unknown>;
@@ -128,7 +140,8 @@ export function organizerUebernahme(indexText: string, dateien: OrganizerDatei[]
   const fassungen = new Map<string, Record<string, unknown>>();
   if (!fassungAlt()) for (const r of imIndex.values()) { const von = r && fassungVonLesen(r.fassungVon); if (r && von && !fassungen.has(von)) fassungen.set(von, r); }
   const fassungAus = (r: Record<string, unknown>) => [bereinigtVonLesen(r.sha256), bereinigtVonLesen(r.bereinigtVon)].map((s) => (s ? fassungen.get(s) : undefined)).find(Boolean);
-  const lesen = (r: Record<string, unknown>, f: OrganizerDatei) => {
+  const lesen = (r0: Record<string, unknown>, f: OrganizerDatei) => {
+    const r = lohnBerichtigt(r0);
     const vorschlag: UebergabeVorschlag = { quelle: ORGANIZER_QUELLE, name: f.name };
     const bereich = plain(r.kategorie, 100), art = plain(r.schriftstueck, 100);
     // Eigene Kategorie aus dem Organizer (Klaus 16.11.): nur wenn dort von Hand gesetzt oder daraus gelernt – sie entsteht hier mit dem Bestätigen.

@@ -49,11 +49,11 @@ try {
 
     await weg("W1 Start → Cockpit → Akte: Akte als letztes Glied", async (p) => {
       await p.evaluate(() => { location.hash = "#cockpit"; }); await p.waitForTimeout(700);
-      const a = await lage(p); soll(gleich(a.pfad, "Startseite › Termine & Aufgaben › Läuft noch"), a);
+      const a = await lage(p); soll(gleich(a.pfad, "Startseite › Termine & Aufgaben › Vorgänge aktuell"), a);
       const akte = p.locator("#cockpit-cases .cockpit-case-list button").first(); const titel = (await akte.locator("strong").innerText()).trim();
       await akte.click(); await p.waitForTimeout(900); // Gerätetest 2.28.107 (Punkt 9): Tipp öffnet die Vorgangsseite
       const b = await lage(p);
-      return pruefe(b, `Startseite › Termine & Aufgaben › Läuft noch › ${titel}`, b.pfadImBild);
+      return pruefe(b, `Startseite › Termine & Aufgaben › Vorgänge aktuell › ${titel}`, b.pfadImBild);
     });
     // 2.28.95: der Kasten „Datentresor & Sicherung“ ist weg; „Ablegen“ steht im Kopf (am Handy notfalls hinter dem Pfeil).
     await weg("W2 Start → Ablegen im Kopf (Auswahl über der Startseite)", async (p) => {
@@ -103,7 +103,7 @@ try {
       const a = await lage(p); pruefe(a, "Startseite › Suche „Teilzeit“");
       // „Antrag auf Teilzeit“ ist ein Vorgang (mit Termin): er öffnet als Akte im Cockpit, das Ziel steht als letztes Glied.
       await p.locator("main button").filter({ hasText: /Antrag auf Teilzeit/ }).first().click(); await p.waitForTimeout(1000);
-      const b = await lage(p); pruefe(b, "Startseite › Termine & Aufgaben › Läuft noch › Antrag auf Teilzeit", b.pfadImBild);
+      const b = await lage(p); pruefe(b, "Startseite › Termine & Aufgaben › Vorgänge aktuell › Antrag auf Teilzeit", b.pfadImBild);
       await p.locator(".breadcrumb .navigation-history button").first().click(); await p.waitForTimeout(1000);
       return soll((await p.inputValue(".global-search input")) === "Teilzeit", "Suchwort weg");
     });

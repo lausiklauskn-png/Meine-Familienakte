@@ -3938,6 +3938,9 @@ body.ordnet { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .sicherung-orte > div { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line, #d5dfe8); flex-wrap: wrap; }
 .sicherung-orte dt { min-width: 170px; color: #64748b; font-weight: 600; }
 .sicherung-orte dd { margin: 0; overflow-wrap: anywhere; }
+.sicherung-abstand dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.sicherung-abstand select { min-height: 32px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; color: var(--ink); background: white; }
+.sicherung-abstand small { color: #64748b; }
 .sicherung-beheben { font-size: .8125rem; font-weight: 600; line-height: 1.4; color: var(--ink, #1f2937); background: #fff7e6; border: 1px solid #f5c26b; border-radius: 10px; padding: 8px 12px; margin: 10px 0 0; }
 .mehr-moeglichkeiten { padding: 12px 18px; }
 .mehr-moeglichkeiten > summary { cursor: pointer; color: var(--blue, #164a78); }
@@ -4100,7 +4103,22 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .vg-zeile > button[data-cockpit-eintrag]:hover { border-color: #9bb8cd; background: var(--blue-soft); }
 .vg-zeile > button[data-cockpit-eintrag] > span { min-width: 0; }
 .vg-zeile.gewaehlt > button[data-cockpit-eintrag] { border-color: var(--teal); }
-.vg-zeile > .vg-haken { grid-column: 1; width: 18px; height: 18px; margin: 0; }
+/* 2.28.169: die ganze Spalte ist Tipp- und Ziehfläche, sie reicht bis an den Kartenrand und über den Zeilenabstand; nur auf ihr rollt der Finger die Seite nicht */
+.vg-zeile > .vg-haken-spalte { grid-column: 1; align-self: stretch; display: flex; align-items: center; justify-content: center; width: 36px; margin: -2px 0 -2px -8px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.vg-haken-spalte > .vg-haken { width: 20px; height: 20px; margin: 0; accent-color: var(--teal); cursor: pointer; }
+/* Auswahl-Leiste der Vorgänge: über der Liste; mit Auswahl bleibt sie unter Kopf und Pfad stehen (unten lägen dort ✦ und die Meldung mit „Rückgängig“) */
+.vg-leiste { min-width: 0; margin: 0 0 4px; }
+.vg-leiste.fest { position: sticky; top: calc(var(--kopf-hoehe, 0px) + var(--vg-pfad, 32px) + 2px); z-index: 30; }
+.app-shell .vg-leiste .start-info-trigger { width: 24px !important; height: 24px !important; min-width: 24px !important; min-height: 24px !important; }
+.app-shell .vg-leiste > .auswahl-leiste { position: static; margin: 0; }
+.vg-leiste .auswahl-alle { min-height: 28px; } /* so hoch wie die Knöpfe daneben: beim ersten Haken rückt die Liste nicht */
+.vg-leiste > .auswahl-leiste:not(:has(.auswahl-hinweis)), .vg-leiste > .auswahl-leiste .auswahl-aktionen { flex-wrap: nowrap; }
+.vg-leiste .auswahl-hinweis { white-space: pre-line; }
+.vg-leiste > .auswahl-leiste:has(.auswahl-hinweis) { flex-wrap: wrap; }
+.vg-leiste > .vg-auswahl { margin: 2px 0 0; padding: 4px 8px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--teal), 0 2px 8px rgba(9,38,63,.12); }
+.app-shell em.name-zusatz { color: inherit; display: inline !important; margin: 0; font-style: normal; font-size: .72em; font-weight: 500; opacity: .75; }
+.sz-hinweis { margin: 2px 0 0; }
+.notiz-gespeichert > .sz-hinweis { display: block; font-weight: 400; }
 .vg-zeile > .vg-auge-knopf { grid-column: 3; width: 32px; height: 32px; }
 .vg-auge { grid-column: 2 / 4; display: grid; gap: 2px; padding: 6px 10px; border-left: 3px solid var(--teal); background: #f4f9fb; border-radius: 0 8px 8px 0; min-width: 0; }
 .vg-auge small { margin: 0; }
@@ -4465,6 +4483,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .vorbild-liste li[data-sz-hinweis] .betraege-vergleich { padding-left: 0; }
 .betraege-vergleich q { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; color: var(--muted, #555); font-size: .75rem; }
 .betraege-vergleich small { flex: 1 1 100%; }
+.nachtrag-gruppe .text-link { min-height: 1.5rem; }
 .betraege-vergleich .text-link { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 1.5rem; }
 /* „Original bleibt“ (2.28.136): eine Zeile an der bearbeiteten Unterlage */
 .original-zeile { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 2px 0; }
@@ -5108,14 +5127,14 @@ body[data-zf-zieht] .ki-fab { visibility: hidden; }
 body[data-zf-zieht], body[data-zf-zieht] * { cursor: grabbing !important; }
 .zf-geist { position: fixed; z-index: 400; max-width: min(18rem, 70vw); padding: 4px 10px; border: 1px solid var(--teal); border-radius: 8px; background: #fff; color: var(--navy); font-size: .88rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 8px 22px rgba(16,52,83,.25); pointer-events: none; }
 .akten-knoten[data-zf-drueber]:not([data-zf-ziel=""]) { background: var(--teal-soft); outline: 2px solid var(--teal); outline-offset: -2px; }
-.toast.ordnen-meldung { position: fixed; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 45; align-items: center; justify-content: flex-start; width: max-content; max-width: min(40rem, calc(100vw - 150px)); margin: 0; padding: 6px 6px 6px 14px; box-shadow: 0 10px 28px rgba(16,52,83,.25); }
+.toast.ordnen-meldung { position: fixed; top: auto; bottom: calc(14px + var(--unten-frei)); left: 50%; transform: translateX(-50%); z-index: 45; align-items: center; justify-content: flex-start; width: max-content; max-width: min(40rem, calc(100vw - 150px)); margin: 0; padding: 6px 6px 6px 14px; box-shadow: 0 10px 28px rgba(16,52,83,.25); }
 .toast.ordnen-meldung > .button { flex: none; border: 1px solid currentColor; background: #fff; }
 @media (max-width: 600px) { .toast.ordnen-meldung { left: 8px; transform: none; max-width: calc(100vw - 84px); } }
 /* Tafel mit den Zielen – nur beim Ziehen */
 .ziel-tafel { display: none; }
 @media (max-width: 900px) { body[data-zf-zieht][data-zf-seite] .ziel-tafel { display: grid; } }
 body[data-zf-zieht][data-zf-seite] .ziel-tafel.immer { display: grid; }
-.ziel-tafel { position: fixed; z-index: 300; right: 12px; top: 90px; bottom: 16px; width: min(20rem, calc(100vw - 24px)); grid-template-rows: auto minmax(0, 1fr); padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 14px 40px rgba(16,52,83,.3); }
+.ziel-tafel { position: fixed; z-index: 300; right: 12px; top: 90px; bottom: calc(16px + var(--unten-frei)); width: min(20rem, calc(100vw - 24px)); grid-template-rows: auto minmax(0, 1fr); padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 14px 40px rgba(16,52,83,.3); }
 .ziel-tafel > .akten-baum { overflow-y: auto; }
 body[data-zf-seite^="links"] .ziel-tafel { right: auto; left: 12px; }
 @media (max-width: 600px) {
@@ -5256,6 +5275,7 @@ span.mappe-schild { cursor: default; }
 .mappe-weitere-liste li:last-child label { border-bottom: 0; }
 .mappe-weitere-liste label > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mappe-weitere-liste label > small { grid-column: 2; color: var(--muted); font-size: .82rem; }
+@media (max-width: 600px) { .ordnen-meldung.lang { flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; } .ordnen-meldung.lang > span { flex: 1 0 100%; } } /* 2.28.169: ganze Sätze am Handy über den Knöpfen statt in einer schmalen Spalte */
 .ordnen-meldung.mit-mehr { flex-wrap: wrap; gap: 4px 8px; }
 .ordnen-meldung.mit-mehr > span { flex: 1; min-width: 0; }
 .ordnen-mehr { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; padding-top: 4px; font-size: .92em; border-top: 1px solid currentColor; }
@@ -5283,6 +5303,7 @@ span.mappe-schild { cursor: default; }
 .familie-frage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 2px; font-size: .9rem; }
 .familie-frage > span { flex: 1 1 12rem; min-width: 0; }
 .familie-frage .text-link { min-height: 28px; }
+.lauf-anzeige .text-link { min-height: 28px; flex: none; }
 .familie-zeile { display: block; padding: 0 0 4px 62px; color: var(--muted); overflow-wrap: anywhere; }
 .familie-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 6px 62px; }
 .familie-wahl .chip-knopf { min-height: 28px !important; height: auto !important; }

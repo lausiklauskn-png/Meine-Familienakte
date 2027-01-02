@@ -213,7 +213,7 @@ export function vorgangNeuErlaubt(eintraege: Array<{ vorgang?: string | null; da
 export type AufraeumVorgang = { id: string; titel: string; zusatz: string; bearbeitet: boolean };
 /** Offene Vorgänge, die nur aus einer Übergabe stammen und nach der Regel oben heute nicht mehr entstünden. `bearbeitet`: der Nutzer hat selbst etwas daran
  *  getan (Stand, Titel, Notiz, Aufgabe, eigene Verknüpfung) – dann ab Werk nicht angehakt. */
-export function uebergabeVorgaenge(akte: { records: FamilyRecordUnion[]; relations: FamilyRelation[]; documents: VorgangDok[]; auditLog: Array<{ action: string; recordId?: string | null; details?: string }> }, heute: string, quellen: readonly string[]): AufraeumVorgang[] {
+export function uebergabeVorgaenge(akte: { records: FamilyRecordUnion[]; relations: FamilyRelation[]; documents: VorgangDok[]; auditLog: Array<{ id?: string; action: string; recordId?: string | null; details?: string; zurueckIds?: string[] }> }, heute: string, quellen: readonly string[]): AufraeumVorgang[] {
   const faelle = new Map(akte.records.filter((r) => r.recordType === "case" && !["erledigt", "archiviert"].includes(String(r.status)) && quellen.includes(String(r.source || ""))).map((r) => [r.id, r]));
   if (!faelle.size) return [];
   const docs = new Map(akte.documents.filter((d) => !d.aussortiert).map((d) => [d.id, d])), an = new Map<string, VorgangDok[]>(), selbst = new Set<string>();
@@ -222,7 +222,9 @@ export function uebergabeVorgaenge(akte: { records: FamilyRecordUnion[]; relatio
     if (typ === "document" && docs.has(anderes)) an.set(fall, [...(an.get(fall) || []), docs.get(anderes)!]);
     if (typ !== "document" || !quellen.includes(String(r.source || ""))) selbst.add(fall);
   }
-  for (const p of akte.auditLog) if (!/^(Datensatz angelegt|Verknüpfung angelegt)$/.test(p.action)) for (const id of [p.recordId || "", ...((p.details || "").match(/\b[A-ZÄÖÜ]+-\d+\b/g) || [])]) if (faelle.has(id)) selbst.add(id);
+  // 2.28.169: „Erledigt“ für alle und gleich „Rückgängig“ ist keine Bearbeitung – sonst wäre danach nichts mehr angehakt
+  const zurueck = new Set(akte.auditLog.flatMap((p) => p.zurueckIds || []));
+  for (const p of akte.auditLog) if (!p.zurueckIds && !(p.id && zurueck.has(p.id)) && !/^(Datensatz angelegt|Verknüpfung angelegt)$/.test(p.action)) for (const id of [p.recordId || "", ...((p.details || "").match(/\b[A-ZÄÖÜ]+-\d+\b/g) || [])]) if (faelle.has(id)) selbst.add(id);
   const aus: AufraeumVorgang[] = [];
   for (const [id, r] of faelle) {
     const l = an.get(id) || [], tage = l.map((d) => briefTag(d, heute)).filter((x): x is string => !!x).sort(), neuester = tage[tage.length - 1];

@@ -51,6 +51,10 @@ check("Hintergrundaufgabe: Gegenproben – ohne Dienst, ohne Recht, nicht angeme
 check("Hintergrundaufgabe: nur EIN Dauer-Dienst, die Seite lädt den Baustein", !existsSync(path.join(root, "android/app/src/main/java/de/familyprojekt/familienakte/ArbeitDienst.java")) && read("index.html").includes("./native/pro-hintergrund.js"));
 check("MainActivity: sichtbare Navigationsleiste → CSS --unten-frei (WindowInsets, nach jedem Seitenladen)", untenFrei(main));
 check("MainActivity: Gegenprobe – ohne Weitergabe an die Seite erkannt", !untenFrei(main.replace("untenFreiMessen(insets, inhalt.getPaddingBottom());", "")));
+// 2.28.169 Tablet am Monitor (DeX): dort werden die Leisten nicht ausgeblendet und die Taskleiste zählt immer, sonst reicht die Seite bis dahinter.
+const dex = (q) => /if \(Schreibtisch\.an\(getResources\(\)\.getConfiguration\(\)\)\) \{ leisten\.show\(WindowInsetsCompat\.Type\.systemBars\(\)\); return; \}/.test(q) && q.indexOf("Schreibtisch.an(") < q.indexOf("leisten.hide(") && /navigationBars\(\)\) \|\| Schreibtisch\.an\(/.test(q) && /TastenStreifen\.anwenden\(this\);\s*vollbild\(\);/.test(q);
+check("MainActivity: am Monitor (DeX) bleiben die Leisten an, auch nach dem Anstecken", dex(main));
+check("MainActivity: Gegenproben – wieder ausgeblendet, nicht gezählt, Wechsel nicht bemerkt erkannt", !dex(main.replace("leisten.show(", "leisten.hide(")) && !dex(main.replace("|| Schreibtisch.an(", "&& Schreibtisch.an(")) && !dex(main.replace("vollbild(); // an den Monitor", "// an den Monitor")));
 // 2.28.138 Fensterränder: genau EINE Stelle hält Abstand (FensterRaender am Inhalt, byte-gleich mit Pin); Capacitors eigener Weg am ganzen Fenster ist aus, sonst
 // rutscht im freien Fenster (Android 12, DeX) die Fensterleiste über den Kopf der App. Ohne viewport-fit=cover, nichts wird gemerkt. Im Fenster: FensterRaenderProductTest.
 const sysBars = read("node_modules/@capacitor/android/capacitor/src/main/java/com/getcapacitor/plugin/SystemBars.java"), fensterR = read("android/app/src/main/java/de/familyprojekt/fenster/FensterRaender.java");

@@ -414,7 +414,7 @@ try {
   });
   await step("„Vorgänge“ (früher Cockpit) lädt nach dem Eingang ohne Fehler", async () => {
     await footer(page, "Cockpit");
-    await page.locator("h1", { hasText: "Läuft noch" }).waitFor();
+    await page.locator("h1", { hasText: "Vorgänge aktuell" }).waitFor();
   });
 
   // ---------- Startseite (zweiter Weg) ----------

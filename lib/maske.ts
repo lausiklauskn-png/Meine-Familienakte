@@ -1873,8 +1873,61 @@ export function nachnamenRest(text: string, map: Record<string, string>): string
 }
 export const maskieren = (p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string> = {}, wahl: MaskeWahl = {}): MaskeErgebnis => ohneKlartext(() => {
   const r = maskierenKern(p, text, profil, map, wahl), rest = r.schonPseudonymisiert ? [] : nachnamenRest(r.text, r.map);
-  return rest.length ? maskierenKern(p, text, { ...profil, zusatz: [...(profil.zusatz || []), ...rest] }, map, wahl) : r;
+  return kleineTabellen(text, rest.length ? maskierenKern(p, text, { ...profil, zusatz: [...(profil.zusatz || []), ...rest] }, map, wahl) : r, profil, wahl);
 });
+// ── 2.28.169 (Workflow PDF Pro 1.0.44, `kleineTabellen` in native/pro-copilot-vorbereiten.mjs, sinngemäß übernommen): kleine Tabellen mit EINEM Leerzeichen, wie die Texterkennung sie oft
+//    liest („Funktion Name⏎Trainer Zoraya Grundmann“, „Name Bemerkung⏎Tagert ja“). `tabelleOhneTrenner` liest nur Zeilen, die mit dem Namen beginnen und einen Vor- und Nachnamen haben.
+//    **Reihenfolge nie ändern:** läuft ganz am Ende am fertig verdeckten Text und ersetzt dort nur, was noch lesbar ist. So kommt nur etwas dazu, keine andere Regel verliert ihren
+//    Zusammenhang. Firmen der Akte und „nie verdecken“ bleiben lesbar. Schalter `__kleineTabellenAlt` = alter Stand. ──
+const KT_SATZ = /^(?:alle[rns]?|bitte|danke|vielen|der|die|das|den|dem|des|ein|eine[rnms]?|mit|bei|für|wir|sie|es|ich|du|er|in|im|ins|am|an|auf|aus|nach|vor|vom|zu|zum|zur|wenn|falls|weitere[rns]?|keine?|seite|blatt|summe|gesamt|zwischensumme|übertrag|sehr|ihre?|unsere?|hier|dies|diese[rsmn]?|ab|bis|seit|und|oder|auch|nur|noch|siehe|hinweis|anmerkung|wie|was|wer|als|ohne|über|unter|gemäß|laut|the|please|all|for|see|page|total)$/i;
+/** Steht unter „Name“ oft statt einer Person, heißt aber niemand so */
+const KT_DING = /(?:projekt|ausflug|training|urlaub|termin|antrag|widerspruch|abgabe|drucker|feier|sommerfest|schulfest|treffen|unterricht|mathematik|yoga|reparatur|schlüssel|vertrag|rechnung)$/i;
+/** Zeilen kleiner Tabellen und was in ihnen persönlich ist */
+function kleineTabellenLesen(text: string): Map<string, Array<{ art: string; wert: string }>> {
+  const aus = new Map<string, Array<{ art: string; wert: string }>>(), zeilen = text.split("\n"), wort = (x: string) => x.replace(/^["'„“(]+|["'”“),.]+$/g, ""), gross = (x: string) => /^["'„“(]?\p{Lu}[\p{L}\p{M}.'’-]+[,"'”“)]?$/u.test(x), kopfVon = (x: string) => kopfSpalten(x.replace(/(?<!\S)Nummer(?!\S)/g, "Kundennummer")); // „Nummer“ neben einer Person ist ihre Nummer
+  for (let i = 0; i + 1 < zeilen.length; i++) {
+    if (zeilen[i].length > 120) continue; const kopf = kopfVon(zeilen[i]); if (!kopf || kopf.length > 8) continue; const person = (x: TSpalte) => x === "N" || x === "V", erste = kopf.findIndex(person); if (erste < 0) continue;
+    if (zeilen[i].trim().split(/[ \t]+/).some((x) => T_WARE.test(x))) continue; // „Name Preis“ ist eine Warenliste; „Kunde Artikel Menge“ liest `tabelleOhneTrenner`, „Stuhl 4“ bleibt lesbar
+    for (let j = i + 1, leer = 0, fremd = 0, da = 0; j < zeilen.length && fremd < 2; j++) {
+      const z = zeilen[j].trim(); if (!z) { if (da || ++leer > 1) break; continue; } if (/^[|:+=–—-]+$/.test(z)) continue; if (/[\t|;:]| {2}/.test(z) || kopfVon(z)) break; // andere Trennzeichen lesen die übrigen Regeln
+      const w = z.split(" "), klein = w.filter((x) => /^\p{Ll}/u.test(x) && !N_PARTIKEL.test(x)).length;
+      if (z.length > 100 || w.length < 2 || w.length > kopf.length + 5 || /[.!?]$/.test(z) || KT_SATZ.test(wort(w[0])) || klein > 3) { fremd++; continue; }
+      const funde: Array<{ art: string; wert: string }> = [], eng = w.length <= kopf.length;
+      // ab der Namensspalte: das erste große Wort, das keine Sache ist, und was ohne Lücke dazugehört
+      let a = erste; while (a < w.length && !(gross(w[a]) && !sachwort(wort(w[a])) && !FELD_KEIN_NAME.test(wort(w[a])))) { if (erste === 0 && a === 0 && !N_PARTIKEL.test(w[0])) { if (!/^[\d.)]+$/.test(w[0])) { a = w.length; break; } } a++; }
+      // eine Firma ist keine Person; „Petra Enders Kasse“ unter „Name Funktion“ schon
+      const vorname = a < w.length && VORNAMEN.has(wort(w[a]).toLowerCase()); if (a < w.length && !vorname && FIRMA_IN_ZEILE.test(w.slice(a).join(" ")) && (/GmbH|mbH|\b(?:AG|KG|OHG|UG)\b|e\.\s?V/.test(z) || a + 1 < w.length && !gross(w[a + 1]))) a = w.length;
+      if (a < w.length) {
+        let von = a; while (von > erste && N_PARTIKEL.test(w[von - 1])) von--; const namen = w.slice(von, a + 1); let b = a + 1;
+        for (; b < w.length && namen.length < 6; b++) { const x = wort(w[b]); if (N_PARTIKEL.test(x) && w.slice(b + 1, b + 3).some((y, k, l) => gross(y) && l.slice(0, k).every((q) => N_PARTIKEL.test(q)))) { namen.push(w[b]); continue; }
+          if (!gross(w[b]) || FELD_KEIN_NAME.test(x) || (sachwort(x) && (eng || !(vorname || (b === a + 1 && alltagsName(x)))))) break; // „Ole Mai offen“ unter zwei Spalten: ein Wort zu viel, also der Nachname
+          namen.push(w[b]); }
+        // ein Wort allein („Tagert ja“) nur, wenn höchstens zwei kleine Wörter folgen und es keine Sache sein kann („Abholung nur durch …“)
+        if (namen.length > 1 || (klein <= 2 && !HAUPTWORT_ENDE.test(wort(namen[0])) && !KT_DING.test(wort(namen[0])) && !alsHauptwort(text, wort(namen[0])))) funde.push({ art: "NAME", wert: namen.join(" ").replace(/^["'„“(]+|["'”“),]+$/g, "") });
+      }
+      if (kopf.includes("Z") || kopf.includes("T")) w.forEach((x, k) => { if (/^[A-Z]{0,3}\d{4,14}$/.test(x) && (!/^(?:19|20)\d{2}$/.test(x) || (k < erste && kopf[k] === "Z"))) funde.push({ art: kopf.includes("Z") ? "NUMMER" : "TELEFON", wert: x }); });
+      if (funde.length) { da++; fremd = 0; aus.set(zeilen[j], [...(aus.get(zeilen[j]) || []), ...funde]); } else fremd++;
+    }
+  }
+  return aus;
+}
+function kleineTabellen(text: string, r: MaskeErgebnis, profil: MaskeProfil, wahl: MaskeWahl): MaskeErgebnis {
+  if ((globalThis as { __kleineTabellenAlt?: boolean }).__kleineTabellenAlt || M14_AUS() || LECK_TEILE_AUS() || r.schonPseudonymisiert || !text.includes("\n")) return r;
+  const jeZeile = kleineTabellenLesen(text); if (!jeZeile.size) return r;
+  const frei = new Set([...profil.stellen, ...(profil.nieVerdecken || [])].flatMap((x) => [x, x.split(/\s+/).reverse().join(" ")]).map((x) => x.trim().toLowerCase())), fr = wahl.firmenRegel; let map = r.map; const dazu: Fund[] = [];
+  const ersetzen = (z: string, wert: string, art: string) => z.replace(new RegExp(`⟦[^⟦⟧]*⟧|(?<![\\p{L}\\p{N}])${esc(wert)}(?![\\p{L}\\p{N}])`, "gu"), (m) => { if (m[0] === "⟦") return m;
+    let tok = Object.keys(map).find((k) => k.startsWith(`⟦${art}-`) && map[k] === m); if (!tok) { tok = naechsterToken(map, art); map = { ...map, [tok]: m }; dazu.push({ type: art, value: m }); } return tok; });
+  const offen = (z: string) => z.replace(/⟦[^⟦⟧]*⟧/g, (t) => map[t] ?? t);
+  const fertig = r.text.split("\n").map((z) => { const funde = jeZeile.get(offen(z)); if (!funde) return z; let n = fr ? fr.schuetzen(z) : z;
+    for (const { wert, art } of funde) { if (frei.has(wert.toLowerCase())) continue; const x = ersetzen(n, wert, art); if (x !== n) { n = x; continue; }
+      for (const w of wert.split(/[\s,]+/)) if (/[\p{L}\p{N}]{2}/u.test(w) && !N_PARTIKEL.test(w) && !frei.has(w.toLowerCase())) n = ersetzen(n, w, art); } // ein Teil ist schon verdeckt: der Rest auch
+    return fr ? fr.zurueck(n) : n; });
+  if (!dazu.length) return r;
+  let neu = fertig.join("\n");
+  // steht ein neu gefundener Name auch im Satz darunter, wird er dort mit verdeckt – sonst hielte der Wächter den ganzen Text zurück
+  for (const f of [...dazu].sort((a, b) => b.value.length - a.value.length)) if (((globalThis as { __kleineNummerAlt?: boolean }).__kleineNummerAlt /* nur Gegenprobe */ ? f.type === "NAME" : true) && neu.includes(f.value) && leckSuchen(neu, map)) neu = neu.split("\n").map((z) => ersetzen(z, f.value, f.type)).join("\n"); // auch die Nummer daneben, sonst bliebe der ganze Text zurück
+  return { ...r, text: neu, map, funde: [...r.funde, ...dazu], moeglich: r.moeglich.filter((w) => neu.includes(w)), leck: leckSuchen(neu, map) || (HAERTUNG_AUS() ? null : leckAusProfil(neu, profil)) };
+}
 function maskierenKern(p: Pseudonymisierer, text: string, profil: MaskeProfil, map: Record<string, string>, wahl: MaskeWahl): MaskeErgebnis {
   if (!M15_AUS() && !(wahl.eigenerDurchlauf && istPseudonymisiert(text))) { // überlange gespeicherte Werte vorab genau so ersetzen, danach nicht mehr in Muster geben
     const alle = [...profil.personen, ...(profil.zusatz || []), ...(profil.feste || []).flatMap((f) => f.werte)], lang = alle.filter((w) => w.length > LANGER_WERT);

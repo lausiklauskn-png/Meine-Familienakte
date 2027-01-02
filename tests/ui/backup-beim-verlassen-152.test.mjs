@@ -32,7 +32,7 @@ try {
     const s = await h.createWritable(); await s.write(JSON.stringify(j, null, 2)); await s.close(); });
   await auf(); await footer(p, "Tresor & Backup"); const k = p.locator("[data-zweiter-ort]"); await p.evaluate(() => { window.__ordner.naechsterName = "SSD"; }); await k.locator("[data-zweiter-ort-waehlen]").click();
   const d = p.locator("[data-zweiter-ort-passwort]"); await d.locator("[data-passwort]").fill(PW); await d.locator("[data-passwort-wieder]").fill(PW); await d.locator("[data-zweiter-ort-pw-los]").click(); const b = p.locator("[data-notfallblatt]"); await b.locator("[data-notfall-bestaetigung] input").check(); await b.locator("[data-notfall-fertig]").click();
-  await wartenBis(p, () => window.__dienst.log.some((x) => x.aus) && !document.querySelector("[data-zweiter-ort-jetzt]")?.disabled, null, { timeout: 60000 }); const erste = await lage(); await brief(5);
+  await wartenBis(p, () => window.__dienst.log.some((x) => x.aus) && !document.querySelector("[data-zweiter-ort-jetzt]")?.disabled, null, { timeout: 60000 }); await k.locator("[data-abstand-wahl]").selectOption("tag"); await k.locator('[data-sicherung-abstand="tag"]').waitFor(); /* 2.28.169: ab Werk alle 3 Tage – hier geht es um den Beginn, darum jeden Tag */ const erste = await lage(); await brief(5);
 
   await spaeter(25, "gesperrt");
   await step("Öffnen mit gesperrtem Tresor, Sicherung fällig: nach 24 Sekunden hat nichts begonnen, keine rote Meldung", async () => { await p.waitForTimeout(24000); const l = await lage(); return soll(erste.fertig === 1 && l.an === 0 && l.alle === 1 && !/nicht gelungen|nicht verfügbar|Beheben/.test(l.text), { ...l, text: /[^\n]*(nicht gelungen|nicht verfügbar)[^\n]*/.exec(l.text)?.[0] }); });

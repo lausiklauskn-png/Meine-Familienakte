@@ -9,7 +9,7 @@
 //   Gegenprobe: an einer behobenen Stelle den alten Stand (CSS) wieder herstellen → die Messung wird rot.
 // Aufruf mit RAHMEN_BERICHT=1 listet alle Funde statt nur zu zählen.
 import { vaultFixture } from "./_vault-fixture.mjs";
-import { startApp, launchBrowser, ready, step, summary, collectErrors, soll, menuEintrag } from "./_harness.mjs";
+import { startApp, launchBrowser, ready, step, summary, collectErrors, soll, menuEintrag, vorgangLeiste } from "./_harness.mjs";
 
 const BREITEN = [320, 380, 640, 1000, 1280];
 const BERICHT = process.env.RAHMEN_BERICHT === "1";
@@ -146,8 +146,8 @@ try {
   await seite("Vorgänge", page, async () => { await menuEintrag(page, "Vorgänge"); });
   // Bausitzung G (08.12.2026): Liste mit Auge und Auswahl, Arbeitsplatz eines Vorgangs, Fenster „Vorgang weitergeben“, Zusammen ansehen.
   const vgListe = async () => { await menuEintrag(page, "Vorgänge"); await page.locator("[data-vorgang-zeile]").first().waitFor(); };
-  await seite("Vorgänge mit Auge und Auswahl", page, async () => { await vgListe(); await page.locator("[data-vorgang-auge]").first().click(); await page.locator("[data-vorgang-haken]").nth(0).check(); await page.locator("[data-vorgang-haken]").nth(1).check(); await page.locator("[data-vorgang-zusammenfuehren]").click(); await page.waitForTimeout(200); });
-  await seite("Vorgänge „Zusammen ansehen“", page, async () => { await vgListe(); for (const i of [0, 1]) if (!(await page.locator("[data-vorgang-haken]").nth(i).isChecked())) await page.locator("[data-vorgang-haken]").nth(i).check(); await page.locator("[data-vorgang-zusammen-ansehen]").click(); await page.locator("[data-vorgaenge-zusammen]").waitFor(); });
+  await seite("Vorgänge mit Auge und Auswahl", page, async () => { await vgListe(); await page.locator("[data-vorgang-auge]").first().click(); await page.locator("[data-vorgang-haken]").nth(0).check(); await page.locator("[data-vorgang-haken]").nth(1).check(); await vorgangLeiste(page, "data-vorgang-zusammenfuehren"); await page.waitForTimeout(200); });
+  await seite("Vorgänge „Zusammen ansehen“", page, async () => { await vgListe(); for (const i of [0, 1]) if (!(await page.locator("[data-vorgang-haken]").nth(i).isChecked())) await page.locator("[data-vorgang-haken]").nth(i).check(); await vorgangLeiste(page, "data-vorgang-zusammen-ansehen"); await page.locator("[data-vorgaenge-zusammen]").waitFor(); });
   await seite("Vorgangsseite (Arbeitsplatz)", page, async () => { await vgListe(); await page.locator("[data-vorgang-zeile] [data-cockpit-eintrag]").first().click(); await page.locator("[data-vorgang-werkzeuge]").waitFor(); });
   await seite("Vorgang weitergeben (Fenster)", page, async () => { await vgListe(); await page.locator("[data-vorgang-zeile] [data-cockpit-eintrag]").first().click(); await page.locator('[data-vorgang-werkzeug="weitergeben"]').click(); await page.locator("[data-vorgang-weitergeben]").waitFor(); });
   await page.keyboard.press("Escape").catch(() => {}); await page.reload({ waitUntil: "networkidle" }); await ready(page);

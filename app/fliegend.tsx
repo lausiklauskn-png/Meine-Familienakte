@@ -7,6 +7,11 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from "react-dom";
 import { Sparkles } from "lucide-react";
 
+/** 2.28.169 (Tablet am Monitor, DeX): was unten von einer Leiste verdeckt ist (`--unten-frei`), zählt nicht zum Fenster – ein einmal nach unten gezogener ✦-Knopf lag sonst unter der
+ *  Taskleiste. Gegenprobe-Schalter `__untenFreiAlt`. */
+const untenFrei = () => ((globalThis as { __untenFreiAlt?: boolean }).__untenFreiAlt ? 0 : parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--unten-frei")) || 0);
+const fensterMass = () => ({ w: window.innerWidth, h: window.innerHeight - untenFrei() });
+
 type Lage = { x: number; y: number };
 const NULL: Lage = { x: 0, y: 0 };
 const SCHWELLE = 6; // ab so vielen Pixeln ist es ein Ziehen, darunter ein Tipp
@@ -39,14 +44,16 @@ export function useVerschiebbar<T extends HTMLElement>(key: string, o: { ganz?: 
   const { ganz, sichtbar, sichtbarLinks, aus, auchAufSteuer } = o;
 
   const platzVon = useCallback((l: Lage) => { const r = ref.current!.getBoundingClientRect(); return { left: r.left - l.x, top: r.top - l.y, width: r.width, height: r.height }; }, [ref]);
-  const passen = useCallback((l: Lage) => (ref.current ? einpassen(l, platzVon(lageRef.current), { w: window.innerWidth, h: window.innerHeight }, { ganz, sichtbar, sichtbarLinks }) : l), [ref, ganz, sichtbar, sichtbarLinks, platzVon]);
+  const passen = useCallback((l: Lage) => (ref.current ? einpassen(l, platzVon(lageRef.current), fensterMass(), { ganz, sichtbar, sichtbarLinks }) : l), [ref, ganz, sichtbar, sichtbarLinks, platzVon]);
 
   // Gemerkten Platz erst nach dem ersten Zeichnen setzen (dann sind die Maße bekannt) und bei jeder Fenstergröße neu einpassen.
   useLayoutEffect(() => { if (aus) return; const l = passen(lesen(key)); if (l.x !== lageRef.current.x || l.y !== lageRef.current.y) setLage(l); }, [key, aus, passen]);
   useEffect(() => {
     if (aus) return;
     const neu = () => { const l = passen(lageRef.current); if (l.x !== lageRef.current.x || l.y !== lageRef.current.y) setLage(l); };
-    window.addEventListener("resize", neu); return () => window.removeEventListener("resize", neu);
+    // die Hülle setzt `--unten-frei` am <html>, sobald die Leiste kommt oder geht – ohne dass sich das Fenster ändert
+    let frei = untenFrei(); const leiste = new MutationObserver(() => { const f = untenFrei(); if (f !== frei) { frei = f; neu(); } }); leiste.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    window.addEventListener("resize", neu); return () => { leiste.disconnect(); window.removeEventListener("resize", neu); };
   }, [aus, passen]);
 
   const onPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
@@ -60,7 +67,7 @@ export function useVerschiebbar<T extends HTMLElement>(key: string, o: { ganz?: 
     const dx = e.clientX - z.sx, dy = e.clientY - z.sy;
     if (!z.gezogen && Math.hypot(dx, dy) < SCHWELLE) return;
     z.gezogen = true;
-    setLage(einpassen({ x: z.start.x + dx, y: z.start.y + dy }, z.platz, { w: window.innerWidth, h: window.innerHeight }, { ganz, sichtbar, sichtbarLinks }));
+    setLage(einpassen({ x: z.start.x + dx, y: z.start.y + dy }, z.platz, fensterMass(), { ganz, sichtbar, sichtbarLinks }));
   };
   const ende = (e: ReactPointerEvent<HTMLElement>) => {
     const z = zug.current; if (!z || z.id !== e.pointerId) return;
@@ -83,7 +90,7 @@ export function useVerschiebbar<T extends HTMLElement>(key: string, o: { ganz?: 
   /** Holt das Teil ganz ins Fenster (zum Beispiel, wenn es an seinem Platz größer geworden ist). */
   const einholen = useCallback(() => {
     if (!ref.current) return;
-    const l = einpassen(lageRef.current, platzVon(lageRef.current), { w: window.innerWidth, h: window.innerHeight }, { ganz: true });
+    const l = einpassen(lageRef.current, platzVon(lageRef.current), fensterMass(), { ganz: true });
     if (l.x !== lageRef.current.x || l.y !== lageRef.current.y) { setLage(l); merken(key, l); }
   }, [ref, key, platzVon]);
 
@@ -193,7 +200,7 @@ export function useFensterGroesse<T extends HTMLElement>(ref: { current: T | nul
   const desktop = typeof window !== "undefined" && window.matchMedia?.("(min-width: 900px) and (pointer: fine)").matches;
   const g = gemerkt.current;
   // In „klein“ und „voll“ bestimmt die Stufe das Maß (leere Angabe räumt ein gezogenes Maß vom Element).
-  const style: CSSProperties = stufe === "normal" ? (desktop && g ? { width: Math.min(g.w, window.innerWidth - 16), height: Math.min(g.h, window.innerHeight - 16) } : {}) : { width: "", height: "" };
+  const style: CSSProperties = stufe === "normal" ? (desktop && g ? { width: Math.min(g.w, window.innerWidth - 16), height: Math.min(g.h, fensterMass().h - 16) } : {}) : { width: "", height: "" };
   return { stufe, setStufe, style };
 }
 

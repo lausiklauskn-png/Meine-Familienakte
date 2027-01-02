@@ -1,11 +1,11 @@
 {
   "repo": "lausiklauskn-png/Workflow-PDF",
-  "commit": "9cbbf2d12e13d46541914886c7d3137640718eb9",
-  "stand": "2026-12-28",
+  "commit": "7ad9ddbbf2f1dcfd3183f32d489116668aa247ae",
+  "stand": "2027-01-02",
   "dateien": {
     "public/wfpdf/scanner.js": {
       "quelle": "assets/scanner.js",
-      "sha256": "72b288ea6361ec7a641b49533fb2d797ee711f1209e97abf2749a49b96b33639"
+      "sha256": "4c1f1bf9a037dbfda0170313f89eb9cbf895ab6788acfd4a82451c82b797aabc"
     },
     "public/wfpdf/scan-bild.js": {
       "quelle": "assets/scan-bild.js",
@@ -21,7 +21,7 @@
     },
     "public/wfpdf/erkennung.js": {
       "quelle": "assets/erkennung.js",
-      "sha256": "bc211a853b1a638aa06320305ab34307646f2808db05ba1c8c1abb3635013bbe"
+      "sha256": "29a6431bebef65817682d621926cd5512704ba4965f8fb057283ba58ab7b9747"
     },
     "public/wfpdf/export.js": {
       "quelle": "assets/export.js",

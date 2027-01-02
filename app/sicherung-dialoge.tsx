@@ -3,12 +3,14 @@
  *  - NotfallblattDialog: Notfallschlüssel zum Drucken, Speichern oder Kopieren; schließt erst nach Bestätigung.
  *  - SicherungPasswortDialog: Passwort oder Notfallschlüssel zum Einlesen einer verschlüsselten Sicherung.
  *  - PapierkorbLeerenDialog: aussortierte Dokumente endgültig löschen, nur nach zwei Bestätigungen.
- *  - SicherungErinnerung: „lange nicht gesichert“ nach 7 Tagen (Entscheidung 7). */
+ *  - SicherungErinnerung: „lange nicht gesichert“ nach 7 Tagen (Entscheidung 7); mit eingerichtetem Auto-Backup nach dessen Abstand (`rotNachTagen`). */
 import { PasswortZeigen } from "./ui-controls";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Copy, Download, Printer, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import { PASSWORT_MINDESTLAENGE, notfallblattDateiname, notfallblattText, passwortPruefen } from "../lib/sicherung-krypto";
 import { dateiAusgeben } from "./dateiausgabe";
+import { abstandVon, HAND_ERINNERN_TAGE, rotNachTagen } from "../lib/zweiter-ort";
+import { zweiterOrtLesen } from "./zweiter-ort";
 
 export const SICHERUNG_ERINNERUNG_TAGE = 7;
 
@@ -123,16 +125,20 @@ export function tageSeitSicherung(letzte: string | null | undefined, jetzt = Dat
   const t = new Date(letzte).getTime(); if (Number.isNaN(t)) return null;
   return Math.floor((jetzt - t) / 86400000);
 }
-export function sicherungFaellig(letzte: string | null | undefined, hatDaten: boolean, jetzt = Date.now()) {
+export function sicherungFaellig(letzte: string | null | undefined, hatDaten: boolean, jetzt = Date.now(), ab = SICHERUNG_ERINNERUNG_TAGE) {
   if (!hatDaten) return false;
   const tage = tageSeitSicherung(letzte, jetzt);
-  return tage === null || tage >= SICHERUNG_ERINNERUNG_TAGE;
+  return tage === null || tage >= ab;
 }
 
 export function SicherungErinnerung({ letzte, hatDaten, onSichern, kompakt = false }: { letzte: string | null | undefined; hatDaten: boolean; onSichern: () => void; kompakt?: boolean }) {
-  if (!sicherungFaellig(letzte, hatDaten)) return null;
+  // 2.28.169: sichert die App z. B. nur einmal im Monat, mahnte es hier trotzdem nach sieben Tagen. Solange der Abstand noch nicht gelesen ist, steht nichts da.
+  const [ab, setAb] = useState<number | null>(null);
+  useEffect(() => { let lebt = true; const lesen = () => void zweiterOrtLesen().then((z) => z ? rotNachTagen(abstandVon(z)) ?? HAND_ERINNERN_TAGE : SICHERUNG_ERINNERUNG_TAGE, () => SICHERUNG_ERINNERUNG_TAGE).then((t) => { if (lebt) setAb(t); });
+    lesen(); window.addEventListener("familienakte:zweiter-ort", lesen); return () => { lebt = false; window.removeEventListener("familienakte:zweiter-ort", lesen); }; }, []);
+  if (ab === null || !sicherungFaellig(letzte, hatDaten, Date.now(), ab)) return null;
   const tage = tageSeitSicherung(letzte);
-  const text = tage === null ? "Deine Akte wurde noch nie vollständig gesichert." : `Die letzte Backup ist ${tage} Tage her.`;
+  const text = tage === null ? "Deine Akte wurde noch nie vollständig gesichert." : `Das letzte Backup ist ${tage} Tage her.`;
   return <section className={`sync-message warning sicherung-erinnerung${kompakt ? " kompakt" : ""}`} role="status" data-sicherung-erinnerung={tage === null ? "nie" : String(tage)}>
     <TriangleAlert size={18}/><span><strong>{text}</strong> Eine Sicherung auf eine Festplatte oder SD-Karte schützt vor Verlust des Geräts.</span>
     <button type="button" className="button secondary" onClick={onSichern} data-sicherung-erinnerung-los>Jetzt sichern ›</button>

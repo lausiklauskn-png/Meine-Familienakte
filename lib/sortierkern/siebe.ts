@@ -1,4 +1,4 @@
-import { arbeitgeberZeile, darlehenTitel, nieLohn, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, lohnWoerter, meldeAbsender, rechnungIstLohn } from "./gehalt.ts";
+import { arbeitgeberZeile, darlehenTitel, nieLohn, istGehaltsabrechnung, gehaltLesen, istLohnsteuerBeleg, istMeldebescheinigung, kreditBrief, lohnDatum, lohnWoerter, meldeAbsender, monatsLetzter, nurNieDatum, rechnungIstLohn, traegtLohnUeberschrift } from "./gehalt.ts";
 import { anzeigeName, personZuordnen, schreibweisenAkte, type Haushalt } from "./personen.ts";
 import type { Datei, Wert } from "./typen.ts";
 import { istArbeitsagentur, absenderAusGruss, anschriftText, ruecksendeZeile, absenderAusRuecksende, absenderBestaetigt, absenderSauber, istRolle, nieAbsender, kennzeichenImText, erkenneAbsender, betragLohn, erkenneBetrag, erkenneBetrifft, erkenneDatum, erkenneFrist, erkenneKategorie, erkenneNummern, erkenneSchriftstueck } from "./erkennen.ts";
@@ -58,15 +58,18 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       // 0.4.45 (Klaus 17.12.): Lohnsteuerbescheinigung/-karte und Lohnunterlagen mit Lücken der Texterkennung sind nie eine Rechnung
       const art = istLohnsteuerBeleg(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Lohnsteuerbescheinigung/Lohnsteuerkarte erkannt", quelle: "regel" as const }
         : istMeldebescheinigung(voll) ? { wert: "Bescheinigung", sicher: true, grund: "Meldebescheinigung zur Sozialversicherung", quelle: "regel" as const }
-        : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abzüge)", quelle: "regel" as const } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff), `${d.email?.betreff || ""}\n${voll}`);
+        : istGehaltsabrechnung(voll) ? { wert: "Abrechnung", sicher: true, grund: "Gehaltsabrechnung erkannt (Brutto, Netto, Abzüge)", quelle: "regel" as const } : artMitModell(erkenneSchriftstueck(kopf, d.email?.betreff, voll), `${d.email?.betreff || ""}\n${voll}`);
       // Eine „Rechnung“ mit Lohnwörtern (Steuerklasse, Lohnsteuer, Entgelt …) ist eine Gehaltsabrechnung mit Lücken der Texterkennung
       setze(d, "schriftstueck", art?.wert === "Rechnung" && rechnungIstLohn(voll) ? { wert: "Abrechnung", sicher: true, grund: `Gehaltsabrechnung erkannt (${lohnWoerter(voll)} Lohnwörter wie Lohnsteuer, Steuerklasse, Entgelt – keine Rechnung)`, quelle: "regel" } : art);
       // 2.28.124 (Klaus): bei Gehaltsabrechnungen ist das Datum der Abrechnungsmonat aus der Überschrift („November 2002“) – vor dem Druckdatum;
       // Eintritt/Austritt/Geburtsdatum nie. Gespeichert als letzter Tag des Monats, im Titel steht nur der Monat (Grund „Abrechnungsmonat …“).
-      const zr = !d.email && istGehaltsabrechnung(voll) ? gehaltLesen(voll)?.zeitraum : undefined;
-      const monat = zr ? { wert: `${zr}-${String(new Date(Date.UTC(Number(zr.slice(0, 4)), Number(zr.slice(5, 7)), 0)).getUTCDate()).padStart(2, "0")}`, sicher: true,
-        grund: `Abrechnungsmonat ${MONATE_NAME[Number(zr.slice(5, 7)) - 1]} ${zr.slice(0, 4)}`, quelle: "regel" as const } : undefined;
-      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" as const } : monat || erkenneDatum(kopf);
+      // 0.4.69: liegt der genannte Zahltag in diesem Monat, gilt er als Tag; ohne lesbaren Monat ein anderes Datum der Abrechnung, nie Eintritt, Geburt, „gültig ab“.
+      const artJetzt = d.felder.schriftstueck, lohnArt = !artJetzt?.wert || /abrechnung/i.test(artJetzt.wert) || !artJetzt.sicher && /^(?:brief|termin)$/i.test(artJetzt.wert); // Bescheid, Bescheinigung, Vertrag … behalten ihr Datum
+      const ld = d.email || !lohnArt ? null : lohnDatum(voll), zr = ld ? ld.monat : !d.email && istGehaltsabrechnung(voll) ? gehaltLesen(voll)?.zeitraum : undefined;
+      const rente = !istGehaltsabrechnung(voll) && /renten-?\s?abrechnung|pensionsabrechnung|versorgungs(?:abrechnung|bez(?:ü|ue)ge)/i.test(kopf); // „Abrechnungsmonat …“ macht daraus im Namen eine Gehaltsabrechnung (lib/namen.ts)
+      const monat = zr ? { wert: ld?.datum || monatsLetzter(zr), sicher: true, grund: `${rente ? "Monat der Abrechnung" : "Abrechnungsmonat"} ${MONATE_NAME[Number(zr.slice(5, 7)) - 1]} ${zr.slice(0, 4)}`, quelle: "regel" as const } : undefined;
+      const gelesen0 = erkenneDatum(kopf), gelesen = gelesen0 && !d.email && !ld && lohnArt && (traegtLohnUeberschrift(voll) || lohnWoerter(voll) >= 2) && nurNieDatum(voll, gelesen0.wert) ? undefined : gelesen0, ohneMonat = ld && !zr ? (ld.datum ? (gelesen?.wert === ld.datum ? gelesen : { wert: ld.datum, sicher: false, grund: `Abrechnung ohne lesbaren Monat: „${ld.stelle}“`, quelle: "regel" as const }) : undefined) : gelesen;
+      const datum = d.email?.datum ? { wert: d.email.datum, sicher: true, grund: "Datum der E-Mail", quelle: "regel" as const } : monat || ohneMonat;
       setze(d, "datum", datum || (d.geaendert ? { wert: new Date(d.geaendert).toISOString().slice(0, 10), sicher: false, grund: "kein Datum im Text – Änderungsdatum der Datei", quelle: "regel" } : undefined));
     }
   }
@@ -77,6 +80,9 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
     else if (istGehaltsabrechnung(voll) || /^Gehaltsabrechnung erkannt \(\d+ Lohnwörter/.test(d.felder.schriftstueck?.grund || "")) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Gehaltsabrechnung", quelle: "regel" });
     else if (!d.email && nieLohn(voll) && /darlehen|kredit/i.test(darlehenTitel(voll) || "")) setze(d, "kategorie", { wert: "Finanzen & Konten", sicher: true, grund: `Überschrift „${darlehenTitel(voll)!.slice(0, 40)}“`, quelle: "regel" }); // 0.4.68
     else setze(d, "kategorie", bereichMitModell(erkenneKategorie(`${d.email?.betreff || ""}\n${kopf}`, d.email?.von || erkenneAbsender(kopf)?.wert || absenderAusGruss(voll)?.wert || "", d.felder.schriftstueck?.wert), `${d.email?.betreff || ""}\n${voll}`));
+    // 0.4.69: ein Brief über ein Darlehen nennt Gehalt, Lohnsteuer und Versicherung – er gehört trotzdem zu den Finanzen (Ratenschutz bleibt Versicherung)
+    { const k = d.felder.kategorie, kb = !d.email && (!k?.sicher || /^(?:Rente, Arbeit|Steuern)/.test(k.wert)) && !/versicherung/i.test(kopf.split("\n").slice(0, 8).join("\n")) ? kreditBrief(voll) : null;
+      if (kb && k?.wert !== "Finanzen & Konten") setze(d, "kategorie", { wert: "Finanzen & Konten", sicher: true, grund: `Brief über ein Darlehen („${kb}“, Rate, Laufzeit)`, quelle: "regel" }); }
     // 0.4.58 (Klaus 23.12.): ein Brief der Bundesagentur nennt oft Krankenkasse und Arzt – er gehört trotzdem nicht zu „Gesundheit & Pflege“
     if (d.felder.kategorie?.wert === "Gesundheit & Pflege" && istArbeitsagentur(kopf)) setze(d, "kategorie", { wert: "Rente, Arbeit & Sozialversicherung", sicher: true, grund: "Briefkopf der Agentur für Arbeit bzw. des Jobcenters", quelle: "regel" });
     // 0.4.45 (HS4/Klaus 17.12.): ein Kfz-Kennzeichen im Text macht einen unsicheren Bereich zu „Auto & Mobilität“ (sicher); ein sicherer anderer Bereich bleibt
@@ -196,12 +202,12 @@ export function siebe(datei: Datei, stufe: number, regeln: Lernregel[] = []): Da
       const fr = erkenneFrist(voll, d.felder.datum?.wert, d.felder.datum?.sicher !== false);
       if (!nieFrist(d.felder.schriftstueck?.wert, voll)) setze(d, "frist", fr?.sicher ? fr : fristWaehlen(voll, fr, d.felder.datum)); // 0.4.61: Kontoauszug, Rechnungsabschluss, Gehaltsabrechnung nie
       setze(d, "betrag", erkenneBetrag(voll));
-      const g = gehaltLesen(voll);
+      const g = gehaltLesen(voll, true), eigene = istGehaltsabrechnung(voll); // 0.4.69: ein Krankengeld-Brief nennt dieselben Werte – Auszahlung ja, Gehalt nein
       // 2.28.124 (Klaus' feste Regel): die Auszahlung UNTER den Nettoabzügen geht vor – gehaltLesen nimmt sonst die erste „Auszahlung“ (alte Formulare: Brutto-Spalte)
       const lohn0 = betragLohn(voll), lohn = lohn0?.wert ? lohn0 : undefined, ohneAuszahlung = lohn0 && !lohn0.wert ? lohn0.grund : "";
-      if (g) { d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (ohneAuszahlung) delete g.auszahlung; else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
+      if (g) { if (eigene) d.gehalt = g; if (lohn) g.auszahlung = lohn.wert.replace(/\s*€$/, ""); else if (ohneAuszahlung) delete g.auszahlung; else if (g.auszahlung) setze(d, "betrag", { wert: `${g.auszahlung} €`, sicher: true, grund: "Auszahlungsbetrag der Gehaltsabrechnung", quelle: "regel" }); }
       // 2.28.125 (für BookLedger): alle Beträge mit Rolle; bei Gehalt die Auszahlung aus der festen Regel; `betrag` = Hauptbetrag (solange nicht von dir)
-      { const liste = betraegeLesen(voll, d.felder.schriftstueck?.wert), gehalt = !!g || istGehaltsabrechnung(voll);
+      { const liste = betraegeLesen(voll, d.felder.schriftstueck?.wert), gehalt = !!g;
         const ausz = lohn ? centAus(lohn.wert) : g?.auszahlung ? centAus(g.auszahlung) : null;
         if (ausz) { const ohne = liste.filter((b) => b.rolle !== "auszahlung"); ohne.push({ rolle: "auszahlung", cent: ausz, quelle: "regel", sicher: lohn?.sicher !== false, grund: lohn?.grund || "Auszahlungsbetrag der Gehaltsabrechnung" }); liste.splice(0, liste.length, ...ohne); }
         // 0.4.48 (HS5: Rollen wie BookLedgerPro `lohnbuchung.js` – brutto, lohnsteuer, soli, kirchensteuer, svAN, auszahlung): die Monatswerte der Abrechnung
@@ -285,7 +291,8 @@ export const offeneNebenfelder = (d: Datei): string[] => offeneFelder(d).filter(
  *  „Stimmt“, KI) darf eine neue Regel bzw. ein neuer KI-Plan überschreiben. */
 export const vonHandGeaendert = (w?: Wert) => !!w && w.quelle === "du" && /^von dir (?:korrigiert|geändert|beim Trennen|gesetzt)/.test(w.grund || "");
 /** 2.28.125 (HS5/Klaus 18.12.): Stand der Sieb-Regeln. Bei jeder Kern-Änderung, die gesiebte Werte ändert, erhöhen – die App ordnet dann
- *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt. */
+ *  einmal alles neu ein (`neuEinordnen`), was nicht von dir bzw. der KI stammt.
+ *  0.4.69 (Abrechnungsmonat) bewusst NICHT erhöht: das hätte schon sortierte Abrechnungen ohne Rückfrage umbenannt. Sie gehen über „Neu auswerten“ (Vorschau alt → neu). */
 const lohnRollenAlt = () => !!(globalThis as { __lohnRollenAlt?: boolean }).__lohnRollenAlt;
 const tabellenkopfAltS = () => !!(globalThis as { __tabellenkopfAlt?: boolean }).__tabellenkopfAlt;
 export const KERN_STAND = "2.28.143"; // 0.4.61: Werbespruch und Satzstück nie Absender, „…-Kunde“ nie Person; Konto ohne „BIC“; Kontoauszug und Gehaltsabrechnung ohne Frist · 0.4.59: Konto als Feld · 0.4.58: Agentur für Arbeit nie „Gesundheit“, Logo-Rest vor Behörden weg · 0.4.57: „Pers.-Nr.“ ist eine Personalnummer · 0.4.54: Tabellenkopf der Sozialversicherung nie Absender, Gehalt ohne lesbare Auszahlung nie Brutto
@@ -313,7 +320,7 @@ export function neuEinordnen(d: Datei, regeln: Lernregel[] = []): Datei {
       const [j, m, t] = a.wert.split("-"), roh = `${t}\\.${m}\\.(?:${j}|${j.slice(2)})`;
       if (new RegExp(`(?:eintritt|austritt|geburt\\w*|geb\\.|geboren)[^\\n]{0,20}?${roh}`, "i").test(text)) return true;
       if (d.geaendert && a.wert === new Date(d.geaendert).toISOString().slice(0, 10) && !new RegExp(roh).test(text)) return true; // Übergabe-/Lesetag
-      return gehalt && /^Abrechnungsmonat/.test(n.grund || "");
+      return gehalt && /^Abrechnungsmonat/.test(n.grund || "") && (n.wert.slice(0, 7) !== a.wert.slice(0, 7) || n.wert === monatsLetzter(n.wert.slice(0, 7))); // 0.4.69: ein Zahltag ersetzt kein bestätigtes Datum desselben Monats
     }
     if (k === "betrag") return gehalt && n.sicher && !!frisch.gehalt?.auszahlung && n.wert.replace(/\s*€$/, "") === frisch.gehalt.auszahlung;
     return false;

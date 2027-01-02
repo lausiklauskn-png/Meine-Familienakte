@@ -2,10 +2,10 @@
  *
  *  Einmal einrichten: Ordner wählen (OneDrive-Ordner am PC, USB-Stick, SD-Karte, Netzordner …), verschlüsselt (Vorgabe) oder
  *  lesbar, „Nur sichern“ (Vorgabe) oder „Synchron halten“ (gemeinsame Festplatte im selben Ordner, Sicherung läuft trotzdem mit).
- *  Danach von selbst, wenn sich etwas geändert hat (höchstens einmal am Tag), und auf Knopf. Jede Sicherung ist eine gewöhnliche
+ *  Danach von selbst, wenn sich etwas geändert hat (so oft wie gewählt: ABSTAENDE, ab Werk alle 3 Tage), und auf Knopf. Jede Sicherung ist eine gewöhnliche
  *  Backup mit Kennungsdatei. Reihenfolge immer: neu schreiben → zurücklesen und prüfen → erst dann alte eigene entfernen.
  *  Am zweiten Ort bleibt eine, auf dem Gerät (App-Speicher) seit 2.28.144 auch nur eine. Schlüssel und Ort merkt sich nur dieses Gerät. */
-import { fortsetzbar, BACKUP_IM_BACKUP, BEHALTEN, bleibtWegenFehlender, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, gleicheEinrichtung, halbfertigDarfWeg, HALBFERTIG_MS, platzReicht, platzHinweis, vonDiesemGeraet, seitSicherung, istSicherungsName, jetztFaellig, versuchLesen, vonSelbstErlaubt, type Versuch, abstandNach, kopieAktuell, schonDort, markeBauen, markeLesen, juengsteEinrichtung, quelleSatz, quelleVonCode, RUHE_MS, type Letzte, type Quelle, type SeitSicherung, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
+import { abstandVon, type Abstand, fortsetzbar, BACKUP_IM_BACKUP, BEHALTEN, bleibtWegenFehlender, GLEICHER_SPEICHER, MARKE_DATEI, aufraeumen, istBackupName, letzteLesen, gleicherDatentraeger, fingerabdruck, gleicheEinrichtung, halbfertigDarfWeg, HALBFERTIG_MS, platzReicht, platzHinweis, vonDiesemGeraet, seitSicherung, istSicherungsName, jetztFaellig, versuchLesen, vonSelbstErlaubt, type Versuch, abstandNach, kopieAktuell, schonDort, markeBauen, markeLesen, juengsteEinrichtung, quelleSatz, quelleVonCode, RUHE_MS, type Letzte, type Quelle, type SeitSicherung, type Vorhanden, type Ziel } from "../lib/zweiter-ort";
 import { vorgangEnde, vorgangMelden } from "../lib/hintergrund";
 import { sicherungProzent, sicherungStandText } from "../lib/sicherung-stand";
 import { datentraegerLaden, ortText } from "./datentraeger";
@@ -46,6 +46,8 @@ export type ZweiterOrt = {
   /** Ein Arbeitsplatz (Klaus 03.12.2026): Backups gehen in den festen Ordner „Familienakte_Backup“ auf dem gewählten Speicher.
    *  Nur bei Einrichtungen ab dieser Fassung; ältere sichern weiter direkt in den gewählten Ordner (ihre Sicherungen liegen dort). */
   fest?: boolean;
+  /** 2.28.169: wie oft von selbst gesichert wird. Fehlt die Angabe (alle älteren Einrichtungen), gilt die Vorgabe – gespeichert wird nur, was jemand wirklich gewählt hat. */
+  abstand?: Abstand;
 };
 /** Wie der Ort überall heißt: „Extreme SSD › Familienakte_Backup“ (2.28.144); ohne bekannten Datenträger der Name des gewählten Ordners. */
 export const zielName = (z: Pick<ZweiterOrt, "ort" | "name" | "fest">) => ortText(z.ort, z.name, z.fest ? BACKUP_ORDNER : "");
@@ -64,6 +66,12 @@ export const zweiterOrtLesen = async (): Promise<ZweiterOrt | null> => {
   return z ? { ...z, letzte: letzteLesen(z.letzte) } : null;
 };
 const merken = (z: ZweiterOrt) => laufwerkTx("handles", "readwrite", (s) => s.put(z, SCHLUESSEL));
+/** Gewählter Abstand (ohne Angabe die Vorgabe) und die Wahl selbst. Gibt false zurück, wenn hier keine Sicherung eingerichtet ist. */
+export const abstandLesen = async (): Promise<Abstand> => abstandVon(await zweiterOrtLesen());
+export async function abstandSetzen(wert: Abstand): Promise<boolean> {
+  const { z, fehler } = await zweiterOrtLesenGeprueft(); if (fehler) throw fehler instanceof Error ? fehler : new Error(String(fehler)); if (!z) return false;
+  await merken({ ...z, abstand: wert }); window.dispatchEvent(new Event("familienakte:zweiter-ort")); return true;
+}
 /** 2.28.121 A5: wie zweiterOrtLesen, aber ein Lesefehler (voller Speicher) heißt nicht „nicht eingerichtet“ – die Karte bietet dann
  *  „Neu lesen“ statt „Speicher wählen“ (sonst entstand eine zweite Einrichtung mit neuer Kennung und neuem Passwort). */
 export async function zweiterOrtLesenGeprueft(): Promise<{ z: ZweiterOrt | null; fehler: unknown }> {
@@ -132,7 +140,7 @@ export async function zweiterOrtEinrichten(a: { handle: FileSystemDirectoryHandl
   if (gleicherDatentraeger(ort, await proTresorOrt())) throw new GleicherSpeicher();
   sitzungsHandle = istNativerOrdner(a.handle) ? null : a.handle;
   const z: ZweiterOrt = { kennung, name: a.handle.name, ort, angelegt: new Date().toISOString(), verschluesselt, modus: a.modus, kopf, schluessel,
-    laufwerkKennung: null, letzte: null, letzteGelungen: null, geraet: alt?.geraet || null, fest: true };
+    laufwerkKennung: null, letzte: null, letzteGelungen: null, geraet: alt?.geraet || null, fest: true, ...(alt?.abstand ? { abstand: alt.abstand } : {}) }; // der gewählte Abstand gehört zum Gerät, nicht zum Speicher
   let synchronHinweis = "";
   if (a.modus === "synchron") synchronHinweis = await synchronAnschliessen(z, a.handle, a.passwort!, a.appVersion);
   if (alt?.laufwerkKennung && alt.laufwerkKennung !== z.laufwerkKennung) await laufwerkVergessen(alt.laufwerkKennung).catch(() => undefined);
@@ -450,7 +458,7 @@ export async function sicherungUnterbrochen(): Promise<boolean> {
   try { return !(await navigator.locks.query()).held?.some((l) => l.name === SPERRE); } catch { return true; }
 }
 /** Für Anlässe der Hülle, die von selbst sichern (z. B. „Speicher ist wieder da“): nach einem Abbruch oder Ausfall nicht gleich wieder. */
-export async function darfVonSelbst(): Promise<boolean> { return !laeuft && vonSelbstErlaubt(versuchOffen(), (await zweiterOrtLesen())?.letzte || null, Date.now()); }
+export async function darfVonSelbst(): Promise<boolean> { const z = await zweiterOrtLesen(); return !laeuft && abstandVon(z) !== "hand" && vonSelbstErlaubt(versuchOffen(), z?.letzte || null, Date.now()); }
 /** Nach dem Öffnen der App: nur aufräumen, was ein abgebrochener Lauf im App-Ordner liegen ließ. Gesichert wird dabei nichts. */
 export async function halbeKopienAufraeumen(): Promise<void> {
   if (laeuft || demoActive()) return; const tun = async (frei: unknown) => { if (frei && !laeuft) await halbeKopienWeg(); };
@@ -471,15 +479,15 @@ export async function zweiterOrtSichern(...a: Parameters<typeof sichernLauf>): R
 async function sichernLauf(akte: FileSystemDirectoryHandle, appVersion: string, o: { auto: boolean; ohne?: ReadonlySet<string>; stand?: (s: LaufStand) => void; /** 2.28.144: Schritt 1 ist gescheitert – sofort, noch vor der Kopie auf dem Gerät (die dauert Minuten) */ zielFehlt?: (zweit: LaufErgebnis["zweit"], wohin: string) => void }): Promise<LaufErgebnis | null> {
   if (laeuft || demoActive()) return null;
   const verdeckt = document.visibilityState === "hidden"; if (o.auto && verdeckt && Date.now() < verweigertBis) return null;
-  const ort = await zweiterOrtLesen(); if (!ort) return null; if (o.auto && !(globalThis as { __kopieAlt?: boolean }).__kopieAlt && !vonSelbstErlaubt(versuchOffen(), ort.letzte, Date.now())) return null; const z: ZweiterOrt = ort;
+  const ort = await zweiterOrtLesen(); if (!ort) return null; if (o.auto && !(globalThis as { __kopieAlt?: boolean }).__kopieAlt && !vonSelbstErlaubt(versuchOffen(), ort.letzte, Date.now())) return null; const z: ZweiterOrt = ort, abstand = abstandVon(z); if (o.auto && abstand === "hand") return null; // nur von Hand: nicht einmal nachsehen, ob der Speicher steckt
   const summary = await getVaultSummary(akte);
   const daten = await readLocalVaultData(akte);
   const fp = fingerabdruck({ ...summary, recordCount: daten.records.length });
   // Sicherung einfach (04.12.2026): war der Speicher nicht eingesteckt, wird nur leise nachgesehen – steckt er wieder, sichert die App gleich
-  // (nicht erst einen Tag später); fehlt er weiter, bleibt alles still (die Karte zeigt den ruhigen Hinweis, rot erst nach 7 Tagen).
+  // (nicht erst einen Tag später); fehlt er weiter, bleibt alles still (die Karte zeigt den ruhigen Hinweis, rot erst nach `rotNachTagen`).
   let wiederDa = false;
   if (o.auto && z.letzte && !z.letzte.ok && z.letzte.nichtErreichbar) { if (!(await ortOeffnen(z, false).catch(() => null))) return null; wiederDa = true; }
-  if (o.auto && !jetztFaellig({ letzte: z.letzte, letzteGelungen: z.letzteGelungen, fingerabdruck: fp, hatDaten: daten.documents.length + daten.records.length > 0, jetzt: Date.now(), abstand: (globalThis as { __kopieAlt?: boolean }).__kopieAlt ? wiederDa ? 0 : undefined : abstandNach(z.letzte, wiederDa) })) return null;
+  if (o.auto && !jetztFaellig({ letzte: z.letzte, letzteGelungen: z.letzteGelungen, fingerabdruck: fp, hatDaten: daten.documents.length + daten.records.length > 0, jetzt: Date.now(), abstand, neu: seitSicherung(z.letzteGelungen, { fingerabdruck: fp, hinzugefuegt: daten.documents.filter((d) => !o.ohne?.has(d.id)).map((d) => d.addedAt) })?.neu, pause: (globalThis as { __kopieAlt?: boolean }).__kopieAlt ? wiederDa ? 0 : undefined : abstandNach(z.letzte, wiederDa) })) return null;
   // Leerer Speicher (29.12.2026): fehlt plötzlich viel, sichert nichts von selbst – die letzte gute Sicherung wäre sonst durch eine leere ersetzt.
   // `unterlagen` = was in die Sicherung geht (ohne Beispieldaten); verglichen wird die ganze Akte, wie der Merker und der Fingerabdruck sie zählen.
   const unterlagen = daten.documents.filter((d) => !o.ohne?.has(d.id)).length, gesamt = daten.documents.length, eigen = isBrowserVault(akte), am = new Date().toISOString();

@@ -1,0 +1,49 @@
+// 2.28.169: Auto-Backup, wählbarer Abstand – wann es fällig ist und ab wann es rot wird. Reine Rechnung (lib/zweiter-ort.ts nimmt auch die Private Akte mit). Alles erfunden.
+// GEGEN=versuch: Abstand ab dem letzten Versuch statt ab der letzten gelungenen Sicherung · hand20: 20 neue Unterlagen starten auch bei „nur von Hand“ · monat30: Monat = 30 Tage
+// zukunft: ein Datum in der Zukunft hält alles auf · rot7: rot immer nach sieben Tagen → jeweils rot
+process.env.TZ = "Europe/Berlin"; if (process.env.GEGEN) globalThis.__abstandAlt = process.env.GEGEN;
+import assert from "node:assert/strict";
+const z = await import("../lib/zweiter-ort.ts"), E = await import("../lib/einrichten.ts"); let n = 0; const gruen = (t) => { n++; console.log(`🟢 ${t}`); };
+const am = (t) => Date.parse(t), iso = (t) => new Date(am(t)).toISOString(), l = (t, x = {}) => ({ zeit: iso(t), ordner: "x", ok: true, fingerabdruck: "alt", ...x });
+const f = (abstand, gelungen, jetzt, x = {}) => z.jetztFaellig({ letzte: gelungen && l(gelungen), letzteGelungen: gelungen && l(gelungen), fingerabdruck: "neu", hatDaten: true, jetzt: am(jetzt), abstand, ...x });
+{
+  assert.equal(z.ABSTAND_VORGABE, "drei"); for (const x of [null, undefined, {}, { abstand: "" }, { abstand: "täglich" }, { abstand: 3 }]) assert.equal(z.abstandVon(x), "drei", "ohne gültige Angabe gilt die Vorgabe, auch bei älteren Einrichtungen");
+  for (const a of ["tag", "drei", "woche", "monat", "hand"]) assert.equal(z.abstandVon({ abstand: a }), a); assert.deepEqual(z.ABSTAENDE.map((a) => a.text), ["jeden Tag", "alle 3 Tage", "einmal pro Woche", "einmal im Monat", "nur von Hand"]);
+  gruen("Fünf Abstände; ohne eigene Wahl alle 3 Tage, eine getroffene Wahl bleibt");
+}
+{
+  const g = "2026-12-10T18:00"; for (const [a, vorher, ab] of [["tag", "2026-12-11T17:59", "2026-12-11T18:00"], ["drei", "2026-12-13T17:59", "2026-12-13T18:00"], ["woche", "2026-12-17T17:59", "2026-12-17T18:00"], ["monat", "2027-01-10T17:59", "2027-01-10T18:00"]]) { assert.equal(f(a, g, vorher), false, `${a}: noch nicht`); assert.equal(f(a, g, ab), true, `${a}: jetzt`); assert.equal(f(a, g, ab, { fingerabdruck: "alt" }), false, `${a}: nichts geändert`); assert.equal(f(a, g, ab, { hatDaten: false }), false); assert.equal(f(a, null, g), true, `${a}: noch nie gesichert`); }
+  assert.equal(f(undefined, g, "2026-12-12T18:00"), false); assert.equal(f(undefined, g, "2026-12-13T18:00"), true, "ohne Angabe: drei Tage"); gruen("Fällig genau ab dem Abstand, nur bei Änderung, über den Jahreswechsel");
+}
+{
+  const ab = (t) => new Date(z.naechsteAb(iso(t), "monat")).toLocaleString("sv-SE"); assert.equal(ab("2027-01-31T20:15"), "2027-02-28 20:15:00"); assert.equal(ab("2028-01-31T20:15"), "2028-02-29 20:15:00", "Schaltjahr"); assert.equal(ab("2027-03-31T08:00"), "2027-04-30 08:00:00"); assert.equal(ab("2026-12-31T23:30"), "2027-01-31 23:30:00"); assert.equal(ab("2027-02-28T07:00"), "2027-03-28 07:00:00");
+  assert.equal(f("monat", "2027-01-31T20:15", "2027-02-28T20:00"), false); assert.equal(f("monat", "2027-01-31T20:15", "2027-02-28T20:15"), true); assert.equal(f("monat", "2027-03-15T09:00", "2027-04-14T09:30"), false, "31 Tage im März: noch nicht");
+  assert.equal(new Date(z.naechsteAb(iso("2027-03-27T20:00"), "tag")).toLocaleString("sv-SE"), "2027-03-28 20:00:00", "Uhrumstellung: gleiche Uhrzeit"); assert.equal(z.naechsteAb(iso("2027-01-01T00:00"), "hand"), null); gruen("Monatswechsel: derselbe Tag im nächsten Monat, sonst der letzte; Schaltjahr und Uhrumstellung");
+}
+{
+  const fehl = (abstand, versuch, jetzt, x = {}) => f(abstand, "2026-12-01T18:00", jetzt, { letzte: l(versuch, { ok: false }), ...x });
+  for (const a of ["woche", "monat"]) { const v = a === "woche" ? "2026-12-08T18:00" : "2027-01-01T18:00", d = (h) => new Date(am(v) + h * 36e5).toISOString(); assert.equal(fehl(a, v, d(23)), false, `${a}: nicht gleich wieder`); assert.equal(fehl(a, v, d(24)), true, `${a}: nach einem Fehlschlag am nächsten Tag wieder`); assert.equal(fehl(a, v, d(1), { pause: 36e5 }), true, "kurze Pause"); assert.equal(fehl(a, v, d(0), { pause: 0 }), true, "Speicher wieder eingesteckt"); }
+  assert.equal(f("monat", null, "2026-12-03T18:00", { letzte: l("2026-12-02T18:00", { ok: false }) }), true, "noch nie gelungen"); gruen("Fehlschlag bei „einmal pro Woche“ und „einmal im Monat“: am nächsten Tag ein neuer Versuch, kein Monat Pause");
+}
+{
+  assert.equal(f("drei", "2026-12-20T18:00", "2026-12-12T09:00"), true, "Uhr zurückgestellt"); assert.equal(f("monat", "2031-05-01T18:00", "2026-12-12T09:00"), true, "gesichert, als die Uhr falsch ging"); assert.equal(f("drei", "2026-12-12T09:20", "2026-12-12T09:00"), false, "ein paar Minuten sind normal"); assert.equal(f("monat", "2026-12-01T18:00", "2026-12-12T09:00", { letzte: l("2031-05-01T18:00", { ok: false }) }), true, "Fehlversuch in der Zukunft");
+  assert.equal(f("drei", "2026-12-20T18:00", "2026-12-12T09:00", { fingerabdruck: "alt" }), false, "nichts geändert"); assert.equal(z.jetztFaellig({ letzte: null, letzteGelungen: { ...l("2026-12-01T18:00"), zeit: "kaputt" }, fingerabdruck: "neu", hatDaten: true, jetzt: am("2026-12-12T09:00"), abstand: "monat" }), true);
+  const g = l("2031-05-01T18:00"), a = z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: g, letzteGelungen: g, jetzt: am("2026-12-12T09:00"), stand: { geaendert: false, neu: 0 } }); assert.equal(a.stufe, "hinweis"); assert.match(a.satz, /Datum in der Zukunft \(01\.05\.2031\)/); gruen("Uhr zurückgestellt oder Datum in der Zukunft: hält nichts auf, und die Karte sagt es statt „sicher“");
+}
+{
+  for (const a of ["tag", "drei", "woche", "monat"]) { assert.equal(f(a, "2026-12-10T18:00", "2026-12-10T19:00", { neu: 19 }), false); assert.equal(f(a, "2026-12-10T18:00", "2026-12-10T19:00", { neu: 20 }), true, `${a}: viele neue Unterlagen`); assert.equal(f(a, "2026-12-01T18:00", "2026-12-10T19:00", { neu: 50, letzte: l("2026-12-10T18:30", { ok: false }) }), false, "nach einem Fehlschlag nicht in Schleife"); }
+  for (const x of [{ neu: 20 }, { neu: 500 }, { letzte: l("2026-12-10T18:00", { ok: false }), pause: 0 }, { letzte: null, letzteGelungen: null }]) assert.equal(f("hand", "2026-01-01T18:00", "2026-12-20T18:00", x), false, "nur von Hand: nie"); assert.equal(z.gleichSichern("hand", 20), false); assert.equal(z.gleichSichern("monat", 20), true); gruen("20 neue Unterlagen: gleich, bei jedem Abstand – nur nicht bei „nur von Hand“");
+}
+{
+  assert.deepEqual(z.ABSTAENDE.map((a) => z.rotNachTagen(a.wert)), [7, 7, 14, 45, null]); for (const a of z.ABSTAENDE) if (a.tage) assert.ok(a.rot >= a.tage * 1.5, `${a.wert}: rot erst deutlich nach dem Abstand`);
+  const J = am("2026-12-29T21:00"), vor = (t) => ({ ...l("2026-12-29T21:00"), zeit: new Date(J - t * 864e5).toISOString() }), a = (abstand, t, x = {}) => z.sicherungsAmpel({ eingerichtet: true, name: "SSD", letzte: vor(t), letzteGelungen: vor(t), jetzt: J, abstand, stand: { geaendert: true, neu: 3 }, ...x }), weg = { ...vor(0), ok: false, nichtErreichbar: true };
+  for (const [w, r] of [["tag", 7], ["drei", 7], ["woche", 14], ["monat", 45]]) { assert.equal(a(w, r - 1).stufe, "hinweis", `${w} nach ${r - 1} Tagen`); assert.equal(a(w, r).stufe, "rot", `${w} nach ${r} Tagen`); assert.match(a(w, r).satz, new RegExp(`^Seit ${r} Tagen nicht gesichert`)); assert.equal(a(w, r + 1, { letzte: weg }).stufe, "rot"); assert.equal(a(w, r - 1, { letzte: weg }).stufe, "hinweis"); assert.equal(a(w, r, { unterbrochen: true }).stufe, "rot"); }
+  for (const t of [1, 29, 30, 400]) for (const x of [{}, { letzte: weg }, { letzte: null, letzteGelungen: null, angelegt: vor(t).zeit }, { letzte: null, letzteGelungen: null }, { unterbrochen: true }, { pausiert: true }]) { const r = a("hand", t, x); assert.equal(r.stufe, "hinweis", `hand nach ${t} Tagen ${JSON.stringify(x)}`); assert.doesNotMatch(r.satz, /von selbst|beim nächsten Einstecken|nachholen/); }
+  assert.doesNotMatch(a("hand", 29).satz, /nicht gesichert/); assert.match(a("hand", 30).satz, /^Seit 30 Tagen nicht gesichert\. 3 Unterlagen/); assert.match(a("hand", 40, { letzte: null, letzteGelungen: null, angelegt: vor(40).zeit }).satz, /seit 40 Tagen keine Sicherung dort/); assert.equal(a("hand", 90, { stand: { geaendert: false, neu: 0 } }).stufe, "gut", "nichts geändert: nichts zu mahnen");
+  for (const w of ["monat", "hand"]) { assert.equal(a(w, 1, { letzte: { ...weg, nichtErreichbar: undefined, grund: "kam nicht unverändert an" } }).stufe, "rot", "ein echter Fehler bleibt rot"); assert.equal(a(w, 1, { letzteGelungen: { ...vor(1), fehlen: 1, fehlenNamen: ["A"] } }).stufe, "rot"); } gruen("Rot passt zum Abstand; „nur von Hand“ wird vom Alter nie rot, erinnert nach 30 Tagen ruhig; echte Fehler bleiben rot");
+}
+{
+  const J = am("2026-12-29T21:00"), vor = (t) => new Date(J - t * 864e5).toISOString(); assert.equal(E.backupNoetig(vor(31), vor(1), J), true); assert.equal(E.backupNoetig(vor(31), vor(1), J, 45), false, "einmal im Monat: die Pille mahnt nicht vor der Karte"); assert.equal(E.backupNoetig(vor(46), vor(1), J, 45), true);
+  const e = { tresor: "offen", backupMoeglich: true, backupNoetig: true, backupVonHand: true, sprache: true, ki: true, auto: true, geraete: true, weg: {} }, p = (x, id = "backup") => E.schritte({ ...e, ...x }).find((s) => s.id === id); assert.equal(p({}).stand, "grau"); assert.equal(p({}).wort, "Backup machen"); assert.equal(E.zeigen(E.schritte(e), true, false).pillen[0]?.id, "backup", "bleibt auch nach „Alles bereit“ stehen"); assert.equal(p({ backupNoetig: false }).stand, "gruen"); assert.equal(E.zeigen(E.schritte({ ...e, backupNoetig: false }), true, false).pillen.length, 0); assert.equal(p({ backupFehler: true }).stand, "rot"); assert.equal(p({ backupVonHand: false }).stand, "rot"); assert.equal(p({}, "auto").stand, "grau"); gruen("Startseite: bei „nur von Hand“ eine ruhige Pille „Backup machen“, kein Rot");
+}
+console.log(`\nAbstand des Auto-Backups: ${n} Gruppen grün.`);

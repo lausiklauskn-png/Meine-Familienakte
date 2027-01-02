@@ -39,10 +39,10 @@ const l = (zeit, f = fp, ok = true) => ({ zeit, ordner: "x", ok, fingerabdruck: 
 assert.equal(z.jetztFaellig({ letzte: null, letzteGelungen: null, fingerabdruck: fp, hatDaten: true, jetzt }), true);
 assert.equal(z.jetztFaellig({ letzte: null, letzteGelungen: null, fingerabdruck: fp, hatDaten: false, jetzt }), false);
 assert.equal(z.jetztFaellig({ letzte: l("2026-11-10T00:00:00Z"), letzteGelungen: l("2026-11-10T00:00:00Z"), fingerabdruck: fp, hatDaten: true, jetzt }), false, "nichts geändert");
-assert.equal(z.jetztFaellig({ letzte: l("2026-11-10T00:00:00Z", "alt"), letzteGelungen: l("2026-11-10T00:00:00Z", "alt"), fingerabdruck: fp, hatDaten: true, jetzt }), true, "geändert, über einen Tag her");
-assert.equal(z.jetztFaellig({ letzte: l("2026-11-12T08:00:00Z", "alt"), letzteGelungen: l("2026-11-12T08:00:00Z", "alt"), fingerabdruck: fp, hatDaten: true, jetzt }), false, "geändert, aber heute schon gesichert");
+assert.equal(z.jetztFaellig({ letzte: l("2026-11-10T00:00:00Z", "alt"), letzteGelungen: l("2026-11-10T00:00:00Z", "alt"), fingerabdruck: fp, hatDaten: true, jetzt, abstand: "tag" }), true, "geändert, über einen Tag her");
+assert.equal(z.jetztFaellig({ letzte: l("2026-11-12T08:00:00Z", "alt"), letzteGelungen: l("2026-11-12T08:00:00Z", "alt"), fingerabdruck: fp, hatDaten: true, jetzt, abstand: "tag" }), false, "geändert, aber heute schon gesichert");
 assert.equal(z.jetztFaellig({ letzte: l("2026-11-12T08:00:00Z", fp, false), letzteGelungen: null, fingerabdruck: fp, hatDaten: true, jetzt }), false, "Fehlschlag heute: erst morgen wieder von selbst");
-gruen("Von selbst nur bei Änderung, höchstens einmal am Tag; nach einem Fehler nicht in Schleife");
+gruen("Von selbst nur bei Änderung, bei „jeden Tag“ höchstens einmal am Tag; nach einem Fehler nicht in Schleife");
 
 const java = readFileSync(new URL("../android/app/src/main/java/de/familyprojekt/familienakte/FamilienakteOrdnerPlugin.java", import.meta.url), "utf8");
 const win = readFileSync(new URL("../windows/java/de/familyprojekt/familienakte/FamilyFolders.java", import.meta.url), "utf8");
@@ -193,7 +193,7 @@ gruen("Zustand in einer Zeile");
 }
 {
   // 29.12.2026: unter Last begann das Auto-Backup alle paar Minuten von vorn und schrieb jedes Mal die volle Kopie auf das Gerät.
-  const J = Date.parse("2026-12-29T21:00:00Z"), vorhin = { zeit: "2026-12-29T20:40:00Z", ordner: "", ok: false, fingerabdruck: "a|600|1", nichtErreichbar: true }, faellig = (letzte) => z.jetztFaellig({ letzte, letzteGelungen: null, fingerabdruck: "b|600|1", hatDaten: true, jetzt: J, abstand: z.abstandNach(letzte, true) });
+  const J = Date.parse("2026-12-29T21:00:00Z"), vorhin = { zeit: "2026-12-29T20:40:00Z", ordner: "", ok: false, fingerabdruck: "a|600|1", nichtErreichbar: true }, faellig = (letzte) => z.jetztFaellig({ letzte, letzteGelungen: null, fingerabdruck: "b|600|1", hatDaten: true, jetzt: J, pause: z.abstandNach(letzte, true) });
   assert.equal(faellig(vorhin), true, "nur nicht eingesteckt gewesen: sofort nachholen"); assert.equal(faellig({ ...vorhin, ausgefallen: true }), false, "mitten im Schreiben weg: nicht gleich wieder von vorn"); assert.equal(faellig({ ...vorhin, ausgefallen: true, zeit: "2026-12-29T19:59:00Z" }), true, "nach einer Stunde schon"); assert.equal(z.abstandNach(vorhin, false), undefined);
   const k = { zeit: "x", ordner: "K", ok: true, fingerabdruck: "a|600|1" }; assert.ok(z.kopieAktuell(k, "a|600|1") && !z.kopieAktuell(k, "b|600|1") && !z.kopieAktuell({ ...k, ok: false }, "a|600|1") && !z.kopieAktuell({ ...k, fehlen: 1 }, "a|600|1") && !z.kopieAktuell(undefined, "a|600|1"));
   gruen("Kein Kreislauf: nach einem Ausfall mitten im Schreiben erst nach einer Stunde wieder; unveränderte Kopie auf dem Gerät gilt weiter");

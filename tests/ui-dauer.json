@@ -1,5 +1,6 @@
 {
   "abgleich-volltext-123.test.mjs": 59,
+  "erkennung-nachpruefen-169.test.mjs": 45,
   "akte-annahme.test.mjs": 7,
   "akte-einordnen-131.test.mjs": 25,
   "akte-robust.test.mjs": 37,
@@ -261,6 +262,7 @@
   "suche-zeilen.test.mjs": 16,
   "suche.test.mjs": 22,
   "teilen-original.test.mjs": 17,
+  "taskleiste-169.test.mjs": 25,
   "tempo-600-143.test.mjs": 90,
   "testaufzeichnung-144.test.mjs": 59,
   "text-nutzen-124.test.mjs": 12,

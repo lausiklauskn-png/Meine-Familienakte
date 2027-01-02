@@ -3,7 +3,7 @@
 // fehlt) und als ein PDF · Frist/Aufgabe gleich am Vorgang · Erledigt mit Rückgängig · Ausfüllen-Wahl nur PDFs · Zusammen ansehen · Zusammenführen
 // mit Rückfrage und Papierkorb (Zurückholen). Je Punkt eine Gegenprobe.
 import { readFile } from "node:fs/promises";
-import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors, menuEintrag } from "./_harness.mjs";
+import { startApp, launchBrowser, DESKTOP, ready, step, soll, summary, collectErrors, menuEintrag, vorgangLeiste } from "./_harness.mjs";
 
 const zipNamen = (buf) => { const n = []; for (let i = 0; i + 30 < buf.length; i++) if (buf.readUInt32LE(i) === 0x02014b50) { const l = buf.readUInt16LE(i + 28); n.push(buf.subarray(i + 46, i + 46 + l).toString("utf8")); } return n; };
 const app = await startApp(); const browser = await launchBrowser();
@@ -98,13 +98,13 @@ try {
     const haken = page.locator("[data-vorgang-haken]");
     await haken.nth(0).check(); const eins = await page.locator("[data-vorgang-auswahl]").count();
     await haken.nth(1).check();
-    await page.locator("[data-vorgang-zusammen-ansehen]").click(); await page.locator("[data-vorgaenge-zusammen]").waitFor();
+    await vorgangLeiste(page, "data-vorgang-zusammen-ansehen"); await page.locator("[data-vorgaenge-zusammen]").waitFor();
     const legende = await page.locator("[data-vorgaenge-zusammen-link]").allInnerTexts();
     const zeichen = await page.locator("[data-vorgaenge-zusammen-eintrag] .vg-zeichen").allInnerTexts();
     return soll(eins === 0 && faelle >= 2 && legende.length === 2 && /^A/.test(legende[0]) && /^B/.test(legende[1]) && zeichen.includes("A") && zeichen.includes("B"), { eins, legende, zeichen: [...new Set(zeichen)] });
   });
   await step("Zusammenführen mit Rückfrage: Abbrechen ändert nichts (Gegenprobe); Ja → ein Vorgang weniger, alter im Papierkorb; Wiederherstellen holt ihn zurück", async () => {
-    await page.locator("[data-vorgang-zusammenfuehren]").click(); await page.locator("[data-vorgang-ziel]").waitFor();
+    await vorgangLeiste(page, "data-vorgang-zusammenfuehren"); await page.locator("[data-vorgang-ziel]").waitFor();
     await page.locator("[data-vorgang-zusammenfuehren-los]").click();
     await page.locator(".page-dialog").waitFor(); await page.locator(".page-dialog button", { hasText: "Abbrechen" }).click();
     const nachAbbruch = await page.locator("[data-vorgang-zeile]").count();

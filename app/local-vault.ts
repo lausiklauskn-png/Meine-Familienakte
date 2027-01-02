@@ -2,7 +2,7 @@ import { gleichePerson } from "../lib/ich-abgleich.ts";
 import { UNGEWISS } from "../lib/ui-activity.ts";
 import { personAmTermin, terminZurueck, alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
 import { luft, mitArbeit } from "../lib/arbeit.ts";
-import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
+import { erledigtGewinnt, erledigtTreffer, geleert, leeren, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
 import { FASSUNG_VERKNUEPFT, NUR_TEXT, nurUeberText, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, ueberschrieben, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
@@ -26,7 +26,7 @@ import { DEMO_PRAEFIX, eigeneDatenDa, wasAendertSich, type DemoQuelle } from "..
 import { erinnerungenUmziehen } from "../lib/erinnerung-umzug.ts";
 import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf, type Tresor } from "../lib/sicherung-krypto.ts";
 import { endeFehlt, fremdStand, lokaleFelder, quelleAus, zeitStand, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
-import { UEBERNOMMEN, geholterTermin, kalenderAnbieterNamen, wahlStand } from "../lib/kalender.ts";
+import { UEBERNOMMEN, geholterTermin, istTermin, kalenderAnbieterNamen, wahlStand } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { mitVermerk } from "../lib/kalender-geraet.ts";
 import { nummernKlaeren, offeneNummern, type ImKalender } from "../lib/kalender-nummern.ts";
@@ -45,6 +45,7 @@ import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
 import { artBerichtigungen } from "../lib/art-berichtigen.ts";
+import { ERKENNUNG_AKTION, ERKENNUNG_WORT, ERKENNUNG_ZURUECK, VON_HAND_VERKNUEPFT, handJeUnterlage, letzterLauf, type ErkennungVorschlag, type PruefUnterlage as ErkennungUnterlage } from "../lib/erkennung-nachpruefen.ts";
 import { MARKE_DATEI, markeLesen } from "../lib/zweiter-ort.ts";
 import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
@@ -755,6 +756,7 @@ function normalizeIndex(value: unknown): VaultIndex {
 }
 export class VaultRegisterError extends Error {
   readonly code: "REGISTER_FEHLT" | "REGISTER_RETTUNG" | "REGISTER_CORRUPTED" | "REGISTER_WRITE_FAILED" | /** gespeichert oder nicht, es ließ sich nicht klären */ "REGISTER_UNGEWISS" | "REGISTER_PATH_TOO_LONG" | "REGISTER_CONFLICT";
+  /** woran es scheiterte (nur beim Schreiben) */ schritt?: string;
   constructor(code: VaultRegisterError["code"], message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "VaultRegisterError";
@@ -809,7 +811,7 @@ async function retryFileSystemOperation<T>(operation: () => Promise<T>, maxAttem
 
 async function registerWriteOperation<T>(step: RegisterWriteStep, operation: () => Promise<T>) {
   try { return await retryFileSystemOperation(operation); }
-  catch (error) { throw new VaultRegisterError("REGISTER_WRITE_FAILED", registerWriteFailureMessage(step, fileSystemErrorName(error), fileSystemErrorDetail(error)), { cause: error }); }
+  catch (error) { throw Object.assign(new VaultRegisterError("REGISTER_WRITE_FAILED", registerWriteFailureMessage(step, fileSystemErrorName(error), fileSystemErrorDetail(error)), { cause: error }), { schritt: step }); }
 }
 
 type AutomatedStorageTraceInput = {
@@ -1289,17 +1291,38 @@ async function registerText(index: VaultIndex): Promise<string> {
 export const ungewiss = (e: unknown) => e instanceof VaultRegisterError && e.code === "REGISTER_UNGEWISS";
 /**
  * Scheitert der letzte Schritt (die Registerdatei ersetzen und prüfen), kann der neue Stand trotzdem schon dastehen. Wer das für „nicht gespeichert“ hielt, legte dieselbe Buchung noch einmal an oder löschte die Datei eines schon
- * eingetragenen Briefs (Funde HS-WPP 2 und HS-GELD, 02.01.2027). Darum hier, noch unter der Schreibsperre, nachsehen: steht genau unser Text da, ist gespeichert; steht etwas anderes da, war es nichts (der Fehler gilt); lässt sich die
- * Datei einige Sekunden nicht lesen, ist es ungewiss. ⛔ Dann wird nichts wiederholt und keine Datei gelöscht.
+ * eingetragenen Briefs (Funde HS-WPP 2 und HS-GELD, 02.01.2027). Darum hier, noch unter der Schreibsperre, nachsehen: steht genau unser Text da, ist gespeichert. Steht ein anderer da und ging schon das Schreiben nicht durch, war es nichts
+ * (der Fehler gilt). Ging das Schreiben durch und nur das Prüfen nicht, zeigt der Speicher vielleicht noch den Stand davor (2.28.169: dann galt der erste Brief einer leeren Akte als „nicht gespeichert“ und seine Datei ging weg);
+ * bleibt es so oder lässt sich die Datei nicht lesen, ist es ungewiss. ⛔ Dann wird nichts wiederholt und keine Datei gelöscht.
  */
 async function dochGespeichert(resolveDirectory: () => Promise<FileSystemDirectoryHandle>, contents: string, fehler: unknown): Promise<void> {
   if ((globalThis as { __nachlesenAlt?: boolean }).__nachlesenAlt /* nur Gegenprobe */) throw fehler;
+  const geschrieben = (fehler as { schritt?: string } | null)?.schritt === "neue Registerdatei prüfen" && !(globalThis as { __altstandAlt?: boolean }).__altstandAlt /* nur Gegenprobe */; let anders = 0;
   for (const warten of [0, 300, 600, 1200, 1800]) {
     if (warten) await new Promise((r) => setTimeout(r, warten));
     const da = await (async () => (await (await (await resolveDirectory()).getFileHandle("Familienakte_Register.json")).getFile()).text())().catch(() => null);
-    if (da === contents) return; if (da) throw fehler;
+    if (da === contents) return; if (da && !geschrieben && ++anders > 1) throw fehler;
   }
   throw new VaultRegisterError("REGISTER_UNGEWISS", UNGEWISS, { cause: fehler });
+}
+/** Erkennt das eigene Schreiben am jüngsten Eintrag des Protokolls (zufällige Kennung, von eben). Die Nummer eines Datensatzes genügt nicht: zwei Fenster vergeben dieselbe. */
+const protokolliert = (index: VaultIndex) => { const id = index.auditLog[0]?.id; return (x: VaultIndex) => !!id && x.auditLog.some((a) => a.id === id); };
+/**
+ * Schreiben, und wenn es ungewiss blieb, mit mehr Geduld nachsehen (noch rund zwölf Sekunden), für alles, was mehr tut als ein einzelner Eintrag: Brief ablegen, Papierkorb hin und zurück, Person anlegen (2.28.169, vorher nur der Brief).
+ * `steht` erkennt das Eigene im gelesenen Stand. Gefunden: alles gut. „Nicht gespeichert“ gilt nur, wenn inzwischen nachweislich jemand weitergeschrieben hat (Stand so weit wie der eigene oder weiter), dreimal hintereinander gelesen,
+ * nichts anderes fehlt und das Eigene nicht dabei ist. ⛔ Ein älterer Stand beweist nichts: vielleicht zeigt der Speicher nur noch den von vorhin. Dann bleibt es ungewiss, und niemand löscht eine Datei.
+ */
+async function schreibenUndNachsehen(handle: FileSystemDirectoryHandle, index: VaultIndex, steht: (x: VaultIndex) => boolean): Promise<void> {
+  try { await writeIndex(handle, index); return; } catch (error) {
+    if (!ungewiss(error) || (globalThis as { __nachsehenAlt?: boolean }).__nachsehenAlt /* nur Gegenprobe */) throw error;
+    const altRegel = (globalThis as { __kurzeListeAlt?: boolean }).__kurzeListeAlt /* nur Gegenprobe */, neu = index.revision ?? 0; let ohne = 0;
+    for (const ende = Date.now() + 12000; Date.now() < ende;) {
+      await new Promise((r) => setTimeout(r, 1500)); const x = await readIndex(handle).catch(() => null); if (!x) { ohne = 0; continue; }
+      if (steht(x)) return; const dort = new Set([...x.documents, ...x.records].map((d) => d.id)), ganz = [...index.documents, ...index.records].filter((d) => !dort.has(d.id)).length <= 1; /* höchstens das Eigene fehlt; sonst ist das Verzeichnis gerade unvollständig, etwa während „Sicherung einlesen“ */
+      ohne = ganz && (x.revision ?? 0) >= neu ? ohne + 1 : 0; if (altRegel || ohne > 2) throw (error as Error).cause || error;
+    }
+    throw error;
+  }
 }
 async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Promise<FileSystemDirectoryHandle>, index: VaultIndex, options?: RegisterWriteOptions) {
   const vorhanden = await registerDateiLesen(await resolveDirectory(), async (file) => { const text = await file.text(); return { text, stand: text ? await registerStand(file, text) : null }; }, (x) => !!x.text);
@@ -3709,7 +3732,7 @@ export async function sammelInPapierkorb(handle: FileSystemDirectoryHandle, art:
   });
 }
 
-export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; /** 2.28.142: gleicher Name und gleiche Größe erlaubt (Organizer: schon als anderer Inhalt erkannt); gleicher Inhalt bleibt eine Dublette */ andereDatei?: boolean; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; /** 2.28.136: Prüfsumme des ursprünglichen Briefs, wenn eine bereinigte Kopie kommt */ bereinigtVon?: string; organizerHerkunft?: OrganizerHerkunft | null; /** 2.28.143: Absender, Personen, Vorgang – im selben Register-Schreiben wie das Dokument */ verknuepfung?: Verknuepfung }) {
+export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file: File, data: { category: string; documentDate: string | null; notes: string | null; migration?: boolean; ohneProTresor?: boolean; allowDuplicate?: boolean; assignmentLinks?: Array<{ toType: FamilyRecordType; toId: string; relationType: string }>; /** 2.28.169: Datum im Prüf-Fenster von Hand gesetzt – wird nie als falsch vorgeschlagen */ datumVonHand?: boolean; scanPageCount?: number; scanOriginals?: File[]; proUebergabe?: ProUebergabe; proBezug?: string; /** 2.28.142: gleicher Name und gleiche Größe erlaubt (Organizer: schon als anderer Inhalt erkannt); gleicher Inhalt bleibt eine Dublette */ andereDatei?: boolean; titel?: string | null; textAuszug?: string | null; steuer?: SteuerMerkmal | null; volltext?: { text: string; quelle: VolltextQuelle } | null; betraege?: Betrag[] | null; /** 2.28.136: Prüfsumme des ursprünglichen Briefs, wenn eine bereinigte Kopie kommt */ bereinigtVon?: string; organizerHerkunft?: OrganizerHerkunft | null; /** 2.28.143: Absender, Personen, Vorgang – im selben Register-Schreiben wie das Dokument */ verknuepfung?: Verknuepfung }) {
   if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
   let index = await readIndex(handle);
   // P4: Grenze aus der Geräteprüfung; der gemeinsame Pro-Tresor bleibt bei höchstens 20 MB.
@@ -3786,6 +3809,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
     index.relations.push({ id: crypto.randomUUID(), fromType: "document", fromId: item.id, toType: link.toType, toId: link.toId, relationType: link.relationType, createdAt: addedAt, source: "Bestätigter Dokumenteneingang", notes: null });
   }
   if (data.verknuepfung) verknuepfungEintragen(index, item.id, data.verknuepfung, addedAt);
+  if (data.datumVonHand) index.auditLog.unshift({ id: crypto.randomUUID(), at: addedAt, action: "Datum geändert", recordId: item.id, details: `Datum „${data.documentDate || "–"}“ beim Ablegen von Hand gesetzt.` });
   index.auditLog.unshift({ id: crypto.randomUUID(), at: addedAt, action: "Dokument erfasst", recordId: item.id, details: `${item.originalName} wurde nach Benutzerbestätigung registriert; ${data.assignmentLinks?.length || 0} vorhandene Zuordnung${data.assignmentLinks?.length === 1 ? "" : "en"} verknüpft.${data.scanPageCount ? ` PDF aus ${data.scanPageCount} Scan-Seite${data.scanPageCount === 1 ? "" : "n"}; ${scanOriginals.length ? "Originalaufnahmen als Anlagen behalten" : "keine zusätzlichen Scan-Fotos gespeichert"}.` : ""}` }); };
   // A5: Schlägt das Registerschreiben fehl, bleibt keine Dateileiche zurück.
   const rueckgaengig = async () => {
@@ -3801,11 +3825,10 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   //  Vorher kam „Das Register wurde zwischenzeitlich … geändert“, und man musste noch einmal speichern. Schalter `__registerErneutAlt` = alter Stand.
   try {
     let erneut = false;
-    await kurzErneut(async () => { if (erneut) { index = await readIndex(handle); if (!data.allowDuplicate) doppelt(index); } erneut = true; eintragen(); await writeIndex(handle, index); });
+    await kurzErneut(async () => { if (erneut) { index = await readIndex(handle); if (!data.allowDuplicate) doppelt(index); } erneut = true; eintragen(); await schreibenUndNachsehen(handle, index, (x) => x.documents.some((d) => d.id === item.id)); });
   } catch (error) {
-    // Ungewiss: mit mehr Geduld nachsehen (noch rund zwölf Sekunden). Steht der Brief drin, ist alles gut, und der Aufrufer trägt Fristen und Verknüpfungen wie sonst ein; steht er nicht drin, war es ein gewöhnlicher Fehlschlag.
-    let da: boolean | null = null; if (ungewiss(error)) for (const ende = Date.now() + 12000; da === null && Date.now() < ende;) { await new Promise((r) => setTimeout(r, 1500)); da = await readIndex(handle).then((x) => { const dort = new Set(x.documents.map((d) => d.id)); return dort.has(item.id) ? true : (globalThis as { __kurzeListeAlt?: boolean }).__kurzeListeAlt /* nur Gegenprobe */ || index.documents.every((d) => d.id === item.id || dort.has(d.id)) ? false : null; /* fehlt dort auch anderes, ist das Verzeichnis gerade unvollständig (etwa während „Sicherung einlesen“): dann nichts löschen */ }, () => null); }
-    if (da) return item; if (!ungewiss(error) || da === false) await rueckgaengig(); throw da === false ? (error as Error).cause || error : error;
+    // Ließ es sich nicht klären, bleibt die Datei liegen: lieber eine zu viel als ein Brief ohne Datei
+    if (!ungewiss(error)) await rueckgaengig(); throw error;
   }
   return item;
 }
@@ -3867,7 +3890,7 @@ export async function dokumenteAussortieren(handle: FileSystemDirectoryHandle, i
     index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Aus der Akte genommen", recordId: document.id, details: document.aussortiert.verschoben ? "Archiviert; Datei liegt im Ordner „Aussortiert“. Zurückholen ist möglich." : "Archiviert; die Datei blieb an ihrem Platz. Zurückholen ist möglich." });
   }
   const basis = await root(handle);
-  try { await writeIndex(handle, index); } catch (error) {
+  try { const weg = new Set(index.documents.filter((d) => d.aussortiert?.am === am).map((d) => d.id)); await schreibenUndNachsehen(handle, index, (x) => x.documents.filter((d) => weg.has(d.id) && d.aussortiert?.am === am).length === weg.size); } catch (error) {
     if (!ungewiss(error)) for (const pfad of neuAngelegt) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* bleibt liegen */ } }
     throw error;
   }
@@ -3931,7 +3954,7 @@ export async function dokumenteZurueckholen(handle: FileSystemDirectoryHandle, i
     index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "In die Akte zurückgeholt", recordId: document.id, details: "Das Dokument steht wieder in Bibliothek, Suche und Cockpit." });
   }
   const basis = await root(handle);
-  try { await writeIndex(handle, index); } catch (error) {
+  try { const da = new Set(index.documents.filter((d) => ids.includes(d.id) && !d.aussortiert && d.updatedAt === am).map((d) => d.id)); await schreibenUndNachsehen(handle, index, (x) => x.documents.filter((d) => da.has(d.id) && !d.aussortiert && d.updatedAt === am).length === da.size); } catch (error) {
     if (!ungewiss(error)) for (const pfad of neuAngelegt) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* bleibt liegen */ } }
     throw error;
   }
@@ -4013,6 +4036,92 @@ export async function dokumenteArtBerichtigen(handle: FileSystemDirectoryHandle)
     for (const x of liste) { const d = index.documents.find((y) => y.id === x.id)!, zeilen = [`Art „${artAusNotiz(d.notes)}“ → „${x.art}“`]; d.notes = notizMitFeld(d.notes, "art", x.art); if (x.bereich) { zeilen.push(`Bereich „${d.category}“ → „${x.bereich}“`); d.notes = notizMitFeld(d.notes, "bereich", x.bereich); d.category = x.bereich; } if (x.titel) { zeilen.push(`Titel „${d.titel}“ → „${x.titel}“`); d.titel = x.titel; } d.updatedAt = am;
       index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Art berichtigt", recordId: d.id, details: `${zeilen.join(" · ")} (${x.grund}).`.slice(0, 900) }); }
     await writeIndex(handle, index); return liste.length;
+  });
+}
+/** 2.28.169 „Erkennung nachprüfen“: alles, was die Prüfung je Unterlage braucht (lib/erkennung-nachpruefen.ts) – Protokoll und Verknüpfungen einmal gelesen, nicht je Unterlage */
+export function erkennungQuelle(daten: Pick<VaultIndex, "auditLog" | "relations" | "records">): (d: LocalDocument) => ErkennungUnterlage {
+  const hand = handJeUnterlage(daten.auditLog), eintraege = new Map(daten.records.map((r) => [r.id, r])), faelle = new Map<string, NonNullable<ErkennungUnterlage["vorgaenge"]>>(), person = new Map<string, string>();
+  for (const r of daten.relations) for (const [doc, typ, ziel] of [[r.fromType === "document" ? r.fromId : "", r.toType, r.toId], [r.toType === "document" ? r.toId : "", r.fromType, r.fromId]] as const) {
+    if (!doc) continue; const e = eintraege.get(ziel); if (!e) continue;
+    if (typ === "case") faelle.set(doc, [...(faelle.get(doc) || []), { name: String((e.data as { title?: string }).title || ""), ids: [r.id], hand: VON_HAND_VERKNUEPFT.test(r.source || "") }]);
+    else if (typ === "person" && istPersonBezug(r, doc)) person.set(doc, cockpitRecordLabel(e));
+  }
+  return (d) => ({ id: d.id, titel: d.titel || null, notes: d.notes, bereich: dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]), documentDate: d.documentDate || null, text: d.textAuszug || "", person: person.get(d.id) || null, vorgaenge: faelle.get(d.id),
+    hand: { ...hand.get(d.id), ...(/(?:^| · )Von dir an der Zeile gesetzt(?: · |$)/.test(d.notes || "") ? { bereich: true } : {}) } });
+}
+type ErkennungStand = { titel: string | null; notes: string | null; category: string; datum: string | null };
+export type ErkennungRueck = { id: string; vor: ErkennungStand; nach: ErkennungStand; bezuege: FamilyRelation[]; protokoll: string };
+/** „Übernehmen“: nur Angehaktes, je Angabe nur, wo noch der geprüfte Wert steht und niemand von Hand eingegriffen hat. Alles in EINEM Schreiben, nur das Verzeichnis: keine Datei wird verschoben oder umbenannt. */
+export async function erkennungUebernehmen(handle: FileSystemDirectoryHandle, wahl: readonly ErkennungVorschlag[]): Promise<{ n: number; rueck: ErkennungRueck[] }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), quelle = erkennungQuelle(index), docs = new Map(index.documents.map((d) => [d.id, d])), rueck: ErkennungRueck[] = [], weg = new Set<string>(), neu: VaultIndex["auditLog"] = [];
+    const stand = (d: LocalDocument): ErkennungStand => ({ titel: d.titel || null, notes: d.notes, category: d.category, datum: d.documentDate || null });
+    for (const v of wahl) {
+      const d = docs.get(v.id); if (!d || d.aussortiert) continue; const u = quelle(d), vor = stand(d), zeilen: string[] = [], bezuege: FamilyRelation[] = [];
+      for (const a of v.aenderungen) {
+        if (u.hand[a.feld]) continue;
+        if (a.feld === "datum") { if ((vor.datum?.slice(0, 10) || null) !== a.alt || !a.neu) continue; d.documentDate = a.neu; }
+        else if (a.feld === "titel") { if (vor.titel !== a.alt || !a.neu) continue; d.titel = a.neu.slice(0, 200); }
+        else if (a.feld === "art") { if (artAusNotiz(vor.notes) !== a.alt || !a.neu) continue; d.notes = notizMitFeld(d.notes, "art", a.neu); }
+        else if (a.feld === "bereich") { if (u.bereich !== a.alt || !a.neu) continue; d.notes = notizMitFeld(d.notes, "bereich", a.neu); d.category = a.neu; }
+        else { const r = index.relations.filter((x) => a.ids?.includes(x.id) && !weg.has(x.id)), notiz = notizWert(d.notes, "Vorgang") === a.alt; if (!r.length && !notiz) continue; for (const x of r) { weg.add(x.id); bezuege.push({ ...x }); } if (notiz) d.notes = notizSetzen(d.notes, "Vorgang", null); }
+        zeilen.push(`${ERKENNUNG_WORT[a.feld]} „${a.alt ?? "–"}“ → „${a.neu ?? "–"}“`);
+      }
+      if (!zeilen.length) continue;
+      const protokoll = crypto.randomUUID(); d.updatedAt = am; neu.push({ id: protokoll, at: am, action: ERKENNUNG_AKTION, recordId: d.id, details: `${zeilen.join(" · ")} (aus dem erkannten Text, bestätigt).`.slice(0, 900), ...(bezuege.length ? { ersetzt: bezuege.map((x) => x.id) } : {}) });
+      rueck.push({ id: d.id, vor, nach: stand(d), bezuege, protokoll });
+    }
+    if (weg.size) index.relations = index.relations.filter((r) => !weg.has(r.id));
+    if (rueck.length) { index.auditLog = [...neu.reverse(), ...index.auditLog]; await writeIndex(handle, index); }
+    if (rueck.length) ERKENNUNG_RUECK = rueck;
+    return { n: rueck.length, rueck };
+  });
+}
+/** Der genaue Stand vor dem letzten Lauf, solange die App offen ist – überlebt den Wechsel der Seite */
+let ERKENNUNG_RUECK: ErkennungRueck[] = [];
+/** nur Proben: wie nach einem Neustart */
+export const erkennungVergessen = () => { ERKENNUNG_RUECK = []; };
+/** „Rückgängig“ für den jüngsten Lauf, auch nach dem Verlassen der Seite oder einem Neustart: dann aus dem Protokoll. Was inzwischen geändert wurde, bleibt. */
+export async function erkennungLetztenLaufZurueck(handle: FileSystemDirectoryHandle): Promise<{ n: number; geaendert: number }> {
+  const lauf = letzterLauf((await readIndex(handle)).auditLog), genau = new Map(ERKENNUNG_RUECK.map((r) => [r.protokoll, r])); if (!lauf) return { n: 0, geaendert: 0 };
+  if (lauf.eintraege.every((e) => genau.has(e.protokoll))) return erkennungZurueck(handle, lauf.eintraege.map((e) => genau.get(e.protokoll)!));
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), schon = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])), bezuege = new Set(index.relations.map((r) => r.id)), neu: VaultIndex["auditLog"] = []; let n = 0, geaendert = 0;
+    for (const e of lauf.eintraege) {
+      const d = docs.get(e.id); if (!d || schon.has(e.protokoll)) continue; let anders = false, getan = false;
+      for (const a of e.aenderungen) {
+        const ist = a.feld === "titel" ? d.titel || null : a.feld === "datum" ? d.documentDate || null : a.feld === "art" ? artAusNotiz(d.notes) : a.feld === "bereich" ? dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]) : null;
+        if (a.feld !== "vorgang" && ist !== a.neu) { anders = true; continue; }
+        if (a.feld === "titel") { if (a.alt) d.titel = a.alt; } else if (a.feld === "datum") d.documentDate = a.alt; else if (a.feld === "art") { if (a.alt) d.notes = notizMitFeld(d.notes, "art", a.alt); } else if (a.feld === "bereich") { if (a.alt) { d.notes = notizMitFeld(d.notes, "bereich", a.alt); d.category = a.alt; } }
+        else { const fall = index.records.find((r) => r.recordType === "case" && String((r.data as { title?: string }).title || "") === a.alt), id = e.ersetzt.find((x) => !bezuege.has(x)); if (!fall || !id) { if (e.ersetzt.length) { anders = true; continue; } d.notes = notizSetzen(d.notes, "Vorgang", a.alt); } else { index.relations.push({ id, fromType: "document", fromId: d.id, toType: "case", toId: fall.id, relationType: "gehört zu", createdAt: am, source: "Datei-Organizer", notes: null }); bezuege.add(id); } }
+        getan = true;
+      }
+      if (anders) geaendert++; if (!getan) continue;
+      d.updatedAt = am; n++; neu.push({ id: crypto.randomUUID(), at: am, action: ERKENNUNG_ZURUECK, recordId: e.id, details: anders ? "Wie vorher, außer was inzwischen geändert wurde." : "Alles wie vorher.", zurueckIds: [e.protokoll] });
+    }
+    if (n) { index.auditLog = [...neu.reverse(), ...index.auditLog]; await writeIndex(handle, index); }
+    return { n, geaendert };
+  });
+}
+/** „Rückgängig“ für den ganzen Lauf: je Angabe nur, wo noch steht, was der Lauf gesetzt hat. `geaendert`: Unterlagen, an denen etwas bleibt, weil es inzwischen geändert wurde. */
+export async function erkennungZurueck(handle: FileSystemDirectoryHandle, rueck: readonly ErkennungRueck[]): Promise<{ n: number; geaendert: number }> {
+  return kurzErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), schon = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])), da = new Set(index.relations.map((r) => r.id)), eintraege = new Set(index.records.map((r) => r.id)), neu: VaultIndex["auditLog"] = []; let n = 0, geaendert = 0;
+    for (const r of rueck) {
+      const d = docs.get(r.id); if (!d || schon.has(r.protokoll)) continue; let anders = false, getan = false;
+      const feld = (ist: string | null, vor: string | null, nach: string | null, setzen: (w: string | null) => void) => { if (vor === nach) return; if (ist === nach) { setzen(vor); getan = true; } else anders = true; };
+      feld(d.titel || null, r.vor.titel, r.nach.titel, (w) => { if (w) d.titel = w; else delete d.titel; }); feld(d.documentDate || null, r.vor.datum, r.nach.datum, (w) => { d.documentDate = w; }); feld(d.category, r.vor.category, r.nach.category, (w) => { d.category = w!; });
+      if (d.notes === r.nach.notes) { if (r.vor.notes !== r.nach.notes) { d.notes = r.vor.notes; getan = true; } }
+      else for (const m of ["FaWoGa", "Art", "Dokumentart", "Vorgang"]) feld(notizWert(d.notes, m), notizWert(r.vor.notes, m), notizWert(r.nach.notes, m), (w) => { d.notes = notizSetzen(d.notes, m, w); });
+      for (const b of r.bezuege) if (!da.has(b.id) && [b.fromType === "document" ? null : b.fromId, b.toType === "document" ? null : b.toId].every((x) => !x || eintraege.has(x))) { index.relations.push({ ...b }); da.add(b.id); getan = true; }
+      if (anders) geaendert++; if (!getan) continue;
+      d.updatedAt = am; n++; neu.push({ id: crypto.randomUUID(), at: am, action: ERKENNUNG_ZURUECK, recordId: r.id, details: anders ? "Wie vorher, außer was inzwischen geändert wurde." : "Alles wie vorher.", zurueckIds: [r.protokoll] });
+    }
+    if (n) { index.auditLog = [...neu.reverse(), ...index.auditLog]; await writeIndex(handle, index); }
+    return { n, geaendert };
   });
 }
 export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
@@ -5773,7 +5882,7 @@ export async function createLocalFamilyRecord<T extends FamilyRecordType>(
   index.sequences = allocation.sequences;
   index.records.push(record as FamilyRecordUnion);
   index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Datensatz angelegt", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label} wurde nach Benutzerbestätigung angelegt.` });
-  await writeIndex(handle, index);
+  await schreibenUndNachsehen(handle, index, protokolliert(index));
   return record;
   });
 }
@@ -6285,7 +6394,7 @@ export async function saveLocalStammRecord(handle: FileSystemDirectoryHandle, in
       index.sequences = allocation.sequences;
       index.records.push(record as FamilyRecordUnion);
       index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Datensatz angelegt", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label} wurde nach ausdrücklichem Speichern angelegt.` });
-      await writeIndex(handle, index);
+      await schreibenUndNachsehen(handle, index, protokolliert(index));
       return record as FamilyRecordUnion;
     }
     const record = index.records.find((item) => item.id === input.id);
@@ -6294,7 +6403,7 @@ export async function saveLocalStammRecord(handle: FileSystemDirectoryHandle, in
     record.notes = notiz;
     record.updatedAt = now;
     index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Datensatz geändert", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label}: Name, Art oder Notiz nach ausdrücklichem Speichern geändert.` });
-    await writeIndex(handle, index);
+    await schreibenUndNachsehen(handle, index, protokolliert(index));
     return record;
   });
 }
@@ -7160,9 +7269,38 @@ export async function vorgangStatusSetzen(handle: FileSystemDirectoryHandle, id:
     return vorher;
   });
 }
+const VORGAENGE_ERLEDIGT = "Vorgänge erledigt: Stand geändert";
+/** 2.28.169: was „Rückgängig“ nach „Erledigt“ für mehrere braucht – der Stand jedes Vorgangs davor und das Protokoll, ab dem „inzwischen geändert“ zählt. */
+export type VorgaengeRueck = { protokoll: string; am: string; vorher: Record<string, string> };
+/** 2.28.169: mehrere Vorgänge in EINEM Schreiben erledigen. Unterlagen und Verknüpfungen bleiben unberührt; schon Erledigtes wird übergangen. */
+export async function vorgaengeErledigen(handle: FileSystemDirectoryHandle, ids: readonly string[]): Promise<{ n: number; rueck: VorgaengeRueck }> {
+  return beiKonfliktErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), am = new Date().toISOString(), gewaehlt = new Set(ids), vorher: Record<string, string> = {}, protokoll = crypto.randomUUID();
+    for (const r of index.records) if (gewaehlt.has(r.id) && r.recordType === "case" && !["erledigt", "archiviert"].includes(String(r.status))) { vorher[r.id] = r.status; r.status = "erledigt"; r.updatedAt = am; }
+    const n = Object.keys(vorher).length; if (!n) throw new Error("Davon ist nichts mehr offen – bitte neu ansehen.");
+    // alle Kennungen ungekürzt: daran erkennen „Rückgängig“ und der Vergleich mit einer älteren Sicherung (lib/aufgehoben.ts), was hier von Hand geändert wurde
+    index.auditLog.unshift({ id: protokoll, at: am, action: VORGAENGE_ERLEDIGT, recordId: null, details: `${n}: ${Object.keys(vorher).join(", ")}` });
+    await writeIndex(handle, index);
+    return { n, rueck: { protokoll, am, vorher } };
+  });
+}
+/** „Rückgängig“ dazu: jeder Vorgang bekommt genau seinen Stand von davor – außer jemand hat den Stand inzwischen selbst geändert. `updatedAt` ist von jetzt: mit dem
+ *  alten Zeitpunkt gewönne beim Abgleich ein anderes Gerät, auf dem er schon erledigt ist. Titel, Notizen und neue
+ *  Verknüpfungen bleiben, wie sie jetzt sind. `geaendert` = so viele blieben deshalb stehen. */
+export async function vorgaengeErledigtZurueck(handle: FileSystemDirectoryHandle, rueck: VorgaengeRueck): Promise<{ n: number; geaendert: number }> {
+  return beiKonfliktErneut(async () => {
+    if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
+    const index = await readIndex(handle), jetzt = new Date().toISOString(), zurueck: string[] = [], seither = new Set<string>(), alt = (globalThis as { __vgRueckAlt?: boolean }).__vgRueckAlt; /* nur Gegenprobe */
+    for (const e of index.auditLog) if (e.id !== rueck.protokoll && e.at >= rueck.am && /Stand geändert/.test(e.action)) for (const id of [e.recordId || "", ...(e.details || "").split(/[\s,:;]+/)]) seither.add(id);
+    for (const r of index.records) { const v = rueck.vorher[r.id]; if (!v || (!alt && (r.status !== "erledigt" || seither.has(r.id)))) continue; r.status = v as typeof r.status; r.updatedAt = jetzt; zurueck.push(r.id); }
+    if (zurueck.length) { index.auditLog.unshift({ id: crypto.randomUUID(), at: jetzt, action: "Vorgänge wieder offen: Stand geändert", recordId: null, details: `${zurueck.length}: ${zurueck.join(", ")}`, zurueckIds: [rueck.protokoll] }); await writeIndex(handle, index); }
+    return { n: zurueck.length, geaendert: Object.keys(rueck.vorher).length - zurueck.length };
+  });
+}
 
-/** Mehrere Vorgänge zu einem zusammenführen: Verknüpfungen der alten zeigen auf den bleibenden, die alten liegen im Papierkorb
- *  (archiviert, mit ihren alten Verknüpfungen – „Wiederherstellen“ holt sie zurück; die Verknüpfungen am bleibenden Vorgang bleiben). */
+/** Mehrere Vorgänge zu einem zusammenführen: Verknüpfungen der alten zeigen auf den bleibenden, die alten liegen archiviert im Papierkorb. Seit 2.28.169 merkt
+ *  sich der Eintrag auch die neuen Verknüpfungen am bleibenden: `papierkorbWiederherstellen(rueck)` stellt alles so zurück, wie es davor war. */
 export async function vorgaengeZusammenfuehren(handle: FileSystemDirectoryHandle, zielId: string, quellIds: string[]) {
   return beiKonfliktErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
@@ -7173,15 +7311,16 @@ export async function vorgaengeZusammenfuehren(handle: FileSystemDirectoryHandle
     const plan = zusammenfuehrenPlan(zielId, quellen.map((q) => q.id), index.relations);
     const now = new Date().toISOString();
     const weg = new Set(plan.alt.map((r) => r.id));
-    index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: "Vorgänge zusammengeführt" }))];
+    const neu = plan.neu.map((r) => ({ ...r, id: crypto.randomUUID(), createdAt: now, source: "Vorgänge zusammengeführt" })), rueck = crypto.randomUUID();
+    index.relations = [...index.relations.filter((r) => !weg.has(r.id)), ...neu];
     const statusVorher: Record<string, string> = {};
     for (const q of quellen) { statusVorher[q.id] = q.status; q.status = "archiviert"; q.updatedAt = now; (q.data as Record<string, unknown>).geloeschtAm = now; (q.data as Record<string, unknown>).zusammengefuehrtIn = zielId; }
     const titel = (r: FamilyRecordUnion) => String((r.data as { title?: string }).title || r.id);
-    papierkorbAblegen(index, { id: crypto.randomUUID(), art: "vorgang", titel: `${quellen.map(titel).join(", ")} → ${titel(ziel)}`, recordType: "case", geloeschtAm: now, recordIds: quellen.map((q) => q.id), statusVorher, records: [], relations: plan.alt, linkDecisions: [] });
+    papierkorbAblegen(index, { id: rueck, art: "vorgang", titel: `${quellen.map(titel).join(", ")} → ${titel(ziel)}`, recordType: "case", geloeschtAm: now, recordIds: quellen.map((q) => q.id), statusVorher, records: [], relations: plan.alt, linkDecisions: [], zusammen: { ziel: zielId, neu: neu.map((r) => r.id) } });
     ziel.updatedAt = now;
-    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Vorgänge zusammengeführt", recordId: zielId, details: `${quellen.map((q) => q.id).join(", ")} in ${zielId} zusammengeführt; ${plan.neu.length} Verknüpfungen übernommen. Die alten Vorgänge liegen im Papierkorb.` });
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Vorgänge zusammengeführt", recordId: zielId, details: `${quellen.map((q) => q.id).join(", ")} in ${zielId} zusammengeführt; ${plan.neu.length} Verknüpfungen übernommen. Alle Dokumente bleiben erhalten; die alten Vorgänge lassen sich zurückholen.` });
     await writeIndex(handle, index);
-    return { ziel: titel(ziel), anzahl: quellen.length, verknuepfungen: plan.neu.length };
+    return { ziel: titel(ziel), anzahl: quellen.length, verknuepfungen: plan.neu.length, rueck };
   });
 }
 
@@ -7248,6 +7387,8 @@ export type PapierkorbEintrag = {
   recordIds: string[]; statusVorher: Record<string, string>; records: FamilyRecordUnion[]; relations: FamilyRelation[]; linkDecisions: ContextLinkDecision[]; medienId?: string;
   /** 2.28.144: Angaben der bleibenden Person vor dem Zusammenlegen; Zurückholen setzt sie wieder ein und löst die übernommenen Verknüpfungen */
   vorher?: { id: string; data: Record<string, unknown>; verknuepfungen: string[]; notes: string | null; /** Termine und Unterlagen, an denen die Person selbst steht (für wen, von wem, Steuer) */ umgehaengt?: { ids: string[]; von: string; nach: string; /** seit 2.28.145; ältere Einträge hängen nur um */ termine?: Record<string, TerminVorher> } };
+  /** 2.28.169: Vorgänge zusammengeführt – die Verknüpfungen, die dabei am bleibenden entstanden; Zurückholen löst genau diese. Ältere Einträge haben das nicht: dort bleiben sie. */
+  zusammen?: { ziel: string; neu: string[] };
 };
 export const PAPIERKORB_MAX = 200;
 function papierkorbListe(index: VaultIndex): PapierkorbEintrag[] { return Array.isArray(index.papierkorb) ? index.papierkorb as PapierkorbEintrag[] : []; }
@@ -7273,6 +7414,7 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
     const r = index.records.find((x) => x.id === id);
     if (!r) continue;
     const data = r.data as Record<string, unknown>;
+    if (geleert(r)) throw new Error(`„${e.titel}“ wurde auf einem anderen Gerät endgültig gelöscht und lässt sich nicht zurückholen.`);
     if (r.status === "archiviert" && data.geloeschtAm) { r.status = (e.statusVorher[id] || "offen") as typeof r.status; delete data.geloeschtAm; delete data.zusammengefuehrtIn; r.updatedAt = now; }
   }
   if (e.vorher) {
@@ -7284,6 +7426,14 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
       personUmhaengen(index, nach, von, now, new Set(ids.filter((id) => !termine[id])));
     }
     index.relations = index.relations.filter((v) => !weg.has(v.id));
+  }
+  if (e.zusammen && !(globalThis as { __vgZusammenAlt?: boolean }).__vgZusammenAlt /* nur Gegenprobe */) {
+    const weg = new Set(e.zusammen.neu);
+    index.relations = index.relations.filter((v) => !weg.has(v.id));
+    // wurde der bleibende danach selbst zusammengeführt, brächte sein Zurückholen die übernommenen Verknüpfungen sonst doppelt
+    for (const x of liste) if (x !== e) x.relations = x.relations.filter((v) => !weg.has(v.id));
+    // `ersetzt`: ein älterer Stand vom anderen Gerät bringt sie nicht wieder (lib/abgleich.ts)
+    index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Zusammenführen rückgängig", recordId: e.zusammen.ziel, details: `${e.recordIds.join(", ")} wieder eigene Vorgänge.`, ersetzt: [...weg] });
   }
   // 2.28.143: auch Unterlagen zählen als Endpunkt – vorher kam ein Termin oder Vorgang ohne seine Verknüpfung zum Brief zurück
   const da = new Set([...index.records.map((r) => r.id), ...index.documents.map((d) => d.id)]);
@@ -7297,7 +7447,7 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
   return e;
 }
 
-/** Endgültig löschen: der Eintrag verlässt den Papierkorb; Notiz-Medien werden jetzt entfernt. Termine bleiben archiviert im Register. */
+/** Endgültig löschen: der Eintrag verlässt den Papierkorb; Notiz-Medien werden jetzt entfernt. Von Terminen bleibt ein leerer, archivierter Eintrag ohne Titel und Tag (lib/kalender-erledigt.ts `leeren`), damit sie nicht aus dem Kalender oder vom anderen Gerät wiederkommen. */
 export async function papierkorbEndgueltig(handle: FileSystemDirectoryHandle, eintragIds: string[]) {
   return beiKonfliktErneut(() => papierkorbEndgueltigEinmal(handle, eintragIds));
 }
@@ -7307,6 +7457,9 @@ async function papierkorbEndgueltigEinmal(handle: FileSystemDirectoryHandle, ein
   const weg = papierkorbListe(index).filter((x) => eintragIds.includes(x.id));
   if (!weg.length) return 0;
   index.papierkorb = papierkorbListe(index).filter((x) => !eintragIds.includes(x.id));
+  // 2.28.169: vom Termin bleibt nur, woran ihn Kalender und Abgleich erkennen; auch bei früher hier endgültig gelöschten (laut eigenem Protokoll). Was nur im Papierkorb eines anderen Geräts liegt, bleibt ganz.
+  const jetzt = new Date().toISOString(), noch = new Set(papierkorbListe(index).flatMap((x) => x.recordIds)), frueher = new Map(index.auditLog.filter((x) => x.action === "Papierkorb geleert").flatMap((x) => ((x as { geloescht?: string[] }).geloescht || []).map((id) => [id, x.at] as const))), ids = new Set(weg.flatMap((e) => e.recordIds));
+  for (const r of index.records) { const am = (r.data as { geloeschtAm?: string }).geloeschtAm; if (!am || !istTermin(r) || geleert(r) || noch.has(r.id)) continue; if (!(globalThis as { __endgueltigAlt?: boolean }).__endgueltigAlt /* nur Gegenprobe */ && (ids.has(r.id) || (frueher.get(r.id) || "") >= am)) leeren(r, jetzt); }
   index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Papierkorb geleert", details: `${weg.length} Eintr${weg.length === 1 ? "ag" : "äge"} endgültig gelöscht.`, geloescht: [...new Set(weg.flatMap((e) => [...e.recordIds, ...e.records.map((r) => r.id), ...e.relations.map((r) => r.id)]))], /* 2.28.154: feste Kennungen, damit sie auch nach einem verlorenen Merker nicht vom anderen Gerät zurückkommen */ geloeschtKennungen: [...new Set(weg.flatMap((e) => [...e.records.map((r) => uidVon("records", r)), ...e.relations.map((r) => uidVon("relations", r))]))] });
   await writeIndex(handle, index);
   for (const e of weg) if (e.medienId) {
