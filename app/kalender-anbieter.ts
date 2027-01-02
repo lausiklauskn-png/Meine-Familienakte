@@ -67,6 +67,7 @@ export interface Anbieter {
   /** Gerätekalender: was steht dort unter diesen Nummern? Ändert nichts. Fehlende Nummern fehlen in der Antwort. */
   nachsehen?(nummern: string[]): Promise<Map<string, ImKalender>>;
   /** Gerätekalender: hat ein anderes Gerät am selben Konto genau DIESE Frist schon eingetragen? Erkannt nur an ihrer Kennung, nie an Titel und Zeit. `gleich` = Titel und Beginn stimmen. */
+  /** Einträge mit der Kennung dieser Frist. `gleich` = Titel und Beginn stimmen; ohne das kann es eine Kopie des Nutzers sein (app/kalender-abgleich.ts `eigenerEintrag`) */
   finden?(kalenderId: string, eintrag: KalenderEintrag): Promise<Array<{ eintragId: string; gleich: boolean }>>;
   /** Stehen an diesem eigenen Eintrag noch genau die Erinnerungen, die die App zuletzt schrieb? Ist es nicht zu sehen: nein, dann bleiben sie, wie sie sind. */
   erinnerungenSind?(kalenderId: string, eintragId: string, minuten: number[]): Promise<boolean>;

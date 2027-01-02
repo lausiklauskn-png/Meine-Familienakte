@@ -753,7 +753,7 @@ function normalizeIndex(value: unknown): VaultIndex {
   };
 }
 export class VaultRegisterError extends Error {
-  readonly code: "REGISTER_FEHLT" | "REGISTER_RETTUNG" | "REGISTER_CORRUPTED" | "REGISTER_WRITE_FAILED" | "REGISTER_PATH_TOO_LONG" | "REGISTER_CONFLICT";
+  readonly code: "REGISTER_FEHLT" | "REGISTER_RETTUNG" | "REGISTER_CORRUPTED" | "REGISTER_WRITE_FAILED" | /** gespeichert oder nicht, es ließ sich nicht klären */ "REGISTER_UNGEWISS" | "REGISTER_PATH_TOO_LONG" | "REGISTER_CONFLICT";
   constructor(code: VaultRegisterError["code"], message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "VaultRegisterError";
@@ -1285,6 +1285,22 @@ async function registerText(index: VaultIndex): Promise<string> {
   return `{${teile.join(",")}}`;
 }
 
+const UNGEWISS = "Es ist nicht sicher, ob das gespeichert wurde. Bitte sieh nach, bevor du es noch einmal machst.";
+export const ungewiss = (e: unknown) => e instanceof VaultRegisterError && e.code === "REGISTER_UNGEWISS";
+/**
+ * Scheitert der letzte Schritt (die Registerdatei ersetzen und prüfen), kann der neue Stand trotzdem schon dastehen. Wer das für „nicht gespeichert“ hielt, legte dieselbe Buchung noch einmal an oder löschte die Datei eines schon
+ * eingetragenen Briefs (Funde HS-WPP 2 und HS-GELD, 02.01.2027). Darum hier, noch unter der Schreibsperre, nachsehen: steht genau unser Text da, ist gespeichert; steht etwas anderes da, war es nichts (der Fehler gilt); lässt sich die
+ * Datei einige Sekunden nicht lesen, ist es ungewiss. ⛔ Dann wird nichts wiederholt und keine Datei gelöscht.
+ */
+async function dochGespeichert(resolveDirectory: () => Promise<FileSystemDirectoryHandle>, contents: string, fehler: unknown): Promise<void> {
+  if ((globalThis as { __nachlesenAlt?: boolean }).__nachlesenAlt /* nur Gegenprobe */) throw fehler;
+  for (const warten of [0, 300, 600, 1200, 1800]) {
+    if (warten) await new Promise((r) => setTimeout(r, warten));
+    const da = await (async () => (await (await (await resolveDirectory()).getFileHandle("Familienakte_Register.json")).getFile()).text())().catch(() => null);
+    if (da === contents) return; if (da) throw fehler;
+  }
+  throw new VaultRegisterError("REGISTER_UNGEWISS", UNGEWISS, { cause: fehler });
+}
 async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Promise<FileSystemDirectoryHandle>, index: VaultIndex, options?: RegisterWriteOptions) {
   const vorhanden = await registerDateiLesen(await resolveDirectory(), async (file) => { const text = await file.text(); return { text, stand: text ? await registerStand(file, text) : null }; }, (x) => !!x.text);
   const existingText = vorhanden?.text ?? null, existing = vorhanden ? vorhanden.stand?.index || null : null;
@@ -1322,7 +1338,8 @@ async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Pro
   }
   const temporaryName = options?.shortTemporaryName ? `FA_TEMP_${crypto.randomUUID().slice(0, 8)}.json` : `Familienakte_Register_TEMP_${crypto.randomUUID()}.json`;
   await writeAndVerifyRegisterFile(resolveDirectory, temporaryName, contents, "temporäre Registerdatei schreiben", "temporäre Registerdatei prüfen", registerFileDiagnostic(options, options?.relativeDirectoryPath || "00_Register"));
-  await writeAndVerifyRegisterFile(resolveDirectory, "Familienakte_Register.json", contents, "Registerdatei ersetzen", "neue Registerdatei prüfen", registerFileDiagnostic(options, options?.relativeDirectoryPath || "00_Register"));
+  try { await writeAndVerifyRegisterFile(resolveDirectory, "Familienakte_Register.json", contents, "Registerdatei ersetzen", "neue Registerdatei prüfen", registerFileDiagnostic(options, options?.relativeDirectoryPath || "00_Register")); }
+  catch (e) { await dochGespeichert(resolveDirectory, contents, e); }
   // Das Aufräumen gehört nicht zum erfolgreichen Register-Commit. Windows,
   // Virenscanner oder Sync-Programme können die bereits geprüfte TEMP-Datei
   // kurzzeitig festhalten. Eine solche Sperre darf den gültigen Commit nicht
@@ -3785,7 +3802,7 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   try {
     let erneut = false;
     await kurzErneut(async () => { if (erneut) { index = await readIndex(handle); if (!data.allowDuplicate) doppelt(index); } erneut = true; eintragen(); await writeIndex(handle, index); });
-  } catch (error) { await rueckgaengig(); throw error; }
+  } catch (error) { if (!ungewiss(error)) await rueckgaengig(); throw error; }
   return item;
 }
 
@@ -3847,7 +3864,7 @@ export async function dokumenteAussortieren(handle: FileSystemDirectoryHandle, i
   }
   const basis = await root(handle);
   try { await writeIndex(handle, index); } catch (error) {
-    for (const pfad of neuAngelegt) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* bleibt liegen */ } }
+    if (!ungewiss(error)) for (const pfad of neuAngelegt) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* bleibt liegen */ } }
     throw error;
   }
   for (const pfad of altEntfernen) { try { await removeFileByRelativePath(basis, pfad, true); } catch { ergebnis.altLiegtNoch++; } }
@@ -3911,7 +3928,7 @@ export async function dokumenteZurueckholen(handle: FileSystemDirectoryHandle, i
   }
   const basis = await root(handle);
   try { await writeIndex(handle, index); } catch (error) {
-    for (const pfad of neuAngelegt) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* bleibt liegen */ } }
+    if (!ungewiss(error)) for (const pfad of neuAngelegt) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* bleibt liegen */ } }
     throw error;
   }
   for (const pfad of altEntfernen) { try { await removeFileByRelativePath(basis, pfad, true); } catch { ergebnis.altLiegtNoch++; } }
@@ -5465,7 +5482,8 @@ export async function akteNachAbgleichSchreiben(handle: FileSystemDirectoryHandl
   const neu = { ...aktuell, ...akte } as unknown as VaultIndex;
   neu.auditLog = [{ id: crypto.randomUUID(), at: new Date().toISOString(), action, details }, ...(neu.auditLog || [])];
   await writeIndex(handle, neu);
-  return (await readIndex(handle)).revision ?? 0;
+  // ⛔ Nach dem Speichern darf hier nichts mehr scheitern (Fund HS-WPP 2, 02.01.2027): das Portemonnaie wiederholt einen abgewiesenen Vorgang, dieselbe Buchung stünde zweimal da. `writeIndex` setzt den neuen Stand an `neu`.
+  return (globalThis as { __nachlesenAlt?: boolean }).__nachlesenAlt /* nur Gegenprobe */ ? (await readIndex(handle)).revision ?? 0 : neu.revision ?? 0;
 }
 /** Originaldatei eines Dokuments oder null, wenn sie auf diesem Gerät (noch) nicht liegt. */
 export async function dokumentDateiOderNull(handle: FileSystemDirectoryHandle, document: LocalDocument): Promise<File | null> {

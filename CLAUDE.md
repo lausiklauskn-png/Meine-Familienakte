@@ -80,8 +80,13 @@ Die Akte hat keinen Sprachknopf; der Klon `public/apps/workflow-pdf` bekommt sei
 **2.28.167 (02.01.2027, Zweig `claude/fa-167`, PR #510):** Familientermine: ohne Marke geht ein Termin nur hinaus, wenn er auf diesem Gerät angehakt wurde
 (`eigeneSetzen`; `stumm` und `vonAnderen` in `familieStand`), „Ich bin jemand anderes“ nimmt nur Termine mit eigener Marke mit; `docs/FAMILIENTERMINE.md` letzter Abschnitt.
 `insHeft` schreibt mit dem Kennzeichen des Portemonnaies (`familieSetzen(w, buch)`), Kern aus Private-Akte `claude/pa-0990` @ 0bff796 nachgezogen. `registerErneut`
-(`portemonnaie/anschluss.ts`) wartet bei REGISTER_FEHLT höchstens dreimal, nie bei `rettungLage() === "offen"`. Android-Plugin `finden` sucht 400 statt 31 Tage um den Beginn
-(Private Akte und Private Brain tragen es nach). Bekannt und gelassen: eigener Eintrag mehr als 30 Tage zurück oder ein Jahr voraus geschoben und zugleich in der App geändert → die App gilt.
+(`portemonnaie/anschluss.ts`) wartet bei REGISTER_FEHLT höchstens dreimal, nie bei `rettungLage() === "offen"`. Kalender: Kopiert jemand einen Eintrag der Akte, wandert
+ihre Kennung mit; `eigenerEintrag` (`app/kalender-abgleich.ts`) nimmt nur, wo Titel und Beginn stimmen oder noch steht, was die App zuletzt schrieb, sonst bleibt der Treffer und die App trägt
+daneben ein und sagt es. ⛔ `finden` nie weiter als 31 Tage und nie den ersten Treffer nehmen (Fund HS-WPP 2). „Doppelte“ bietet Einträge mit anderem Titel nicht zum Entfernen an. Probe `kalender-kopie-167`.
+⛔ Scheitert das Prüfen der ersetzten Registerdatei, kann trotzdem gespeichert sein: `dochGespeichert`
+(`app/local-vault.ts`, unter der Schreibsperre) vergleicht den Text; lässt es sich nicht klären, kommt REGISTER_UNGEWISS – dann nichts wiederholen und **nie eine Datei löschen** (`ungewiss(error)`). Nach `writeIndex`
+in `akteNachAbgleichSchreiben` nichts mehr lesen. Sonst entstanden doppelte Buchungen und Briefe ohne Datei. Probe `schreiben-einmal-167`, Schalter der Gegenprobe `__nachlesenAlt`.
+Bekannt und gelassen: eigener Eintrag mehr als 30 Tage zurück oder ein Jahr voraus geschoben und zugleich in der App geändert → die App gilt.
 
 - Regeln `docs/FAMILIENTERMINE.md`; Rechnung `lib/familientermine.ts`, Schlüssel und Netz `lib/familiengruppe.ts` (beide für Private Akte und Notizblock unverändert), Speicher und Ablauf `app/familientermine.ts` (eigene Datenbank `FamilienakteFamilie1`, nie in der Sicherung; andere Apps: `familieFuer`), Oberfläche `app/familie-teil.tsx`.
 - **⛔ Feste Reihenfolge jeder Runde** (`app/server-abgleich-karte.tsx`): Zettel holen → eigener Abgleich ganz → eigene Termine auf den Zettel → hinlegen. Neue Marken gehen erst auf die eigenen Geräte, der Zettel kommt in der nächsten Runde.
