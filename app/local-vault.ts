@@ -2,7 +2,7 @@ import { gleichePerson } from "../lib/ich-abgleich.ts";
 import { UNGEWISS } from "../lib/ui-activity.ts";
 import { personAmTermin, terminZurueck, alleNamen, personenDatenZusammen, schreibweisenLesen } from "../lib/person-namen.ts";
 import { luft, mitArbeit } from "../lib/arbeit.ts";
-import { erledigtGewinnt, erledigtTreffer, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
+import { erledigtGewinnt, erledigtTreffer, geleert, leeren, merkerPflegen, type ErledigtMerker } from "../lib/kalender-erledigt.ts";
 import { FASSUNG_VERKNUEPFT, NUR_TEXT, nurUeberText, ORGANIZER_AKTUALISIERT, organizerAktualisierenAlt, organizerAktualisierung, organizerGegenstueck, organizerHerkunftAlt, personAktualisierung, ueberschrieben, type AktualisierungsNeu, type OrganizerHerkunft } from "../lib/organizer-aktualisieren.ts";
 import { entwuerfeMitloeschen } from "./wfpdf-entwurf.ts";
 import { pdfHerkunft } from "./pdf-herkunft.ts";
@@ -26,7 +26,7 @@ import { DEMO_PRAEFIX, eigeneDatenDa, wasAendertSich, type DemoQuelle } from "..
 import { erinnerungenUmziehen } from "../lib/erinnerung-umzug.ts";
 import { KOPF_DATEI, dateiEntschluesseln, dateiVerschluesseln, geheimerName, textEntschluesseln, textVerschluesseln, tresorAnlegen, tresorOeffnen, type SicherungsKopf, type Tresor } from "../lib/sicherung-krypto.ts";
 import { endeFehlt, fremdStand, lokaleFelder, quelleAus, zeitStand, type EinleseSchritt, type FremdTermin, type TerminFelder } from "../lib/kalender-einlesen.ts";
-import { UEBERNOMMEN, geholterTermin, kalenderAnbieterNamen, wahlStand } from "../lib/kalender.ts";
+import { UEBERNOMMEN, geholterTermin, istTermin, kalenderAnbieterNamen, wahlStand } from "../lib/kalender.ts";
 import { istFarbe } from "../lib/kalender-ansicht.ts";
 import { mitVermerk } from "../lib/kalender-geraet.ts";
 import { nummernKlaeren, offeneNummern, type ImKalender } from "../lib/kalender-nummern.ts";
@@ -7273,6 +7273,7 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
     const r = index.records.find((x) => x.id === id);
     if (!r) continue;
     const data = r.data as Record<string, unknown>;
+    if (geleert(r)) throw new Error(`„${e.titel}“ wurde auf einem anderen Gerät endgültig gelöscht und lässt sich nicht zurückholen.`);
     if (r.status === "archiviert" && data.geloeschtAm) { r.status = (e.statusVorher[id] || "offen") as typeof r.status; delete data.geloeschtAm; delete data.zusammengefuehrtIn; r.updatedAt = now; }
   }
   if (e.vorher) {
@@ -7297,7 +7298,7 @@ async function papierkorbWiederherstellenEinmal(handle: FileSystemDirectoryHandl
   return e;
 }
 
-/** Endgültig löschen: der Eintrag verlässt den Papierkorb; Notiz-Medien werden jetzt entfernt. Termine bleiben archiviert im Register. */
+/** Endgültig löschen: der Eintrag verlässt den Papierkorb; Notiz-Medien werden jetzt entfernt. Von Terminen bleibt ein leerer, archivierter Eintrag ohne Titel und Tag (lib/kalender-erledigt.ts `leeren`), damit sie nicht aus dem Kalender oder vom anderen Gerät wiederkommen. */
 export async function papierkorbEndgueltig(handle: FileSystemDirectoryHandle, eintragIds: string[]) {
   return beiKonfliktErneut(() => papierkorbEndgueltigEinmal(handle, eintragIds));
 }
@@ -7307,6 +7308,9 @@ async function papierkorbEndgueltigEinmal(handle: FileSystemDirectoryHandle, ein
   const weg = papierkorbListe(index).filter((x) => eintragIds.includes(x.id));
   if (!weg.length) return 0;
   index.papierkorb = papierkorbListe(index).filter((x) => !eintragIds.includes(x.id));
+  // 2.28.169: vom Termin bleibt nur, woran ihn Kalender und Abgleich erkennen; auch bei früher hier endgültig gelöschten (laut eigenem Protokoll). Was nur im Papierkorb eines anderen Geräts liegt, bleibt ganz.
+  const jetzt = new Date().toISOString(), noch = new Set(papierkorbListe(index).flatMap((x) => x.recordIds)), frueher = new Map(index.auditLog.filter((x) => x.action === "Papierkorb geleert").flatMap((x) => ((x as { geloescht?: string[] }).geloescht || []).map((id) => [id, x.at] as const))), ids = new Set(weg.flatMap((e) => e.recordIds));
+  for (const r of index.records) { const am = (r.data as { geloeschtAm?: string }).geloeschtAm; if (!am || !istTermin(r) || geleert(r) || noch.has(r.id)) continue; if (!(globalThis as { __endgueltigAlt?: boolean }).__endgueltigAlt /* nur Gegenprobe */ && (ids.has(r.id) || (frueher.get(r.id) || "") >= am)) leeren(r, jetzt); }
   index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Papierkorb geleert", details: `${weg.length} Eintr${weg.length === 1 ? "ag" : "äge"} endgültig gelöscht.`, geloescht: [...new Set(weg.flatMap((e) => [...e.recordIds, ...e.records.map((r) => r.id), ...e.relations.map((r) => r.id)]))], /* 2.28.154: feste Kennungen, damit sie auch nach einem verlorenen Merker nicht vom anderen Gerät zurückkommen */ geloeschtKennungen: [...new Set(weg.flatMap((e) => [...e.records.map((r) => uidVon("records", r)), ...e.relations.map((r) => uidVon("relations", r))]))] });
   await writeIndex(handle, index);
   for (const e of weg) if (e.medienId) {

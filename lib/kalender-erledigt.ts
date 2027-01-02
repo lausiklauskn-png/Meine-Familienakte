@@ -9,14 +9,14 @@
  *  Die Liste im Register (`kalenderErledigt`) hält die Merkmale auch dann, wenn der Datensatz selbst nicht mehr da ist (Papierkorb geleert).
  *  Wird ein Termin wieder geöffnet, fällt sein Merker weg. Reine Rechnung, ohne Dateizugriff. */
 import type { FamilyRecordUnion } from "./family-data-model.ts";
-import { istTermin, kalenderFelder, type KalenderAnbieter } from "./kalender.ts";
+import { istTermin, kalenderFelder, kurzHash, type KalenderAnbieter } from "./kalender.ts";
 import { erledigtGewinnt, fertigerTermin, merkerAus, recordSchluessel, terminSchluessel } from "./kalender-doppelte.ts";
 export { erledigtGewinnt, fertigerTermin };
 
 export type ErledigtMerker = {
   /** Kennungen beim Anbieter: „google:abc“, „microsoft:xyz“, „uid:…“ */
   k: string[];
-  /** „titel|tag|uhrzeit“ (terminSchluessel) oder null */
+  /** „titel|tag|uhrzeit“ (terminSchluessel) oder null; nach „Endgültig löschen“ nur noch sein Abdruck „#…“, daraus ist nichts zurückzulesen */
   s: string | null;
   /** Kennung des Datensatzes in der Akte */
   id: string;
@@ -26,6 +26,14 @@ export type ErledigtMerker = {
 };
 export const MERKER_HOECHSTENS = 3000;
 
+const kurz = (s: string) => `#${kurzHash(s)}${kurzHash(`2|${s}`)}`;
+/** Endgültig gelöscht: vom Termin bleibt nur, woran ihn Kalender, Abgleich und Familiengruppe erkennen (2.28.169, HS-GELD: Titel und Tag standen weiter im Verzeichnis). */
+export const geleert = (r: FamilyRecordUnion) => Boolean((r.data as { endgueltig?: string }).endgueltig);
+const BLEIBT = ["geloeschtAm", "kalender", "kalenderQuelle", "kalenderEintragen", "kalenderErledigt", "familie"];
+export function leeren(r: FamilyRecordUnion, am: string): void {
+  const d = r.data as Record<string, unknown>; r.data = { title: "Endgültig gelöscht", ...Object.fromEntries(BLEIBT.filter((k) => d[k] !== undefined).map((k) => [k, d[k]])), endgueltig: am } as unknown as typeof r.data;
+  r.notes = null; r.status = "archiviert"; r.updatedAt = am;
+}
 const geloescht = (r: FamilyRecordUnion) => Boolean((r.data as { geloeschtAm?: string }).geloeschtAm);
 
 /** Kennungen eines Datensatzes beim Anbieter. */
@@ -53,6 +61,7 @@ export function merkerPflegen(alt: ErledigtMerker[] | undefined, records: Family
     // bekannte Kennungen behalten (der Abgleich löst Zuordnungen beim Löschen), nur dazunehmen
     if (v) for (const k of v.k) if (!m.k.includes(k)) m.k.push(k);
     if (!m.s && v?.s) m.s = v.s;
+    if (geleert(r) && m.s && !m.s.startsWith("#")) m.s = kurz(m.s);
     neu.push(m);
   }
   for (const v of vorher.values()) if (!da.has(v.id)) neu.push(v); // Datensatz weg (Papierkorb geleert): Merker bleibt
@@ -66,15 +75,15 @@ export function erledigtTreffer(records: FamilyRecordUnion[], merker: ErledigtMe
   if (merkerAus()) return undefined;
   const dort = new Set(kennungenDort(anbieter, t));
   const s = terminSchluessel(felder.title, felder.dueAt, felder.dueTime);
-  const passt = (k: string[], sch: string | null) => k.some((x) => dort.has(x)) || (!!s && sch === s);
+  const passt = (k: string[], sch: string | null) => k.some((x) => dort.has(x)) || (!!s && (sch === s || sch === kurz(s)));
   const ids = new Set<string>();
   // zuerst über die Kennung (genauer), dann über Titel/Tag/Uhrzeit
   const kandidaten = records.filter((r) => fertigerTermin(r) && !(o.geloeschteNeu && geloescht(r)));
   for (const r of kandidaten) { ids.add(r.id); if (kennungenVon(r).some((x) => dort.has(x))) return { recordId: r.id }; }
   for (const r of kandidaten) if (s && recordSchluessel(r) === s) return { recordId: r.id };
-  const alle = new Set(records.map((r) => r.id));
+  const alle = new Set(records.filter((r) => !geleert(r)).map((r) => r.id));
   for (const m of merker || []) {
-    if (alle.has(m.id) || ids.has(m.id)) continue; // Datensatz da: oben schon entschieden (z. B. wieder geöffnet → kein Treffer)
+    if (alle.has(m.id)) continue; // Datensatz da: oben schon entschieden (z. B. wieder geöffnet → kein Treffer)
     if (o.geloeschteNeu && m.g) continue;
     if (passt(m.k, m.s)) return { recordId: null };
   }
