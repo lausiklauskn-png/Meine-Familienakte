@@ -24,7 +24,7 @@ import { handyBesitzerSetzen, useHandyBesitzer } from "./handy-besitzer";
 import { stammLesen } from "../lib/familie-stamm";
 import { familienFelder, gehoertMir, personFarbe, terminStand, ueberschneidungen } from "../lib/kalender-familie";
 import { FarbWahl } from "./farb-wahl";
-import { FamilieAntworten, FamilieFrage, FamilieHaken, FamilieWahl, useFamilie } from "./familie-teil";
+import { FamilieAntworten, FamilieFrage, FamilieHaken, FamilieVonMir, FamilieWahl, useFamilie } from "./familie-teil";
 import { familieGetippt } from "./familientermine";
 import type { Familientermin } from "../lib/familientermine";
 import { uidVon } from "../lib/kennungen";
@@ -129,7 +129,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   const ichName = personen.find((p) => p.id === ich)?.name || null;
   const [wer, setWer] = useState(false);
   const familie = useFamilie(vaultHandle, records);
-  const alle = useMemo(() => eintraege(records, relations, ichName ? ich : null).concat((familie?.termine || []).filter((t) => !t.meiner).map(fremdEintrag)).sort((a, b) => `${a.tag}${a.zeit || "99"}`.localeCompare(`${b.tag}${b.zeit || "99"}`)), [records, relations, ich, ichName, familie]);
+  const alle = useMemo(() => eintraege(records, relations, ichName ? ich : null).concat([...(familie?.termine || []).filter((t) => !t.meiner), ...(familie?.vonMir || [])].map(fremdEintrag)).sort((a, b) => `${a.tag}${a.zeit || "99"}`.localeCompare(`${b.tag}${b.zeit || "99"}`)), [records, relations, ich, ichName, familie]);
   const spannen = useMemo(() => alle.map((e) => ({ ...e, id: e.record.id, von: e.tag })), [alle]);
   const amTagZahl = (t: string) => spannen.filter((e) => !e.fertig && imRaum(e, t, t)).length;
   useEffect(() => {
@@ -206,7 +206,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
   // Punkt 7a: Tipp auf einen Tag = nur dieser Tag in der Liste (in jeder Ansicht); „Zeitraum“ zeigt wieder den ganzen Zeitraum, „Tag“ wieder den Tag.
   const tagWaehlen = (t: string) => { tagSetzen(t); setAlleZeigen(false); if (ansicht !== "tag") { setNurTag(t); setTagListe(true); } };
   // Zeile (Klaus 2026-11-08): Zeit, ganzer Text, Zusatzzeile; Stift, Mülleimer und Auge direkt (breit eine Reihe, schmal darunter).
-  const zeile = (e: Eintrag, schluessel = e.record.id) => { const auf = offen === e.record.id; const art = e.fremd ? `von ${e.fremd.von}` : e.frei ? "Erinnerung" : geholterTermin(e.record) ? "Termin" : e.record.recordType === "deadline" ? "Frist" : "Aufgabe";
+  const zeile = (e: Eintrag, schluessel = e.record.id) => { const auf = offen === e.record.id; const art = e.fremd ? `von ${e.fremd.meiner ? "dir" : e.fremd.von}` : e.frei ? "Erinnerung" : geholterTermin(e.record) ? "Termin" : e.record.recordType === "deadline" ? "Frist" : "Aufgabe";
     const glocke = e.fremd ? "" : e.frei ? "🔔" : e.erinnerungen ? (e.erinnerungen.length ? `🔔 ${e.erinnerungen.map(erinnerungsName).join(", ")}` : "🔕 ohne Erinnerung") : `🔔 ${(kalenderEinst?.erinnerungen || ERINNERUNG_VORGABE).map(erinnerungsName).join(", ")}`;
     const kal = e.imKalender ? (e.eingetragen ? "im Kalender" : "geht in den Kalender") : "";
     const stand = e.frei ? "fest" : terminStand(e.record); const ff = e.frei ? null : familienFelder(e.record);
@@ -225,7 +225,7 @@ export function MeinKalender({ vaultHandle, records, relations, onRefresh, onNot
         <AugeKnopf offen={auf} titel={e.titel} onClick={() => setOffen(auf ? null : e.record.id)} data-mk-auge/>
       </KnopfLeiste>}
     </div>
-    {e.fremd ? vaultHandle && familie?.bereit && familie.ich && <FamilieWahl handle={vaultHandle} t={e.fremd} ich={familie.ich.pid}/> : <FamilieAntworten handle={vaultHandle} record={e.record} s={familie}/>}
+    {e.fremd?.meiner ? <FamilieVonMir t={e.fremd}/> : e.fremd ? vaultHandle && familie?.bereit && familie.ich && <FamilieWahl handle={vaultHandle} t={e.fremd} ich={familie.ich.pid}/> : <FamilieAntworten handle={vaultHandle} record={e.record} s={familie}/>}
     {/* B6 (09.11.): aufgeklappt wird die Zeile selbst zur vollen Ansicht (Titel ganz, Tag mit Jahr); keine zweite Kopie darunter. */}
     {auf && <span hidden data-mk-offen/>}
   </li>; };

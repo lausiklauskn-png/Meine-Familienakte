@@ -67,3 +67,8 @@ Zwei Personen mit je zwei Geräten: freigeben, antworten, ändern (Antwort verf�
 - „Ich bin jemand anderes“ nimmt nur Termine mit, die die eigene Marke tragen.
 - Gehört der Termin in der Gruppe jemand anderem, steht an der Zeile „gezeigt von …“ mit den Antworten. Das gilt auch, wenn jemand trotz gleichem Namen „Nein, jemand anderes“ gewählt hat: Die alten Termine bleiben unter der alten Person. Wer das nicht wollte, verlässt die Gruppe auf diesem Gerät und wählt beim Wiederkommen den alten Namen.
 - Das Feld am Termin ist unverändert; Apps mit und ohne diese Regel vertragen sich.
+
+## Dieselbe Person in zwei Apps (2.28.168, Fund HS-GELD)
+
+Zwischen Familienakte und Privater Akte gehen Briefe und Termine nie. Wer beide nutzt und in der zweiten seinen eigenen Namen wählt, sieht dort seine Termine aus der ersten mit „von dir“ und den Antworten, nur zum Lesen
+(`vonMir` in `familieStand`). Steht der Eintrag in dieser Akte, auch archiviert, gilt nur er. Geprüft mit echter Familienakte und echter Privater Akte: Private-Akte `tests/beide-akten-0991.cjs`.

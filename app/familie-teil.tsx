@@ -70,6 +70,8 @@ export function FamilieAntworten({ handle, record, s }: { handle: FileSystemDire
   if (s.stumm.includes(uid) || (familieFrei(record) && familienFelder(record).familie?.fach !== s.fach)) return <small className="familie-zeile" data-familie-ungezeigt>Die Familiengruppe sieht ihn nicht · <button type="button" className="text-link" onClick={() => void familieZeigen(handle, record)}>Zeigen</button></small>;
   if (!t) return null; const l = Object.values(t.antworten); return <small className="familie-zeile" data-familie-antworten>Familie · {l.length ? l.map(antwortText).join(" · ") : "noch keine Antwort"}</small>;
 }
+/** Eigener Termin, der hier nicht eingetragen ist: nur lesen. Ändern geht dort, wo er steht. */
+export function FamilieVonMir({ t }: { t: Familientermin }) { const l = Object.values(t.antworten); return <small className="familie-zeile" data-familie-von-mir>Familie · {l.length ? l.map(antwortText).join(" · ") : "noch keine Antwort"} · eingetragen in deiner anderen App oder auf einem anderen Gerät, ändern geht dort</small>; }
 /** Knöpfe am Termin eines anderen. */
 export function FamilieWahl({ handle, t, ich }: { handle: FileSystemDirectoryHandle; t: Familientermin; ich: string }) {
   const meine = t.antworten[ich], gilt = meine?.gilt ? meine : null, [satz, setSatz] = useState<string | null>(null), andere = Object.entries(t.antworten).filter(([p]) => p !== ich).map(([, a]) => a);
