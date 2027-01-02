@@ -7,7 +7,7 @@
  * Google, Microsoft und Kalenderdatei haben Kennungen, die überall gelten; für sie ändert sich nichts. Reine Rechnung ohne Netz und Speicher.
  */
 import { fremdStand, lokalStand, zeitStand } from "./kalender-einlesen.ts";
-import { fristKennungen, istTermin, kalenderEintrag, kalenderFelder, kennungAus, soll, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
+import { fristKennungen, istTermin, kalenderEintrag, kalenderFelder, kennungAus, soll, type EintragOptionen, type KalenderFelder, type KalenderQuelle, type KalenderZuordnung } from "./kalender.ts";
 import { eigeneNummer, eigenOderAlt, geraetFuerNummern, mitVermerk } from "./kalender-geraet.ts";
 import type { FamilyRecordUnion } from "./family-data-model.ts";
 
@@ -90,20 +90,29 @@ export function nummernKlaeren(records: FamilyRecordUnion[], da: Map<string, ImK
   return aus;
 }
 
-export type Ueberzaehlig = { eintragId: string; kalenderId: string; titel: string; beginn: string; kennungen: string[]; /** ganze Beschreibung, um vor dem Löschen zu sehen, ob er noch so dasteht */ beschreibung: string; /** was außer dem Satz der App darin steht */ notiz: string; /** ohne Kennung (Altbestand): kann auch von der anderen Akten-App am selben Kalender stammen */ unsicher: boolean; /** Titel, Zeit und Text wie von der App geschrieben. Sonst hat ihn vielleicht der Nutzer kopiert oder verschoben, samt Notiz */ gleich: boolean };
+export type Ueberzaehlig = { eintragId: string; kalenderId: string; titel: string; beginn: string; kennungen: string[]; /** ganze Beschreibung, um vor dem Löschen zu sehen, ob er noch so dasteht */ beschreibung: string; /** was außer dem Satz der App darin steht */ notiz: string; /** ohne Kennung (Altbestand): kann auch von der anderen Akten-App am selben Kalender stammen */ unsicher: boolean; /** Titel, Beginn, Ende, Erinnerungen und Text wie von der App geschrieben. Sonst hat ihn vielleicht der Nutzer kopiert oder verschoben, samt Notiz */ gleich: boolean; /** wie beim Lesen; fehlt, was der Kalender nicht liefert */ ende?: string | null; erinnerungen?: number[]; /** was außer Titel, Beginn und Notiz abweicht, in Worten */ abweichung?: string };
 /** Was der Nutzer zum Satz der App dazugeschrieben hat. Im Zweifel zählt es als seins. */
 export const eigenerText = (beschreibung: string | null | undefined) => (beschreibung || "").replace(/Aus der Familienakte(?: \([A-Z]+-\d+\)|\. Einzelheiten nur in der App)\.?(?: Kennung [0-9a-f]{16}\b)?\.?(?: Aus (?:Meiner Familienakte|der Privaten Akte|Private Brain)\b)?/, "").replace(/^[\s.·-]+/, "").trim();
 /** Steht der Eintrag so da, wie die App ihn für diese Frist schreibt? Geschützte heißen dort „Frist“ oder „Aufgabe“. */
 const wieFrist = (r: FamilyRecordUnion, t: { titel: string; beginn: string }) => { const s = kalenderEintrag(r); return !!s && [kern(s.titel), "Frist", "Aufgabe"].includes(kern(t.titel)) && Date.parse(s.beginn) === Date.parse(t.beginn); };
+const dieselben = (a: readonly number[], b: readonly number[]) => [...a].sort((x, y) => x - y).join() === [...b].sort((x, y) => x - y).join();
+/** 2.28.169 (Fund einer unabhängigen Prüfung: länger gemacht oder mit eigener Erinnerung stand er unter „Ganz gleich“): weicht Ende oder Erinnerung ab? Nur, soweit der Kalender sie liefert. */
+const abweichung = (r: FamilyRecordUnion, t: { beginn: string; ende?: string | null; erinnerungen?: number[] }, opt: EintragOptionen): string => {
+  const s = (globalThis as { __endeEgalAlt?: boolean }).__endeEgalAlt /* nur Gegenprobe */ ? null : kalenderEintrag(r, opt); if (!s) return ""; const dauer = Date.parse(t.ende || "") - Date.parse(t.beginn); // verschoben, aber gleich lang: das Ende ist nicht „anders“
+  return [Number.isFinite(dauer) && dauer !== Date.parse(s.ende) - Date.parse(s.beginn) ? "anderes Ende" : "", t.erinnerungen && !dieselben(t.erinnerungen, s.erinnerungen) ? "andere Erinnerung" : ""].filter(Boolean).join(", ");
+};
+/** Steht der Eintrag noch so da wie in der Liste? Erst dann darf er weg. */
+export const nochSo = (t: Ueberzaehlig, da: Pick<ImKalender, "titel" | "beginn" | "ende" | "beschreibung" | "erinnerungen">) => da.titel === t.titel && Date.parse(da.beginn) === Date.parse(t.beginn) && da.beschreibung === t.beschreibung && ((globalThis as { __endeEgalAlt?: boolean }).__endeEgalAlt /* nur Gegenprobe */ || ((!t.ende || !da.ende || Date.parse(da.ende) === Date.parse(t.ende)) && (!t.erinnerungen || !da.erinnerungen || dieselben(t.erinnerungen, da.erinnerungen))));
 /** 2.28.158: Einträge der Akte, die im Kalender zu viel sind (Altbestand von zwei Geräten am selben Konto): dieselbe Frist steht dort schon mit einem anderen Eintrag, oder sie ist hier nicht mehr offen.
  *  Erkannt an der Kennung; ohne Kennung nur, wenn Titel und Beginn mit einem zugeordneten Eintrag der Akte gleich sind. Termine des Nutzers und Einträge anderer Fristen oder Apps mit eigener Kennung kommen nie vor. */
-export function ueberzaehlige(records: FamilyRecordUnion[], termine: Array<{ eintragId: string; kalenderId: string; titel: string; beginn: string; beschreibung?: string | null }>): Ueberzaehlig[] {
+export function ueberzaehlige(records: FamilyRecordUnion[], termine: Array<{ eintragId: string; kalenderId: string; titel: string; beginn: string; beschreibung?: string | null; ende?: string | null; erinnerungen?: number[] }>, opt: EintragOptionen = {}): Ueberzaehlig[] {
   const zugeordnet = new Set<string>(), nach = new Map<string, FamilyRecordUnion>();
   for (const r of records) { if (!istTermin(r)) continue; const f = kalenderFelder(r); for (const z of [f.kalenderQuelle, ...(f.kalender || [])]) if (vomGeraet(z)) zugeordnet.add(z!.eintragId); for (const k of fristKennungen(r)) nach.set(k, r); }
   const eigene = termine.filter((t) => eigenOderAlt(t.beschreibung) && !t.eintragId.includes("#")), da = eigene.filter((t) => zugeordnet.has(t.eintragId)), daheim = new Set(da.map((t) => t.eintragId));
   return eigene.filter((t) => !zugeordnet.has(t.eintragId)).flatMap((t) => {
     const k = kennungAus(t.beschreibung || ""), r = k ? nach.get(k) : undefined;
     const zuViel = k ? !!r && (!soll(r) || (kalenderFelder(r).kalender || []).some((z) => daheim.has(z.eintragId))) : da.some((x) => x.kalenderId === t.kalenderId && kern(x.titel) === kern(t.titel) && Date.parse(x.beginn) === Date.parse(t.beginn));
-    return zuViel ? [{ eintragId: t.eintragId, kalenderId: t.kalenderId, titel: t.titel, beginn: t.beginn, kennungen: r ? fristKennungen(r) : [], beschreibung: t.beschreibung || "", notiz: eigenerText(t.beschreibung), unsicher: !k, gleich: !!r && wieFrist(r, t) && !eigenerText(t.beschreibung) }] : [];
+    const mehr = r ? abweichung(r, t, opt) : "";
+    return zuViel ? [{ eintragId: t.eintragId, kalenderId: t.kalenderId, titel: t.titel, beginn: t.beginn, kennungen: r ? fristKennungen(r) : [], beschreibung: t.beschreibung || "", notiz: eigenerText(t.beschreibung), unsicher: !k, gleich: !!r && wieFrist(r, t) && !mehr && !eigenerText(t.beschreibung), ...(t.ende ? { ende: t.ende } : {}), ...(t.erinnerungen ? { erinnerungen: t.erinnerungen } : {}), ...(mehr ? { abweichung: mehr } : {}) }] : [];
   });
 }

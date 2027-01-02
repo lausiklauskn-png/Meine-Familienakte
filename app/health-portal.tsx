@@ -39,6 +39,7 @@ import { dateiAusgeben } from "./dateiausgabe";
 import { ohnePortemonnaie } from "../lib/portemonnaie-saetze";
 import { EINRICHTEN_NEU, EinrichtenLeiste, backupHeuteNichtSetzen, fensterSchliessen, istWindowsHuelle, useSchliessenFrage, zuletztGeaendert } from "./einrichten-leiste";
 import { backupNoetig, type TresorStand } from "../lib/einrichten";
+import { abstandLesen } from "./zweiter-ort";
 import { ORT_NEU_WAEHLEN, SICHERUNG_BEHEBEN, ZweiterOrtKarte, sicherungAmpelLesen, useZweiterOrtAuto, zweiterOrtNeuAnfordern } from "./zweiter-ort-karte";
 import { CloudOrdnerKarte, useCloudOrdnerAuto } from "./cloud-ordner-karte";
 import type { Hereinholen } from "./cloud-ordner";
@@ -2464,7 +2465,7 @@ function HealthPortalContent() {
       if (tresorStand === "ablage") { go("security", undefined, { ziel: "[data-pro-ablage-waehlen]" }); return; }
       zumTresor();
     },
-    backup: () => { void sicherungAmpelLesen().then((a) => { if (a.stufe === "rot") window.dispatchEvent(new Event(SICHERUNG_BEHEBEN)); else runFullBackup(); }).catch(() => runFullBackup()); },
+    backup: () => { void Promise.all([sicherungAmpelLesen(), abstandLesen().catch(() => null)]).then(([a, abstand]) => { if (a.stufe === "rot" || (abstand === "hand" && a.stufe !== "leer")) window.dispatchEvent(new Event(SICHERUNG_BEHEBEN)); else runFullBackup(); }).catch(() => runFullBackup()); },
     sprache: () => go("einstellungen", undefined, { ziel: "[data-spracherkennung]" }),
     ki: () => { openChatGPTEdit(); let n = 0; const t = window.setInterval(() => { const b = document.querySelector<HTMLButtonElement>('[data-ki-weg-knopf="claude"]'); if (b || ++n > 20) { window.clearInterval(t); if (b && b.getAttribute("aria-checked") !== "true") b.click(); } }, 100); },
     auto: () => go("security", undefined, { ziel: "[data-zweiter-ort]" }),

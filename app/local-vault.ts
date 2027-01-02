@@ -756,6 +756,7 @@ function normalizeIndex(value: unknown): VaultIndex {
 }
 export class VaultRegisterError extends Error {
   readonly code: "REGISTER_FEHLT" | "REGISTER_RETTUNG" | "REGISTER_CORRUPTED" | "REGISTER_WRITE_FAILED" | /** gespeichert oder nicht, es ließ sich nicht klären */ "REGISTER_UNGEWISS" | "REGISTER_PATH_TOO_LONG" | "REGISTER_CONFLICT";
+  /** woran es scheiterte (nur beim Schreiben) */ schritt?: string;
   constructor(code: VaultRegisterError["code"], message: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "VaultRegisterError";
@@ -810,7 +811,7 @@ async function retryFileSystemOperation<T>(operation: () => Promise<T>, maxAttem
 
 async function registerWriteOperation<T>(step: RegisterWriteStep, operation: () => Promise<T>) {
   try { return await retryFileSystemOperation(operation); }
-  catch (error) { throw new VaultRegisterError("REGISTER_WRITE_FAILED", registerWriteFailureMessage(step, fileSystemErrorName(error), fileSystemErrorDetail(error)), { cause: error }); }
+  catch (error) { throw Object.assign(new VaultRegisterError("REGISTER_WRITE_FAILED", registerWriteFailureMessage(step, fileSystemErrorName(error), fileSystemErrorDetail(error)), { cause: error }), { schritt: step }); }
 }
 
 type AutomatedStorageTraceInput = {
@@ -1290,17 +1291,38 @@ async function registerText(index: VaultIndex): Promise<string> {
 export const ungewiss = (e: unknown) => e instanceof VaultRegisterError && e.code === "REGISTER_UNGEWISS";
 /**
  * Scheitert der letzte Schritt (die Registerdatei ersetzen und prüfen), kann der neue Stand trotzdem schon dastehen. Wer das für „nicht gespeichert“ hielt, legte dieselbe Buchung noch einmal an oder löschte die Datei eines schon
- * eingetragenen Briefs (Funde HS-WPP 2 und HS-GELD, 02.01.2027). Darum hier, noch unter der Schreibsperre, nachsehen: steht genau unser Text da, ist gespeichert; steht etwas anderes da, war es nichts (der Fehler gilt); lässt sich die
- * Datei einige Sekunden nicht lesen, ist es ungewiss. ⛔ Dann wird nichts wiederholt und keine Datei gelöscht.
+ * eingetragenen Briefs (Funde HS-WPP 2 und HS-GELD, 02.01.2027). Darum hier, noch unter der Schreibsperre, nachsehen: steht genau unser Text da, ist gespeichert. Steht ein anderer da und ging schon das Schreiben nicht durch, war es nichts
+ * (der Fehler gilt). Ging das Schreiben durch und nur das Prüfen nicht, zeigt der Speicher vielleicht noch den Stand davor (2.28.169: dann galt der erste Brief einer leeren Akte als „nicht gespeichert“ und seine Datei ging weg);
+ * bleibt es so oder lässt sich die Datei nicht lesen, ist es ungewiss. ⛔ Dann wird nichts wiederholt und keine Datei gelöscht.
  */
 async function dochGespeichert(resolveDirectory: () => Promise<FileSystemDirectoryHandle>, contents: string, fehler: unknown): Promise<void> {
   if ((globalThis as { __nachlesenAlt?: boolean }).__nachlesenAlt /* nur Gegenprobe */) throw fehler;
+  const geschrieben = (fehler as { schritt?: string } | null)?.schritt === "neue Registerdatei prüfen" && !(globalThis as { __altstandAlt?: boolean }).__altstandAlt /* nur Gegenprobe */; let anders = 0;
   for (const warten of [0, 300, 600, 1200, 1800]) {
     if (warten) await new Promise((r) => setTimeout(r, warten));
     const da = await (async () => (await (await (await resolveDirectory()).getFileHandle("Familienakte_Register.json")).getFile()).text())().catch(() => null);
-    if (da === contents) return; if (da) throw fehler;
+    if (da === contents) return; if (da && !geschrieben && ++anders > 1) throw fehler;
   }
   throw new VaultRegisterError("REGISTER_UNGEWISS", UNGEWISS, { cause: fehler });
+}
+/** Erkennt das eigene Schreiben am jüngsten Eintrag des Protokolls (zufällige Kennung, von eben). Die Nummer eines Datensatzes genügt nicht: zwei Fenster vergeben dieselbe. */
+const protokolliert = (index: VaultIndex) => { const id = index.auditLog[0]?.id; return (x: VaultIndex) => !!id && x.auditLog.some((a) => a.id === id); };
+/**
+ * Schreiben, und wenn es ungewiss blieb, mit mehr Geduld nachsehen (noch rund zwölf Sekunden), für alles, was mehr tut als ein einzelner Eintrag: Brief ablegen, Papierkorb hin und zurück, Person anlegen (2.28.169, vorher nur der Brief).
+ * `steht` erkennt das Eigene im gelesenen Stand. Gefunden: alles gut. „Nicht gespeichert“ gilt nur, wenn inzwischen nachweislich jemand weitergeschrieben hat (Stand so weit wie der eigene oder weiter), dreimal hintereinander gelesen,
+ * nichts anderes fehlt und das Eigene nicht dabei ist. ⛔ Ein älterer Stand beweist nichts: vielleicht zeigt der Speicher nur noch den von vorhin. Dann bleibt es ungewiss, und niemand löscht eine Datei.
+ */
+async function schreibenUndNachsehen(handle: FileSystemDirectoryHandle, index: VaultIndex, steht: (x: VaultIndex) => boolean): Promise<void> {
+  try { await writeIndex(handle, index); return; } catch (error) {
+    if (!ungewiss(error) || (globalThis as { __nachsehenAlt?: boolean }).__nachsehenAlt /* nur Gegenprobe */) throw error;
+    const altRegel = (globalThis as { __kurzeListeAlt?: boolean }).__kurzeListeAlt /* nur Gegenprobe */, neu = index.revision ?? 0; let ohne = 0;
+    for (const ende = Date.now() + 12000; Date.now() < ende;) {
+      await new Promise((r) => setTimeout(r, 1500)); const x = await readIndex(handle).catch(() => null); if (!x) { ohne = 0; continue; }
+      if (steht(x)) return; const dort = new Set([...x.documents, ...x.records].map((d) => d.id)), ganz = [...index.documents, ...index.records].filter((d) => !dort.has(d.id)).length <= 1; /* höchstens das Eigene fehlt; sonst ist das Verzeichnis gerade unvollständig, etwa während „Sicherung einlesen“ */
+      ohne = ganz && (x.revision ?? 0) >= neu ? ohne + 1 : 0; if (altRegel || ohne > 2) throw (error as Error).cause || error;
+    }
+    throw error;
+  }
 }
 async function writeIndexToRegisterDirectoryUnlocked(resolveDirectory: () => Promise<FileSystemDirectoryHandle>, index: VaultIndex, options?: RegisterWriteOptions) {
   const vorhanden = await registerDateiLesen(await resolveDirectory(), async (file) => { const text = await file.text(); return { text, stand: text ? await registerStand(file, text) : null }; }, (x) => !!x.text);
@@ -3803,11 +3825,10 @@ export async function saveLocalDocument(handle: FileSystemDirectoryHandle, file:
   //  Vorher kam „Das Register wurde zwischenzeitlich … geändert“, und man musste noch einmal speichern. Schalter `__registerErneutAlt` = alter Stand.
   try {
     let erneut = false;
-    await kurzErneut(async () => { if (erneut) { index = await readIndex(handle); if (!data.allowDuplicate) doppelt(index); } erneut = true; eintragen(); await writeIndex(handle, index); });
+    await kurzErneut(async () => { if (erneut) { index = await readIndex(handle); if (!data.allowDuplicate) doppelt(index); } erneut = true; eintragen(); await schreibenUndNachsehen(handle, index, (x) => x.documents.some((d) => d.id === item.id)); });
   } catch (error) {
-    // Ungewiss: mit mehr Geduld nachsehen (noch rund zwölf Sekunden). Steht der Brief drin, ist alles gut, und der Aufrufer trägt Fristen und Verknüpfungen wie sonst ein; steht er nicht drin, war es ein gewöhnlicher Fehlschlag.
-    let da: boolean | null = null; if (ungewiss(error)) for (const ende = Date.now() + 12000; da === null && Date.now() < ende;) { await new Promise((r) => setTimeout(r, 1500)); da = await readIndex(handle).then((x) => { const dort = new Set(x.documents.map((d) => d.id)); return dort.has(item.id) ? true : (globalThis as { __kurzeListeAlt?: boolean }).__kurzeListeAlt /* nur Gegenprobe */ || index.documents.every((d) => d.id === item.id || dort.has(d.id)) ? false : null; /* fehlt dort auch anderes, ist das Verzeichnis gerade unvollständig (etwa während „Sicherung einlesen“): dann nichts löschen */ }, () => null); }
-    if (da) return item; if (!ungewiss(error) || da === false) await rueckgaengig(); throw da === false ? (error as Error).cause || error : error;
+    // Ließ es sich nicht klären, bleibt die Datei liegen: lieber eine zu viel als ein Brief ohne Datei
+    if (!ungewiss(error)) await rueckgaengig(); throw error;
   }
   return item;
 }
@@ -3869,7 +3890,7 @@ export async function dokumenteAussortieren(handle: FileSystemDirectoryHandle, i
     index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "Aus der Akte genommen", recordId: document.id, details: document.aussortiert.verschoben ? "Archiviert; Datei liegt im Ordner „Aussortiert“. Zurückholen ist möglich." : "Archiviert; die Datei blieb an ihrem Platz. Zurückholen ist möglich." });
   }
   const basis = await root(handle);
-  try { await writeIndex(handle, index); } catch (error) {
+  try { const weg = new Set(index.documents.filter((d) => d.aussortiert?.am === am).map((d) => d.id)); await schreibenUndNachsehen(handle, index, (x) => x.documents.filter((d) => weg.has(d.id) && d.aussortiert?.am === am).length === weg.size); } catch (error) {
     if (!ungewiss(error)) for (const pfad of neuAngelegt) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* bleibt liegen */ } }
     throw error;
   }
@@ -3933,7 +3954,7 @@ export async function dokumenteZurueckholen(handle: FileSystemDirectoryHandle, i
     index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: "In die Akte zurückgeholt", recordId: document.id, details: "Das Dokument steht wieder in Bibliothek, Suche und Cockpit." });
   }
   const basis = await root(handle);
-  try { await writeIndex(handle, index); } catch (error) {
+  try { const da = new Set(index.documents.filter((d) => ids.includes(d.id) && !d.aussortiert && d.updatedAt === am).map((d) => d.id)); await schreibenUndNachsehen(handle, index, (x) => x.documents.filter((d) => da.has(d.id) && !d.aussortiert && d.updatedAt === am).length === da.size); } catch (error) {
     if (!ungewiss(error)) for (const pfad of neuAngelegt) { try { await removeFileByRelativePath(basis, pfad, true); } catch { /* bleibt liegen */ } }
     throw error;
   }
@@ -5806,7 +5827,7 @@ export async function createLocalFamilyRecord<T extends FamilyRecordType>(
   index.sequences = allocation.sequences;
   index.records.push(record as FamilyRecordUnion);
   index.auditLog.unshift({ id: crypto.randomUUID(), at: new Date().toISOString(), action: "Datensatz angelegt", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label} wurde nach Benutzerbestätigung angelegt.` });
-  await writeIndex(handle, index);
+  await schreibenUndNachsehen(handle, index, protokolliert(index));
   return record;
   });
 }
@@ -6318,7 +6339,7 @@ export async function saveLocalStammRecord(handle: FileSystemDirectoryHandle, in
       index.sequences = allocation.sequences;
       index.records.push(record as FamilyRecordUnion);
       index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Datensatz angelegt", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label} wurde nach ausdrücklichem Speichern angelegt.` });
-      await writeIndex(handle, index);
+      await schreibenUndNachsehen(handle, index, protokolliert(index));
       return record as FamilyRecordUnion;
     }
     const record = index.records.find((item) => item.id === input.id);
@@ -6327,7 +6348,7 @@ export async function saveLocalStammRecord(handle: FileSystemDirectoryHandle, in
     record.notes = notiz;
     record.updatedAt = now;
     index.auditLog.unshift({ id: crypto.randomUUID(), at: now, action: "Datensatz geändert", recordId: record.id, details: `${recordTypeDefinitions[input.recordType].label}: Name, Art oder Notiz nach ausdrücklichem Speichern geändert.` });
-    await writeIndex(handle, index);
+    await schreibenUndNachsehen(handle, index, protokolliert(index));
     return record;
   });
 }

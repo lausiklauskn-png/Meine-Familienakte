@@ -1,11 +1,11 @@
 import { useTresorUmzug } from "./tresor-umzug";
 import { useEffect, useRef, useState } from "react";
-import { backupNoetig as backupRegel, beimSchliessenFragen, schritte, zeigen, type SchrittId, type TresorStand } from "../lib/einrichten";
+import { BACKUP_TAGE, backupNoetig as backupRegel, beimSchliessenFragen, schritte, zeigen, type SchrittId, type TresorStand } from "../lib/einrichten";
 import { schluesselLaden } from "./claude-speicher";
 import { abgleichEingerichtet } from "./laufwerk-karte";
 import { geraetAktiv } from "./spracherkennung";
 import { zurueckgelegtLesen, zweiterOrtLesen } from "./zweiter-ort";
-import { sicherungsAmpel } from "../lib/zweiter-ort";
+import { abstandVon, HAND_ERINNERN_TAGE, rotNachTagen, sicherungsAmpel } from "../lib/zweiter-ort";
 import { ampelMitGeraeten } from "../lib/sicherung-geraete";
 import { dortJetzt, useDort } from "./sicherung-geraete";
 
@@ -34,7 +34,7 @@ export function zuletztGeaendert(listen: Array<Array<{ updatedAt?: string; creat
 
 // Gerätetest 03.12. (Klaus: „zurück auf die Startseite – oben kurz alles rot, auch der Tresor“): der zuletzt gelesene Stand bleibt über
 // den Seitenwechsel erhalten, und „Tresor nicht offen“ gilt erst, wenn es 1,5 s so bleibt (beim Laden ist der Pro-Tresor kurz unbekannt).
-let zusatzZuletzt = { ki: false, auto: false, geraete: false, sprache: false, fehler: false, gesichert: null as string | null, n: 0 };
+let zusatzZuletzt = { ki: false, auto: false, geraete: false, sprache: false, fehler: false, gesichert: null as string | null, hand: false, tage: HAND_ERINNERN_TAGE, n: 0 };
 let tresorZuletzt: TresorStand | null = null;
 function useTresorStabil(t: TresorStand) {
   const [s, setS] = useState<typeof t | null>(() => tresorZuletzt ?? (t === "offen" ? t : null));
@@ -49,8 +49,8 @@ function useZusatz() {
     const bald = <T,>(p: Promise<T>, sonst: T) => Promise.race([p.catch(() => sonst), new Promise<T>((r) => window.setTimeout(() => r(sonst), 1500))]);
     const holen = () => void Promise.all([bald(schluesselLaden().then((s) => !!s.schluessel), false), bald(zweiterOrtLesen(), null), bald(abgleichEingerichtet(), false)])
       .then(([ki, o, geraete]) => { if (!lebt) return;
-        const fehler = !!o && ampelMitGeraeten(sicherungsAmpel({ eingerichtet: true, name: o.name, letzte: o.letzte, letzteGelungen: o.letzteGelungen, angelegt: o.angelegt, zurueckgelegt: zurueckgelegtLesen(), jetzt: Date.now() }), dortJetzt()).stufe === "rot";
-        setZ((v) => { zusatzZuletzt = { ki, auto: !!o, geraete, sprache: spracheDa(), fehler, gesichert: o?.letzteGelungen?.zeit || null, n: v.n + 1 }; return zusatzZuletzt; }); });
+        const fehler = !!o && ampelMitGeraeten(sicherungsAmpel({ eingerichtet: true, name: o.name, letzte: o.letzte, letzteGelungen: o.letzteGelungen, angelegt: o.angelegt, zurueckgelegt: zurueckgelegtLesen(), abstand: abstandVon(o), jetzt: Date.now() }), dortJetzt()).stufe === "rot";
+        setZ((v) => { zusatzZuletzt = { ki, auto: !!o, geraete, sprache: spracheDa(), fehler, gesichert: o?.letzteGelungen?.zeit || null, hand: !!o && abstandVon(o) === "hand", tage: o ? Math.max(BACKUP_TAGE, rotNachTagen(abstandVon(o)) ?? HAND_ERINNERN_TAGE) : BACKUP_TAGE, n: v.n + 1 }; return zusatzZuletzt; }); });
     holen(); const t = window.setInterval(holen, 5000); const neu = () => holen();
     window.addEventListener(EINRICHTEN_NEU, neu); window.addEventListener("focus", neu);
     return () => { lebt = false; window.clearInterval(t); window.removeEventListener(EINRICHTEN_NEU, neu); window.removeEventListener("focus", neu); }; }, []);
@@ -68,7 +68,7 @@ export function EinrichtenLeiste({ tresor, backupMoeglich, letzteSicherung, geae
   const [bereit, setBereit] = useState(false);
   useEffect(() => { const h = () => { setM(lesen()); neu((x) => x + 1); }; window.addEventListener(EINRICHTEN_NEU, h); return () => window.removeEventListener(EINRICHTEN_NEU, h); }, []);
   const druck = useRef<number | null>(null); const lang = useRef(false);
-  const liste = schritte({ tresor: tresorStabil ?? "offen", umzug: umzug?.laeuft ? umzug : null, backupMoeglich, gesichertDort: !!dort, backupNoetig: !dort && backupRegel([letzteSicherung, z.gesichert].filter(Boolean).sort().pop() || null, geaendert), backupFehler: z.fehler, sprache: z.sprache, ki: z.ki, auto: z.auto, geraete: z.geraete, weg: m.weg || {} });
+  const liste = schritte({ tresor: tresorStabil ?? "offen", umzug: umzug?.laeuft ? umzug : null, backupMoeglich, gesichertDort: !!dort, backupNoetig: !dort && backupRegel([letzteSicherung, z.gesichert].filter(Boolean).sort().pop() || null, geaendert, undefined, z.tage), backupVonHand: z.hand, backupFehler: z.fehler, sprache: z.sprache, ki: z.ki, auto: z.auto, geraete: z.geraete, weg: m.weg || {} });
   const { pillen, alleBereit } = zeigen(liste, !!m.fertig, backupHeuteNicht());
   useEffect(() => { if (!z.n || tresorStabil === null || m.fertig || !alleBereit) return; const n = { ...m, fertig: true }; schreiben(n); setM(n); setBereit(true); const t = window.setTimeout(() => setBereit(false), 1800); return () => window.clearTimeout(t); }, [alleBereit, m, z.n, tresorStabil]);
   if (!z.n || tresorStabil === null) return null;
@@ -88,7 +88,7 @@ export function EinrichtenLeiste({ tresor, backupMoeglich, letzteSicherung, geae
 export function useSchliessenFrage(noetig: boolean, onFrage: () => void) {
   const auto = useRef(false); const stand = useRef({ noetig, onFrage }); stand.current = { noetig, onFrage };
   const dort = useDort(); stand.current.noetig = noetig && !dort; // ein anderes Gerät hat frisch gesichert: beim Schließen nicht fragen
-  useEffect(() => { void zweiterOrtLesen().then((o) => { auto.current = !!o; }).catch(() => undefined); }, [noetig]);
+  useEffect(() => { void zweiterOrtLesen().then((o) => { auto.current = !!o && abstandVon(o) !== "hand"; /* nur von Hand: wie ohne Auto-Backup – nach 30 Tagen mit Änderungen einmal beim Schließen fragen */ }).catch(() => undefined); }, [noetig]);
   useEffect(() => {
     const fragen = () => beimSchliessenFragen({ backupNoetig: stand.current.noetig, auto: auto.current, heuteNicht: backupHeuteNicht() });
     const anfang = (e: Event) => { if (fragen()) { e.preventDefault(); stand.current.onFrage(); } };

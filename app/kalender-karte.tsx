@@ -7,7 +7,7 @@ import { fristKennungen, abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERI
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { istSpeicherDruck, speicherMeldung } from "../lib/speicher-fehler";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
-import type { Ueberzaehlig } from "../lib/kalender-nummern";
+import { nochSo, type Ueberzaehlig } from "../lib/kalender-nummern";
 import { DoppelteFenster } from "./kalender-doppelte-fenster";
 import { danebenSatz, kalenderAbgleichen, nummernPruefen, ueberzaehligeSuchen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, kalenderStandMerken, type KalenderEinst } from "./kalender-abgleich";
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
@@ -427,14 +427,19 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     if (!l.length) { onNotice({ kind: "info", text: "Keine doppelten Einträge der Akte im Kalender gefunden." }); return; }
     setDoppelte(l);
   }));
-  const doppelteEntfernen = (weg: Ueberzaehlig[]) => { setDoppelte(null); void tun("doppelte", () => exklusiv(async () => {
-    const a = ANBIETER.geraet; let n = 0, geblieben = 0;
-    for (const [i, t] of weg.entries()) { setLauf({ text: "Doppelte werden entfernt", n: i, gesamt: weg.length });
-      // Unmittelbar davor noch einmal lesen: wurde er inzwischen geändert, bleibt er
-      const da = (await a.nachsehen!([t.eintragId])).get(t.eintragId); if (!da) continue;
-      if (!(globalThis as { __doppelteUngeprueftAlt?: boolean }).__doppelteUngeprueftAlt /* nur Gegenprobe */ && (da.titel !== t.titel || Date.parse(da.beginn) !== Date.parse(t.beginn) || da.beschreibung !== t.beschreibung)) { geblieben++; continue; }
-      await a.entfernen(t.kalenderId, t.eintragId, t.kennungen); n++; }
-    onNotice({ kind: geblieben ? "info" : "success", text: `${n} ${n === 1 ? "doppelter Eintrag" : "doppelte Einträge"} aus dem Kalender entfernt.${geblieben ? ` ${geblieben === 1 ? "Ein Eintrag wurde" : `${geblieben} Einträge wurden`} inzwischen im Kalender geändert und ${geblieben === 1 ? "bleibt" : "bleiben"} stehen.` : ""}` });
+  const halt = useRef(false), [haelt, setHaelt] = useState(false);
+  const doppelteEntfernen = (weg: Ueberzaehlig[]) => { setDoppelte(null); halt.current = false; setHaelt(false); void tun("doppelte", () => exklusiv(async () => {
+    const a = ANBIETER.geraet; let n = 0, geblieben = 0, i = 0, grund = ""; setLauf({ text: "Doppelte entfernen", n: 0, gesamt: weg.length });
+    for (; i < weg.length && !halt.current; i++) { const t = weg[i]; setLauf({ text: "Doppelte entfernen", n: i, gesamt: weg.length });
+      try { // Unmittelbar davor noch einmal lesen: wurde er inzwischen geändert, bleibt er
+        const da = (await a.nachsehen!([t.eintragId])).get(t.eintragId); if (!da) continue;
+        if (!(globalThis as { __doppelteUngeprueftAlt?: boolean }).__doppelteUngeprueftAlt /* nur Gegenprobe */ && !nochSo(t, da)) { geblieben++; continue; }
+        await a.entfernen(t.kalenderId, t.eintragId, t.kennungen); n++;
+      } catch (g) { if ((globalThis as { __abbruchStummAlt?: boolean }).__abbruchStummAlt /* nur Gegenprobe */) throw g; grund = g instanceof Error ? g.message : String(g); break; } }
+    const offen = weg.length - i, steht = geblieben ? ` ${geblieben === 1 ? "Ein Eintrag wurde" : `${geblieben} Einträge wurden`} inzwischen im Kalender geändert und ${geblieben === 1 ? "bleibt" : "bleiben"} stehen.` : "";
+    // Bricht es mittendrin ab, ist ein Teil schon weg: das sagt der Satz, sonst sucht man vergeblich oder glaubt, es sei nichts geschehen
+    if (offen) { onNotice({ kind: grund ? "error" : "info", text: `${grund ? "Das Entfernen ging nicht zu Ende" : "Angehalten"}: ${n === 1 ? "1 Eintrag ist" : `${n} Einträge sind`} schon weg, ${offen === 1 ? "1 steht" : `${offen} stehen`} noch im Kalender.${steht}${grund ? ` Grund: ${grund.replace(/\.$/, "")}.` : ""} Für den Rest tippe noch einmal auf „Doppelte im Kalender suchen“.` }); return; }
+    onNotice({ kind: geblieben ? "info" : "success", text: `${n} ${n === 1 ? "doppelter Eintrag" : "doppelte Einträge"} aus dem Kalender entfernt.${steht}` });
   })); };
 
   const trennen = () => tun("trennen", async () => {
@@ -513,7 +518,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
         {einst!.anbieter === "geraet" && <button type="button" className="button secondary" aria-busy={busy === "doppelte" || undefined} onClick={() => { if (!busy) void doppelteSuchen(); }} data-kalender-doppelte-suchen>Doppelte im Kalender suchen</button>}
       </div>}
       {doppelte && <DoppelteFenster liste={doppelte} andereApp={andereKalenderApp()} zu={() => setDoppelte(null)} entfernen={doppelteEntfernen}/>}
-      {busy && <LaufAnzeige lauf={lauf || { text: busy === "abgleich" ? "Kalender wird abgeglichen" : "Bitte warten" }}/>}
+      {busy && <LaufAnzeige lauf={lauf || { text: busy === "abgleich" ? "Kalender wird abgeglichen" : "Bitte warten" }} aktion={busy === "doppelte" && lauf?.gesamt ? <button type="button" className="text-link" disabled={haelt} onClick={() => { halt.current = true; setHaelt(true); }} data-kalender-doppelte-anhalten>{haelt ? "Hält an …" : "Anhalten"}</button> : undefined}/>}
     </div>
   </details>;
 }
