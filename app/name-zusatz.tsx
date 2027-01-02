@@ -8,5 +8,5 @@ import { VORGAENGE_NAME, VORGAENGE_ZUSATZ } from "../lib/vorgaenge-name";
 export function NameMitZusatz({ text }: { text: string }) {
   const teile = text.split(" › ");
   if (!teile.includes(VORGAENGE_NAME)) return <>{text}</>;
-  return <span data-name-zusatz>{teile.map((t, i) => <Fragment key={i}>{i ? " › " : ""}{t}{t === VORGAENGE_NAME && <> <span className="name-zusatz">{VORGAENGE_ZUSATZ}</span></>}</Fragment>)}</span>;
+  return <span data-name-zusatz>{teile.map((t, i) => <Fragment key={i}>{i ? " › " : ""}{t}{t === VORGAENGE_NAME && <> <em className="name-zusatz">{VORGAENGE_ZUSATZ}</em></>}</Fragment>)}</span>;
 }

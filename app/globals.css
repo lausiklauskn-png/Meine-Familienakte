@@ -4107,12 +4107,13 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .vg-leiste { min-width: 0; margin: 0 0 4px; }
 .vg-leiste.fest { position: sticky; top: calc(var(--kopf-hoehe, 0px) + var(--vg-pfad, 32px) + 2px); z-index: 30; }
 .app-shell .vg-leiste .start-info-trigger { width: 24px !important; height: 24px !important; min-width: 24px !important; min-height: 24px !important; }
-.app-shell .vg-leiste > .auswahl-leiste { position: static; margin: 0; min-height: calc(var(--knopf-hoehe, 32px) + 6px); }
+.app-shell .vg-leiste > .auswahl-leiste { position: static; margin: 0; }
+.vg-leiste .auswahl-alle { min-height: 28px; } /* so hoch wie die Knöpfe daneben: beim ersten Haken rückt die Liste nicht */
 .vg-leiste > .auswahl-leiste:not(:has(.auswahl-hinweis)), .vg-leiste > .auswahl-leiste .auswahl-aktionen { flex-wrap: nowrap; }
 .vg-leiste .auswahl-hinweis { white-space: pre-line; }
 .vg-leiste > .auswahl-leiste:has(.auswahl-hinweis) { flex-wrap: wrap; }
 .vg-leiste > .vg-auswahl { margin: 2px 0 0; padding: 4px 8px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--teal), 0 2px 8px rgba(9,38,63,.12); }
-.name-zusatz { font-size: .72em; font-weight: 500; opacity: .75; }
+.name-zusatz { font-style: normal; font-size: .72em; font-weight: 500; opacity: .75; }
 .sz-hinweis { margin: 2px 0 0; }
 .notiz-gespeichert > .sz-hinweis { display: block; font-weight: 400; }
 .vg-zeile > .vg-auge-knopf { grid-column: 3; width: 32px; height: 32px; }
