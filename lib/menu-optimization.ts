@@ -13,7 +13,7 @@ export const MENU_OPTIMIZATION_VERSION = 1 as const;
 // 2.28.143 (HS-WPP nach Klaus' Gerätetest): Kasten „Eingang“ nennt, was wartet („Fristen prüfen“ statt „noch nicht abgelegt“) – Referenz neu gesetzt.
 // Leerer Speicher (HS-NEU 29.12.2026): „Unterlagen –“ statt 0, wenn der Akte etwas fehlt – Referenz neu gesetzt.
 // 2.28.152 (Klaus 30.12.2026 am Handy, über HS-WPP): „Vorgänge · n offen“ zählt nur Vorgänge, bei denen etwas wartet; „E-Mail schreiben“ steht so klein und blau daneben; Reihenfolge am Handy nur im CSS.
-export const START_PAGE_REFERENCE_SHA256 = "dc5a76a82deecce189c45da7012ae8a8f8102ccb567bdf8454090ea43e6acc4c";
+export const START_PAGE_REFERENCE_SHA256 = "92c3866e4bf37591407245af6c88e8a14fee9b97183fc6c25590bbeb236568bb";
 // Plan HS 07.12.2026 (S2): Startseite ohne „Neue Dokumente erfassen“ und „Was ist heute passiert?“; Kasten „Neue Unterlagen“ und „Neu in der Akte“.
 
 export type MenuSection =
