@@ -62,7 +62,7 @@ function bank() { const j = n(2005, 2026), m = n(1, 12), d = `${String(n(1, 28))
 
 await probe("Zufall: 5400 erfundene echte Abrechnungen und 1000 Bankbriefe – fast keine echte ist angehakt, fast jeder Brief ist es", () => {
   let falsch = 0, ohne = 0, datum = 0, an = 0, da = 0; for (let i = 0; i < 5400; i++) { const [t, monat] = echt(), v = V(t, { documentDate: null }); if (v?.sorte === "falsch") { if (v.sicher) falsch++; else ohne++; } if (erkenneDokumentDatum(t)?.slice(0, 7) !== monat) datum++; } for (let i = 0; i < 1000; i++) { const v = V(bank(), { documentDate: null }); if (v?.sorte === "falsch") { da++; if (v.sicher) an++; } }
-  const was = `echte: ${falsch} falsch angehakt, ${ohne} ohne Haken gezeigt, ${datum} mit falschem Monat · Bankbriefe: ${da} gefunden, ${an} angehakt`; assert.ok(falsch <= 10 && ohne <= 270 && datum <= 200, was); assert.ok(da >= 990 && an >= 950, was); return was;
+  const was = `echte: ${falsch} falsch angehakt, ${ohne} ohne Haken gezeigt, ${datum} mit falschem Monat · Bankbriefe: ${da} gefunden, ${an} angehakt`; assert.ok(falsch <= 5 && ohne <= 250 && datum <= 200, was); assert.ok(da >= 990 && an >= 950, was); return was;
 });
 
 // ---------- im Speicher der App ----------

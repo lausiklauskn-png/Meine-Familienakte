@@ -7,8 +7,8 @@
  * „Übernehmen“ (app/erkennung-nachpruefen.tsx). Ohne Oberfläche, ohne Speicher. Gegenprobe-Schalter `__erkennungAlt`.
  */
 import { artAusNotiz, notizWert } from "./akte-vorbild.ts";
-import { istEchteAbrechnung, traegtLohnUeberschrift } from "./echte-abrechnung.ts";
-import { klarUeberschrieben, lohnDatum, monatWort, tagImText } from "./lohn-datum.ts";
+import { istEchteAbrechnung } from "./echte-abrechnung.ts";
+import { eigeneUeberschrift, klarUeberschrieben, lohnDatum, monatWort, tagImText } from "./lohn-datum.ts";
 import { datumVorschlaege } from "./lohn-datum-berichtigen.ts";
 import { schemaTitel } from "./schema-name.ts";
 import { kernVorschlag } from "./sortier-vorschlag.ts";
@@ -29,6 +29,8 @@ export type PruefUnterlage = { id: string; titel: string | null; notes: string |
 
 const LOHN = /(?<!\p{L})(?:(?:lohn|gehalts|entgelt|verdienst|vergütungs|bez(?:ü|ue)ge)-?\s?abrechnung(?:en)?|lohn-?\s?(?:und|\/|&)\s?gehaltsabrechnung(?:en)?|(?:lohn|gehalts)zettel)(?!\p{L})/iu;
 const LOHN_ALLE = new RegExp(LOHN.source, "giu"), ARBEIT = "Rente, Arbeit & Sozialversicherung";
+/** Was oben auf einer Abrechnung steht, auch verlesen ein Stück davon */
+const NACH_LOHN = /abr|[l1i][o0]hn|geha|entge|verdien|bez[uüi]g|versorg|rente|pensi|\bpay|statement|zette/i;
 /** Weniger Text als das sagt nichts über ein Blatt. */
 export const ZU_WENIG = 120;
 /** Steht die Unterlage irgendwo als Gehaltsabrechnung? */
@@ -79,7 +81,7 @@ function falschErkannt(u: PruefUnterlage): ErkennungVorschlag | null {
   if (faelle.length || LOHN.test(notiz || "")) aus.push({ feld: "vorgang", alt: faelle[0]?.name || notiz, neu: null, ids: faelle.flatMap((v) => v.ids) });
   // nur ein anderes Datum ist kein Grund für einen Vorschlag: dann steht sie gar nicht (mehr) als Abrechnung da
   if (!aus.some((a) => a.feld !== "datum")) return null;
-  return { id: u.id, sorte: "falsch", aenderungen: aus, stelle: neu && !b.klar ? neu.stelle : b.stelle, sicher: (b.klar || (!!neu && !brief)) && lohnDatum(text) === null && ((globalThis as { __ueberschriftAlt?: boolean }).__ueberschriftAlt /* nur Gegenprobe */ || !traegtLohnUeberschrift(text)) };
+  return { id: u.id, sorte: "falsch", aenderungen: aus, stelle: neu && !b.klar ? neu.stelle : b.stelle, sicher: (b.klar || (!!neu && !brief)) && lohnDatum(text) === null && ((globalThis as { __ueberschriftAlt?: boolean }).__ueberschriftAlt /* nur Gegenprobe */ || !eigeneUeberschrift(text)) };
 }
 /** Hat jemand diese Angaben im Datei-Organizer bestätigt? „Im Organizer von dir bestätigt: Art, Datum“ nennt sie; direkt Übernommenes war dort ganz bestätigt, ohne dass die Akte weiß, was einzeln. */
 function imOrganizerBestaetigt(notes: string | null, aenderungen: readonly Aenderung[]): boolean {
@@ -91,6 +93,8 @@ const mitOrganizer = (v: ErkennungVorschlag | null, notes: string | null): Erken
 export function erkennungPruefen(u: PruefUnterlage): { vorschlag: ErkennungVorschlag | null; ohneText: boolean } {
   const lohn = alsAbrechnung(u); if (u.text.trim().length < ZU_WENIG) return { vorschlag: null, ohneText: lohn };
   if (lohn && !(globalThis as { __erkennungAlt?: boolean }).__erkennungAlt && !istEchteAbrechnung(u.text) && !klarUeberschrieben(u.text)) return { vorschlag: mitOrganizer(falschErkannt(u), u.notes), ohneText: false };
+  // die meisten Briefe haben oben nichts von einer Abrechnung: dann muss der Kern sie nicht erst Zeile für Zeile mit Lesefehlern vergleichen (7 ms je Brief, bei 2000 zählt das)
+  if (!lohn && !NACH_LOHN.test(u.text.slice(0, 4000))) return { vorschlag: null, ohneText: false };
   const [d] = datumVorschlaege([{ id: u.id, titel: u.titel, notes: u.notes, documentDate: u.documentDate, text: u.text, hand: u.hand }]);
   return { ohneText: false, vorschlag: mitOrganizer(d ? { id: u.id, sorte: "monat", stelle: d.stelle, sicher: d.sicher, aenderungen: [{ feld: "datum", alt: d.alt, neu: d.neu }, ...(d.titelNeu ? [{ feld: "titel" as const, alt: u.titel, neu: d.titelNeu }] : [])] } : null, u.notes) };
 }
