@@ -40,15 +40,15 @@ export const gibtFamilie = (ich: Hallo, du: Hallo, zeigt: boolean): boolean | nu
 export function rolle(ich: Hallo, du: Hallo): Rolle { return ich.verbunden && du.verbunden ? ich.buch && ich.buch === du.buch ? "schon" : "verschieden" : ich.verbunden ? "geben" : du.verbunden ? "nehmen" : "beide-neu"; }
 
 /** Was der Mensch am gebenden Gerät wählen kann. `briefe`: dasselbe Portemonnaie, die Akte kommt dazu; `akte`: die Akte ohne Portemonnaie. */ export type Was = "alles" | "geld" | "briefe" | "akte";
-export type Plan = { /** null = nichts zu geben */ gebe: boolean | null; wahl: Was[]; /** Beide gleichen ihre Akte schon ab, aber nicht miteinander: wird nie gemischt */ streit: boolean; /** Auch das andere hätte etwas: dafür zeigt es den QR-Code */ andersherum: boolean };
-/** Ab 2.28.170: Portemonnaie und Akte sind zwei Verbindungen, jede mit eigener Richtung. Beide Seiten rechnen dasselbe. Zeigen sie in verschiedene Richtungen, gibt das Gerät, das den QR-Code zeigt. ⛔ null = das andere Gerät ist älter oder eine andere App: dann gilt alles wie bisher. */
+export type Plan = { /** null = nichts zu geben */ gebe: boolean | null; wahl: Was[]; /** Beide gleichen ihre Akte schon ab, aber nicht miteinander: wird nie gemischt */ streit: boolean; /** Auch das andere hätte etwas: dafür zeigt es den QR-Code („zeigen“), oder erst nach den Familienterminen („familie“) */ andersherum: "" | "zeigen" | "familie" };
+/** Ab 2.28.170: Portemonnaie und Akte sind zwei Verbindungen, jede mit eigener Richtung. Beide Seiten rechnen dasselbe. Zeigen sie in verschiedene Richtungen, gibt das Gerät, das den QR-Code zeigt. Nur die Familiengruppe geht vor, wenn bloß eines dazuholen kann: dann ist das andere oft das eines anderen Menschen, und seine Akte wird dort gar nicht erst angeboten. ⛔ null = das andere Gerät ist älter oder eine andere App: dann gilt alles wie bisher. */
 export function plan(ich: Hallo, du: Hallo, zeigt: boolean): Plan | null {
   if (ich.akte === undefined || du.akte === undefined || ich.app !== du.app) return null;
   const selbes = ich.verbunden && du.verbunden && !!ich.buch && ich.buch === du.buch, familie = selbes || !ich.verbunden || !du.verbunden ? null : gibtFamilie(ich, du, zeigt), geld = ich.verbunden === du.verbunden ? null : ich.verbunden;
   const gleich = ich.akte === du.akte, akte = gleich ? (ich.akte || selbes || (!ich.verbunden && !du.verbunden) ? null : geld ?? familie ?? zeigt) : !ich.akte || !du.akte ? !!ich.akte : selbes && ich.briefe && du.briefe && !(ich.eigen && du.eigen) ? (!!ich.eigen !== !!du.eigen ? !!ich.eigen : gibtBriefe(ich, du)) : null;
-  const richtungen = [familie, geld, akte].filter((x) => x !== null), gebe = !richtungen.length ? null : richtungen.every((x) => x === richtungen[0]) ? richtungen[0]! : zeigt;
+  const richtungen = [familie, geld, akte].filter((x) => x !== null), gebe = !richtungen.length ? null : richtungen.every((x) => x === richtungen[0]) ? richtungen[0]! : familie ?? zeigt;
   const wahl: Was[] = [...(geld === gebe && geld !== null && akte === gebe ? ["alles" as const] : []), ...(akte !== null && akte === gebe ? [selbes ? "briefe" as const : "akte" as const] : []), ...(geld !== null && geld === gebe ? ["geld" as const] : [])];
-  return { gebe, wahl, streit: !gleich && akte === null, andersherum: richtungen.some((x) => x !== gebe) };
+  return { gebe, wahl, streit: !gleich && akte === null, andersherum: !richtungen.some((x) => x !== gebe) ? "" : familie !== null && familie === gebe && !(ich.familie && du.familie) ? "familie" : "zeigen" };
 }
 
 export type Ruf = (pfad: string, o: { method?: string; json?: unknown; ausweis?: string }) => Promise<Response>;
