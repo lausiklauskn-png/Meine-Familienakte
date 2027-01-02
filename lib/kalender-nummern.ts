@@ -90,7 +90,9 @@ export function nummernKlaeren(records: FamilyRecordUnion[], da: Map<string, ImK
   return aus;
 }
 
-export type Ueberzaehlig = { eintragId: string; kalenderId: string; titel: string; beginn: string; kennungen: string[]; /** ohne Kennung (Altbestand): kann auch von der anderen Akten-App am selben Kalender stammen */ unsicher: boolean; /** trägt die Kennung der Frist, aber einen anderen Titel oder eine andere Zeit: vielleicht hat der Nutzer ihn kopiert oder verschoben, samt Notiz */ anders?: true };
+export type Ueberzaehlig = { eintragId: string; kalenderId: string; titel: string; beginn: string; kennungen: string[]; /** ganze Beschreibung, um vor dem Löschen zu sehen, ob er noch so dasteht */ beschreibung: string; /** was außer dem Satz der App darin steht */ notiz: string; /** ohne Kennung (Altbestand): kann auch von der anderen Akten-App am selben Kalender stammen */ unsicher: boolean; /** Titel, Zeit und Text wie von der App geschrieben. Sonst hat ihn vielleicht der Nutzer kopiert oder verschoben, samt Notiz */ gleich: boolean };
+/** Was der Nutzer zum Satz der App dazugeschrieben hat. Im Zweifel zählt es als seins. */
+export const eigenerText = (beschreibung: string | null | undefined) => (beschreibung || "").replace(/Aus der Familienakte(?: \([A-Z]+-\d+\)|\. Einzelheiten nur in der App)\.?(?: Kennung [0-9a-f]{16}\b)?\.?(?: Aus (?:Meiner Familienakte|der Privaten Akte|Private Brain)\b)?/, "").replace(/^[\s.·-]+/, "").trim();
 /** Steht der Eintrag so da, wie die App ihn für diese Frist schreibt? Geschützte heißen dort „Frist“ oder „Aufgabe“. */
 const wieFrist = (r: FamilyRecordUnion, t: { titel: string; beginn: string }) => { const s = kalenderEintrag(r); return !!s && [kern(s.titel), "Frist", "Aufgabe"].includes(kern(t.titel)) && Date.parse(s.beginn) === Date.parse(t.beginn); };
 /** 2.28.158: Einträge der Akte, die im Kalender zu viel sind (Altbestand von zwei Geräten am selben Konto): dieselbe Frist steht dort schon mit einem anderen Eintrag, oder sie ist hier nicht mehr offen.
@@ -102,6 +104,6 @@ export function ueberzaehlige(records: FamilyRecordUnion[], termine: Array<{ ein
   return eigene.filter((t) => !zugeordnet.has(t.eintragId)).flatMap((t) => {
     const k = kennungAus(t.beschreibung || ""), r = k ? nach.get(k) : undefined;
     const zuViel = k ? !!r && (!soll(r) || (kalenderFelder(r).kalender || []).some((z) => daheim.has(z.eintragId))) : da.some((x) => x.kalenderId === t.kalenderId && kern(x.titel) === kern(t.titel) && Date.parse(x.beginn) === Date.parse(t.beginn));
-    return zuViel ? [{ eintragId: t.eintragId, kalenderId: t.kalenderId, titel: t.titel, beginn: t.beginn, kennungen: r ? fristKennungen(r) : [], unsicher: !k, ...(r && !wieFrist(r, t) ? { anders: true as const } : {}) }] : [];
+    return zuViel ? [{ eintragId: t.eintragId, kalenderId: t.kalenderId, titel: t.titel, beginn: t.beginn, kennungen: r ? fristKennungen(r) : [], beschreibung: t.beschreibung || "", notiz: eigenerText(t.beschreibung), unsicher: !k, gleich: !!r && wieFrist(r, t) && !eigenerText(t.beschreibung) }] : [];
   });
 }

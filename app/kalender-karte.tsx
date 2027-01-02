@@ -7,6 +7,8 @@ import { fristKennungen, abgleichPlan, ALLE_ERINNERUNGEN, KURZ_ERINNERUNGEN, ERI
 import type { FamilyRecordUnion, FamilyRelation } from "../lib/family-data-model";
 import { istSpeicherDruck, speicherMeldung } from "../lib/speicher-fehler";
 import { ANBIETER, kalenderNeuAnmelden, plattform, type KalenderInfo } from "./kalender-anbieter";
+import type { Ueberzaehlig } from "../lib/kalender-nummern";
+import { DoppelteFenster } from "./kalender-doppelte-fenster";
 import { danebenSatz, kalenderAbgleichen, nummernPruefen, ueberzaehligeSuchen, kalenderDateiAusgeben, kalenderEinstLesen, kalenderEinstSchreiben, kalenderStandMerken, type KalenderEinst } from "./kalender-abgleich";
 import { LaufAnzeige, type Lauf } from "./lauf-anzeige";
 import { doppelteTermine } from "../lib/kalender-doppelte";
@@ -65,7 +67,7 @@ export async function kalenderJetzt(vaultHandle: FileSystemDirectoryHandle): Pro
       else gelesenMerken(einst, v);
     }
     if (r.fehler.length) return { text: `Kalender: ${r.fehler[0]}`, fehler: true };
-    if (r.daneben) return { text: `Kalender: ${danebenSatz(r.daneben.length, r.daneben[0])}${geholt}` };
+    if (r.daneben) return { text: `Kalender: ${danebenSatz(r.daneben)}${geholt}` };
     return { text: `Kalender abgeglichen${r.angelegt + r.geaendert + r.entfernt ? ` (${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt)` : ""}.${geholt}${fehltHinweis(frisch.records)}` };
   });
 }
@@ -222,7 +224,7 @@ export function useKalenderAutoAbgleich(vaultHandle: FileSystemDirectoryHandle |
     zuletztGelaufen.current = kennung;
     laeuft.current = true;
     void exklusiv(() => kalenderAbgleichen(vaultHandle, records, relations, einst))
-      .then(async (r) => { if (r.fehler.length) zuletztGelaufen.current = ""; if (r.geprueft || r.angelegt + r.geaendert + r.entfernt) await aktualisieren(); if (r.fehler.length) melden({ kind: "error", text: `Kalender: ${r.fehler[0]}` }); else if (r.daneben) melden({ kind: "info", text: danebenSatz(r.daneben.length, r.daneben[0]) }); })
+      .then(async (r) => { if (r.fehler.length) zuletztGelaufen.current = ""; if (r.geprueft || r.angelegt + r.geaendert + r.entfernt) await aktualisieren(); if (r.fehler.length) melden({ kind: "error", text: `Kalender: ${r.fehler[0]}` }); else if (r.daneben) melden({ kind: "info", text: danebenSatz(r.daneben) }); })
       .catch((g) => { zuletztGelaufen.current = ""; melden({ kind: "error", text: `Kalender: ${g instanceof Error ? g.message : String(g)}` }); })
       .finally(() => { laeuft.current = false; });
     // Bewusst ohne letzterFehler/letzterAbgleich: ein Fehler wiederholt sich nicht von selbst, erst nach einer Änderung.
@@ -280,7 +282,7 @@ export function KalenderAnmeldeHinweis({ vaultHandle, records, relations, onRefr
       if (geraet) await a.verbinden(); else await kalenderNeuAnmelden(einst.anbieter as "google" | "microsoft");
       const r = await exklusiv(async () => { const d = await readLocalVaultData(vaultHandle); return kalenderAbgleichen(vaultHandle, d.records, d.relations, einst); });
       await onRefresh(); window.dispatchEvent(new Event(ERLAUBT));
-      onNotice(r.fehler.length ? { kind: "error", text: `Kalender: ${r.fehler[0]}` } : r.daneben ? { kind: "info", text: danebenSatz(r.daneben.length, r.daneben[0]) } : { kind: "success", text: `Kalender: ${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt.` });
+      onNotice(r.fehler.length ? { kind: "error", text: `Kalender: ${r.fehler[0]}` } : r.daneben ? { kind: "info", text: danebenSatz(r.daneben) } : { kind: "success", text: `Kalender: ${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt.` });
     } catch (g) { onNotice({ kind: "error", text: `Kalender: ${g instanceof Error ? g.message : String(g)}` }); }
     finally { setBusy(false); setTakt((x) => x + 1); }
   };
@@ -383,7 +385,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     });
     await onRefresh(); if (r.ruht) throw new Error(RUHT);
     if (r.fehler.length) throw new Error(r.fehler[0]);
-    onNotice({ kind: "success", text: `Kalender abgeglichen: ${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt.${r.daneben ? ` ${danebenSatz(r.daneben.length, r.daneben[0])}` : ""}${geholt}${fehlt}` });
+    onNotice({ kind: "success", text: `Kalender abgeglichen: ${r.angelegt} neu, ${r.geaendert} geändert, ${r.entfernt} entfernt.${r.daneben ? ` ${danebenSatz(r.daneben)}` : ""}${geholt}${fehlt}` });
   });
 
   const holenAn = (an: boolean) => tun("holen", async () => {
@@ -418,21 +420,22 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
     onNotice({ kind: "success", text: `Termine geholt: ${einleseText(z)}` });
   })); };
 
-  /** Altbestand von zwei Geräten am selben Konto: Einträge der Akte, die doppelt im Kalender stehen, zeigen und erst auf Tipp entfernen. */
+  /** Einträge der Akte, die im Kalender zu viel sind: EINE Liste zum Ankreuzen (app/kalender-doppelte-fenster.tsx), erst danach wird entfernt. */
+  const [doppelte, setDoppelte] = useState<Ueberzaehlig[] | null>(null);
   const doppelteSuchen = () => tun("doppelte", () => exklusiv(async () => {
     if (!einst || !vaultHandle) return; const l = await ueberzaehligeSuchen(vaultHandle, einst); kalenderStandMerken(einst, (e) => ({ ...e, daneben: 0 })); await onRefresh();
     if (!l.length) { onNotice({ kind: "info", text: "Keine doppelten Einträge der Akte im Kalender gefunden." }); return; }
-    const wann = (b: string) => new Date(b).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), liste = (x: typeof l) => `${x.slice(0, 8).map((t) => `${t.titel} (${wann(t.beginn)})`).join(" · ")}${x.length > 8 ? ` · und ${x.length - 8} weitere` : ""}`;
-    const sicher = l.filter((t) => !t.unsicher && !t.anders), alt = l.filter((t) => t.unsicher), anders = l.filter((t) => t.anders), weg: typeof l = [];
-    if (sicher.length && await askConfirm(`${sicher.length === 1 ? "Diesen doppelten Eintrag" : `Diese ${sicher.length} doppelten Einträge`} aus dem Kalender entfernen?\n${liste(sicher)}. Deine eigenen Termine und die Fristen in der Akte bleiben. Bitte nur auf einem Gerät machen.`)) weg.push(...sicher);
-    // Altbestand ohne Kennung: die Schwester-App schrieb dieselben Einträge. Eigene Frage, nie mit den sicheren vermischt.
-    if (alt.length && await askConfirm(`${alt.length === 1 ? "Auch diesen älteren Eintrag" : `Auch diese ${alt.length} älteren Einträge`} entfernen?\n${liste(alt)}. ${alt.length === 1 ? "Er steht" : "Sie stehen"} mit gleichem Titel und gleicher Zeit schon einmal da. Nutzt du auch ${andereKalenderApp()} mit diesem Kalender, ${alt.length === 1 ? "kann er" : "können sie"} von dort sein; dann bitte „Abbrechen“. Bitte nur auf einem Gerät machen.`)) weg.push(...alt);
-    // Kennung stimmt, Titel oder Zeit nicht: kann eine eigene Kopie oder eine verschobene Frist mit Notizen sein. Immer einzeln fragen.
-    for (const t of anders) if (await askConfirm(`Diesen abweichenden Eintrag auch entfernen?\n${liste([t])}. Er gehört zu einer Frist der Akte, hat aber einen anderen Titel oder eine andere Zeit. Vielleicht hast du ihn selbst kopiert oder verschoben; Notizen darin gingen mit verloren. Im Zweifel „Abbrechen“, dann bleibt er.`)) weg.push(t);
-    if (!weg.length) return;
-    for (const [i, t] of weg.entries()) { setLauf({ text: "Doppelte werden entfernt", n: i, gesamt: weg.length }); await ANBIETER.geraet.entfernen(t.kalenderId, t.eintragId, t.kennungen); }
-    onNotice({ kind: "success", text: `${weg.length} ${weg.length === 1 ? "doppelter Eintrag" : "doppelte Einträge"} aus dem Kalender entfernt.` });
+    setDoppelte(l);
   }));
+  const doppelteEntfernen = (weg: Ueberzaehlig[]) => { setDoppelte(null); void tun("doppelte", () => exklusiv(async () => {
+    const a = ANBIETER.geraet; let n = 0, geblieben = 0;
+    for (const [i, t] of weg.entries()) { setLauf({ text: "Doppelte werden entfernt", n: i, gesamt: weg.length });
+      // Unmittelbar davor noch einmal lesen: wurde er inzwischen geändert, bleibt er
+      const da = (await a.nachsehen!([t.eintragId])).get(t.eintragId); if (!da) continue;
+      if (!(globalThis as { __doppelteUngeprueftAlt?: boolean }).__doppelteUngeprueftAlt /* nur Gegenprobe */ && (da.titel !== t.titel || Date.parse(da.beginn) !== Date.parse(t.beginn) || da.beschreibung !== t.beschreibung)) { geblieben++; continue; }
+      await a.entfernen(t.kalenderId, t.eintragId, t.kennungen); n++; }
+    onNotice({ kind: geblieben ? "info" : "success", text: `${n} ${n === 1 ? "doppelter Eintrag" : "doppelte Einträge"} aus dem Kalender entfernt.${geblieben ? ` ${geblieben === 1 ? "Ein Eintrag wurde" : `${geblieben} Einträge wurden`} inzwischen im Kalender geändert und ${geblieben === 1 ? "bleibt" : "bleiben"} stehen.` : ""}` });
+  })); };
 
   const trennen = () => tun("trennen", async () => {
     if (!einst) return;
@@ -509,6 +512,7 @@ export function KalenderVerbinden({ vaultHandle, records, relations, onRefresh, 
         <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => void trennen()} data-kalender-trennen><Link2Off size={16}/> Trennen</button>
         {einst!.anbieter === "geraet" && <button type="button" className="button secondary" aria-busy={busy === "doppelte" || undefined} onClick={() => { if (!busy) void doppelteSuchen(); }} data-kalender-doppelte-suchen>Doppelte im Kalender suchen</button>}
       </div>}
+      {doppelte && <DoppelteFenster liste={doppelte} andereApp={andereKalenderApp()} zu={() => setDoppelte(null)} entfernen={doppelteEntfernen}/>}
       {busy && <LaufAnzeige lauf={lauf || { text: busy === "abgleich" ? "Kalender wird abgeglichen" : "Bitte warten" }}/>}
     </div>
   </details>;
