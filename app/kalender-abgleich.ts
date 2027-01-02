@@ -21,8 +21,10 @@ export async function nummernPruefen(handle: FileSystemDirectoryHandle, einst: K
 /** Überzählige Einträge der Akte in den benutzten Kalendern dieses Geräts (30 Tage zurück, ein Jahr voraus). Liest nur. */
 export async function ueberzaehligeSuchen(handle: FileSystemDirectoryHandle, einst: KalenderEinst): Promise<Ueberzaehlig[]> {
   const a = ANBIETER[einst.anbieter]; if (einst.anbieter !== "geraet" || !a.lesen) return []; await nummernPruefen(handle, einst);
-  const { records } = await readLocalVaultData(handle), ids = new Set([einst.kalenderId, ...records.flatMap((r) => (kalenderFelder(r).kalender || []).filter((z) => z.anbieter === "geraet").map((z) => z.kalenderId))]);
-  const termine = []; for (const id of ids) termine.push(...(await a.lesen(id)).termine); return ueberzaehlige(records, termine);
+  const { records, relations } = await readLocalVaultData(handle), ids = new Set([einst.kalenderId, ...records.flatMap((r) => (kalenderFelder(r).kalender || []).filter((z) => z.anbieter === "geraet").map((z) => z.kalenderId))]);
+  const termine = []; for (const id of ids) termine.push(...(await a.lesen(id)).termine); const opt = { vorgabe: einst.erinnerungen, relations, records }, l = ueberzaehlige(records, termine, opt); if (!l.length || !a.nachsehen) return l;
+  // Erinnerungen liefert nur das Nachsehen; ohne sie (ältere Hülle) zählt der Rest
+  const da = await a.nachsehen(l.map((t) => t.eintragId)); return ueberzaehlige(records, termine.map((t) => { const x = da.get(t.eintragId); return x?.erinnerungen ? { ...t, erinnerungen: x.erinnerungen } : t; }), opt);
 }
 
 export const KALENDER_EINST_SCHLUESSEL = "familienakte-kalender-v1";
