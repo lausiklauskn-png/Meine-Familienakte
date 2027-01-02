@@ -5286,6 +5286,7 @@ span.mappe-schild { cursor: default; }
 .familie-frage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 2px; font-size: .9rem; }
 .familie-frage > span { flex: 1 1 12rem; min-width: 0; }
 .familie-frage .text-link { min-height: 28px; }
+.lauf-anzeige .text-link { min-height: 28px; flex: none; }
 .familie-zeile { display: block; padding: 0 0 4px 62px; color: var(--muted); overflow-wrap: anywhere; }
 .familie-wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 6px 62px; }
 .familie-wahl .chip-knopf { min-height: 28px !important; height: auto !important; }
