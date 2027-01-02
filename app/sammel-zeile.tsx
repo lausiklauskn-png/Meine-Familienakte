@@ -32,7 +32,7 @@ export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, s
   wort: [string, string];
   /** Partizip im Ergebnis: „✓ 12 Briefe zugeordnet“ */
   fertig: string;
-  uebernehmen: (liste: E[]) => Promise<{ n: number; rueck: R }>; zurueck: (rueck: R) => Promise<void>;
+  uebernehmen: (liste: E[]) => Promise<{ n: number; rueck: R }>; /** Rückgabe: ein eigener Satz danach, wenn nicht alles zurückging */ zurueck: (rueck: R) => Promise<void | string>;
   /** 2.28.145 „Beträge nachrechnen“: die Liste ist schon gerechnet und ändert sich nicht mehr */ fest?: E[];
   startAuf?: boolean; /** eigene Zeilen unter jedem Eintrag (vorher → nachher, Textstelle) */ darunter?: (e: E) => React.ReactNode;
   /** Schließen meldet sich hier, statt je Eintrag gemerkt zu werden */ onZu?: () => void;
@@ -43,7 +43,7 @@ export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, s
   /** vom Nutzer umgestellte Haken; sonst gilt die Vorwahl des Eintrags */
   const [anders, setAnders] = useState<Map<string, boolean>>(() => new Map());
   const [laeuft, setLaeuft] = useState(false), [fehler, setFehler] = useState<string | null>(null);
-  const [ergebnis, setErgebnis] = useState<{ n: number; rueck: R } | null>(null), [genommen, setGenommen] = useState(false);
+  const [ergebnis, setErgebnis] = useState<{ n: number; rueck: R } | null>(null), [genommen, setGenommen] = useState<boolean | string>(false);
   useEffect(() => { if (fest) return; let aus = false; const t = window.setTimeout(() => { void laden().then((l) => { if (!aus) setListe(l); }).catch(() => undefined); }, 400); return () => { aus = true; window.clearTimeout(t); };
     // `laden` entsteht bei jedem Zeichnen neu – gerechnet wird, wenn sich der Stand ändert
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -60,9 +60,9 @@ export function SammelZeile<E extends SammelEintrag, R>({ marke, laden, stand, s
   const los = () => void tun(async () => { const r = await uebernehmen(da.filter((e) => wahl.has(e.id))); setErgebnis(r); setGenommen(false); setAuf(false); }, "Nicht gespeichert.");
   const menge = (n: number) => `${n} ${n === 1 ? wort[0] : wort[1]}`;
   if (ergebnis) return <div className="vorbild-zeile" data-sammelzeile={marke} data-stand={genommen ? "zurueck" : "fertig"}><div className="vorbild-reihe">
-    {genommen ? <span role="status" data-sz-zurueckgenommen>Wie vorher – nichts {fertig}.</span>
+    {genommen ? <span role="status" data-sz-zurueckgenommen>{typeof genommen === "string" ? genommen : `Wie vorher – nichts ${fertig}.`}</span>
       : <><span className="notiz-gespeichert" role="status" data-erledigt data-sz-fertig>✓ {menge(ergebnis.n)} {fertig}{hinweis && <small className="sz-hinweis" data-sz-hinweistext>{hinweis}</small>}</span>
-        <button type="button" className="button secondary" aria-busy={laeuft || undefined} onClick={() => void tun(async () => { await zurueck(ergebnis.rueck); setGenommen(true); }, "Nicht zurückgenommen.")} data-sz-zurueck>Rückgängig</button></>}
+        <button type="button" className="button secondary" aria-busy={laeuft || undefined} onClick={() => void tun(async () => { setGenommen((await zurueck(ergebnis.rueck)) || true); }, "Nicht zurückgenommen.")} data-sz-zurueck>Rückgängig</button></>}
     <button type="button" className="icon-button" aria-label="Schließen" title="Schließen" onClick={() => { if (onZu) return onZu(); setErgebnis(null); setAnders(new Map()); }} data-sz-schliessen><X size={16}/></button></div>
     {fehler && <p className="form-error" role="alert">{fehler}</p>}</div>;
   if (!da.length) return null;

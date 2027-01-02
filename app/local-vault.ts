@@ -45,7 +45,7 @@ import { tresorKurzfassung } from "../lib/tresor-kurzfassung.ts";
 import { originalFesthalten, type OriginalFassung } from "../lib/original-fassung.ts";
 import { volltextBauen, volltextErsetzt, volltextLesen, volltextNoetig, type VolltextDatei, type VolltextQuelle, type VolltextVerweis } from "../lib/volltext.ts";
 import { artBerichtigungen } from "../lib/art-berichtigen.ts";
-import { DATUM_BERICHTIGT, DATUM_TITEL, DATUM_ZURUECK, datumVonHand, titelMitDatum, type DatumVorschlag } from "../lib/lohn-datum-berichtigen.ts";
+import { ERKENNUNG_AKTION, ERKENNUNG_WORT, ERKENNUNG_ZURUECK, VON_HAND_VERKNUEPFT, handJeUnterlage, type ErkennungVorschlag, type PruefUnterlage as ErkennungUnterlage } from "../lib/erkennung-nachpruefen.ts";
 import { MARKE_DATEI, markeLesen } from "../lib/zweiter-ort.ts";
 import { BACKUP_NAMEN, BACKUP_ORDNER, backupZeit, eigenesBackup, registerNamen } from "../lib/backup-ordner.ts";
 import { fristPruefungVon, type FristPruefung } from "../lib/fristen-sicher.ts";
@@ -4038,35 +4038,62 @@ export async function dokumenteArtBerichtigen(handle: FileSystemDirectoryHandle)
     await writeIndex(handle, index); return liste.length;
   });
 }
-export type DatumRueck = { id: string; vor: { datum: string | null; titel: string | null }; nach: { datum: string; titel: string | null }; protokoll: string[] };
-/** 2.28.169 „Abrechnungsmonat prüfen“ › Übernehmen: nur Angehaktes, nur wo noch das geprüfte Datum steht und niemand von Hand eingegriffen hat. Der Titel zieht mit, wenn er noch derselbe ist. */
-export async function dokumenteDatumBerichtigen(handle: FileSystemDirectoryHandle, wahl: readonly DatumVorschlag[]): Promise<{ n: number; rueck: DatumRueck[] }> {
+/** 2.28.169 „Erkennung nachprüfen“: alles, was die Prüfung je Unterlage braucht (lib/erkennung-nachpruefen.ts) – Protokoll und Verknüpfungen einmal gelesen, nicht je Unterlage */
+export function erkennungQuelle(daten: Pick<VaultIndex, "auditLog" | "relations" | "records">): (d: LocalDocument) => ErkennungUnterlage {
+  const hand = handJeUnterlage(daten.auditLog), eintraege = new Map(daten.records.map((r) => [r.id, r])), faelle = new Map<string, NonNullable<ErkennungUnterlage["vorgaenge"]>>(), person = new Map<string, string>();
+  for (const r of daten.relations) for (const [doc, typ, ziel] of [[r.fromType === "document" ? r.fromId : "", r.toType, r.toId], [r.toType === "document" ? r.toId : "", r.fromType, r.fromId]] as const) {
+    if (!doc) continue; const e = eintraege.get(ziel); if (!e) continue;
+    if (typ === "case") faelle.set(doc, [...(faelle.get(doc) || []), { name: String((e.data as { title?: string }).title || ""), ids: [r.id], hand: VON_HAND_VERKNUEPFT.test(r.source || "") }]);
+    else if (typ === "person" && istPersonBezug(r, doc)) person.set(doc, cockpitRecordLabel(e));
+  }
+  return (d) => ({ id: d.id, titel: d.titel || null, notes: d.notes, bereich: dokumentBereich(d as unknown as Parameters<typeof dokumentBereich>[0]), documentDate: d.documentDate || null, text: d.textAuszug || "", person: person.get(d.id) || null, vorgaenge: faelle.get(d.id),
+    hand: { ...hand.get(d.id), ...(/(?:^| · )Von dir an der Zeile gesetzt(?: · |$)/.test(d.notes || "") ? { bereich: true } : {}) } });
+}
+type ErkennungStand = { titel: string | null; notes: string | null; category: string; datum: string | null };
+export type ErkennungRueck = { id: string; vor: ErkennungStand; nach: ErkennungStand; bezuege: FamilyRelation[]; protokoll: string };
+/** „Übernehmen“: nur Angehaktes, je Angabe nur, wo noch der geprüfte Wert steht und niemand von Hand eingegriffen hat. Alles in EINEM Schreiben, nur das Verzeichnis: keine Datei wird verschoben oder umbenannt. */
+export async function erkennungUebernehmen(handle: FileSystemDirectoryHandle, wahl: readonly ErkennungVorschlag[]): Promise<{ n: number; rueck: ErkennungRueck[] }> {
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-    const index = await readIndex(handle), am = new Date().toISOString(), hand = datumVonHand(index.auditLog), titelHand = new Set(index.auditLog.filter((e) => e.action === "Titel geändert").map((e) => e.recordId)), docs = new Map(index.documents.map((d) => [d.id, d])), rueck: DatumRueck[] = [];
+    const index = await readIndex(handle), am = new Date().toISOString(), quelle = erkennungQuelle(index), docs = new Map(index.documents.map((d) => [d.id, d])), rueck: ErkennungRueck[] = [], weg = new Set<string>(), neu: VaultIndex["auditLog"] = [];
+    const stand = (d: LocalDocument): ErkennungStand => ({ titel: d.titel || null, notes: d.notes, category: d.category, datum: d.documentDate || null });
     for (const v of wahl) {
-      const d = docs.get(v.id); if (!d || hand.has(v.id) || (d.documentDate?.slice(0, 10) || null) !== v.alt || !/^\d{4}-\d{2}-\d{2}$/.test(v.neu)) continue;
-      const vor = { datum: d.documentDate || null, titel: d.titel || null }, neuerTitel = v.titelNeu && !titelHand.has(v.id) && v.alt && titelMitDatum(d.titel || "", v.alt, v.neu) === v.titelNeu ? v.titelNeu : null, protokoll = [crypto.randomUUID()];
-      d.documentDate = v.neu; d.updatedAt = am; index.auditLog.unshift({ id: protokoll[0], at: am, action: DATUM_BERICHTIGT, recordId: d.id, details: `Datum: „${v.alt || "–"}“ → „${v.neu}“ (Abrechnungsmonat aus dem erkannten Text, bestätigt).` });
-      if (neuerTitel) { protokoll.push(crypto.randomUUID()); index.auditLog.unshift({ id: protokoll[1], at: am, action: DATUM_TITEL, recordId: d.id, details: `„${d.titel}“ → „${neuerTitel}“.` }); d.titel = neuerTitel; }
-      rueck.push({ id: d.id, vor, nach: { datum: v.neu, titel: d.titel || null }, protokoll });
+      const d = docs.get(v.id); if (!d || d.aussortiert) continue; const u = quelle(d), vor = stand(d), zeilen: string[] = [], bezuege: FamilyRelation[] = [];
+      for (const a of v.aenderungen) {
+        if (u.hand[a.feld]) continue;
+        if (a.feld === "datum") { if ((vor.datum?.slice(0, 10) || null) !== a.alt || !a.neu) continue; d.documentDate = a.neu; }
+        else if (a.feld === "titel") { if (vor.titel !== a.alt || !a.neu) continue; d.titel = a.neu.slice(0, 200); }
+        else if (a.feld === "art") { if (artAusNotiz(vor.notes) !== a.alt || !a.neu) continue; d.notes = notizMitFeld(d.notes, "art", a.neu); }
+        else if (a.feld === "bereich") { if (u.bereich !== a.alt || !a.neu) continue; d.notes = notizMitFeld(d.notes, "bereich", a.neu); d.category = a.neu; }
+        else { const r = index.relations.filter((x) => a.ids?.includes(x.id) && !weg.has(x.id)), notiz = notizWert(d.notes, "Vorgang") === a.alt; if (!r.length && !notiz) continue; for (const x of r) { weg.add(x.id); bezuege.push({ ...x }); } if (notiz) d.notes = notizSetzen(d.notes, "Vorgang", null); }
+        zeilen.push(`${ERKENNUNG_WORT[a.feld]} „${a.alt ?? "–"}“ → „${a.neu ?? "–"}“`);
+      }
+      if (!zeilen.length) continue;
+      const protokoll = crypto.randomUUID(); d.updatedAt = am; neu.push({ id: protokoll, at: am, action: ERKENNUNG_AKTION, recordId: d.id, details: `${zeilen.join(" · ")} (aus dem erkannten Text, bestätigt).`.slice(0, 900), ...(bezuege.length ? { ersetzt: bezuege.map((x) => x.id) } : {}) });
+      rueck.push({ id: d.id, vor, nach: stand(d), bezuege, protokoll });
     }
-    if (rueck.length) await writeIndex(handle, index);
+    if (weg.size) index.relations = index.relations.filter((r) => !weg.has(r.id));
+    if (rueck.length) { index.auditLog = [...neu.reverse(), ...index.auditLog]; await writeIndex(handle, index); }
     return { n: rueck.length, rueck };
   });
 }
-/** „Rückgängig“: Datum und Titel wie vorher, je nur, wo noch steht, was der Lauf gesetzt hat. */
-export async function dokumenteDatumZurueck(handle: FileSystemDirectoryHandle, rueck: readonly DatumRueck[]): Promise<number> {
+/** „Rückgängig“ für den ganzen Lauf: je Angabe nur, wo noch steht, was der Lauf gesetzt hat. `geaendert`: Unterlagen, an denen etwas bleibt, weil es inzwischen geändert wurde. */
+export async function erkennungZurueck(handle: FileSystemDirectoryHandle, rueck: readonly ErkennungRueck[]): Promise<{ n: number; geaendert: number }> {
   return kurzErneut(async () => {
     if (!(await requestVaultPermission(handle))) throw new Error("Der lokale Ordner wurde nicht freigegeben.");
-    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])); let n = 0;
+    const index = await readIndex(handle), am = new Date().toISOString(), docs = new Map(index.documents.map((d) => [d.id, d])), schon = new Set(index.auditLog.flatMap((e) => e.zurueckIds || [])), da = new Set(index.relations.map((r) => r.id)), eintraege = new Set(index.records.map((r) => r.id)), neu: VaultIndex["auditLog"] = []; let n = 0, geaendert = 0;
     for (const r of rueck) {
-      const d = docs.get(r.id); if (!d || d.documentDate !== r.nach.datum) continue;
-      d.documentDate = r.vor.datum; if (r.vor.titel !== r.nach.titel && (d.titel || null) === r.nach.titel && r.vor.titel) d.titel = r.vor.titel; d.updatedAt = am; n++;
-      index.auditLog.unshift({ id: crypto.randomUUID(), at: am, action: DATUM_ZURUECK, recordId: r.id, details: `Datum wieder „${r.vor.datum || "–"}“.`, zurueckIds: r.protokoll });
+      const d = docs.get(r.id); if (!d || schon.has(r.protokoll)) continue; let anders = false, getan = false;
+      const feld = (ist: string | null, vor: string | null, nach: string | null, setzen: (w: string | null) => void) => { if (vor === nach) return; if (ist === nach) { setzen(vor); getan = true; } else anders = true; };
+      feld(d.titel || null, r.vor.titel, r.nach.titel, (w) => { if (w) d.titel = w; else delete d.titel; }); feld(d.documentDate || null, r.vor.datum, r.nach.datum, (w) => { d.documentDate = w; }); feld(d.category, r.vor.category, r.nach.category, (w) => { d.category = w!; });
+      if (d.notes === r.nach.notes) { if (r.vor.notes !== r.nach.notes) { d.notes = r.vor.notes; getan = true; } }
+      else for (const m of ["FaWoGa", "Art", "Dokumentart", "Vorgang"]) feld(notizWert(d.notes, m), notizWert(r.vor.notes, m), notizWert(r.nach.notes, m), (w) => { d.notes = notizSetzen(d.notes, m, w); });
+      for (const b of r.bezuege) if (!da.has(b.id) && [b.fromType === "document" ? null : b.fromId, b.toType === "document" ? null : b.toId].every((x) => !x || eintraege.has(x))) { index.relations.push({ ...b }); da.add(b.id); getan = true; }
+      if (anders) geaendert++; if (!getan) continue;
+      d.updatedAt = am; n++; neu.push({ id: crypto.randomUUID(), at: am, action: ERKENNUNG_ZURUECK, recordId: r.id, details: anders ? "Wie vorher, außer was inzwischen geändert wurde." : "Alles wie vorher.", zurueckIds: [r.protokoll] });
     }
-    if (n) await writeIndex(handle, index);
-    return n;
+    if (n) { index.auditLog = [...neu.reverse(), ...index.auditLog]; await writeIndex(handle, index); }
+    return { n, geaendert };
   });
 }
 export async function dokumenteTitelBereinigen(handle: FileSystemDirectoryHandle, titel: Array<{ id: string; titel: string }>) {
