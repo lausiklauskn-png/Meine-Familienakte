@@ -26,7 +26,11 @@ export type Eintrag = { b: Bereich; x: Item; v: Geschichte };
 export type Fachinhalt = { e?: Record<string, Eintrag>; tot?: Record<string, Geschichte>; auditLog?: Item[]; aktenBereiche?: Akte["aktenBereiche"]; bereicheV?: Geschichte; /** gelöste Verknüpfungen, deren beide Enden noch stehen */ los?: string[] };
 export type Fern = { geraet: string; name: string; e: Map<string, Eintrag>; tot: Map<string, Geschichte>; auditLog: Item[]; aktenBereiche?: Akte["aktenBereiche"]; bereicheV?: Geschichte; los: Set<string>; will: Set<string> };
 /** Zettel eines Geräts. `marke` wechselt mit jedem Hinlegen: steht auf dem Server eine fremde, benutzt ein zweites Gerät dieselbe Kennung. */
-export type Zettel = { v: 2; geraet: string; name: string; marke: string; faecher: Record<string, string>; will: string[]; /** 2.28.159: wann dieses Gerät zuletzt vollständig gesichert hat */ gesichert?: string; /** 2.28.166: Familiengruppe dieses Geräts (lib/familiengruppe.ts gruppeText); geht nur an die eigenen Geräte mit dem Briefe-Code */ familie?: string };
+export type Zettel = { v: 2; geraet: string; name: string; marke: string; faecher: Record<string, string>; will: string[]; /** 2.28.159: wann dieses Gerät zuletzt vollständig gesichert hat */ gesichert?: string; /** 2.28.166: Familiengruppe dieses Geräts (lib/familiengruppe.ts gruppeText); geht nur an die eigenen Geräte mit dem Briefe-Code */ familie?: string; /** 2.28.170: daran erkennen zwei Geräte derselben Akte, ob sie auch dasselbe Portemonnaie haben; verrät es nicht. Leer = keines, fehlt bei älteren Fassungen */ geld?: string };
+/** Verknüpfung einer Buchung des Portemonnaies mit ihrem Beleg. Sie geht nur zwischen Geräten mit demselben Portemonnaie hin und her (2.28.170). */
+export const buchungsVerknuepfung = (b: Bereich, x: Item) => b === "relations" && x.fromType === "payment" && x.source === "Portemonnaie" && !alt("__geldMitAlt");
+/** Ein Fach eines Geräts ohne gemeinsames Portemonnaie, bevor es hier abgelegt wird. ⛔ Nur weglassen, nie als gelöst vermerken: sonst verschwände die Verknüpfung beim anderen. */
+export function ohneBuchungen(f: Fachinhalt): Fachinhalt { if (!f.e || !Object.values(f.e).some((e) => buchungsVerknuepfung(e.b, e.x))) return f; return { ...f, e: Object.fromEntries(Object.entries(f.e).filter(([, e]) => !buchungsVerknuepfung(e.b, e.x))) }; }
 export type Antwort = { hier: string; dort: string; wahl: Seite };
 export type Unterschied = { uid: string; geraet: string; name: string; titel: string; hier: string; dort: string; hierZeit: string | null; dortZeit: string | null; /** worin sie sich unterscheiden */ worin?: Array<{ feld: string; hier: unknown; dort: unknown }> };
 
@@ -99,9 +103,9 @@ export function neueKennung(buch: Buch, gelegt: number, neu: string, andere: Ite
 const FAECHER: Record<Bereich, number> = { documents: 24, records: 8, relations: 8, memoryDrafts: 1, linkDecisions: 1 }, LOESCHUNG = /gelöscht|geleert|abgleich|sicherung|backup/i;
 const fachNr = (u: string, n: number) => parseInt(fingerabdruck(u).slice(0, 8), 16) % n;
 /** Der Stand dieses Geräts, in Fächer geteilt: eine Änderung berührt nur ihr Fach. */
-export function faecher(akte: Akte, l: Lage, buch: Buch): Record<string, Fachinhalt> {
+export function faecher(akte: Akte, l: Lage, buch: Buch, /** Niemand in dieser Akte hat dasselbe Portemonnaie: dessen Verknüpfungen bleiben hier (kein Vermerk „gelöst“) */ ohneGeld = false): Record<string, Fachinhalt> {
   const aus: Record<string, Fachinhalt> = { s: {} }, in_ = (f: string) => (aus[f] ||= {});
-  for (const [u, e] of [...l.e].sort(([a], [b]) => (a < b ? -1 : 1))) { const z = buch.zeilen[u]; if (z && !z.tot) (in_(`${KURZ[e.b]}${fachNr(u, FAECHER[e.b])}`).e ||= {})[u] = { b: e.b, x: e.x, v: z.v }; }
+  for (const [u, e] of [...l.e].sort(([a], [b]) => (a < b ? -1 : 1))) { const z = buch.zeilen[u]; if (ohneGeld && buchungsVerknuepfung(e.b, e.x)) continue; if (z && !z.tot) (in_(`${KURZ[e.b]}${fachNr(u, FAECHER[e.b])}`).e ||= {})[u] = { b: e.b, x: e.x, v: z.v }; }
   for (const u of Object.keys(buch.zeilen).sort()) if (buch.zeilen[u].tot) (in_("tot").tot ||= {})[u] = buch.zeilen[u].v;
   const tafel = tafelAus(l.uid); for (const p of akte.auditLog || []) { const u = l.uid.get(String(p.recordId || "")); if (!u || !l.e.has(u) || LOESCHUNG.test(String(p.action || "")) || p.geloescht) continue; (in_(`p${String(p.at || "").slice(0, 7)}`).auditLog ||= []).push(kennungenErsetzen(p, tafel)); }
   const da = (u: string) => l.e.has(zielVon(buch.gleich, u)) || l.buchungen.has(u), los = Object.keys(buch.zeilen).filter((u) => { const z = buch.zeilen[u]; return z.tot && z.k && z.k.every(da); }).sort(); if (los.length) in_("tot").los = los;
