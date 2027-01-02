@@ -4113,7 +4113,7 @@ body:has(.modal-backdrop:not(.ki-schwebt)) .ki-fab { display: none; }
 .vg-leiste .auswahl-hinweis { white-space: pre-line; }
 .vg-leiste > .auswahl-leiste:has(.auswahl-hinweis) { flex-wrap: wrap; }
 .vg-leiste > .vg-auswahl { margin: 2px 0 0; padding: 4px 8px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--teal), 0 2px 8px rgba(9,38,63,.12); }
-.name-zusatz { font-style: normal; font-size: .72em; font-weight: 500; opacity: .75; }
+.app-shell em.name-zusatz { color: inherit; display: inline !important; margin: 0; font-style: normal; font-size: .72em; font-weight: 500; opacity: .75; }
 .sz-hinweis { margin: 2px 0 0; }
 .notiz-gespeichert > .sz-hinweis { display: block; font-weight: 400; }
 .vg-zeile > .vg-auge-knopf { grid-column: 3; width: 32px; height: 32px; }

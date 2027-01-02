@@ -41,10 +41,13 @@ try { for (const [name, width, height] of GROESSEN) {
   const foto = async (was) => { if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/${name}-${was}.png` }); };
   const z = await zeiger(page, finger);
 
-  await step(`${name}: heißt überall „Vorgänge aktuell“ – Menü, Pfad, Seite, Mappen, Suche; das „aktuell“ ist klein; „Läuft noch“ steht nirgends`, async () => {
+  await step(`${name}: heißt überall „Vorgänge aktuell“ – Menü, Pfad, Seite, Mappen; das „aktuell“ ist klein; „Läuft noch“ steht nirgends`, async () => {
     await menuEintrag(page, "Mappen"); const mappe = await page.locator("[data-mappen-laeuft]").innerText(); await page.locator("[data-mappen-laeuft]").click(); await page.locator("#cockpit-cases").waitFor();
     const r = await page.evaluate(() => { const h = document.querySelector(".page-title h1 .kopf-text"), k = h.querySelector(".name-zusatz"); return { h1: h.innerText.trim(), pfad: document.querySelector(".breadcrumb .pfad-ende").innerText.trim(), klein: parseFloat(getComputedStyle(k).fontSize) / parseFloat(getComputedStyle(h).fontSize), zusaetze: document.querySelectorAll("main .page-title .name-zusatz").length, alt: /Läuft noch/.test(document.body.innerText), quer: document.documentElement.scrollWidth - innerWidth }; });
     return soll(mappe.replace(/\s+/g, " ").trim() === `Vorgänge aktuell ${N}` && r.h1 === "Vorgänge aktuell" && r.pfad === "Vorgänge aktuell" && r.klein < 0.8 && r.zusaetze === 1 && !r.alt && r.quer <= 0, { mappe, ...r });
+  });
+  await step(`${name}: die Suche findet den Ort unter demselben Namen und führt hin`, async () => {
+    const f = page.locator(".global-search input").first(); await f.fill("vorgänge"); await f.press("Enter"); const t = page.locator('.such-zeile[data-such-art="Ort"] .such-zeile-knopf').filter({ has: page.locator(".name-zusatz") }).first(); await t.waitFor(); const wort = (await t.locator("strong").innerText()).trim(); await t.click(); await page.locator("#cockpit-cases").waitFor(); return soll(wort === "Vorgänge aktuell", wort);
   });
   await foto("liste");
   await step(`${name}: die Zeile über alte Einträge nennt zuerst die Dokumente und stimmt: jede Unterlage liegt in einer Mappe`, async () => {
