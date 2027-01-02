@@ -71,8 +71,6 @@ function MappeBlatt({ ids, wert, tun, onZu }: { ids: string[]; wert: MappenKonte
 const PASST = "familienakte-mappen-passt-v1";
 const passtLesen = (): string[] => { try { const l = JSON.parse(workspaceStorage.getItem(PASST) || "[]"); return Array.isArray(l) ? l.map(String) : []; } catch { return []; } };
 
-export const MAPPEN_HILFE = "Jeder Brief liegt in genau einer Mappe. Die App sortiert selbst: nach Bereich, dann nach Firma, Bank oder Kennzeichen.\nStimmt etwas nicht: auf das Schild am Brief tippen und die richtige Mappe wählen, oder den Brief auf eine Mappe ziehen (mit dem Finger erst lange drücken). Danach geht „Rückgängig“.\nDoppeltipp auf den Namen einer Mappe benennt sie um. Ein „?“ heißt: Die App ist sich nicht sicher.";
-
 export function MappenSeite({ kopf, wert, itemsListe, records, eigene, ordnen, laeuftNoch, onLaeuftNoch, umstellung }: { kopf: ReactNode; wert: MappenKontextWert; itemsListe: DocumentLibraryItem[]; records: FamilyRecordUnion[]; eigene: string[]; ordnen: OrdnenTun | null; laeuftNoch: number; onLaeuftNoch: () => void; umstellung?: ReactNode }) {
   const { stand, personen, tun } = wert, [suche, setSuche] = useState(""), [person, setPerson] = useState(""), [knoten, setKnoten] = useState(""), [offen, umschalten] = useOffen(), [passt, setPasst] = useState(passtLesen), [neueAuf, setNeueAuf] = useState(false), [name, setName] = useState<{ key: string; text: string } | null>(null);
   const zeigen = useMemo(() => { if (!person && !suche.trim()) return null; let l = itemsListe; if (person) l = l.filter((i) => i.references.some((r) => r.type === "person" && r.id === person)); if (suche.trim()) l = filterDocumentLibraryItems(l, { query: suche }); return new Set(l.map((i) => i.id)); }, [itemsListe, person, suche]);
