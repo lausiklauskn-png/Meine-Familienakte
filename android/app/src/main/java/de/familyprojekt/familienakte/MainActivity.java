@@ -145,6 +145,9 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
      */
     private void vollbild() {
         WindowInsetsControllerCompat leisten = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        // 2.28.169: am Monitor (Samsung DeX) bleibt die Taskleiste stehen oder kommt mit der Maus zurück. Ausgeblendet meldet Android für sie keinen Rand, die Seite reichte dann bis
+        // dahinter (✦-Knopf und Videofenster abgeschnitten). Dort bleiben die Leisten an: FensterRaender hält die Seite darüber, wie in den anderen Pro-Apps.
+        if (Schreibtisch.an(getResources().getConfiguration())) { leisten.show(WindowInsetsCompat.Type.systemBars()); return; }
         leisten.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         leisten.hide(WindowInsetsCompat.Type.systemBars());
     }
@@ -163,7 +166,7 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
     }
     private int untenFreiPx = 0;
     private void untenFreiMessen(WindowInsetsCompat insets, int schonFrei) {
-        int leiste = insets.isVisible(WindowInsetsCompat.Type.navigationBars())
+        int leiste = insets.isVisible(WindowInsetsCompat.Type.navigationBars()) || Schreibtisch.an(getResources().getConfiguration())
             ? Math.max(insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom, insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars()).bottom) : 0;
         float dichte = getResources().getDisplayMetrics().density;
         int px = Math.round(Math.max(0, leiste - schonFrei) / (dichte > 0 ? dichte : 1));
@@ -183,6 +186,7 @@ public class MainActivity extends de.familyprojekt.privatebrain.pro.MainActivity
     @Override public void onConfigurationChanged(android.content.res.Configuration neu) {
         super.onConfigurationChanged(neu);
         de.familyprojekt.fenster.TastenStreifen.anwenden(this);
+        vollbild(); // an den Monitor gesteckt oder abgezogen: Leisten an bzw. wieder aus
     }
 
     @Override public void onMultiWindowModeChanged(boolean geteilt, android.content.res.Configuration neu) {

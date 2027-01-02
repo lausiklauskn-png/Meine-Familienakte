@@ -5108,14 +5108,14 @@ body[data-zf-zieht] .ki-fab { visibility: hidden; }
 body[data-zf-zieht], body[data-zf-zieht] * { cursor: grabbing !important; }
 .zf-geist { position: fixed; z-index: 400; max-width: min(18rem, 70vw); padding: 4px 10px; border: 1px solid var(--teal); border-radius: 8px; background: #fff; color: var(--navy); font-size: .88rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 8px 22px rgba(16,52,83,.25); pointer-events: none; }
 .akten-knoten[data-zf-drueber]:not([data-zf-ziel=""]) { background: var(--teal-soft); outline: 2px solid var(--teal); outline-offset: -2px; }
-.toast.ordnen-meldung { position: fixed; top: auto; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 45; align-items: center; justify-content: flex-start; width: max-content; max-width: min(40rem, calc(100vw - 150px)); margin: 0; padding: 6px 6px 6px 14px; box-shadow: 0 10px 28px rgba(16,52,83,.25); }
+.toast.ordnen-meldung { position: fixed; top: auto; bottom: calc(14px + var(--unten-frei)); left: 50%; transform: translateX(-50%); z-index: 45; align-items: center; justify-content: flex-start; width: max-content; max-width: min(40rem, calc(100vw - 150px)); margin: 0; padding: 6px 6px 6px 14px; box-shadow: 0 10px 28px rgba(16,52,83,.25); }
 .toast.ordnen-meldung > .button { flex: none; border: 1px solid currentColor; background: #fff; }
 @media (max-width: 600px) { .toast.ordnen-meldung { left: 8px; transform: none; max-width: calc(100vw - 84px); } }
 /* Tafel mit den Zielen – nur beim Ziehen */
 .ziel-tafel { display: none; }
 @media (max-width: 900px) { body[data-zf-zieht][data-zf-seite] .ziel-tafel { display: grid; } }
 body[data-zf-zieht][data-zf-seite] .ziel-tafel.immer { display: grid; }
-.ziel-tafel { position: fixed; z-index: 300; right: 12px; top: 90px; bottom: 16px; width: min(20rem, calc(100vw - 24px)); grid-template-rows: auto minmax(0, 1fr); padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 14px 40px rgba(16,52,83,.3); }
+.ziel-tafel { position: fixed; z-index: 300; right: 12px; top: 90px; bottom: calc(16px + var(--unten-frei)); width: min(20rem, calc(100vw - 24px)); grid-template-rows: auto minmax(0, 1fr); padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 14px 40px rgba(16,52,83,.3); }
 .ziel-tafel > .akten-baum { overflow-y: auto; }
 body[data-zf-seite^="links"] .ziel-tafel { right: auto; left: 12px; }
 @media (max-width: 600px) {
