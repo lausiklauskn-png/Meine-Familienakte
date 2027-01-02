@@ -36,7 +36,8 @@ const KUENDIGUNG_ANFORDERN = /anlagen?\b|unterlagen|benötig|brauchen|(?:ein|nac
 /** Das Schreiben kündigt selbst oder bestätigt eine Kündigung: Betreff oder Satz. */
 const KUENDIGT_SELBST = [
   /\b(?:kündige|kündigen)\b[^.]{0,60}\b(?:ich|wir|hiermit)\b|\b(?:ich|wir|hiermit)\b[^.]{0,80}\bkündigen?\b/iu, /\b(?:bestätig\p{L}*|erhalten|eingegangen|eingang|akzeptier\p{L}*|angenommen|wirksam|zurückziehen|rückgängig|bedauern)\b[^.]{0,120}kündigung|kündigung[^.]{0,120}\b(?:bestätig\p{L}*|erhalten|eingegangen|eingang|akzeptier\p{L}*|angenommen|wirksam|bekommen|vom\s+\d|zum\s+\d)/iu,
-  /spr(?:eche|echen)[^.]{0,80}kündigung|kündigung[^.]{0,20}aus(?:sprechen)?\b|\bgekündigt\b/iu, /^\W*(?:(?:betreff|betr\.?|re|aw)\s*:?\s*)*(?:(?:frist\p{L}+|(?:außer)?ordentliche|sonder|fristlose|ihre|deine|meine)[\s-]+){0,2}\p{L}*kündigung(?:sbestätigung|sschreiben)?\b(?!\s+(?:und|oder|bzw))/iu,
+  /spr(?:eche|echen)[^.]{0,80}kündigung|kündigung[^.]{0,20}aus(?:sprechen)?\b|\bgekündigt\b/iu, /^\W*(?:(?:betreff|betr\.?|re|aw)\s*:?\s*)*(?:(?:frist\p{L}+|(?:außer)?ordentliche|sonder|fristlose|ihre|deine|meine)[\s-]+){0,2}\p{L}*kündigung(?:sbestätigung|sschreiben)?\b(?!\s+(?:und|oder|bzw\.?)\s+(?!widerruf|änderung|umstellung|beendigung))/iu,
+  /\bmeine[rn]?\s+(?:\p{L}+\s+)?kündigung|erklär(?:e|en)\b[^.]{0,60}kündigung|\bbitten?\s+(?:ich\s+|wir\s+)?um\s+(?:die\s+)?kündigung\s+(?:mein|unser|de[rs])|kündigung\s+gilt\b/iu,
 ];
 /** „Kündigung“ kommt vor, aber nur in Sätzen und Listen, die eine anfordern – das Schreiben kündigt nichts und bestätigt nichts. Gegenprobe-Schalter `__kuendigungAlt`. */
 export function kuendigungNurErwaehnt(text: string): boolean {
@@ -46,7 +47,7 @@ export function kuendigungNurErwaehnt(text: string): boolean {
   const punkte = new Set(voll.filter((x, i) => x.length < 60 && KUENDIGUNG.test(x) && nebenPapier(voll, i))); // „Kündigung“ zwischen Personalausweis und Kontoauszügen
   for (const z of zeilen) { if (!z) { saetze.push(""); continue; } const v = saetze.length ? saetze[saetze.length - 1] : ""; if (v.length > 45 && !/[.:!?]$/.test(v) && !/^[-–•*☐□]|^\d+[.)]/.test(z)) saetze[saetze.length - 1] = `${v} ${z}`; else saetze.push(z); }
   let angefordert = false;
-  for (const a of saetze) for (const x of a.split(/(?<=[a-zäöüß)]{3}[.!?])\s+(?=[A-ZÄÖÜ])/)) {
+  for (const a of saetze) for (const x of a.split(/(?<=[a-zäöüß)]{2}[.!?]|\d{4}[.!?])\s+(?=[A-ZÄÖÜ])/)) {
     if (/(?:anlagen?|unterlagen|nachweise|checkliste|folgende\p{L}*|benötigen\p{L}*(?:\s+wir)?|ein(?:zu)?reichen)[^.]{0,60}:?\s*$/iu.test(x) || /:\s*$/.test(x) && (/\bbitte\b/i.test(x) || KUENDIGUNG_ANFORDERN.test(x))) liste = true; else if (/^(?:mit freundlichen|sehr geehrte|hiermit)/i.test(x)) liste = false;
     if (!KUENDIGUNG.test(x) && !/kündig(?:e|en|t)\b/i.test(x)) continue;
     const fordert = punkte.has(x) || KUENDIGUNG_ANFORDERN.test(x) || liste && x.length < 90;
